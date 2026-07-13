@@ -108,6 +108,8 @@ def construct_json_tree(input_file, output_dir, txt_dir):
     text_tree = construct_by_level(get_text_components(elements))
     def add_special_elements(text_tree, elements):
         visual_components = []
+        # Track which footnote/caption block ids have been linked to a parent
+        linked_block_ids = set()
         for element in elements:
             if element['type'] in ['table', 'chart', 'image', 'seal', 'image_block']:
                 locations = element.get('merged_locations', [{'bbox':element['bbox'], 'page':element['page']}])
@@ -120,38 +122,74 @@ def construct_json_tree(input_file, output_dir, txt_dir):
                         src_ids = [src_id]
                 visual_component = cp_init(cp_type=element['type'], content = element['content'], level = element['image'],
                     location = locations, block_ids = block_ids, source_block_ids = src_ids)
+                visual_component['children'] = []
                 # Preserve image file path when available
                 if element.get('img_path'):
                     visual_component['img_path'] = element['img_path']
                 
                 for elem in elements:
                     if elem['image'] == element['id']:
+                        linked_block_ids.add(elem['id'])
+                        # Create independent child node for caption/footnote
+                        elem_src = elem.get('source_block_id')
+                        elem_src_ids = [elem_src] if elem_src else []
+                        child_cp = cp_init(
+                            cp_type=elem['type'],
+                            content=elem['content'],
+                            level=elem.get('level', -1),
+                            location=[{'bbox': elem['bbox'], 'page': elem['page']}],
+                            block_ids=[elem['id']],
+                            source_block_ids=elem_src_ids,
+                        )
                         if 'caption' in elem['type']:
-                            visual_component['title'] = visual_component['title'] + " " + elem['content'] if visual_component['title'] else elem['content']
-                            visual_component['location'].append({'bbox':elem['bbox'], 'page':elem['page']})
-                            visual_component['block_ids'].append(elem['id'])
-                            # Collect source_block_id for traceability
-                            elem_src = elem.get('source_block_id')
-                            if elem_src and elem_src not in visual_component['source_block_ids']:
-                                visual_component['source_block_ids'].append(elem_src)
-                        elif 'footnote' in elem['type']:
-                            visual_component['metadata'] = visual_component['metadata'] + " " + elem['content'] if visual_component['metadata']  else elem['content']
-                            visual_component['location'].append({'bbox':elem['bbox'], 'page':elem['page']})
-                            visual_component['block_ids'].append(elem['id'])
-                            # Collect source_block_id for traceability
-                            elem_src = elem.get('source_block_id')
-                            if elem_src and elem_src not in visual_component['source_block_ids']:
-                                visual_component['source_block_ids'].append(elem_src)
+                            child_cp['title'] = elem['content']
+                        if 'footnote' in elem['type']:
+                            child_cp['metadata'] = elem['content']
+                        if elem.get('img_path'):
+                            child_cp['img_path'] = elem['img_path']
+                        child_cp['children'] = []
+                        visual_component['children'].append(child_cp)
                 visual_components.append(visual_component)
 
-        for visual_component in visual_components:
-            visual_component['children'] = []
+        # Handle orphan footnote/caption blocks that were not linked to any parent image/table
+        for element in elements:
+            if element['type'] in ['image_footnote', 'table_footnote', 'image_caption', 'table_caption']:
+                if element['id'] in linked_block_ids:
+                    continue  # Already linked to a parent, skip
+                # Create as a standalone visual component
+                src_id = element.get('source_block_id')
+                src_ids = [src_id] if src_id else []
+                orphan_component = cp_init(
+                    cp_type=element['type'],
+                    content=element['content'],
+                    level=element.get('image', -1),
+                    location=[{'bbox': element['bbox'], 'page': element['page']}],
+                    block_ids=[element['id']],
+                    source_block_ids=src_ids,
+                )
+                if 'caption' in element['type']:
+                    orphan_component['title'] = element['content']
+                if 'footnote' in element['type']:
+                    orphan_component['metadata'] = element['content']
+                if element.get('img_path'):
+                    orphan_component['img_path'] = element['img_path']
+                orphan_component['children'] = []
+                visual_components.append(orphan_component)
 
+        # Collect components that should be nested under a parent
+        # Use a set of ids (hashable) to track which components to remove
+        to_remove_ids = set()
         for visual_component in visual_components:
             for v_cp in visual_components:
+                if visual_component is v_cp:
+                    continue
                 if visual_component['level'] in v_cp['block_ids']:
                     v_cp['children'].append(visual_component)
-                    visual_components.remove(visual_component)
+                    to_remove_ids.add(id(visual_component))
+                    break  # Each component can only have one parent
+
+        # Safely remove nested components from the top-level list
+        visual_components = [vc for vc in visual_components if id(vc) not in to_remove_ids]
         
         def get_node_by_id(root, idx):
             if idx in root['block_ids']:
@@ -174,6 +212,10 @@ def construct_json_tree(input_file, output_dir, txt_dir):
             
             idx = visual_component['level'] if visual_component['level'] >= 0 else find_former_title(elements, min(visual_component['block_ids']))
             tree_node = get_node_by_id(text_tree, idx)
+            # If no parent found (e.g., no titles in document or before this component),
+            # attach to root as a fallback
+            if tree_node is None:
+                tree_node = text_tree
             if tree_node:
                 tree_node['children'].append(visual_component)
 
