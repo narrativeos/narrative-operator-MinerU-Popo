@@ -521,7 +521,11 @@ class MineruReader(BaseReader):
     def _enrich_img_paths(
         self, result: ReaderResult, doc_root: Path, doc_id: str
     ) -> ReaderResult:
-        """Supplement image blocks with img_path from middle.json."""
+        """Supplement image blocks with img_path from middle.json.
+
+        New MinerU formats may use preproc_blocks instead of para_blocks,
+        and img_path may be a bare filename (without images/ prefix).
+        """
         middle_path = doc_root / f"{doc_id}_middle.json"
         if not middle_path.exists():
             return result
@@ -541,6 +545,9 @@ class MineruReader(BaseReader):
                     img_path = item.get("img_path", "")
                     if not img_path:
                         continue
+                    # Normalize: ensure img_path has images/ prefix for consistency
+                    if not img_path.startswith("images/"):
+                        img_path = f"images/{img_path}"
                     norm_bbox = tuple(
                         normalize_bbox_to_unit(
                             item.get("bbox", [0, 0, 0, 0]),
@@ -587,19 +594,38 @@ class MineruReader(BaseReader):
                 # Preserve original MinerU block_id for traceability
                 source_block_id = item.get("block_id")
                 source_block_ids = item.get("block_ids")
+                # New MinerU model.json uses relative (0-1) bbox coordinates directly.
+                # Old format used absolute pixel coordinates (assumed_scale=1000).
+                # Detect format: if max bbox value <= 1.0, treat as already-normalized.
+                bbox_raw = list(item.get("bbox", [0, 0, 0, 0]))
+                max_bbox = max(abs(v) for v in bbox_raw) if bbox_raw else 0
+                if max_bbox <= 1.0:
+                    # New format: relative coordinates, pass directly
+                    bbox = normalize_bbox_to_unit(bbox_raw)
+                else:
+                    # Old format: absolute pixel coordinates
+                    bbox = normalize_bbox_to_unit(bbox_raw, assumed_scale=1000)
+                # Capture img_path from model.json when present (new format includes it)
+                meta: dict[str, Any] = {"source": "model_json"}
+                item_img_path = item.get("img_path", "")
+                if item_img_path:
+                    # Normalize: ensure img_path has images/ prefix for consistency
+                    if not item_img_path.startswith("images/"):
+                        item_img_path = f"images/{item_img_path}"
+                    meta["img_path"] = item_img_path
                 blocks.append(
                     self.make_block(
                         doc_id,
                         order,
                         page_index,
-                        normalize_bbox_to_unit(item.get("bbox", [0, 0, 0, 0]), assumed_scale=1000),
+                        bbox,
                         canonical,
                         content,
                         popo_type=popo_type,
                         source_label=str(item.get("type", "")),
                         source_block_id=str(source_block_id) if source_block_id else None,
                         source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
-                        meta={"source": "model_json"},
+                        meta=meta,
                     )
                 )
                 order += 1
@@ -614,7 +640,9 @@ class MineruReader(BaseReader):
             page_size = page.get("page_size") or [None, None]
             page_width = page_size[0] if len(page_size) > 0 else None
             page_height = page_size[1] if len(page_size) > 1 else None
-            for item in page.get("para_blocks", []):
+            # New MinerU may use preproc_blocks instead of para_blocks
+            page_blocks = page.get("para_blocks") or page.get("preproc_blocks", [])
+            for item in page_blocks:
                 canonical, popo_type = map_mineru_label(str(item.get("type", "text")))
                 if popo_type == SKIP_TYPE:
                     continue
@@ -715,7 +743,7 @@ def map_mineru_label(label: str) -> tuple[str, str]:
         return "text", "equation"
     if label == "list":
         return "text", "list_item"
-    if label in {"discarded", "image_body", "table_body"}:
+    if label in {"discarded", "image_body", "table_body", "ocr_text"}:
         return SKIP_TYPE, SKIP_TYPE
     return "text", "text"
 
