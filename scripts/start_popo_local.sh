@@ -123,7 +123,12 @@ export POPO_MODEL_PATH="${POPO_MODEL_PATH:-$ROOT_DIR/models/Mineru-Popo}"
 export POPO_SQLITE_PATH="${POPO_SQLITE_PATH:-$ROOT_DIR/data/popo_tasks.db}"
 export POPO_API_HOST="${POPO_API_HOST:-0.0.0.0}"
 export POPO_API_PORT="${POPO_API_PORT:-8440}"
-export POPO_WORKER_CONCURRENCY="${POPO_WORKER_CONCURRENCY:-4}"
+# macOS MPS has limited memory, reduce concurrency to avoid OOM
+if [[ "$(detect_platform)" == "macos" ]]; then
+  export POPO_WORKER_CONCURRENCY="${POPO_WORKER_CONCURRENCY:-1}"
+else
+  export POPO_WORKER_CONCURRENCY="${POPO_WORKER_CONCURRENCY:-4}"
+fi
 export POPO_SYNC_TIMEOUT="${POPO_SYNC_TIMEOUT:-300}"
 export POPO_TASK_TTL="${POPO_TASK_TTL:-86400}"
 export POPO_INFERENCE_BACKEND="${POPO_INFERENCE_BACKEND:-transformers}"
@@ -136,6 +141,11 @@ export PYTHONDONTWRITEBYTECODE=1
 export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
 export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
 export HF_HUB_DISABLE_SYMLINKS_WARNING="1"
+
+# macOS MPS memory optimization - use expandable segments for better memory management
+if [[ "$(detect_platform)" == "macos" ]]; then
+  export PYTORCH_MPS_ALLOC_CONF="${PYTORCH_MPS_ALLOC_CONF:-expandable_segments:True}"
+fi
 
 # Port configuration
 PORT_SCAN_SPAN="${POPO_PORT_SCAN_SPAN:-9}"
