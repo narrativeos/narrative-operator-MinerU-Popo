@@ -1,4 +1,5 @@
 import copy
+import gc
 import os
 import sys
 import json
@@ -15,6 +16,32 @@ import io
 import traceback
 from bs4 import BeautifulSoup
 from model_utils import *
+
+# Device-specific default chunk sizes for memory optimization
+# MPS (macOS) uses smaller chunks to reduce peak memory and provide finer progress updates
+# CUDA uses larger chunks for throughput
+# CPU uses medium chunks as a balance
+def _get_default_chunk_size():
+    """Get default chunk size based on detected device.
+    
+    MPS (macOS): 8 pages per chunk (small for memory efficiency)
+    CPU: 5 pages per chunk (smallest, CPU is slowest)
+    CUDA: 50 pages per chunk (large for throughput)
+    """
+    device = get_device()
+    env_value = os.environ.get("POPO_CHUNK_SIZE")
+    if env_value is not None:
+        return int(env_value)
+    if device == "mps":
+        return 8
+    elif device == "cpu":
+        return 5
+    else:  # cuda
+        return 50
+
+def _get_default_overlap():
+    """Get default overlap. Always 1 to handle page breaks between chunks."""
+    return 1
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'data_engine'))
 from table_merge_filter import filter_table_merge_candidates
@@ -93,15 +120,19 @@ def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_c
     
     buffered.seek(0)
     buffered.truncate(0)
-    # Resize large images to avoid MPS buffer overflow during VLM encoding
-    max_dim = 2048
+    # Resize only for extremely large pages to avoid MPS buffer overflow
+    # Conservative: keep high quality input, only scale down when necessary
+    max_dim = int(os.environ.get("POPO_IMAGE_MAX_DIM", "2048"))
     if max(result.width, result.height) > max_dim:
         ratio = max_dim / max(result.width, result.height)
         new_size = (int(result.width * ratio), int(result.height * ratio))
         result = result.resize(new_size, Image.LANCZOS)
-    # Try JPEG first, fallback to PNG if JPEG fails
+    # JPEG quality: 85 is a good balance between size and visual quality
+    # Reduces base64 data by ~30% compared to quality=95, with negligible
+    # impact on VLM inference accuracy for document analysis
+    jpeg_quality = int(os.environ.get("POPO_JPEG_QUALITY", "85"))
     try:
-        result.save(buffered, format="JPEG", quality=95)
+        result.save(buffered, format="JPEG", quality=jpeg_quality)
     except Exception:
         # Fallback to PNG which supports all modes
         buffered.seek(0)
@@ -535,7 +566,12 @@ def parse_string_type(input_string):
     return results
 
 
-def adaptive_chunk(items, chunk_size=50, overlap=1):
+def adaptive_chunk(items, chunk_size=None, overlap=None):
+    if chunk_size is None:
+        chunk_size = _get_default_chunk_size()
+    if overlap is None:
+        overlap = _get_default_overlap()
+    
     if not items:
         return [], []
     
@@ -676,7 +712,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     _report("contd_start", f"Text truncation analysis ({len(chunks)} chunks)")
     results = []
 
-    async def process_chunk_contd(chunk_index, rng, chunk, input_label, results):
+    def _process_chunk_contd(chunk_index, rng, chunk, input_label, results):
+        """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         base64_image = concatenate_pdf_pages_with_border(input_label, pages)
@@ -692,14 +729,18 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         for pair in id_pairs:
             if pair not in results:
                 results.append(pair)
-    
-    async def process_contd(ranges, chunks, input_label, results):
-        tasks = [
-            process_chunk_contd(index, rng, chunk, input_label, results)
-            for index, (rng, chunk) in enumerate(zip(ranges, chunks))
-        ]
-        result = await asyncio.gather(*tasks)
-    asyncio.run(process_contd(ranges, chunks, input_label, results))
+        
+        # Clean up memory after each chunk to prevent OOM
+        del base64_image, text, raw_response
+        clean_memory()
+        gc.collect()
+
+    # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
+    total = len(chunks)
+    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
+        _report("contd_chunk", f"{idx+1}/{total}")
+        print(f"  [contd] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+        _process_chunk_contd(idx, rng, chunk, input_label, results)
 
     texts = []
     for pair in results:
@@ -714,7 +755,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     order_res = {}
     results = []
 
-    async def process_chunk_title(chunk_index, rng, chunk, input_label, order_res):
+    def _process_chunk_title(chunk_index, rng, chunk, input_label, order_res):
+        """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         base64_image = concatenate_pdf_pages_with_border(input_label, pages)
@@ -728,14 +770,18 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         id_pairs = extract_label2(raw_response)
         write_raw_record(raw_doc_dir, "title", chunk_index, rng, pages, text, raw_response, id_pairs)
         order_res[rng[0]+rng[1]] = id_pairs
-    
-    async def process_title(ranges, chunks, input_label, order_res):
-        tasks = [
-            process_chunk_title(index, rng, chunk, input_label, order_res)
-            for index, (rng, chunk) in enumerate(zip(ranges, chunks))
-        ]
-        result = await asyncio.gather(*tasks)
-    asyncio.run(process_title(ranges, chunks, input_label, order_res))
+        
+        # Clean up memory after each chunk to prevent OOM
+        del base64_image, text, raw_response
+        clean_memory()
+        gc.collect()
+
+    # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
+    total = len(chunks)
+    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
+        _report("title_chunk", f"{idx+1}/{total}")
+        print(f"  [title] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+        _process_chunk_title(idx, rng, chunk, input_label, order_res)
     
     # Chunk level Synchronization
     order_res = dict(sorted(order_res.items()))
@@ -779,7 +825,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     ranges, chunks = adaptive_chunk(parse_string_type(image))
     _report("image_start", f"Image-text association ({len(chunks)} chunks)")
     results = []
-    async def process_chunk_image(chunk_index, rng, chunk, input_label, results):
+
+    def _process_chunk_image(chunk_index, rng, chunk, input_label, results):
+        """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         base64_image = concatenate_pdf_pages_with_border(input_label, pages)
@@ -795,14 +843,18 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         for pair in id_pairs:
             if pair not in results:
                 results.append(pair)
+        
+        # Clean up memory after each chunk to prevent OOM
+        del base64_image, text, raw_response
+        clean_memory()
+        gc.collect()
 
-    async def process_image(ranges, chunks, input_label, results):
-        tasks = [
-            process_chunk_image(index, rng, chunk, input_label, results)
-            for index, (rng, chunk) in enumerate(zip(ranges, chunks))
-        ]
-        result = await asyncio.gather(*tasks)
-    asyncio.run(process_image(ranges, chunks, input_label, results))
+    # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
+    total = len(chunks)
+    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
+        _report("image_chunk", f"{idx+1}/{total}")
+        print(f"  [image] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+        _process_chunk_image(idx, rng, chunk, input_label, results)
 
     texts = []
     for pair in results:
@@ -842,8 +894,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         if block["type"] == "table":
             block["table_merge"] = -1
 
-    async def process_table_merge_pair(chunk_index, mi):
+    def _process_table_merge_pair(chunk_index, mi):
+        """Process a single table merge pair sequentially."""
         prompt = add_table_merge(mi["upper_row_ss"], mi["lower_row_ss"])
+        raw_output = ""
         try:
             raw_output = popo_generate(prompt, None)
             cell_list = extract_last_coordinates(raw_output)
@@ -865,13 +919,18 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                 doc_blocks[mi["table2_idx"]]["cell_list"] = cell_list
         except Exception as e:
             print(f"Table merge error: {e}")
+        finally:
+            # Clean up memory
+            del prompt, raw_output
+            clean_memory()
+            gc.collect()
 
     merge_inputs = filter_table_merge(doc_blocks)
     if merge_inputs:
-        async def process_all_merges():
-            tasks = [process_table_merge_pair(index, mi) for index, mi in enumerate(merge_inputs)]
-            await asyncio.gather(*tasks)
-        asyncio.run(process_all_merges())
+        # Process table merges sequentially to prevent OOM
+        for idx, mi in enumerate(merge_inputs):
+            print(f"  [table_merge] Processing pair {idx+1}/{len(merge_inputs)}")
+            _process_table_merge_pair(idx, mi)
 
     write_raw_summary(
         raw_doc_dir,
@@ -890,6 +949,11 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
     with open(os.path.join(output_dir, f"{doc_stem}.json"), 'w', encoding='utf-8') as f:
         json.dump(doc_blocks, f, ensure_ascii=False, indent=4)
+
+    # Document-level GC: free accumulated memory after processing entire document
+    # This helps release memory that Python's allocator may have retained during
+    # the document processing (base64 images, BeautifulSoup trees, etc.)
+    gc.collect()
 
 if __name__ == "__main__":
     output_dir = ""

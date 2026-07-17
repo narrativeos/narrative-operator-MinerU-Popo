@@ -1,6 +1,5 @@
 """Model inference service wrapping post_processing/inference.py."""
 
-import copy
 import json
 import os
 import sys
@@ -54,7 +53,7 @@ def run_inference(
         future = executor.submit(
             run_one_document,
             input_label,
-            copy.deepcopy(pages),
+            pages,  # Removed deepcopy to save memory; inference doesn't mutate the original
             output_dir,
             raw_output_dir=None,
             progress_callback=progress_callback,

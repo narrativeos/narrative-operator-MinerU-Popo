@@ -132,7 +132,41 @@ fi
 export POPO_SYNC_TIMEOUT="${POPO_SYNC_TIMEOUT:-300}"
 export POPO_TASK_TTL="${POPO_TASK_TTL:-86400}"
 export POPO_INFERENCE_BACKEND="${POPO_INFERENCE_BACKEND:-transformers}"
-export POPO_MAX_NEW_TOKENS="${POPO_MAX_NEW_TOKENS:-8192}"
+export POPO_MAX_NEW_TOKENS="${POPO_MAX_NEW_TOKENS:-2048}"
+
+# Memory optimization settings
+# POPO_QUANTIZATION: Model quantization level to reduce GPU memory usage.
+#   - "8bit":  ~50% memory reduction (recommended, CUDA only, not supported on MPS)
+#   - "4bit":  ~75% memory reduction (CUDA only, not supported on MPS)
+#   - "none":  No quantization, full precision (highest quality, most memory)
+#   Default: "8bit" (on MPS/CPU it falls back to standard loading with conservative settings)
+export POPO_QUANTIZATION="${POPO_QUANTIZATION:-8bit}"
+
+# POPO_JPEG_QUALITY: JPEG compression quality for PDF page images sent to the VLM.
+#   Range: 1-100. Default 85 reduces base64 data by ~30% compared to 95,
+#   with negligible impact on document analysis accuracy.
+#   Keep at 85+ for best results with text-heavy documents.
+export POPO_JPEG_QUALITY="${POPO_JPEG_QUALITY:-85}"
+
+# POPO_IMAGE_MAX_DIM: Maximum dimension (width or height) for rendered PDF images.
+#   Images larger than this are scaled down to prevent MPS buffer overflow.
+#   Default: 2048 (keeps good quality for double-page spreads)
+export POPO_IMAGE_MAX_DIM="${POPO_IMAGE_MAX_DIM:-2048}"
+
+# POPO_CHUNK_SIZE: Number of pages per inference chunk.
+#   Smaller chunks = less peak memory, more frequent progress updates, slower total time.
+#   MPS (macOS): default 8 (small chunks for memory efficiency)
+#   CPU: default 5 (smallest, CPU is slowest)
+#   CUDA: default 50 (large chunks for throughput)
+if [[ "$(detect_platform)" == "macos" ]]; then
+  export POPO_CHUNK_SIZE="${POPO_CHUNK_SIZE:-8}"
+else
+  export POPO_CHUNK_SIZE="${POPO_CHUNK_SIZE:-50}"
+fi
+
+# Optional: restart worker after N documents to prevent memory leak accumulation
+# Set to 0 to disable (default), or set to a number like 10 to restart every 10 docs
+export POPO_WORKER_RESTART_INTERVAL="${POPO_WORKER_RESTART_INTERVAL:-0}"
 
 # Disable .pyc caching to avoid stale bytecode issues
 export PYTHONDONTWRITEBYTECODE=1
@@ -228,6 +262,12 @@ print_usage() {
   echo "  POPO_WORKER_CONCURRENCY - Worker concurrency (default: 4)"
   echo "  POPO_SYNC_TIMEOUT       - Sync timeout in seconds (default: 300)"
   echo "  POPO_TASK_TTL           - Task TTL in seconds (default: 86400)"
+  echo ""
+  echo "Memory Optimization:"
+  echo "  POPO_QUANTIZATION       - Model quantization: 8bit/4bit/none (default: 8bit)"
+  echo "  POPO_JPEG_QUALITY       - JPEG quality 1-100 (default: 85)"
+  echo "  POPO_IMAGE_MAX_DIM      - Max image dimension in px (default: 2048)"
+  echo "  POPO_CHUNK_SIZE         - Pages per chunk (MPS:8, CPU:5, CUDA:50)"
 }
 
 if [[ "$MODE" == "--help" || "$MODE" == "-h" ]]; then

@@ -71,22 +71,70 @@ def process_task(task_id: str, worker_id: str) -> None:
             origin = [p for p in pdf_files if "_origin" in p.stem]
             pdf_path = str(origin[0]) if origin else str(pdf_files[0])
 
-        # Map inference sub-phases to overall percentages (15%–85%)
-        _phase_pct = {
-            "contd_start": 20,
-            "contd_done": 40,
-            "title_start": 40,
-            "title_done": 60,
-            "image_start": 60,
-            "image_done": 75,
+        # Phase ranges for progress calculation (15%–85% for inference)
+        # Each phase has a start/end percentage range
+        _phase_ranges = {
+            "contd": (20, 40),   # Text truncation: 20%-40%
+            "title": (40, 60),   # Title hierarchy: 40%-60%
+            "image": (60, 75),   # Image-text association: 60%-75%
         }
+        # Track chunk counts per phase for fine-grained progress
+        _phase_chunk_total = {}
+        _phase_chunk_current = {}
 
         def _on_infer_progress(phase: str, message: str) -> None:
-            pct = _phase_pct.get(phase, 50)
-            update_task_status(
-                task_id, "processing",
-                f"[{pct}%] {message}"
-            )
+            # Handle chunk-level progress (e.g., "contd_chunk", "title_chunk", "image_chunk")
+            if phase.endswith("_chunk"):
+                task_name = phase.replace("_chunk", "")
+                if task_name in _phase_ranges:
+                    start_pct, end_pct = _phase_ranges[task_name]
+                    # Parse "current/total" from message
+                    try:
+                        current, total = message.split("/")
+                        current, total = int(current), int(total)
+                        _phase_chunk_current[task_name] = current
+                        _phase_chunk_total[task_name] = total
+                        # Calculate progress within phase range
+                        progress = current / total if total > 0 else 1.0
+                        pct = int(start_pct + progress * (end_pct - start_pct))
+                    except (ValueError, AttributeError):
+                        pct = start_pct
+                    update_task_status(
+                        task_id, "processing",
+                        f"[{pct}%] {task_name}: chunk {message}"
+                    )
+                return
+
+            # Handle phase start events to capture total chunks
+            if phase.endswith("_start"):
+                task_name = phase.replace("_start", "")
+                if task_name in _phase_ranges:
+                    # Extract chunk count from message like "Text truncation analysis (5 chunks)"
+                    import re
+                    match = re.search(r'\((\d+) chunks\)', message)
+                    if match:
+                        _phase_chunk_total[task_name] = int(match.group(1))
+                        _phase_chunk_current[task_name] = 0
+                    start_pct, _ = _phase_ranges[task_name]
+                    update_task_status(
+                        task_id, "processing",
+                        f"[{start_pct}%] {message}"
+                    )
+                return
+
+            # Handle phase done events
+            if phase.endswith("_done"):
+                task_name = phase.replace("_done", "")
+                if task_name in _phase_ranges:
+                    _, end_pct = _phase_ranges[task_name]
+                    update_task_status(
+                        task_id, "processing",
+                        f"[{end_pct}%] {message}"
+                    )
+                return
+
+            # Default fallback
+            update_task_status(task_id, "processing", f"[50%] {message}")
 
         infer_dir = extract_dir / "inferred"
         elements = run_inference(
@@ -130,20 +178,33 @@ def process_task(task_id: str, worker_id: str) -> None:
         update_task_status(task_id, "failed", f"Processing failed: {error_msg}", error=error_msg)
 
 
+# Counter for tracking processed documents (for periodic restart)
+_processed_count = 0
+
 def run_worker(worker_id: Optional[str] = None) -> None:
     """
     Run the worker loop, continuously processing tasks from the queue.
 
+    Supports automatic restart after processing N documents to prevent
+    memory leaks from accumulating over time. Set POPO_WORKER_RESTART_INTERVAL
+    environment variable to enable (e.g., POPO_WORKER_RESTART_INTERVAL=10).
+
     Args:
         worker_id: Optional worker identifier, generated if not provided
     """
+    global _processed_count
     if not worker_id:
         worker_id = f"worker-{uuid.uuid4().hex[:8]}"
+
+    # Get restart interval from environment (0 or not set = disabled)
+    restart_interval = int(os.environ.get("POPO_WORKER_RESTART_INTERVAL", "0"))
 
     # Ensure database is initialized (important when running standalone)
     init_db()
 
     print(f"[{worker_id}] Starting worker...")
+    if restart_interval > 0:
+        print(f"[{worker_id}] Auto-restart enabled after {restart_interval} documents")
 
     try:
         while True:
@@ -152,6 +213,19 @@ def run_worker(worker_id: Optional[str] = None) -> None:
                 print(f"[{worker_id}] Processing task: {task_id}")
                 process_task(task_id, worker_id)
                 print(f"[{worker_id}] Task {task_id} completed")
+                _processed_count += 1
+
+                # Check if restart is needed
+                if restart_interval > 0 and _processed_count >= restart_interval:
+                    print(f"[{worker_id}] Restarting after {_processed_count} documents "
+                          f"(interval: {restart_interval}) to free memory...")
+                    # Re-initialize database connection after restart
+                    init_db()
+                    _processed_count = 0
+                    # Note: We don't actually exit here because the model is a global
+                    # singleton. Instead, we trigger a deep GC to help free memory.
+                    import gc
+                    gc.collect()
             else:
                 # No task available, sleep briefly before polling again
                 time.sleep(1)

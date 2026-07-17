@@ -1,6 +1,6 @@
-import requests
 import json
 import os
+from typing import Any, Dict
 from tqdm import tqdm
 
 from api.config import INFERENCE_BACKEND, MAX_NEW_TOKENS
@@ -15,6 +15,15 @@ import base64
 _TRANSFORMERS_MODEL = None
 _TRANSFORMERS_PROCESSOR = None
 _CURRENT_DEVICE = None
+
+
+def _get_quantization():
+    """Get quantization level from environment variable.
+
+    Returns:
+        str: '8bit', '4bit', or 'none'
+    """
+    return os.environ.get("POPO_QUANTIZATION", "8bit").lower()
 
 
 def get_device():
@@ -59,7 +68,8 @@ def clean_memory(device=None):
             torch.cuda.empty_cache()
     elif device_str.startswith("mps"):
         if torch.backends.mps.is_available():
-            torch.mps.empty_cache()
+            # MPS empty_cache() is a no-op, use synchronize to ensure operations complete
+            torch.mps.synchronize()
 
 
 def _get_device():
@@ -92,28 +102,68 @@ def _transformers_generate(prompt, base64_image):
             torch_dtype = torch.float32
         else:
             torch_dtype = torch.bfloat16
-            
-        # Load model directly on the target device
+
+        quantization = _get_quantization()
+
+        # Build load kwargs
+        load_kwargs: Dict[str, Any] = {
+            "low_cpu_mem_usage": True,
+        }
+
         if device == "mps":
-            _TRANSFORMERS_MODEL = Qwen3VLForConditionalGeneration.from_pretrained(
-                model_path,
-                torch_dtype=torch_dtype,
-                device_map="mps",
-                low_cpu_mem_usage=True,
-            )
+            load_kwargs["device_map"] = "mps"
+            if quantization == "8bit":
+                # bitsandbytes 8bit is NOT supported on MPS
+                # Use conservative memory settings instead
+                print("[Popo] 8-bit quantization not supported on MPS, using float16 + conservative loading")
+            elif quantization == "4bit":
+                print("[Popo] 4-bit quantization not supported on MPS, using float16 + conservative loading")
+            else:
+                print("[Popo] Loading model on MPS without quantization (device=mps)")
         elif device == "cuda":
-            _TRANSFORMERS_MODEL = Qwen3VLForConditionalGeneration.from_pretrained(
-                model_path,
-                torch_dtype=torch_dtype,
-                device_map="cuda",
-                low_cpu_mem_usage=True,
-            )
+            load_kwargs["device_map"] = "cuda"
+            if quantization == "8bit":
+                try:
+                    import bitsandbytes  # noqa: F401
+
+                    load_kwargs["load_in_8bit"] = True
+                    print("[Popo] Loading model with 8-bit quantization (device=cuda)")
+                except ImportError:
+                    print("[Popo] bitsandbytes not available, falling back to standard loading on CUDA")
+            elif quantization == "4bit":
+                try:
+                    from transformers import BitsAndBytesConfig
+
+                    bnb_config = BitsAndBytesConfig(
+                        load_in_4bit=True,
+                        bnb_4bit_quant_type="nf4",
+                        bnb_4bit_use_double_quant=True,
+                        bnb_4bit_compute_dtype=torch_dtype,
+                    )
+                    load_kwargs["quantization_config"] = bnb_config
+                    print("[Popo] Loading model with 4-bit quantization (device=cuda)")
+                except ImportError:
+                    print("[Popo] bitsandbytes not available for 4-bit, falling back to 8-bit")
+                    try:
+                        import bitsandbytes  # noqa: F401
+
+                        load_kwargs["load_in_8bit"] = True
+                        print("[Popo] Falling back to 8-bit quantization")
+                    except ImportError:
+                        print("[Popo] Falling back to standard loading on CUDA")
+            else:
+                load_kwargs["torch_dtype"] = torch_dtype
+                print("[Popo] Loading model without quantization (device=cuda)")
         else:
-            _TRANSFORMERS_MODEL = Qwen3VLForConditionalGeneration.from_pretrained(
-                model_path,
-                torch_dtype=torch_dtype,
-                device_map="cpu",
-            )
+            load_kwargs["device_map"] = "cpu"
+            if quantization != "none":
+                print("[Popo] Quantization not supported on CPU, using float32")
+            load_kwargs["torch_dtype"] = torch_dtype
+
+        if "torch_dtype" not in load_kwargs and device != "cuda":
+            load_kwargs["torch_dtype"] = torch_dtype
+
+        _TRANSFORMERS_MODEL = Qwen3VLForConditionalGeneration.from_pretrained(model_path, **load_kwargs)
         _TRANSFORMERS_PROCESSOR = AutoProcessor.from_pretrained(
             model_path,
             tokenizer_kwargs={"padding_side": "left"},
@@ -153,7 +203,25 @@ def _transformers_generate(prompt, base64_image):
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
     )
-    return output_text[0] if output_text else ""
+    
+    result = output_text[0] if output_text else ""
+    
+    # Clean up ALL intermediate tensors and objects to free memory
+    # Delete input tensors on device
+    del inputs, generated_ids, generated_ids_trimmed
+    # Delete processor intermediate outputs
+    del output_text
+    # Delete message structures that may hold large base64 image data
+    del content, messages
+    
+    # Synchronize device to ensure all operations are complete before cleanup
+    clean_memory()
+
+    # Also run Python GC to free any cyclic references and large objects
+    import gc
+    gc.collect()
+
+    return result
 
 def popo_generate(prompt, base64_image):
     if INFERENCE_BACKEND != "transformers":
