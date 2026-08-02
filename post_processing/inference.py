@@ -60,10 +60,16 @@ from post_processing.page_type_detect import (
     PAGE_TYPE_TOC,
     PAGE_TYPE_BODY,
     PAGE_TYPE_COPYRIGHT,
+    PAGE_TYPE_COVER,
 )
 
 # Import copyright page metadata extraction (regex, no VLM needed)
-from post_processing.metadata_extract import extract_copyright_metadata
+from post_processing.metadata_extract import (
+    extract_copyright_metadata,
+    extract_cover_title,
+    extract_toc_header_title,
+    resolve_document_title,
+)
 
 
 # ── MinerU page_type → Popo page_type mapping ────────────────────
@@ -1155,6 +1161,31 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         field_count = len(copyright_metadata)
         _report("metadata", f"Extracted {field_count} metadata fields")
         print(f"  [metadata] {field_count} fields: {sorted(copyright_metadata.keys())}")
+
+    # ── Document Title Resolution (multi-source, no VLM) ────────
+    # Extract title candidates from cover, TOC headers, and CIP data
+    cover_blocks = [b for b in doc_blocks if b.get("page_type") == PAGE_TYPE_COVER]
+    cover_title = extract_cover_title(cover_blocks) if cover_blocks else None
+
+    # TOC header blocks: prefer content_list (has header blocks), fallback to doc_blocks
+    toc_header_title = extract_toc_header_title(toc_blocks_for_extraction)
+
+    cip_title = copyright_metadata.get("title")
+
+    resolved_title = resolve_document_title(
+        cip_title=cip_title,
+        cover_title=cover_title,
+        toc_header_title=toc_header_title,
+    )
+    _report("metadata", f"Title resolved: '{resolved_title['title']}' (source={resolved_title['source']})")
+    print(f"  [title] '{resolved_title['title']}' (source: {resolved_title['source']})")
+
+    # Merge resolved title into copyright metadata
+    if resolved_title.get("title"):
+        copyright_metadata["title"] = resolved_title["title"]
+        copyright_metadata["title_source"] = resolved_title["source"]
+        copyright_metadata["title_aliases"] = resolved_title.get("aliases", [])
+        copyright_metadata["title_confidence"] = resolved_title.get("confidence", "")
 
     # ── Write output ────────────────────────────────────────────
     output_data = {

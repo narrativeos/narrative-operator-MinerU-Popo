@@ -371,6 +371,15 @@ def construct_json_tree(input_file, output_dir, txt_dir):
 
     add_supplement(text_tree, elements)
 
+    # ── Set root title from resolved metadata ──────────────────
+    doc_metadata = raw_data.get("metadata", {}) if isinstance(raw_data, dict) else {}
+    if doc_metadata:
+        resolved_title = doc_metadata.get("title", "")
+        if resolved_title and not text_tree.get("title"):
+            text_tree["title"] = resolved_title
+        # Attach full metadata to root (in addition to the title field)
+        text_tree["doc_metadata"] = doc_metadata
+
     # ── TOC-Body Linking ─────────────────────────────────────
     toc_entries = toc_data.get("entries", [])
     if toc_entries:

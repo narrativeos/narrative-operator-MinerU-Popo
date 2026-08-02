@@ -267,6 +267,185 @@ def _split_authors(authors_str: str) -> list[str]:
     return result
 
 
+# ── Document title extraction & resolution ───────────────────────
+
+# Volume suffix patterns to strip from titles
+_VOLUME_SUFFIX_PATTERN = re.compile(
+    r"\s*第\s*[\d一二三四五六七八九十百千万]+\s*[卷册集]\s*$"
+)
+# Book name suffix: "手册", "指南", "教程" etc. — keep these
+_BOOK_TITLE_CLEAN_PATTERN = re.compile(r"[《》〈〉「」『』\s]+")
+
+
+def _strip_volume_suffix(title: str) -> str:
+    """Remove volume suffix like ' 第1卷' from title."""
+    return _VOLUME_SUFFIX_PATTERN.sub("", title).strip()
+
+
+def _normalize_title_for_compare(title: str) -> str:
+    """Normalize title for fuzzy comparison: remove spaces, punctuation, bookmarks."""
+    t = _BOOK_TITLE_CLEAN_PATTERN.sub("", title)
+    t = t.replace(" ", "").replace("\u3000", "")
+    return t
+
+
+def extract_cover_title(cover_blocks: list[dict[str, Any]]) -> str | None:
+    """Extract the main title from cover page blocks.
+
+    Heuristic: find the block with the largest font / highest text_level
+    near the top of the page. In Chinese book covers, the main title is
+    typically the dominant text block at the top-center.
+
+    Args:
+        cover_blocks: Blocks from cover pages (page_type == "cover"),
+                      sorted by reading order (top-to-bottom).
+
+    Returns:
+        Title string or None.
+    """
+    candidates: list[tuple[str, int, float]] = []  # (text, level, y)
+
+    for block in cover_blocks:
+        btype = block.get("type", "text")
+        if btype in ("header", "footer", "image", "table"):
+            continue
+        content = str(block.get("content", "")).strip()
+        if not content or len(content) < 2:
+            continue
+        level = block.get("level", -1)
+        bbox = block.get("bbox", [0, 0, 0, 0])
+        y = bbox[1] if len(bbox) > 1 else 0
+        candidates.append((content, level, y))
+
+    if not candidates:
+        return None
+
+    # Strategy 1: prefer block with highest level (text_level from MinerU)
+    max_level = max(c[1] for c in candidates)
+    if max_level > 0:
+        level_candidates = [c for c in candidates if c[1] == max_level]
+        # Among same level, pick the topmost
+        level_candidates.sort(key=lambda c: c[2])
+        return level_candidates[0][0]
+
+    # Strategy 2: pick the topmost block that looks like a title (>3 chars, Chinese)
+    for content, _, _ in sorted(candidates, key=lambda c: c[2]):
+        if len(content) >= 4 and any("\u4e00" <= ch <= "\u9fff" for ch in content):
+            return content
+
+    # Strategy 3: just return the first candidate
+    return candidates[0][0] if candidates else None
+
+
+def extract_toc_header_title(toc_blocks: list[dict[str, Any]]) -> str | None:
+    """Extract document title from TOC page header blocks.
+
+    On TOC pages, headers typically alternate between "目 录" (even pages)
+    and "书名 第N卷" (odd pages). We look for the non-"目录" header text
+    and strip the volume suffix.
+
+    Args:
+        toc_blocks: Blocks from TOC pages, including header-type blocks.
+
+    Returns:
+        Cleaned title string or None.
+    """
+    header_texts: list[str] = []
+    for block in toc_blocks:
+        btype = block.get("type", "text")
+        if btype != "header":
+            continue
+        content = str(block.get("content", "")).strip()
+        if not content:
+            continue
+        # Skip pure "目录" headers and pure decoration
+        normalized = _normalize_title_for_compare(content)
+        if normalized in ("目录", "") or len(normalized) < 3:
+            continue
+        header_texts.append(content)
+
+    if not header_texts:
+        return None
+
+    # Take the most common header text (voting across pages)
+    from collections import Counter
+    counter = Counter(header_texts)
+    most_common = counter.most_common(1)[0][0]
+
+    return _strip_volume_suffix(most_common)
+
+
+def resolve_document_title(
+    cip_title: str | None = None,
+    cover_title: str | None = None,
+    toc_header_title: str | None = None,
+) -> dict[str, Any]:
+    """Resolve document title from multiple sources.
+
+    Resolution priority:
+        1. CIP title (most authoritative — national library record)
+        2. TOC header title (cross-validate with CIP)
+        3. Cover title (visual presentation, may be abbreviated)
+
+    Returns:
+        {"title": str, "source": str, "aliases": [str], "confidence": str}
+        source is one of: "cip", "cip+toc", "toc", "cover", "unresolved"
+    """
+    title: str | None = None
+    source = "unresolved"
+    aliases: list[str] = []
+
+    norm_cip = _normalize_title_for_compare(cip_title or "")
+    norm_toc = _normalize_title_for_compare(toc_header_title or "")
+    norm_cover = _normalize_title_for_compare(cover_title or "")
+
+    # Add raw texts as aliases (deduplicated)
+    seen: set[str] = set()
+    for t in (cip_title, toc_header_title, cover_title):
+        if t:
+            normed = _normalize_title_for_compare(t)
+            if normed and normed not in seen:
+                aliases.append(t)
+                seen.add(normed)
+
+    # Priority 1: CIP title
+    if cip_title:
+        title = cip_title
+        source = "cip"
+        # Cross-validate with TOC
+        if toc_header_title and norm_cip == norm_toc:
+            source = "cip+toc"
+        elif toc_header_title and norm_cip in norm_toc:
+            source = "cip+toc"  # e.g. "现代液压气动手册" in "现代液压气动手册第1卷"
+
+    # Priority 2: TOC header (if no CIP)
+    elif toc_header_title:
+        title = toc_header_title
+        source = "toc"
+
+    # Priority 3: Cover title
+    elif cover_title:
+        title = cover_title
+        source = "cover"
+
+    if not title and aliases:
+        title = aliases[0]
+        source = "cover"
+
+    return {
+        "title": title or "",
+        "source": source,
+        "aliases": aliases,
+        "confidence": {
+            "cip": "high",
+            "cip+toc": "high",
+            "toc": "medium",
+            "cover": "low",
+            "unresolved": "none",
+        }.get(source, "none"),
+    }
+
+
 # ── Main extraction function ─────────────────────────────────────
 
 def extract_copyright_metadata(
