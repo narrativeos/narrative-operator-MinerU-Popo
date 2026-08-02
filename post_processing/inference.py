@@ -59,7 +59,11 @@ from post_processing.page_type_detect import (
     extract_toc_entries_from_blocks,
     PAGE_TYPE_TOC,
     PAGE_TYPE_BODY,
+    PAGE_TYPE_COPYRIGHT,
 )
+
+# Import copyright page metadata extraction (regex, no VLM needed)
+from post_processing.metadata_extract import extract_copyright_metadata
 
 
 # ── MinerU page_type → Popo page_type mapping ────────────────────
@@ -1142,6 +1146,16 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         with_page = sum(1 for e in toc_entries if e["page"] > 0)
         print(f"  [toc] {len(toc_entries)} entries, {with_page} with page numbers")
 
+    # ── Copyright Metadata Extraction (regex, no VLM) ───────────
+    copyright_metadata = {}
+    copyright_blocks = [b for b in doc_blocks if b.get("page_type") == PAGE_TYPE_COPYRIGHT]
+    if copyright_blocks:
+        _report("metadata", f"Extracting copyright metadata from {len(copyright_blocks)} blocks...")
+        copyright_metadata = extract_copyright_metadata(copyright_blocks)
+        field_count = len(copyright_metadata)
+        _report("metadata", f"Extracted {field_count} metadata fields")
+        print(f"  [metadata] {field_count} fields: {sorted(copyright_metadata.keys())}")
+
     # ── Write output ────────────────────────────────────────────
     output_data = {
         "blocks": doc_blocks,
@@ -1157,6 +1171,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             },
         },
     }
+    if copyright_metadata:
+        output_data["metadata"] = copyright_metadata
 
     write_raw_summary(
         raw_doc_dir,
