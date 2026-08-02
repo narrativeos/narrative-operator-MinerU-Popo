@@ -51,6 +51,54 @@ def _lcs_ratio(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
+def _toc_numbering_depth(title: str) -> int:
+    """Derive 1-based heading depth from title numbering pattern.
+
+    Unlike _infer_level_from_title() which returns fixed level values (3-7),
+    this returns the logical nesting depth starting from 1 for use in
+    tree hierarchy construction.
+
+    "第1篇 基础" → 1  (top-level part)
+    "第1章 概述" → 2  (chapter under part, or top-level in books without 篇)
+    "1.1 背景"   → 3  (section under chapter)
+    "1.1.1 定义" → 4  (subsection)
+    "一、绪论"   → 2  (Chinese numbered heading)
+    "附录A"      → 2  (appendix)
+    "参考文献"    → 2  (references)
+    "1. 概述"    → 2  (basic numbered)
+    "概述"       → 1  (unnamed, default)
+    """
+    # 篇 is the highest level in Chinese technical books
+    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
+        return 1
+    # 章 is typically depth 2 (under 篇) or depth 1 (without 篇)
+    if re.search(r"第[一二三四五六七八九十百千\d]+章", title):
+        return 2
+    # ── Numbered sections: ORDER MATTERS ──────────────────────
+    # Patterns must be checked from most-specific (most dots) to
+    # least-specific.  "1.1.1" matches all three; "1.1" matches
+    # the last two; "1." matches only the last.
+    # X.X.X → depth 4 (detailed subsection)
+    if re.match(r"\d+\.\d+\.\d+", title):
+        return 4
+    # X.X → depth 3 (section)
+    if re.match(r"\d+\.\d+", title):
+        return 3
+    # X. or X) or X、 → depth 2 or 3, conservative: 2
+    if re.match(r"\d+[\.\)、．]", title):
+        return 2
+    # Chinese numbered: 一、 二、 etc.
+    if re.match(r"[一二三四五六七八九十]+[、．]", title):
+        return 2
+    # 附录 / 参考文献 / 索引 etc. → depth 1 (top-level sections)
+    if re.match(r"(附录|参考文献|索引|后记|序言|前言)", title):
+        return 2
+    # Plain number prefix → depth 2 (moderate confidence)
+    if re.match(r"\d+", title):
+        return 2
+    return 1  # default: unnumbered top-level heading
+
+
 def _collect_body_titles(tree: dict) -> list[dict]:
     """Collect all body title nodes from the tree with their page info."""
     titles = []
@@ -150,6 +198,158 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         result.append(linked_entry)
 
     return result
+
+
+def _build_toc_level_map(
+    linked_toc_entries: list[dict],
+    threshold: float = 0.85,
+) -> dict[str, int]:
+    """Build a mapping from normalized body title to TOC-inferred depth.
+
+    Only entries with linked_score >= threshold are used to avoid
+    polluting the level map with uncertain matches.
+
+    Args:
+        linked_toc_entries: TOC entries after link_toc_to_body().
+        threshold: Minimum linked_score for a link to be considered reliable.
+
+    Returns:
+        Dict mapping normalized body title → 1-based toc depth.
+    """
+    level_map: dict[str, int] = {}
+    for entry in linked_toc_entries:
+        score = entry.get("linked_score")
+        if score is None or score < threshold:
+            continue
+        body_title = entry.get("linked_body_title")
+        if not body_title:
+            continue
+        toc_title = entry.get("title", "")
+        depth = _toc_numbering_depth(toc_title)
+        norm_key = _normalize_title(body_title)
+        if norm_key and len(norm_key) >= 4:
+            level_map[norm_key] = depth
+
+    # Normalize: shift all depths so the minimum starts at 1.
+    # _toc_numbering_depth returns chapter as depth 2 (assuming a 篇 above),
+    # but many books have no 篇, so chapters should be depth 1.
+    if level_map:
+        min_depth = min(level_map.values())
+        if min_depth > 1:
+            shift = min_depth - 1
+            level_map = {k: v - shift for k, v in level_map.items()}
+
+    return level_map
+
+
+def correct_levels_by_toc(tree: dict, linked_toc_entries: list[dict]) -> dict:
+    """Correct body title levels using TOC-inferred hierarchy.
+
+    Walks the tree DFS and overrides node levels where a reliable TOC link
+    exists. Unlinked nodes get levels adjusted relative to their nearest
+    linked ancestor (preserving the VLM's relative ordering).
+
+    This is a no-op when there are no reliable TOC-body links.
+
+    Args:
+        tree: The document tree (root node).
+        linked_toc_entries: TOC entries after link_toc_to_body().
+
+    Returns:
+        The same tree with corrected levels (mutated in-place).
+    """
+    level_map = _build_toc_level_map(linked_toc_entries)
+    if not level_map:
+        return tree  # No reliable TOC links → skip entirely
+
+    def walk(node: dict, inherited_toc_depth: int, inherited_vlm_level: int):
+        """Recursively correct levels with ancestor context.
+
+        inherited_toc_depth: TOC depth of nearest linked ancestor (0=none).
+        inherited_vlm_level: VLM level of nearest linked ancestor (0=none).
+        """
+        if node.get("type") == "text" and node.get("title"):
+            vlm_level = node.get("level", -1)
+            norm_title = _normalize_title(node.get("title", ""))
+            toc_depth = level_map.get(norm_title)
+
+            if toc_depth is not None:
+                # Direct TOC match → hard override
+                node["level"] = toc_depth
+                inherited_toc_depth = toc_depth
+                inherited_vlm_level = vlm_level if vlm_level > 0 else toc_depth
+            elif inherited_toc_depth > 0 and vlm_level > 0:
+                # No direct match but has a linked ancestor → preserve
+                # the VLM's relative offset from that ancestor
+                delta = vlm_level - inherited_vlm_level
+                corrected = inherited_toc_depth + max(delta, 1)
+                node["level"] = max(corrected, inherited_toc_depth + 1)
+            # else: no linked ancestor in this branch → keep VLM level
+
+        for child in node.get("children", []):
+            walk(child, inherited_toc_depth, inherited_vlm_level)
+
+    walk(tree, 0, 0)
+    return tree
+
+
+def rebalance_tree(tree: dict) -> dict:
+    """Rebalance text-node hierarchy after level correction.
+
+    Detaches all text-title nodes from the tree, then rebuilds parent-child
+    relationships using the same stack-based algorithm as construct_by_level.
+    Non-text nodes (tables, images, captions, supplements) are preserved
+    under their original text-node parents.
+
+    This ensures that after TOC level correction, every child text node has
+    a strictly greater level than its parent.
+
+    Args:
+        tree: The document tree (mutated in-place).
+
+    Returns:
+        The rebalanced tree.
+    """
+    # 1. Collect text nodes in DFS reading order
+    ordered_text_nodes: list[dict] = []
+
+    def _collect_text_nodes(node: dict):
+        for child in node.get("children", []):
+            if child.get("type") == "text" and child.get("title"):
+                ordered_text_nodes.append(child)
+            _collect_text_nodes(child)
+
+    _collect_text_nodes(tree)
+    if not ordered_text_nodes:
+        return tree
+
+    # 2. Detach all text-title nodes from the tree (keep their non-text children)
+    def _detach_text_nodes(node: dict):
+        if "children" in node:
+            node["children"] = [
+                c for c in node["children"]
+                if c.get("type") != "text" or not c.get("title")
+            ]
+            for child in node["children"]:
+                _detach_text_nodes(child)
+
+    _detach_text_nodes(tree)
+
+    # 3. Rebuild text-node hierarchy via stack algorithm
+    stack: list[dict] = [{"node": tree, "level": 0}]
+    for node in ordered_text_nodes:
+        level = node.get("level", -1)
+        if level <= 0:
+            level = 100  # sentinel: treat missing level as very deep
+
+        while stack[-1]["level"] >= level:
+            stack.pop()
+
+        parent = stack[-1]["node"]
+        parent.setdefault("children", []).append(node)
+        stack.append({"node": node, "level": level})
+
+    return tree
 
 
 def construct_json_tree(input_file, output_dir, txt_dir):
@@ -385,6 +585,13 @@ def construct_json_tree(input_file, output_dir, txt_dir):
     if toc_entries:
         linked_entries = link_toc_to_body(text_tree, toc_entries)
         toc_data["entries"] = linked_entries
+
+        # ── TOC-Guided Level Correction ──────────────────────
+        # Use TOC numbering hierarchy to correct VLM-assigned heading
+        # levels, then rebalance the tree. Both are no-ops when there
+        # are no reliable TOC-body links.
+        text_tree = correct_levels_by_toc(text_tree, linked_entries)
+        text_tree = rebalance_tree(text_tree)
 
     # Build output: always wrap with tree+toc for consistency
     output = {
