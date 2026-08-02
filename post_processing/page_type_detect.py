@@ -686,6 +686,11 @@ def extract_toc_entries_from_blocks(
     if spatial_levels is not None:
         entries = _fuse_spatial_and_text_levels(entries, spatial_levels)
 
+    # 3. Infer levels for unnumbered entries from context.
+    #    "概述", "前言", "参考文献" etc. get the level of adjacent
+    #    numbered entries — they're usually at the same hierarchy.
+    _infer_levels_from_context(entries)
+
     # Clean up internal fields from output (always, not only when
     # spatial inference ran).
     for e in entries:
@@ -1159,6 +1164,49 @@ def _fuse_spatial_and_text_levels(
             e["level_source"] = "both"
 
     return entries
+
+
+def _infer_levels_from_context(entries: list[dict]) -> None:
+    """Infer levels for unnumbered entries from their neighbours.
+
+    Entries without numbering (``"概述"``, ``"前言"``, ``"参考文献"``
+    etc.) adopt the level of the nearest numbered entry.  Only applied
+    when the current source is weak (``"text"`` or unset).
+
+    Mutates *entries* in-place.
+    """
+    n = len(entries)
+    for i, e in enumerate(entries):
+        if e.get("numbering") is not None:
+            continue
+        src = e.get("level_source", "")
+        if src in ("numbering", "spatial"):
+            continue  # Already confident
+
+        # Find nearest numbered neighbour on each side.
+        left_level = None
+        for j in range(i - 1, -1, -1):
+            if entries[j].get("numbering") is not None:
+                left_level = entries[j]["level"]
+                break
+
+        right_level = None
+        for j in range(i + 1, n):
+            if entries[j].get("numbering") is not None:
+                right_level = entries[j]["level"]
+                break
+
+        if left_level is not None and right_level is not None:
+            # Both sides agree → adopt; disagree → deeper (conservative).
+            e["level"] = left_level if left_level == right_level else max(left_level, right_level)
+        elif left_level is not None:
+            e["level"] = left_level
+        elif right_level is not None:
+            e["level"] = right_level
+        # else: isolated unnumbered entry, keep current level
+
+        if left_level is not None or right_level is not None:
+            e["level_source"] = "context"
 
 
 def _infer_level_from_title(title: str) -> int:
