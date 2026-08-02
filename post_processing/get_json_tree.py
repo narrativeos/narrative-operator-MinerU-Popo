@@ -1,6 +1,8 @@
 import os
 import json
 import argparse
+import re
+import difflib
 from table_merge_utils import merge_cross_page_tables
 
 
@@ -34,9 +36,134 @@ def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,bl
     return cp
 
 
+def _normalize_title(title: str) -> str:
+    """Normalize title for fuzzy matching: remove spaces, punctuation, common prefixes."""
+    t = title.strip()
+    t = re.sub(r'\s+', '', t)
+    t = re.sub(r'[……\.·,，、。；;：:（）()【】\[\]]', '', t)
+    return t
+
+
+def _lcs_ratio(a: str, b: str) -> float:
+    """Longest Common Subsequence ratio between two strings."""
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def _collect_body_titles(tree: dict) -> list[dict]:
+    """Collect all body title nodes from the tree with their page info."""
+    titles = []
+
+    def walk(node):
+        if node.get("type") == "text" and node.get("title"):
+            level = node.get("level", -1)
+            if level > 0:
+                # Get the first page from location
+                loc = node.get("location", [])
+                page = loc[0].get("page", 0) if loc else 0
+                titles.append({
+                    "title": node["title"],
+                    "level": level,
+                    "page": page,
+                    "block_ids": node.get("block_ids", []),
+                })
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(tree)
+    return titles
+
+
+def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
+    """Link TOC entries to body chapter nodes via text similarity.
+
+    Pure text matching approach — no VLM needed.
+    - Level schemes differ between middle.json and TOC inference, so we don't filter by level.
+    - Page numbers are used as a confidence boost (prefer closer pages), not a hard filter.
+    - Normalized LCS ratio is the primary matching metric.
+
+    Args:
+        tree: The document tree (root node with children).
+        toc_entries: List of TOC entries from extract_toc_entries_from_blocks.
+
+    Returns:
+        Updated toc_entries with "linked_body_title", "linked_body_page", "linked_score".
+    """
+    body_titles = _collect_body_titles(tree)
+    if not body_titles:
+        return toc_entries
+
+    LCS_THRESHOLD = 0.70
+
+    result = []
+    for entry in toc_entries:
+        entry_title = entry.get("title", "")
+        norm_entry = _normalize_title(entry_title)
+
+        # Skip entries that are too short (likely garbage)
+        if len(norm_entry) < 4:
+            result.append(dict(entry, linked_body_title=None, linked_body_page=None, linked_score=None))
+            continue
+
+        entry_page = entry.get("page", 0)
+
+        best_score = 0.0
+        best_match = None
+
+        for bt in body_titles:
+            norm_body = _normalize_title(bt["title"])
+            if len(norm_body) < 4:
+                continue
+
+            # Fast path: exact match after normalization
+            if norm_entry == norm_body:
+                score = 1.0
+            # Substring match (for truncated TOC entries)
+            elif len(norm_entry) >= 6 and (norm_entry in norm_body or norm_body in norm_entry):
+                score = 0.95
+            else:
+                score = _lcs_ratio(norm_entry, norm_body)
+
+            # Page proximity bonus: prefer matches on nearby pages
+            if entry_page > 0 and bt["page"] > 0:
+                page_dist = abs(bt["page"] - entry_page)
+                if page_dist <= 3:
+                    score += 0.02  # Small bonus for page proximity
+                elif page_dist <= 10:
+                    score += 0.01
+
+            if score > best_score:
+                best_score = score
+                best_match = bt
+
+        linked_entry = dict(entry)
+        if best_match and best_score >= LCS_THRESHOLD:
+            linked_entry["linked_body_title"] = best_match["title"]
+            linked_entry["linked_body_page"] = best_match["page"]
+            linked_entry["linked_score"] = round(best_score, 3)
+        else:
+            linked_entry["linked_body_title"] = None
+            linked_entry["linked_body_page"] = None
+            linked_entry["linked_score"] = None
+
+        result.append(linked_entry)
+
+    return result
+
+
 def construct_json_tree(input_file, output_dir, txt_dir):
     with open(input_file, 'r', encoding='utf-8') as f:
-        elements = json.load(f)
+        raw_data = json.load(f)
+
+    # Handle new format {"blocks": [...], "toc": {...}} vs old flat list
+    if isinstance(raw_data, dict) and "blocks" in raw_data:
+        elements = raw_data["blocks"]
+        toc_data = raw_data.get("toc", {})
+    else:
+        elements = raw_data
+        toc_data = {}
+
     for element in elements:
         source_label = element.get('source_label')
         if element.get('type') == 'text' and source_label in supplement_source_label_map:
@@ -244,8 +371,20 @@ def construct_json_tree(input_file, output_dir, txt_dir):
 
     add_supplement(text_tree, elements)
 
+    # ── TOC-Body Linking ─────────────────────────────────────
+    toc_entries = toc_data.get("entries", [])
+    if toc_entries:
+        linked_entries = link_toc_to_body(text_tree, toc_entries)
+        toc_data["entries"] = linked_entries
+
+    # Build output: always wrap with tree+toc for consistency
+    output = {
+        "tree": text_tree,
+        "toc": toc_data if toc_data else {"ranges": [], "entries": [], "page_types": {}},
+    }
+
     with open(os.path.join(output_dir, os.path.basename(input_file)), 'w', encoding='utf-8') as f:
-        json.dump(text_tree, f, ensure_ascii=False, indent=4)
+        json.dump(output, f, ensure_ascii=False, indent=4)
 
 
 

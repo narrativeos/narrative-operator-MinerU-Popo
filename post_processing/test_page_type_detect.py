@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Unit tests for page_type_detect.py — TOC detection and entry extraction."""
+
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+
+from page_type_detect import (
+    _count_toc_lines,
+    _is_valid_toc_entry,
+    _infer_level_from_title,
+    _extract_target_page,
+    _clean_toc_title,
+    _is_toc_title_line,
+    _roman_to_int,
+    detect_toc_pages,
+    detect_page_types,
+    extract_toc_entries_from_blocks,
+    PAGE_TYPE_TOC,
+    PAGE_TYPE_COVER,
+    PAGE_TYPE_COPYRIGHT,
+    PAGE_TYPE_PREFACE,
+    PAGE_TYPE_BODY,
+)
+
+PASS = 0; FAIL = 0
+def check(name, condition, detail=""):
+    global PASS, FAIL
+    if condition: PASS += 1; print(f"  PASS  {name}")
+    else: FAIL += 1; print(f"  FAIL  {name}  {detail}")
+
+# ── _count_toc_lines ──────────────────────────────────────────
+print("\n_count_toc_lines")
+check("Chinese TOC line", _count_toc_lines("第1章 概述 …… 25") == 1)
+check("English TOC line", _count_toc_lines("Chapter 1 Introduction ..... 25") >= 1)
+check("Multi-line block", _count_toc_lines("第1章 …… 3\n1.1 概述 …… 5") == 2)
+check("Non-TOC text", _count_toc_lines("This is normal text") == 0)
+check("Empty string", _count_toc_lines("") == 0)
+
+# ── _is_valid_toc_entry ──────────────────────────────────────
+print("\n_is_valid_toc_entry")
+check("Normal entry", _is_valid_toc_entry("第1章 液压理论"))
+check("Short entry rejected", not _is_valid_toc_entry("1.1"))
+check("Number-only rejected", not _is_valid_toc_entry("393 8"))
+check("Chinese entry", _is_valid_toc_entry("液压技术基础"))
+check("English entry", _is_valid_toc_entry("Introduction to Hydraulics"))
+check("Section number only", not _is_valid_toc_entry("3.2"))
+
+# ── _infer_level_from_title ──────────────────────────────────
+print("\n_infer_level_from_title")
+check("篇", _infer_level_from_title("第1篇 液压技术基础") == 3)
+check("章", _infer_level_from_title("第1章 液压理论") == 4)
+check("节 X.X", _infer_level_from_title("1.1 流体力学") == 5)
+check("小节 X.X.X", _infer_level_from_title("1.1.1 静力学") == 6)
+check("编号 X.", _infer_level_from_title("1. 概述") == 7)
+check("无编号", _infer_level_from_title("液压技术基础") == 3)
+
+# ── _extract_target_page ─────────────────────────────────────
+print("\n_extract_target_page")
+check("Arabic page", _extract_target_page("第1章 概述 …… 25") == 25)
+check("Roman page", _extract_target_page("Preface ..... VII") == 7)
+check("No page", _extract_target_page("第1篇 液压技术基础") is None)
+check("Multi-digit", _extract_target_page("第58章 …… 1126") == 1126)
+
+# ── _clean_toc_title ────────────────────────────────────────
+print("\n_clean_toc_title")
+check("Remove page suffix", _clean_toc_title("第1章 概述 …… 25") == "第1章 概述")
+check("Remove trailing dots", _clean_toc_title("1.1 流体力学 …… ") == "1.1 流体力学")
+check("No change needed", _clean_toc_title("第1篇 液压技术基础") == "第1篇 液压技术基础")
+
+# ── _is_toc_title_line ──────────────────────────────────────
+print("\n_is_toc_title_line")
+check("第X章", _is_toc_title_line("第1章 液压理论"))
+check("X.X", _is_toc_title_line("1.1 流体力学"))
+check("X.X.X", _is_toc_title_line("1.1.1 静力学"))
+check("Not a title", not _is_toc_title_line("液压理论"))
+
+# ── _roman_to_int ────────────────────────────────────────────
+print("\n_roman_to_int")
+check("VII", _roman_to_int("VII") == 7)
+check("X", _roman_to_int("X") == 10)
+check("XXXIV", _roman_to_int("XXXIV") == 34)
+check("Invalid", _roman_to_int("ABC") is None)
+
+# ── detect_toc_pages ─────────────────────────────────────────
+print("\ndetect_toc_pages")
+# Chinese TOC
+chinese_toc = [
+    {"id": 0, "type": "text", "content": "第1章 液压理论 …… 25", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 1, "type": "text", "content": "1.1 流体力学 …… 30", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 2, "type": "text", "content": "1.2 介质基础 …… 35", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 3, "type": "text", "content": "第2章 控制回路 …… 64", "page": 2, "bbox": [0,0,1,1]},
+    {"id": 4, "type": "text", "content": "2.1 压力控制 …… 68", "page": 2, "bbox": [0,0,1,1]},
+    {"id": 5, "type": "text", "content": "2.2 流量控制 …… 72", "page": 2, "bbox": [0,0,1,1]},
+]
+ranges = detect_toc_pages(chinese_toc)
+check("Chinese TOC detected", len(ranges) >= 1, f"got {len(ranges)}")
+
+# English TOC — add more entries for density
+english_toc = [
+    {"id": 0, "type": "text", "content": "Chapter 1 Introduction ......... 25", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 1, "type": "text", "content": "1.1 Overview ............... 28", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 2, "type": "text", "content": "1.2 Background ............ 32", "page": 1, "bbox": [0,0,1,1]},
+    {"id": 3, "type": "text", "content": "Chapter 2 Methods ........... 50", "page": 2, "bbox": [0,0,1,1]},
+    {"id": 4, "type": "text", "content": "2.1 Approach .............. 52", "page": 2, "bbox": [0,0,1,1]},
+    {"id": 5, "type": "text", "content": "2.2 Results ............... 55", "page": 2, "bbox": [0,0,1,1]},
+]
+ranges_en = detect_toc_pages(english_toc)
+check("English TOC detected", len(ranges_en) >= 1, f"got {len(ranges_en)}")
+
+# No TOC
+no_toc = [
+    {"id": 0, "type": "text", "content": "Normal paragraph text", "page": 1, "bbox": [0,0,1,1]},
+]
+check("No TOC in plain text", detect_toc_pages(no_toc) == [])
+check("Empty input", detect_toc_pages([]) == [])
+
+# ── detect_page_types ──────────────────────────────────────
+print("\ndetect_page_types")
+# Test with explicit TOC range to verify body_start logic
+simple_blocks = [
+    {"id": 0, "type": "title", "content": "Cover Title", "page": 1, "bbox": [0.3, 0.3, 0.7, 0.4], "level": 1},
+    {"id": 1, "type": "text", "content": "ISBN 978-7-111 data 图书在版编目", "page": 2, "bbox": [0,0,1,1], "level": -1},
+    {"id": 2, "type": "text", "content": "第1章 概述 …… 25", "page": 3, "bbox": [0,0,1,1], "level": -1},
+    {"id": 3, "type": "text", "content": "Normal body text", "page": 5, "bbox": [0,0,1,1], "level": -1},
+]
+# Provide TOC range: pages 3-4 are TOC
+from page_type_detect import TocRange
+types = detect_page_types(simple_blocks, [TocRange(start_page=3, end_page=4)])
+check("Copyright with ISBN", types.get(2) == PAGE_TYPE_COPYRIGHT, f"got {types.get(2)}")
+check("Body after TOC", types.get(5) == PAGE_TYPE_BODY, f"got {types.get(5)}")
+
+# ── extract_toc_entries_from_blocks ─────────────────────────
+print("\nextract_toc_entries_from_blocks")
+toc_blocks = [
+    {"id": 0, "type": "text", "content": "第1章 液压理论 …… 25\n1.1 流体力学 …… 30\n1.2 介质 …… 35", "page": 1, "bbox": [0,0,1,1], "page_type": PAGE_TYPE_TOC, "level": -1},
+    {"id": 1, "type": "text", "content": "垃圾 碎片", "page": 1, "bbox": [0,0,1,1], "page_type": PAGE_TYPE_TOC, "level": -1},
+]
+entries = extract_toc_entries_from_blocks(toc_blocks)
+check("Correct entry count", len(entries) >= 2, f"got {len(entries)}")
+check("First entry title", entries[0]["title"] == "第1章 液压理论")
+check("First entry page", entries[0]["page"] == 25)
+check("Garbage filtered", all(len(e["title"]) >= 4 for e in entries))
+
+# ── Summary ──────────────────────────────────────────────────
+print(f"\n{'='*50}")
+print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")
+if FAIL > 0:
+    print(f"  FAILURES: {FAIL}")
+    sys.exit(1)

@@ -1,0 +1,849 @@
+"""Page type detection via content/layout heuristics.
+
+This module detects page types using text content and block bbox patterns
+from MinerU OCR output. It does NOT use VLM - the Popo model is fine-tuned
+for 4 specific document-parsing tasks and cannot perform general classification.
+
+Detection is based on well-established patterns in Chinese technical books:
+- TOC pages: distinctive right-aligned page numbers with dot leaders
+- Copyright pages: ISBN/CIP standard format
+- Cover pages: centered large titles, no header/footer
+- etc.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+# Page type constants
+
+PAGE_TYPE_COVER = "cover"
+PAGE_TYPE_COPYRIGHT = "copyright"
+PAGE_TYPE_PREFACE = "preface"
+PAGE_TYPE_TOC = "toc"
+PAGE_TYPE_BODY = "body"
+PAGE_TYPE_APPENDIX = "appendix"
+PAGE_TYPE_REFERENCE = "reference"
+
+ALL_PAGE_TYPES = [
+    PAGE_TYPE_COVER,
+    PAGE_TYPE_COPYRIGHT,
+    PAGE_TYPE_PREFACE,
+    PAGE_TYPE_TOC,
+    PAGE_TYPE_BODY,
+    PAGE_TYPE_APPENDIX,
+    PAGE_TYPE_REFERENCE,
+]
+
+
+@dataclass
+class TocRange:
+    """A detected TOC page range."""
+    start_page: int      # inclusive, 1-based
+    end_page: int        # inclusive, 1-based
+    toc_type: str = "toc"  # "brief" or "full"
+
+
+# TOC detection patterns
+
+# Chinese: "第1章 液压理论 …… 25" or "1.1 流体力学 …… 30"
+# Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+
+# to avoid matching decimal points inside titles (e.g. "4.0" is NOT a leader).
+TOC_LINE_PATTERN = re.compile(
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*)\s*.*?(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+"
+)
+
+# English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
+TOC_LINE_PATTERN_EN = re.compile(
+    r"(?:Chapter|Part|Section|Appendix)\s+\d+.*?\.{2,}\s*\d+",
+    re.IGNORECASE,
+)
+
+# Body heading detection (fallback when TOC not found)
+_BODY_HEADING_PATTERN = re.compile(
+    r"第[一二三四五六七八九十百千\d]+[章]|Chapter\s+\d+|^\d+\.\d+\s"
+)
+
+# Matches standalone right-aligned page numbers (Arabic or Roman)
+RIGHT_ALIGNED_NUMBER_PATTERN = re.compile(r"^[\dIVXivx]+$")
+
+# TOC header patterns (page headers on TOC pages)
+TOC_HEADER_PATTERN = re.compile(r"目\s*录")
+
+
+def _group_blocks_by_page(blocks: list[dict]) -> dict[int, list[dict]]:
+    """Group normalized blocks by page number (1-based)."""
+    pages: dict[int, list[dict]] = {}
+    for block in blocks:
+        page = block.get("page", 0)
+        if page not in pages:
+            pages[page] = []
+        pages[page].append(block)
+    return pages
+
+
+def _count_toc_lines(text: str) -> int:
+    """Count TOC-like lines in block content (handles multi-line blocks)."""
+    return len(TOC_LINE_PATTERN.findall(text)) + len(TOC_LINE_PATTERN_EN.findall(text))
+
+
+def _is_right_aligned_number(block: dict) -> bool:
+    """Check if a block is a right-aligned page number."""
+    content = str(block.get("content", "")).strip()
+    if not content or len(content) > 4:
+        return False
+    if not RIGHT_ALIGNED_NUMBER_PATTERN.match(content):
+        return False
+    bbox = block.get("bbox", [0, 0, 0, 0])
+    # Right-aligned: x2 > 0.8 (normalized to [0,1])
+    return bbox[2] > 0.8 if len(bbox) >= 4 else False
+
+
+def _has_toc_header(blocks: list[dict]) -> bool:
+    """Check if page has a TOC header block."""
+    for block in blocks:
+        btype = str(block.get("type", ""))
+        content = str(block.get("content", ""))
+        if btype in ("header", "page_header") and TOC_HEADER_PATTERN.search(content):
+            return True
+        # Also check text blocks that might be headers
+        if TOC_HEADER_PATTERN.search(content):
+            bbox = block.get("bbox", [0, 0, 0, 0])
+            # Header is typically at the top of the page
+            if bbox[1] < 0.1 and len(bbox) >= 4:
+                return True
+    return False
+
+
+def detect_toc_pages(
+    blocks: list[dict],
+    min_toc_lines: int = 3,
+    min_consecutive: int = 2,
+) -> list[TocRange]:
+    """Detect TOC (table of contents) page ranges from document blocks.
+
+    Uses multiple signals:
+    1. TOC header blocks (containing "目 录")
+    2. High density of TOC-like lines (chapter numbers + dot leaders + page numbers)
+    3. Right-aligned page number blocks
+    4. Page continuity (TOC pages are consecutive)
+
+    Args:
+        blocks: List of normalized blocks with page, type, content, bbox fields.
+        min_toc_lines: Minimum TOC-like lines per page to flag as candidate.
+        min_consecutive: Minimum consecutive candidate pages to form a range.
+
+    Returns:
+        List of TocRange objects, empty if no TOC detected.
+        Handles 0, 1, or 2+ TOC sections.
+    """
+    pages = _group_blocks_by_page(blocks)
+    if not pages:
+        return []
+
+    candidate_pages: set[int] = set()
+
+    for page_num, page_blocks in pages.items():
+        score = 0
+
+        # Signal 1: TOC header
+        if _has_toc_header(page_blocks):
+            score += 3
+
+        # Signal 2: TOC-like text lines (count per-line in multi-line blocks)
+        toc_lines = 0
+        right_aligned_nums = 0
+        for block in page_blocks:
+            content = str(block.get("content", ""))
+            toc_lines += _count_toc_lines(content)
+            if _is_right_aligned_number(block):
+                right_aligned_nums += 1
+
+        if toc_lines >= min_toc_lines:
+            score += 2
+        if right_aligned_nums >= 2:
+            score += 1
+
+        if score >= 2:
+            candidate_pages.add(page_num)
+
+    # Merge consecutive candidate pages into ranges
+    if not candidate_pages:
+        return []
+
+    sorted_pages = sorted(candidate_pages)
+    ranges: list[TocRange] = []
+    range_start = sorted_pages[0]
+    prev = sorted_pages[0]
+
+    for page in sorted_pages[1:]:
+        if page - prev > 1:
+            # Gap > 1: end current range, start new one
+            if prev - range_start + 1 >= min_consecutive:
+                ranges.append(TocRange(start_page=range_start, end_page=prev))
+            range_start = page
+        prev = page
+
+    # Don't forget the last range
+    if prev - range_start + 1 >= min_consecutive:
+        ranges.append(TocRange(start_page=range_start, end_page=prev))
+
+    # Classify each range as brief or full TOC
+    for r in ranges:
+        r.toc_type = _classify_toc_range(r, pages)
+
+    # Filter: keep only the most significant TOC ranges
+    # Remove brief ranges that appear inside body content (false positives)
+    ranges = _filter_toc_ranges(ranges, pages)
+
+    # Post-filter: keep only the dominant TOC range(s).
+    # A valid TOC range should have at least 20% of the top range's line count.
+    ranges = _keep_dominant_ranges(ranges, pages)
+
+    return ranges
+
+
+def _keep_dominant_ranges(
+    ranges: list[TocRange],
+    pages: dict[int, list[dict]],
+) -> list[TocRange]:
+    """Keep only TOC ranges that are significant compared to the top range.
+
+    Prevents false positives from formula-heavy or list-heavy body pages
+    being misclassified as brief TOC ranges after threshold relaxation.
+    """
+    if len(ranges) <= 1:
+        return ranges
+
+    # Compute total TOC lines per range
+    range_scores = []
+    for r in ranges:
+        total = 0
+        for p in range(r.start_page, r.end_page + 1):
+            if p in pages:
+                for block in pages[p]:
+                    total += _count_toc_lines(str(block.get("content", "")))
+        range_scores.append((r, total))
+
+    if not range_scores:
+        return []
+
+    # Sort by line count descending
+    range_scores.sort(key=lambda x: x[1], reverse=True)
+    top_score = range_scores[0][1]
+
+    # Keep ranges with >= 20% of the top range's line count
+    threshold = max(top_score * 0.2, 10)
+    return [r for r, score in range_scores if score >= threshold]
+
+
+def _filter_toc_ranges(
+    ranges: list[TocRange],
+    pages: dict[int, list[dict]],
+) -> list[TocRange]:
+    """Filter out likely false positive TOC ranges.
+
+    Heuristics:
+    - A valid full TOC has >= 3 pages and high TOC line density (>= 8 lines/page)
+    - A valid brief TOC appears before the main body (before page 30 or before a full TOC)
+    - Remove ranges where pages also contain copyright content (ISBN/CIP)
+    - Remove ranges with very low density (< 3 lines/page)
+    """
+    if not ranges:
+        return []
+
+    # Find the first full TOC as an anchor point
+    first_full_toc = None
+    for r in ranges:
+        if r.toc_type == "full":
+            first_full_toc = r
+            break
+
+    # Body starts after the first full TOC (or page 30 if none)
+    body_boundary = first_full_toc.end_page if first_full_toc else 30
+
+    filtered = []
+    for r in ranges:
+        # Calculate TOC line density
+        total_lines = 0
+        page_count = 0
+        has_copyright = False
+        for p in range(r.start_page, r.end_page + 1):
+            if p in pages:
+                page_count += 1
+                for block in pages[p]:
+                    content = str(block.get("content", ""))
+                    total_lines += _count_toc_lines(content)
+                    # Check for copyright content
+                    if any(kw in content for kw in ("ISBN", "CIP", "图书在版编目", "Copyright")):
+                        has_copyright = True
+
+        if page_count == 0:
+            continue
+
+        density = total_lines / page_count
+
+        # Full TOC: the dominant range — at least 2 pages and 5 lines/page.
+        if r.toc_type == "full":
+            if page_count >= 2 and density >= 5 and not has_copyright:
+                filtered.append(r)
+            continue
+
+        # Brief TOC: before body boundary, at least 2 lines/page, not copyright
+        if r.toc_type == "brief":
+            if r.start_page < body_boundary and density >= 2 and not has_copyright:
+                filtered.append(r)
+            continue
+
+    return filtered
+
+
+def _classify_toc_range(toc_range: TocRange, pages: dict[int, list[dict]]) -> str:
+    """Classify a TOC range as 'brief' or 'full'.
+
+    Brief TOCs typically:
+    - Have fewer pages (1-2)
+    - Have lower TOC line density
+    - Have no or few right-aligned page numbers
+    - Are at the very beginning of the document
+
+    Full TOCs typically:
+    - Have 3+ pages
+    - Have high TOC line density
+    - Have many right-aligned page numbers
+    """
+    total_toc_lines = 0
+    total_pages = 0
+    for page_num in range(toc_range.start_page, toc_range.end_page + 1):
+        if page_num in pages:
+            total_pages += 1
+            for block in pages[page_num]:
+                total_toc_lines += _count_toc_lines(str(block.get("content", "")))
+
+    avg_lines = total_toc_lines / max(total_pages, 1)
+
+    # Brief TOC: <= 2 pages and <= 5 TOC lines per page on average
+    if total_pages <= 2 and avg_lines <= 5:
+        return "brief"
+    return "full"
+
+
+# General page type detection
+
+# Patterns for detecting special page types from text content
+COPYRIGHT_PATTERNS = [
+    re.compile(r"ISBN"),
+    re.compile(r"CIP"),
+    re.compile(r"图书在版编目"),
+    re.compile(r"版权"),
+    re.compile(r"版次"),
+    re.compile(r"印次"),
+    re.compile(r"开本"),
+    # English fallback
+    re.compile(r"Copyright\s+[©©]", re.IGNORECASE),
+    re.compile(r"All\s+Rights?\s+Reserved", re.IGNORECASE),
+    re.compile(r"Library\s+of\s+Congress", re.IGNORECASE),
+    re.compile(r"Published\s+by", re.IGNORECASE),
+    re.compile(r"Printed\s+in", re.IGNORECASE),
+    re.compile(r"Edition", re.IGNORECASE),
+]
+
+PREFACE_TITLE_PATTERNS = [
+    re.compile(r"^序$"),
+    re.compile(r"^序言$"),
+    re.compile(r"^前言$"),
+    re.compile(r"^Foreword$", re.IGNORECASE),
+    re.compile(r"^Preface$", re.IGNORECASE),
+    re.compile(r"^作者简介$"),
+    re.compile(r"^编者的话$"),
+    re.compile(r"^主编简介$"),
+]
+
+APPENDIX_PATTERNS = [
+    re.compile(r"附录"),
+]
+
+REFERENCE_PATTERNS = [
+    re.compile(r"^\[?\d+\]?\s*\["),  # [1] [Author
+    re.compile(r"参考文献"),
+    re.compile(r"References", re.IGNORECASE),
+]
+
+
+def _page_has_pattern(page_blocks: list[dict], patterns: list[re.Pattern], min_matches: int = 1) -> bool:
+    """Check if any block on the page matches any of the given patterns."""
+    matches = 0
+    for block in page_blocks:
+        content = str(block.get("content", ""))
+        for pat in patterns:
+            if pat.search(content):
+                matches += 1
+                if matches >= min_matches:
+                    return True
+                break
+    return False
+
+
+def _page_has_title(page_blocks: list[dict], patterns: list[re.Pattern]) -> bool:
+    """Check if page has a title block matching a pattern."""
+    for block in page_blocks:
+        btype = str(block.get("type", ""))
+        if btype not in ("title",):
+            continue
+        content = str(block.get("content", "")).strip()
+        for pat in patterns:
+            if pat.search(content):
+                return True
+    return False
+
+
+def _is_large_centered_title(page_blocks: list[dict]) -> bool:
+    """Check if page has a large centered title (characteristic of cover pages)."""
+    for block in page_blocks:
+        btype = str(block.get("type", ""))
+        content = str(block.get("content", "")).strip()
+        bbox = block.get("bbox", [0, 0, 0, 0])
+        if btype in ("title",) and len(bbox) >= 4:
+            width = bbox[2] - bbox[0]
+            center_x = (bbox[0] + bbox[2]) / 2
+            # Centered: center_x near 0.5, wide block, meaningful content
+            if 0.25 < center_x < 0.75 and width > 0.25 and len(content) > 2:
+                return True
+    return False
+
+
+def detect_page_types(
+    blocks: list[dict],
+    toc_ranges: list[TocRange] | None = None,
+) -> dict[int, str]:
+    """Classify every page in the document.
+
+    Args:
+        blocks: List of normalized blocks.
+        toc_ranges: Pre-detected TOC ranges (from detect_toc_pages).
+                    If None, TOC detection is run internally.
+
+    Returns:
+        Dict mapping page number (int, 1-based) to page type string.
+    """
+    if toc_ranges is None:
+        toc_ranges = detect_toc_pages(blocks)
+
+    pages = _group_blocks_by_page(blocks)
+    result: dict[int, str] = {}
+
+    # Build TOC page set
+    toc_pages: set[int] = set()
+    for r in toc_ranges:
+        for p in range(r.start_page, r.end_page + 1):
+            toc_pages.add(p)
+
+    # Find body start: first page AFTER the last TOC range.
+    # Safety net: if TOC not detected, detect body start from first chapter heading.
+    body_start = 1
+    if toc_ranges:
+        body_start = max(r.end_page for r in toc_ranges) + 1
+    else:
+        body_start = _detect_body_start_from_headings(pages)
+
+    all_pages = sorted(pages.keys())
+
+    for page_num in all_pages:
+        page_blocks = pages[page_num]
+
+        # 1. TOC pages
+        if page_num in toc_pages:
+            result[page_num] = PAGE_TYPE_TOC
+            continue
+
+        # 2. Copyright: before TOC, has ISBN/CIP patterns
+        if page_num < body_start and _page_has_pattern(page_blocks, COPYRIGHT_PATTERNS):
+            result[page_num] = PAGE_TYPE_COPYRIGHT
+            continue
+
+        # 3. Cover: front-matter pages with centered large titles
+        if page_num < body_start and _is_large_centered_title(page_blocks):
+            result[page_num] = PAGE_TYPE_COVER
+            continue
+
+        # 4. Before body: classify as front-matter (preface if patterns match, else cover)
+        if page_num < body_start:
+            if _page_has_title(page_blocks, PREFACE_TITLE_PATTERNS):
+                result[page_num] = PAGE_TYPE_PREFACE
+                continue
+            if _is_large_centered_title(page_blocks):
+                result[page_num] = PAGE_TYPE_COVER
+                continue
+            # Generic front-matter: default to preface (not catastrophic if wrong)
+            result[page_num] = PAGE_TYPE_PREFACE
+            continue
+
+        # 5. Appendix: after body, has 附录 in title
+        if _page_has_pattern(page_blocks, APPENDIX_PATTERNS):
+            result[page_num] = PAGE_TYPE_APPENDIX
+            continue
+
+        # 6. Reference: after body, has citation patterns
+        if _page_has_pattern(page_blocks, REFERENCE_PATTERNS, min_matches=3):
+            result[page_num] = PAGE_TYPE_REFERENCE
+            continue
+
+        # 7. Default: body
+        result[page_num] = PAGE_TYPE_BODY
+
+    return result
+
+
+def annotate_blocks_with_page_type(
+    blocks: list[dict],
+    page_types: dict[int, str],
+) -> list[dict]:
+    """Add page_type field to each block based on its page.
+
+    Args:
+        blocks: List of normalized blocks.
+        page_types: Dict from detect_page_types().
+
+    Returns:
+        Same blocks list with page_type field added (mutated in place).
+    """
+    for block in blocks:
+        page = block.get("page", 0)
+        block["page_type"] = page_types.get(page, PAGE_TYPE_BODY)
+    return blocks
+
+
+# TOC entry extraction
+
+# Pattern to extract page number from TOC entry text.
+# Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+.
+TOC_PAGE_NUM_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*([\dIVXivx]+)\s*$")
+
+# Section number prefix pattern (e.g., "第1章 ", "3.2 ", "Chapter 5 ")
+_SECTION_PREFIX = re.compile(
+    r"^(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*)\s"
+)
+
+
+def _detect_body_start_from_headings(pages: dict[int, list[dict]]) -> int:
+    """Fallback: detect body start from the first chapter-like heading.
+
+    Used when TOC detection fails (no TOC page found). Scans pages in order
+    and returns the page number of the first chapter heading encountered.
+    Returns 1 if no heading found (safe fallback).
+    """
+    for page_num in sorted(pages.keys()):
+        for block in pages[page_num]:
+            btype = block.get("type", "")
+            content = str(block.get("content", ""))
+            if btype in ("title",) and _BODY_HEADING_PATTERN.search(content):
+                return page_num
+    return 1
+
+
+def extract_toc_entries_from_blocks(
+    blocks: list[dict],
+) -> list[dict]:
+    """Extract structured TOC entries from blocks on detected TOC pages.
+
+    Handles multi-line text blocks where multiple TOC entries are concatenated.
+    Uses regex to extract {title, level, target_page} from TOC page blocks.
+    The level comes from the VLM title_level task result or is inferred from
+    title numbering patterns.
+
+    Continuation absorb works ACROSS block boundaries: OCR often splits one TOC
+    entry across multiple content_list blocks (e.g. "8.1.3 交流本整型电磁铁基本"
+    in one block, "特性 …… 368" in the next). Lines are first collected from all
+    TOC blocks in reading order, then continuation lines (no section prefix,
+    previous line has no page yet) are absorbed into the previous line.
+
+    Args:
+        blocks: List of blocks (should already have page_type field).
+
+    Returns:
+        List of TOC entries: [{"title": str, "level": int, "page": int, ...}, ...]
+    """
+    # Pass 1: collect all TOC content lines across blocks, in reading order.
+    # Each entry is (text, block_id, level).
+    raw_lines: list[tuple[str, int, int]] = []
+    for block in blocks:
+        if block.get("page_type") != PAGE_TYPE_TOC:
+            continue
+
+        btype = block.get("type", "text")
+        # Skip non-content blocks on TOC pages
+        if btype in ("image", "table", "page_number", "header", "footer"):
+            continue
+
+        content = str(block.get("content", "")).strip()
+        if not content:
+            continue
+
+        block_id = block.get("id", -1)
+        block_level = block.get("level", -1)
+        for _ln in content.split("\n"):
+            _ln = _ln.strip()
+            if _ln:
+                raw_lines.append((_ln, block_id, block_level))
+
+    # Pass 2: continuation absorb across block boundaries.
+    merged_lines: list[tuple[str, int, int]] = []
+    for _ln, _bid, _lvl in raw_lines:
+        if (
+            merged_lines
+            and not _is_new_toc_line(_ln)
+            and not _line_ends_with_page(merged_lines[-1][0])
+        ):
+            # Absorb into the unfinished previous line (keep its block_id/level)
+            prev_txt, prev_bid, prev_lvl = merged_lines[-1]
+            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl)
+        else:
+            merged_lines.append((_ln, _bid, _lvl))
+
+    # Pass 3: extract per merged line.
+    entries = []
+    for line, block_id, block_level in merged_lines:
+        # Try to match TOC entry pattern
+        m = TOC_LINE_PATTERN.search(line)
+        if not m:
+            # Also check if it's a TOC entry without dot leaders
+            # (some TOC entries like ""第1篇 液压技术基础" have no page number)
+            if _is_toc_title_line(line):
+                level = block_level
+                if level <= 0:
+                    level = _infer_level_from_title(line)
+                entry = {
+                    "title": line,
+                    "level": level,
+                    "page": 0,
+                    "block_id": block_id,
+                }
+                entries.append(entry)
+            continue
+
+        # Extract title and target page
+        full_match = m.group()
+        target_page = _extract_target_page(full_match)
+        clean_title = _clean_toc_title(full_match)
+
+        if not clean_title:
+            continue
+
+        level = block_level
+        if level <= 0:
+            level = _infer_level_from_title(clean_title)
+
+        entry = {
+            "title": clean_title,
+            "level": level,
+            "page": target_page or 0,
+            "block_id": block_id,
+        }
+        entries.append(entry)
+
+    # Filter out garbage entries (short fragments from line splits, pure numbers)
+    entries = [e for e in entries if _is_valid_toc_entry(e["title"])]
+
+    # Validate page-number monotonicity (detect reversals / outliers)
+    entries = _sanitize_page_numbers(entries)
+
+    return entries
+
+
+# Sliding-window size for page-monotonicity validation.
+_PAGE_MONOTONIC_WINDOW = 3
+# An entry whose page deviates from its neighbors' median by more than this
+# absolute margin, or is a wild over-estimate, is treated as mis-extracted.
+_PAGE_REVERSAL_TOLERANCE = 5
+
+
+def _sanitize_page_numbers(entries: list[dict]) -> list[dict]:
+    """Validate TOC entry page numbers for monotonicity.
+
+    TOC entries in reading order should reference target pages in roughly
+    non-decreasing order. An entry whose page is an outlier relative to its
+    already-seen predecessors (preceding-window median baseline) is almost
+    certainly a mis-extracted page number from OCR or a wrong continuation
+    merge.
+
+    We mark it `page_reliable: false` and zero the page so downstream linking
+    won't be misled, while keeping the title intact (text-based linking still
+    works). Two passes: first compute reliability flags from ORIGINAL page
+    values (so earlier zeroing cannot poison later windows), then apply.
+
+    Args:
+        entries: List of TOC entries from extract_toc_entries_from_blocks.
+
+    Returns:
+        The same list, with anomalous page numbers zeroed and flagged.
+    """
+    # Pass 1: compute reliability flags from original page values.
+    pages = [e.get("page", 0) for e in entries]
+    n = len(entries)
+    reliable = [True] * n
+
+    for i in range(n):
+        pg = pages[i]
+        if pg <= 0:
+            continue
+
+        # Preceding-window pages (already-seen entries only), excluding self.
+        start = max(0, i - _PAGE_MONOTONIC_WINDOW)
+        window = [pages[k] for k in range(start, i) if pages[k] > 0]
+        if not window:
+            continue
+
+        window_sorted = sorted(window)
+        median = window_sorted[len(window_sorted) // 2]
+
+        # Reversal: page dropped well below the median of predecessors.
+        if pg < median - _PAGE_REVERSAL_TOLERANCE:
+            reliable[i] = False
+            continue
+        # Wild over-estimate: only flag when we have enough context to know the
+        # normal range (a single predecessor can't establish it).
+        if len(window) >= 2 and pg > median * 3 + _PAGE_REVERSAL_TOLERANCE:
+            reliable[i] = False
+
+    # Pass 2: apply flags.
+    for i, e in enumerate(entries):
+        e.setdefault("page_reliable", True)
+        if not reliable[i]:
+            e["page"] = 0
+            e["page_reliable"] = False
+
+    return entries
+
+
+def _is_valid_toc_entry(title: str) -> bool:
+    """Check if a TOC entry title is valid (not a garbage fragment).
+
+    Filters out:
+    - Very short titles (< 4 chars) — likely line-split fragments like "1.1", "3"
+    - Pure number/separator fragments like "393 8", "705 13"
+    - Section-number-only entries like "1.1", "1.2.10" without any Chinese text
+    """
+    title = title.strip()
+    if len(title) < 4:
+        return False
+    # Contains at least some Chinese characters or a meaningful word
+    has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
+    has_alpha = bool(re.search(r'[a-zA-Z]{2,}', title))
+    if not has_chinese and not has_alpha:
+        return False
+    return True
+
+
+def _is_new_toc_line(line: str) -> bool:
+    """Whether a line is the start of a TOC entry (full entry or section-title line).
+
+    Used for continuation absorb: a line that neither starts a TOC entry nor
+    starts a new section is treated as a continuation of the previous entry.
+
+    NOTE: must be ANCHORED to the start of the line. Using an unanchored
+    TOC_LINE_PATTERN.search would match a bare page suffix inside a continuation
+    (e.g. "Wheel 100 …… 894" matches "100 …… 894") and prevent absorption.
+    """
+    return bool(
+        _SECTION_PREFIX.match(line)
+        or TOC_LINE_PATTERN_EN.match(line)
+        or _is_toc_title_line(line)
+    )
+
+
+# Line-tail page number: ellipsis/middle-dot 1+ or ASCII dot 2+, then digits to EOL.
+# NOTE: must NOT reuse TOC_PAGE_NUM_PATTERN — its char class includes ASCII '.'
+# which would misjudge "5.4" as already having a page number.
+_LEADER_TAIL_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+\s*$")
+
+
+def _line_ends_with_page(line: str) -> bool:
+    """Whether the line already ends with a page number."""
+    return bool(_LEADER_TAIL_PATTERN.search(line))
+
+
+def _is_toc_title_line(text: str) -> bool:
+    """Check if a line looks like a TOC title entry (without page number).
+
+    Matches lines like "第1篇 液压技术基础", "第1章 液压理论", etc.
+    that appear on TOC pages but don't have dot leaders + page numbers.
+    """
+    return bool(re.match(
+        r"第[一二三四五六七八九十百千\d]+[篇章节部]",
+        text,
+    )) or bool(re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text))
+
+
+def _extract_target_page(text: str) -> int | None:
+    """Extract the target page number from a TOC entry text."""
+    m = TOC_PAGE_NUM_PATTERN.search(text)
+    if m:
+        num_str = m.group(1)
+        try:
+            return int(num_str)
+        except ValueError:
+            # Roman numeral
+            return _roman_to_int(num_str)
+    return None
+
+
+def _roman_to_int(s: str) -> int | None:
+    """Convert Roman numeral to integer. Returns None if invalid."""
+    roman_map = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    s = s.upper().strip()
+    result = 0
+    prev = 0
+    for ch in reversed(s):
+        if ch not in roman_map:
+            return None
+        val = roman_map[ch]
+        if val < prev:
+            result -= val
+        else:
+            result += val
+        prev = val
+    return result if result > 0 else None
+
+
+def _clean_toc_title(text: str) -> str:
+    """Remove page number suffix and dot leaders from TOC entry text.
+
+    "第1章 液压理论 …… 25" → "第1章 液压理论"
+    """
+    # Remove trailing page number
+    cleaned = TOC_PAGE_NUM_PATTERN.sub("", text)
+    # Remove trailing dots/dots leaders
+    cleaned = re.sub(r"[……\.·]+\s*$", "", cleaned)
+    return cleaned.strip()
+
+
+def _infer_level_from_title(title: str) -> int:
+    """Infer hierarchy level from title numbering pattern.
+
+    "第1篇 液压技术基础" → level 3 (篇)
+    "第1章 液压理论" → level 4 (章)
+    "1.1 流体力学" → level 5 (节)
+    "1.1.1 静力学" → level 6 (小节)
+    "1. 概述" → level 7
+    """
+    # 篇
+    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
+        return 3
+    # 章
+    if re.search(r"第[一二三四五六七八九十百千\d]+章", title):
+        return 4
+    # X.X.X 三级编号
+    if re.match(r"\d+\.\d+\.\d+", title):
+        return 6
+    # X.X 二级编号
+    if re.match(r"\d+\.\d+", title):
+        return 5
+    # X. 编号
+    if re.match(r"\d+[\.\)、．]", title):
+        return 7
+    # 数字开头
+    if re.match(r"\d+", title):
+        return 6
+    return 3  # default

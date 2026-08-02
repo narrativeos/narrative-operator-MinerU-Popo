@@ -5,6 +5,7 @@ import sys
 import json
 import re
 import ast
+import glob
 from tqdm import tqdm
 from PIL import Image, ImageDraw, ImageFont
 import fitz
@@ -51,6 +52,145 @@ from table_utils import (
     get_table_first_data_row_cells_with_span_info,
     extract_last_coordinates,
 )
+
+# Import page type detection (heuristic, no VLM needed)
+from post_processing.page_type_detect import (
+    annotate_blocks_with_page_type,
+    extract_toc_entries_from_blocks,
+    PAGE_TYPE_TOC,
+    PAGE_TYPE_BODY,
+)
+
+
+# ── MinerU page_type → Popo page_type mapping ────────────────────
+# MinerU outputs 16 page types (PageType enum); Popo uses 7.
+# This function maps the richer MinerU set into Popo's coarser categories.
+
+_MINERU_TO_POPO_PAGE_TYPE: dict[str, str] = {
+    # Direct 1:1 mappings
+    "cover": "cover",
+    "copyright": "copyright",
+    "preface": "preface",
+    "toc": "toc",
+    "body": "body",
+    "appendix": "appendix",
+    "reference": "reference",
+    # MinerU-specific → Popo coarse categories
+    "half_title": "cover",
+    "colophon": "cover",
+    "back_cover": "cover",
+    "acknowledgment": "preface",
+    "chapter_start": "body",
+    "image_dominant": "body",
+    "blank": "body",
+    "index": "appendix",
+    "glossary": "appendix",
+}
+
+
+def _map_mineru_page_type(mineru_pt: str) -> str:
+    """Map a MinerU page_type string to the corresponding Popo page type.
+
+    Unknown values default to PAGE_TYPE_BODY with a warning.
+    Empty strings are treated as missing and also default to PAGE_TYPE_BODY.
+    """
+    pt = (mineru_pt or "").strip().lower()
+    if not pt:
+        return PAGE_TYPE_BODY
+    mapped = _MINERU_TO_POPO_PAGE_TYPE.get(pt)
+    if mapped is None:
+        print(f"  [page_type] WARNING: unknown MinerU page_type={pt!r}, defaulting to body")
+        return PAGE_TYPE_BODY
+    return mapped
+
+
+def _build_toc_ranges_from_page_types(page_types: dict[int, str]) -> list[tuple[int, int, str]]:
+    """Derive TOC page ranges from per-page type annotations.
+
+    Groups consecutive pages whose type starts with "toc" into contiguous ranges.
+    Returns list of (start_page, end_page, range_label) tuples.
+    """
+    toc_pages = sorted(pg for pg, pt in page_types.items() if pt == PAGE_TYPE_TOC)
+    if not toc_pages:
+        return []
+
+    ranges: list[tuple[int, int, str]] = []
+    start = toc_pages[0]
+    prev = start
+
+    for pg in toc_pages[1:]:
+        if pg == prev + 1:
+            prev = pg
+        else:
+            label = "full_toc" if (prev - start) >= 3 else "brief_toc"
+            ranges.append((start, prev, label))
+            start = pg
+            prev = pg
+    label = "full_toc" if (prev - start) >= 3 else "brief_toc"
+    ranges.append((start, prev, label))
+    return ranges
+
+
+def _find_content_list(input_label: str) -> str | None:
+    """Try to find content_list.json for TOC extraction.
+
+    Strategies (tried in order):
+    1. If input_label is a file path, search sibling/ancestor directories.
+    2. If input_label is a directory, search within and parent.
+    3. Fall back to cwd-based search (input_label may be a doc_id string).
+
+    Returns None gracefully — callers must handle the fallback.
+    """
+
+    search_roots = []
+    if os.path.isfile(input_label):
+        search_roots.append(os.path.dirname(input_label))
+        parent = os.path.dirname(os.path.dirname(input_label))
+        if os.path.isdir(parent):
+            search_roots.append(parent)
+    elif os.path.isdir(input_label):
+        search_roots.append(input_label)
+        parent = os.path.dirname(input_label)
+        if os.path.isdir(parent):
+            search_roots.append(parent)
+    else:
+        search_roots.append(os.getcwd())
+
+    for root in search_roots:
+        if not os.path.isdir(root):
+            continue
+        for pattern in ['**/hybrid_auto/*_content_list.json',
+                        '**/vlm/*_content_list.json',
+                        '**/*_content_list.json']:
+            candidates = glob.glob(os.path.join(root, pattern), recursive=True)
+            if candidates:
+                candidates.sort(key=lambda p: (0 if 'hybrid_auto' in p else 1, len(p)))
+                return candidates[0]
+    return None
+
+
+def _content_list_to_blocks(cl_data: list[dict]) -> list[dict]:
+    """Convert content_list.json entries to block dicts compatible with page_type_detect."""
+    blocks = []
+    for i, item in enumerate(cl_data):
+        if not isinstance(item, dict):
+            continue
+        page = item.get('page_idx', 0) + 1
+        bbox_raw = item.get('bbox', [0, 0, 0, 0])
+        bbox = [v / 1000 for v in bbox_raw] if bbox_raw else [0, 0, 0, 0]
+        mineru_pt = item.get('page_type', '') or ''
+        blocks.append({
+            'id': i,
+            'type': str(item.get('type', 'text')),
+            'content': str(item.get('text', item.get('content', ''))),
+            'page': page,
+            'bbox': bbox,
+            'contd': -1,
+            'level': item.get('text_level') or -1,
+            'image': -1,
+            'mineru_page_type': mineru_pt,
+        })
+    return blocks
 
 
 def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_color='black'):
@@ -701,6 +841,67 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         block["level"] = -1
         block["image"] = -1
 
+    # ── Page Type Detection (from MinerU page_type annotations) ──
+    _report("page_type", "Reading MinerU page_type annotations...")
+    
+    # Build page_types dict (page → Popo type) from MinerU page_type on each block.
+    # MinerU page_type is per-page, so all blocks on the same page share the same value.
+    page_types: dict[int, str] = {}
+    missing_count = 0
+    for block in doc_blocks:
+        pg = block.get("page", 0)
+        if pg in page_types:
+            continue
+        mineru_pt = block.get("mineru_page_type", "")
+        if mineru_pt:
+            page_types[pg] = _map_mineru_page_type(mineru_pt)
+        else:
+            missing_count += 1
+    
+    if missing_count:
+        _report("page_type", f"WARNING: {missing_count} pages have no MinerU page_type (block 0 sampled)")
+    
+    annotate_blocks_with_page_type(doc_blocks, page_types)
+
+    # Derive TOC page ranges from pages marked as "toc" by MinerU.
+    # Group consecutive toc pages into ranges (preserving dual-TOC logic).
+    toc_ranges = _build_toc_ranges_from_page_types(page_types)
+
+    # For TOC entry extraction, try to load content_list.json directly
+    # (middle.json merges TOC lines into paragraphs, content_list preserves them)
+    toc_blocks_for_extraction = doc_blocks
+    content_list_path = _find_content_list(input_label)
+    if content_list_path:
+        try:
+            with open(content_list_path, encoding='utf-8') as f:
+                cl_data = json.load(f)
+            if isinstance(cl_data, list):
+                cl_blocks = _content_list_to_blocks(cl_data)
+                # Build page_types for content_list blocks from their mineru_page_type
+                cl_page_types: dict[int, str] = {}
+                for blk in cl_blocks:
+                    pg = blk.get("page", 0)
+                    if pg in cl_page_types:
+                        continue
+                    mineru_pt = blk.get("mineru_page_type", "")
+                    if mineru_pt:
+                        cl_page_types[pg] = _map_mineru_page_type(mineru_pt)
+                annotate_blocks_with_page_type(cl_blocks, cl_page_types)
+                # Re-derive TOC ranges from content_list (may be more granular)
+                cl_toc_ranges = _build_toc_ranges_from_page_types(cl_page_types)
+                if cl_toc_ranges:
+                    toc_ranges = cl_toc_ranges
+                toc_blocks_for_extraction = cl_blocks
+                _report("page_type", f"Using content_list.json for TOC extraction ({len(cl_blocks)} blocks)")
+        except Exception as e:
+            _report("page_type", f"Could not load content_list.json: {e}")
+    if toc_ranges:
+        toc_info = ", ".join(f"p{r[0]}-{r[1]}({r[2]})" for r in toc_ranges)
+        _report("page_type", f"TOC detected: {toc_info}")
+    else:
+        _report("page_type", "No TOC detected")
+
+    # ── Existing VLM tasks ──────────────────────────────────────
     contd = add_contd(filter_contd(doc_blocks))
     title = add_title(filter_title(doc_blocks))
 
@@ -932,6 +1133,31 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             print(f"  [table_merge] Processing pair {idx+1}/{len(merge_inputs)}")
             _process_table_merge_pair(idx, mi)
 
+    # ── TOC Entry Extraction (regex, no VLM) ────────────────────
+    toc_entries = []
+    if toc_ranges:
+        _report("toc_extract", f"Extracting TOC entries from {len(toc_ranges)} range(s)...")
+        toc_entries = extract_toc_entries_from_blocks(toc_blocks_for_extraction)
+        _report("toc_extract", f"Extracted {len(toc_entries)} TOC entries")
+        with_page = sum(1 for e in toc_entries if e["page"] > 0)
+        print(f"  [toc] {len(toc_entries)} entries, {with_page} with page numbers")
+
+    # ── Write output ────────────────────────────────────────────
+    output_data = {
+        "blocks": doc_blocks,
+        "toc": {
+            "ranges": [
+                {"start": r[0], "end": r[1], "type": r[2]}
+                for r in toc_ranges
+            ],
+            "entries": toc_entries,
+            "page_types": {
+                str(k): v for k, v in sorted(page_types.items())
+                if v != PAGE_TYPE_BODY
+            },
+        },
+    }
+
     write_raw_summary(
         raw_doc_dir,
         {
@@ -944,11 +1170,12 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             "title_label": title_label,
             "image_label": image_label,
             "table_merge_candidates": merge_inputs,
+            "toc_entries_count": len(toc_entries),
         },
     )
 
     with open(os.path.join(output_dir, f"{doc_stem}.json"), 'w', encoding='utf-8') as f:
-        json.dump(doc_blocks, f, ensure_ascii=False, indent=4)
+        json.dump(output_data, f, ensure_ascii=False, indent=4)
 
     # Document-level GC: free accumulated memory after processing entire document
     # This helps release memory that Python's allocator may have retained during

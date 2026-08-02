@@ -48,6 +48,10 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
         raise FileNotFoundError(f"Tree output not found: {tree_path}")
     
     tree = json.loads(tree_path.read_text(encoding="utf-8"))
+
+    # Handle new format {"tree": ..., "toc": ...} vs old flat tree
+    if isinstance(tree, dict) and "tree" in tree:
+        tree = tree["tree"]
     
     # Clean up temp input file
     temp_input.unlink(missing_ok=True)
