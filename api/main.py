@@ -109,9 +109,9 @@ def _process_pipeline(doc_id: str, model_name: str, extract_dir: Path) -> Dict[s
 
     tree_dir = extract_dir / "tree"
     txt_dir = extract_dir / "txt"
-    tree = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
+    result = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
 
-    return tree
+    return result
 
 
 def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tuple:
@@ -387,13 +387,14 @@ async def process_json_data(request: ProcessRequest):
         # Step 3: Build tree
         tree_dir = work_dir / "tree"
         txt_dir = work_dir / "txt"
-        tree = build_tree(elements, str(tree_dir), str(txt_dir), request.doc_id)
+        result = build_tree(elements, str(tree_dir), str(txt_dir), request.doc_id)
 
         return ProcessResponse(
             doc_id=request.doc_id,
             status="success",
             message="Document processed successfully",
-            tree=TreeNode.model_validate(tree),
+            tree=TreeNode.model_validate(result["tree"]),
+            toc=result.get("toc"),
         )
 
     except Exception as e:

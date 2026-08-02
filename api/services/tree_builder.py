@@ -12,13 +12,16 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     Build a structured document tree from inference results.
     
     Args:
-        elements: List of processed elements from inference
-        output_dir: Directory to write tree JSON
-        txt_dir: Directory to write text preview
-        doc_id: Document identifier
+        elements: List of processed elements from inference, or a dict
+                  with ``blocks`` and ``toc`` keys (inference output format).
+        output_dir: Directory to write tree JSON.
+        txt_dir: Directory to write text preview.
+        doc_id: Document identifier.
         
     Returns:
-        The document tree as a nested dict
+        Dict with ``tree`` (nested document tree) and ``toc`` (TOC data
+        including linked entries).  When no TOC data is available, ``toc``
+        contains empty ranges/entries.
     """
     # Add post_processing to path for imports
     repo_root = Path(__file__).resolve().parents[1]
@@ -47,16 +50,19 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     if not tree_path.exists():
         raise FileNotFoundError(f"Tree output not found: {tree_path}")
     
-    tree = json.loads(tree_path.read_text(encoding="utf-8"))
+    output = json.loads(tree_path.read_text(encoding="utf-8"))
 
-    # Handle new format {"tree": ..., "toc": ...} vs old flat tree
-    if isinstance(tree, dict) and "tree" in tree:
-        tree = tree["tree"]
+    # Normalise: construct_json_tree always writes {"tree": ..., "toc": ...}
+    if isinstance(output, dict) and "tree" in output:
+        result = {"tree": output["tree"], "toc": output.get("toc", {})}
+    else:
+        # Legacy: flat tree without toc wrapper
+        result = {"tree": output, "toc": {"ranges": [], "entries": [], "page_types": {}}}
     
     # Clean up temp input file
     temp_input.unlink(missing_ok=True)
     
-    return tree
+    return result
 
 
 def build_tree_from_file(input_path: str, output_dir: str, txt_dir: str) -> Dict[str, Any]:

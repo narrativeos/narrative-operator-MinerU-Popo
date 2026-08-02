@@ -40,6 +40,7 @@ class ProcessResponse(BaseModel):
     status: str  # "success" or "error"
     message: str = ""
     tree: Optional[TreeNode] = None
+    toc: Optional[Dict[str, Any]] = None
 
 
 class TaskCreateResponse(BaseModel):

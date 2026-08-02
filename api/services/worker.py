@@ -153,7 +153,7 @@ def process_task(task_id: str, worker_id: str) -> None:
         from api.services.tree_builder import build_tree
         tree_dir = extract_dir / "tree"
         txt_dir = extract_dir / "txt"
-        tree = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
+        tree_data = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
 
         # Save result (95% -> 100%)
         update_task_status(task_id, "processing", "[95%] Saving result...")
@@ -161,7 +161,8 @@ def process_task(task_id: str, worker_id: str) -> None:
             "doc_id": doc_id,
             "status": "success",
             "message": "Document processed successfully",
-            "tree": json.dumps(tree, ensure_ascii=False),
+            "tree": json.dumps(tree_data["tree"], ensure_ascii=False),
+            "toc": tree_data.get("toc", {}),
         }
         save_task_result(task_id, result)
 
