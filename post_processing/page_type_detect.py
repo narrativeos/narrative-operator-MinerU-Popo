@@ -49,10 +49,11 @@ class TocRange:
 # TOC detection patterns
 
 # Chinese: "第1章 液压理论 …… 25" or "1.1 流体力学 …… 30"
+# Also: "I. Overview …… 1", "A. Background …… 2", "a) Detail …… 3"
 # Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+
 # to avoid matching decimal points inside titles (e.g. "4.0" is NOT a leader).
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*)\s*.*?(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+"
 )
 
 # English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
@@ -619,7 +620,7 @@ def extract_toc_entries_from_blocks(
                 level = block_level
                 if level <= 0:
                     level = _infer_level_from_title(line)
-                num, ntype, _ = _extract_numbering(line)
+                num, ntype = _extract_numbering(line)
                 entry = {
                     "title": line,
                     "level": level,
@@ -647,7 +648,7 @@ def extract_toc_entries_from_blocks(
         if level <= 0:
             level = _infer_level_from_title(clean_title)
 
-        num, ntype, _ = _extract_numbering(clean_title)
+        num, ntype = _extract_numbering(clean_title)
         entry = {
             "title": clean_title,
             "level": level,
@@ -669,18 +670,21 @@ def extract_toc_entries_from_blocks(
     entries = _sanitize_page_numbers(entries)
 
     # ── Level fusion (numbering > spatial > text) ──────────────
-    # Numbering priority is always applied even when spatial is
-    # unavailable — "1.1.1" is a stronger signal than any heuristic.
+    # 1. Auto-discover numbering scheme and apply it.
+    #    Works for ANY numbering style — dotted, Chinese,
+    #    Roman, lettered, parenthesized, or mixed.
+    scheme = _discover_numbering_scheme([e.get("title", "") for e in entries])
+    if scheme:
+        for e in entries:
+            m = _GENERIC_NUMBERING_RE.match(e.get("title", ""))
+            if m and m.group() in scheme:
+                e["level"] = scheme[m.group()]
+                e["level_source"] = "numbering"
+
+    # 2. Apply spatial inference for entries without numbering.
     spatial_levels = _infer_levels_from_spatial(entries)
     if spatial_levels is not None:
         entries = _fuse_spatial_and_text_levels(entries, spatial_levels)
-    else:
-        # Apply numbering priority even without spatial data.
-        for e in entries:
-            _, _, num_depth = _extract_numbering(e.get("title", ""))
-            if num_depth is not None:
-                e["level"] = num_depth
-                e["level_source"] = "numbering"
 
     # Clean up internal fields from output (always, not only when
     # spatial inference ran).
@@ -860,39 +864,145 @@ def _clean_toc_title(text: str) -> str:
     return cleaned.strip()
 
 
-# ── Numbering extraction ──────────────────────────────────────
-# Patterns for common Chinese technical book numbering styles.
-# Each pattern maps to a (numbering_type, canonical_depth).
+# ── Numbering extraction (auto-discovery) ─────────────────────
+# Broad regex to extract ANY potential numbering prefix from a title.
+# Covers: Chinese chapters (第X章), dotted (1.1.1), parenthesized ((1), a)),
+# lettered (A., a)), Roman (I., iv.), Chinese numbered (一、), etc.
 
-_NUMBERING_PATTERNS: list[tuple[str, str, int]] = [
-    # (regex, numbering_type, depth)
-    # Order matters: more-specific patterns first (e.g. dotted_3 before dotted_2).
-    (r"第[一二三四五六七八九十百千\d]+篇", "chinese_part", 1),
-    (r"第[一二三四五六七八九十百千\d]+章", "chinese_chapter", 2),
-    (r"第[一二三四五六七八九十百千\d]+节", "chinese_section", 3),
-    (r"\d+\.\d+\.\d+", "dotted_3", 4),
-    (r"\d+\.\d+", "dotted_2", 3),
-    (r"\d+[\.\)、．]", "dotted_1", 2),
-    (r"[一二三四五六七八九十]+[、．]", "chinese_numbered", 2),
-    (r"^\d+\s", "plain_numbered", 2),
-    (r"^(附录|参考文献|索引|后记|序言|前言)", "named_section", 2),
-]
+_GENERIC_NUMBERING_RE = re.compile(
+    r"^("
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部])|"   # 第1章
+    r"(?:\d+(?:\.\d+)+)|"                               # 1.1.1
+    r"(?:\d+[\.\)、．](?!\d))|"                          # 1. / 1) / 1、
+    r"(?:\d+\s(?!\d))|"                                  # 1 Introduction
+    r"(?:[A-Z][\.\)](?!\d))|"                            # A. / A)
+    r"(?:[a-z][\)\.](?!\d))|"                            # a) / a.
+    r"(?:[IVXivx]+[\.\)])|"                              # I. / iv)
+    r"(?:[一二三四五六七八九十]+[、．])|"                   # 一、
+    r"(?:[（(]\d+[）)])|"                                 # (1)
+    r"(?:[（(][A-Za-z][）)])|"                            # (a)
+    r"(?:[（(][IVXivx]+[）)])"                            # (i)
+    r")"
+)
 
 
-def _extract_numbering(title: str) -> tuple[str | None, str | None, int | None]:
-    """Extract numbering prefix, type, and canonical depth from a TOC title.
+def _structure_signature(token: str) -> str:
+    """Convert a numbering token to a canonical structure signature.
 
-    The canonical depth is the absolute hierarchy position implied by
-    the numbering style alone (e.g. ``1.1.1`` → 4, ``第1章`` → 2).
+    The signature encodes the *type* and *complexity* of the numbering
+    so that tokens with the same structure can be grouped and ranked.
 
-    Returns (prefix, numbering_type, depth) or (None, None, None) when
-    no known numbering pattern is found.
+    Examples:
+        ``1.1.1``  → ``d:3``   (dotted, 3 components)
+        ``第1章``  → ``c:章``  (chinese, chapter)
+        ``a)``     → ``l:L``   (lowercase letter)
+        ``I.``     → ``r:U``   (uppercase roman)
     """
-    for pattern, ntype, depth in _NUMBERING_PATTERNS:
-        m = re.match(pattern, title)
+    # Dotted: count components
+    if re.match(r"^\d+(?:\.\d+)+$", token):
+        return f"d:{token.count('.') + 1}"
+
+    # Space-delimited plain number: "1 Introduction"
+    if re.match(r"^\d+\s", token):
+        return "n:1"  # plain number (typically top-level)
+
+    # Chinese chapter / section / part
+    m = re.match(r"^第[一二三四五六七八九十百千\d]+([篇章节部])", token)
+    if m:
+        return f"c:{m.group(1)}"
+
+    # Number + delimiter: 1. / 1) / 1、
+    if re.match(r"^\d+[\.\)、．]$", token):
+        return "n:1"
+
+    # Letter + delimiter: a) / A.
+    m = re.match(r"^([A-Za-z])([\)\.])$", token)
+    if m:
+        return f"l:{'U' if m.group(1).isupper() else 'L'}"
+
+    # Roman numeral + delimiter: I. / iv)
+    m = re.match(r"^([IVXivx]+)([\.\)])$", token)
+    if m:
+        return f"r:{'U' if m.group(1).isupper() else 'L'}"
+
+    # Parenthesized: (1) / (a) / (i)
+    m = re.match(r"^[（(](\d+|[A-Za-z]+|[IVXivx]+)[）)]$", token)
+    if m:
+        inner = m.group(1)
+        if inner.isdigit():
+            return "p:n"
+        elif re.match(r"^[IVXivx]+$", inner, re.IGNORECASE):
+            return "p:r"
+        else:
+            return "p:l"
+
+    # Chinese numbered: 一、
+    if re.match(r"^[一二三四五六七八九十]+[、．]$", token):
+        return "n:c"
+
+    return f"?:{token[:6]}"
+
+
+def _discover_numbering_scheme(
+    titles: list[str],
+) -> dict[str, int] | None:
+    """Auto-discover numbering hierarchy from a set of TOC titles.
+
+    1. Extract numbering tokens from every title.
+    2. Group tokens by structure signature.
+    3. Assign depth: more complex / nested structures → deeper.
+
+    Returns ``{token_prefix → depth}`` or None when the numbering
+    scheme cannot be determined (e.g. no numbered titles at all).
+
+    Works for any numbering style — dotted, Chinese, Roman, lettered,
+    parenthesized, or mixed.
+    """
+    # Extract (token, signature) pairs
+    pairs: list[tuple[str, str]] = []
+    for title in titles:
+        m = _GENERIC_NUMBERING_RE.match(title)
         if m:
-            return m.group(), ntype, depth
-    return None, None, None
+            token = m.group()
+            sig = _structure_signature(token)
+            pairs.append((token, sig))
+
+    if len(pairs) < 3:
+        return None
+
+    # Unique signatures in order of increasing complexity.
+    # We use the order in which signatures first appear in the
+    # document — this naturally captures the hierarchy.
+    seen: dict[str, int] = {}
+    order: list[str] = []
+    for _, sig in pairs:
+        if sig not in seen:
+            seen[sig] = len(order)
+            order.append(sig)
+
+    if len(order) < 2:
+        return None  # Only one structure type → no hierarchy to discover
+
+    # Map each token to its depth (1-based, by appearance order).
+    scheme: dict[str, int] = {}
+    for token, sig in pairs:
+        scheme[token] = seen[sig] + 1
+
+    return scheme
+
+
+def _extract_numbering(title: str) -> tuple[str | None, str | None]:
+    """Extract numbering prefix and type from a TOC title.
+
+    Returns (prefix, structure_signature) or (None, None).
+    This is used to populate the ``numbering`` / ``numbering_type``
+    fields on each TOC entry.  The depth is derived later via
+    :func:`_discover_numbering_scheme`.
+    """
+    m = _GENERIC_NUMBERING_RE.match(title)
+    if m:
+        return m.group(), _structure_signature(m.group())
+    return None, None
 
 
 def _infer_levels_from_spatial(entries: list[dict]) -> list[int] | None:
@@ -1027,27 +1137,20 @@ def _fuse_spatial_and_text_levels(
     entries: list[dict],
     spatial_levels: list[int],
 ) -> list[dict]:
-    """Merge numbering, spatial, and text-based level assignments.
+    """Merge spatial and text-based level assignments.
 
-    Priority: numbering > spatial > text.
-    Numbering (``1.1.1`` → depth 4) is the most reliable signal —
-    it is explicit, rule-based, and not subject to OCR jitter.
-    The ``level_source`` field records the winning strategy.
-
-    Returns *entries* with updated ``level`` and ``level_source`` fields.
+    Only applies to entries that do NOT already have a level from
+    numbering (``level_source == "numbering"``).  Spatial wins over
+    text when they differ; otherwise ``level_source`` is ``"both"``.
     """
     for i, e in enumerate(entries):
+        # Skip entries already resolved by numbering.
+        if e.get("level_source") == "numbering":
+            continue
+
         text_level = e.get("level", 1)
         spat_level = spatial_levels[i] if i < len(spatial_levels) else text_level
 
-        # 1. Numbering is definitive when present.
-        _, _, num_depth = _extract_numbering(e.get("title", ""))
-        if num_depth is not None:
-            e["level"] = num_depth
-            e["level_source"] = "numbering"
-            continue
-
-        # 2. Spatial wins over text (when available / different).
         if spat_level != text_level:
             e["level"] = spat_level
             e["level_source"] = "spatial"
