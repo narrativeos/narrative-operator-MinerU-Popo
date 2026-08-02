@@ -55,6 +55,7 @@ class NormalizedBlock:
     source_label: str | None = None
     source_block_id: str | None = None
     source_block_ids: list[str] = field(default_factory=list)
+    mineru_page_type: str | None = None
     meta: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,6 +82,9 @@ class NormalizedBlock:
         img_path = self.meta.get("img_path")
         if img_path:
             block["img_path"] = img_path
+        # Preserve MinerU page_type for downstream consumption
+        if self.mineru_page_type:
+            block["mineru_page_type"] = self.mineru_page_type
         return block
 
 
@@ -127,6 +131,7 @@ class BaseReader:
         source_block_ids: list[str] | None = None,
         page_width: float | int | None = None,
         page_height: float | int | None = None,
+        mineru_page_type: str | None = None,
         meta: dict[str, Any] | None = None,
     ) -> NormalizedBlock:
         if canonical_type not in CANONICAL_TYPES:
@@ -143,6 +148,7 @@ class BaseReader:
             source_label=source_label,
             source_block_id=source_block_id,
             source_block_ids=source_block_ids or [],
+            mineru_page_type=mineru_page_type,
             meta=meta or {},
         )
 
@@ -500,18 +506,27 @@ class MineruReader(BaseReader):
         middle_path = doc_root / f"{doc_id}_middle.json"
         content_list_path = doc_root / f"{doc_id}_content_list.json"
 
+        # Priority: middle.json (has text in lines[].spans[].content + levels)
+        #           > content_list.json (flat text + text_level)
+        #           > model.json (bbox-only layout, no text — last resort)
+        # In non-OCR mode, model.json contains only layout coordinates without text.
+        # The actual text resides in middle.json (via lines/spans) and content_list.json.
         result = None
-        if model_path.exists():
-            result = self._read_model(doc_id, model_path)
-        elif middle_path.exists():
+        if middle_path.exists():
             result = self._read_middle(doc_id, middle_path)
-        else:
+        elif content_list_path.exists():
             content_items = []
-            if content_list_path.exists():
-                loaded = safe_json_load(content_list_path)
-                if isinstance(loaded, list):
-                    content_items = loaded
+            loaded = safe_json_load(content_list_path)
+            if isinstance(loaded, list):
+                content_items = loaded
             result = self._read_content_list(doc_id, content_items)
+        elif model_path.exists():
+            result = self._read_model(doc_id, model_path)
+        else:
+            return ReaderResult(
+                self.model_name, doc_id, "missing",
+                message=f"Missing model files under {self.model_root / doc_id}",
+            )
 
         # Enrich image blocks with img_path from middle.json or content_list.json
         # (model.json lacks img_path, so we supplement from whichever is available)
@@ -640,6 +655,8 @@ class MineruReader(BaseReader):
             page_size = page.get("page_size") or [None, None]
             page_width = page_size[0] if len(page_size) > 0 else None
             page_height = page_size[1] if len(page_size) > 1 else None
+            # MinerU page_type is per-page (added by page_type_classifier)
+            mineru_pt = page.get("page_type", "") or ""
             # New MinerU may use preproc_blocks instead of para_blocks
             page_blocks = page.get("para_blocks") or page.get("preproc_blocks", [])
             for item in page_blocks:
@@ -649,6 +666,15 @@ class MineruReader(BaseReader):
                 content = extract_block_content(item)
                 if not content and canonical in {"text", "title", "caption"}:
                     continue
+                # Extract title level from middle.json (non-OCR mode has 'level' on title blocks)
+                title_level = None
+                if canonical == "title":
+                    raw_level = item.get("level")
+                    if raw_level is not None:
+                        try:
+                            title_level = int(raw_level)
+                        except (TypeError, ValueError):
+                            pass
                 meta: dict[str, Any] = {}
                 img_path = item.get("img_path", "")
                 if img_path:
@@ -665,11 +691,13 @@ class MineruReader(BaseReader):
                         canonical,
                         content,
                         popo_type=popo_type,
+                        title_level=title_level,
                         source_label=str(item.get("type", "")),
                         source_block_id=str(source_block_id) if source_block_id else None,
                         source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
                         page_width=page_width,
                         page_height=page_height,
+                        mineru_page_type=mineru_pt if mineru_pt else None,
                         meta=meta if meta else None,
                     )
                 )
@@ -692,6 +720,8 @@ class MineruReader(BaseReader):
             content = extract_block_content(item)
             if not content and canonical in {"text", "title", "caption"}:
                 continue
+            # Capture MinerU page_type from content_list (per-block, same value per page)
+            mineru_pt = item.get("page_type", "") or ""
             # Preserve original MinerU block_id for traceability
             source_block_id = item.get("block_id")
             source_block_ids = item.get("block_ids")
@@ -708,6 +738,7 @@ class MineruReader(BaseReader):
                     source_label=str(item.get("type", "")),
                     source_block_id=str(source_block_id) if source_block_id else None,
                     source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
+                    mineru_page_type=mineru_pt if mineru_pt else None,
                     meta={"source": "content_list"},
                 )
             )
