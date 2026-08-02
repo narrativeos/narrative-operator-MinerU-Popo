@@ -335,6 +335,15 @@ def rebalance_tree(tree: dict) -> dict:
 
     _detach_text_nodes(tree)
 
+    # 2b. Strip old text-title children from each collected node so the
+    #     rebuild does not create duplicates.  Non-text children (tables,
+    #     images, captions, etc.) are preserved under their original parent.
+    for node in ordered_text_nodes:
+        node["children"] = [
+            c for c in node.get("children", [])
+            if c.get("type") != "text" or not c.get("title")
+        ]
+
     # 3. Rebuild text-node hierarchy via stack algorithm
     stack: list[dict] = [{"node": tree, "level": 0}]
     for node in ordered_text_nodes:
