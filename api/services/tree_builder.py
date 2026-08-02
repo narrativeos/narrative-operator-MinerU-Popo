@@ -10,14 +10,14 @@ from typing import Any, Dict
 def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, doc_id: str) -> Dict[str, Any]:
     """
     Build a structured document tree from inference results.
-    
+
     Args:
         elements: List of processed elements from inference, or a dict
                   with ``blocks`` and ``toc`` keys (inference output format).
         output_dir: Directory to write tree JSON.
         txt_dir: Directory to write text preview.
         doc_id: Document identifier.
-        
+
     Returns:
         Dict with ``tree`` (nested document tree) and ``toc`` (TOC data
         including linked entries).  When no TOC data is available, ``toc``
@@ -28,57 +28,60 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     post_processing_dir = repo_root.parent / "post_processing"
     if str(post_processing_dir) not in sys.path:
         sys.path.insert(0, str(post_processing_dir))
-    
-    # Temporarily save elements to a file for the existing function
+
+    from get_json_tree import build_tree_from_raw
+
     os.makedirs(output_dir, exist_ok=True)
     os.makedirs(txt_dir, exist_ok=True)
-    
-    temp_input = Path(output_dir) / f"{doc_id}_input.json"
-    temp_input.write_text(json.dumps(elements, ensure_ascii=False, indent=2), encoding="utf-8")
-    
-    # Import and use the tree construction function
-    from get_json_tree import construct_json_tree
-    
-    construct_json_tree(str(temp_input), output_dir, txt_dir)
-    
-    # construct_json_tree writes to {output_dir}/{basename(input_file)}
-    # i.e. {doc_id}_input.json — look for that and also the plain doc_id
-    tree_path = Path(output_dir) / f"{doc_id}.json"
-    alt_tree_path = Path(output_dir) / f"{doc_id}_input.json"
-    if not tree_path.exists() and alt_tree_path.exists():
-        tree_path = alt_tree_path
-    if not tree_path.exists():
-        raise FileNotFoundError(f"Tree output not found: {tree_path}")
-    
-    output = json.loads(tree_path.read_text(encoding="utf-8"))
 
-    # Normalise: construct_json_tree always writes {"tree": ..., "toc": ...}
-    if isinstance(output, dict) and "tree" in output:
-        result = {"tree": output["tree"], "toc": output.get("toc", {})}
+    # If elements is already a dict with "blocks", pass it directly.
+    # Otherwise wrap it as a flat list (legacy format).
+    if isinstance(elements, dict) and "blocks" in elements:
+        raw_data = elements
     else:
-        # Legacy: flat tree without toc wrapper
-        result = {"tree": output, "toc": {"ranges": [], "entries": [], "page_types": {}}}
-    
-    # Clean up temp input file
-    temp_input.unlink(missing_ok=True)
-    
-    return result
+        raw_data = elements  # flat list
+
+    output = build_tree_from_raw(raw_data)
+
+    # Write tree JSON to disk
+    tree_path = Path(output_dir) / f"{doc_id}.json"
+    tree_path.write_text(json.dumps(output, ensure_ascii=False, indent=4), encoding="utf-8")
+
+    # Write text preview
+    def _traverse(node, depth=0, lines=None):
+        if lines is None:
+            lines = []
+        indent = " " * (depth * 4)
+        title = node.get("title", "N/A")
+        data = node.get("content", "")
+        if not data:
+            data = ""
+        data_preview = data[:30] + ("..." if len(data) > 30 else "")
+        lines.append(f"{indent}{title}|{data_preview}")
+        for child in node.get("children", []):
+            _traverse(child, depth + 1, lines)
+        return lines
+
+    txt_path = Path(txt_dir) / f"{doc_id}.txt"
+    txt_path.write_text("\n".join(_traverse(output["tree"])) + "\n", encoding="utf-8")
+
+    return {"tree": output["tree"], "toc": output.get("toc", {})}
 
 
 def build_tree_from_file(input_path: str, output_dir: str, txt_dir: str) -> Dict[str, Any]:
     """
     Build tree from an existing inference output file.
-    
+
     Args:
-        input_path: Path to inference output JSON
-        output_dir: Directory to write tree JSON
-        txt_dir: Directory to write text preview
-        
+        input_path: Path to inference output JSON.
+        output_dir: Directory to write tree JSON.
+        txt_dir: Directory to write text preview.
+
     Returns:
-        The document tree
+        Dict with ``tree`` and ``toc`` keys.
     """
     input_path_obj = Path(input_path)
     doc_id = input_path_obj.stem
-    
+
     elements = json.loads(input_path_obj.read_text(encoding="utf-8"))
     return build_tree(elements, output_dir, txt_dir, doc_id)

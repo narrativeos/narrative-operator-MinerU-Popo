@@ -361,10 +361,22 @@ def rebalance_tree(tree: dict) -> dict:
     return tree
 
 
-def construct_json_tree(input_file, output_dir, txt_dir):
-    with open(input_file, 'r', encoding='utf-8') as f:
-        raw_data = json.load(f)
+def build_tree_from_raw(raw_data):
+    """Build a document tree from in-memory inference output.
 
+    This is the core logic shared by both the CLI (construct_json_tree)
+    and API (tree_builder.py) paths.  It takes the raw inference output
+    dict and returns the complete tree + TOC structure without touching
+    the filesystem.
+
+    Args:
+        raw_data: Inference output dict, either:
+                  - {"blocks": [...], "toc": {...}, "metadata": {...}}  (new)
+                  - [...]  flat block list  (legacy)
+
+    Returns:
+        {"tree": <nested dict>, "toc": {"ranges": [...], "entries": [...], ...}}
+    """
     # Handle new format {"blocks": [...], "toc": {...}} vs old flat list
     if isinstance(raw_data, dict) and "blocks" in raw_data:
         elements = raw_data["blocks"]
@@ -607,41 +619,47 @@ def construct_json_tree(input_file, output_dir, txt_dir):
         "tree": text_tree,
         "toc": toc_data if toc_data else {"ranges": [], "entries": [], "page_types": {}},
     }
+    return output
+
+
+def construct_json_tree(input_file, output_dir, txt_dir):
+    """File-based entry point for CLI (build_tree.sh).
+
+    Reads inference output from *input_file*, builds the tree via
+    :func:`build_tree_from_raw`, and writes the result to *output_dir*
+    plus a text preview to *txt_dir*.
+    """
+    with open(input_file, 'r', encoding='utf-8') as f:
+        raw_data = json.load(f)
+
+    output = build_tree_from_raw(raw_data)
 
     with open(os.path.join(output_dir, os.path.basename(input_file)), 'w', encoding='utf-8') as f:
         json.dump(output, f, ensure_ascii=False, indent=4)
 
-
-
+    # ── Text preview ─────────────────────────────────────────
     def traverse_tree(node, depth=0, lines_list=None):
-
         if lines_list is None:
             lines_list = []
-        
         indent = ' ' * (depth * 4)
         title = node.get('title', 'N/A')
         data = node.get('content', '')
-        
         if not data:
             data = ""
         data_preview = data[:30] + ('...' if len(data) > 30 else '')
-        
         line = f"{indent}{title}|{data_preview}"
         lines_list.append(line)
-        
         children = node.get('children', [])
         for child in children:
             traverse_tree(child, depth + 1, lines_list)
-        
         return lines_list
-    
-    output_lines = []
-    tree_lines = traverse_tree(text_tree)
-    output_lines.extend(tree_lines)
+
+    tree_lines = traverse_tree(output["tree"])
     txt_file = os.path.join(txt_dir, os.path.basename(input_file)[:-4] + "txt")
     with open(txt_file, 'w', encoding='utf-8') as f:
-        for line in output_lines:
+        for line in tree_lines:
             f.write(line + '\n')
+
     
 def parse_args():
     parser = argparse.ArgumentParser(description="Build JSON trees from post-processing inference outputs.")
