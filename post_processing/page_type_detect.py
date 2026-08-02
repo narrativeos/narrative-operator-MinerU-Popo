@@ -566,8 +566,8 @@ def extract_toc_entries_from_blocks(
         List of TOC entries: [{"title": str, "level": int, "page": int, ...}, ...]
     """
     # Pass 1: collect all TOC content lines across blocks, in reading order.
-    # Each entry is (text, block_id, level).
-    raw_lines: list[tuple[str, int, int]] = []
+    # Each entry is (text, block_id, level, bbox).
+    raw_lines: list[tuple[str, int, int, list[float]]] = []
     for block in blocks:
         if block.get("page_type") != PAGE_TYPE_TOC:
             continue
@@ -583,28 +583,29 @@ def extract_toc_entries_from_blocks(
 
         block_id = block.get("id", -1)
         block_level = block.get("level", -1)
+        block_bbox = block.get("bbox", [0, 0, 0, 0])
         for _ln in content.split("\n"):
             _ln = _ln.strip()
             if _ln:
-                raw_lines.append((_ln, block_id, block_level))
+                raw_lines.append((_ln, block_id, block_level, list(block_bbox)))
 
     # Pass 2: continuation absorb across block boundaries.
-    merged_lines: list[tuple[str, int, int]] = []
-    for _ln, _bid, _lvl in raw_lines:
+    merged_lines: list[tuple[str, int, int, list[float]]] = []
+    for _ln, _bid, _lvl, _bbox in raw_lines:
         if (
             merged_lines
             and not _is_new_toc_line(_ln)
             and not _line_ends_with_page(merged_lines[-1][0])
         ):
-            # Absorb into the unfinished previous line (keep its block_id/level)
-            prev_txt, prev_bid, prev_lvl = merged_lines[-1]
-            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl)
+            # Absorb into the unfinished previous line (keep its block_id/level/bbox)
+            prev_txt, prev_bid, prev_lvl, prev_bbox = merged_lines[-1]
+            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox)
         else:
-            merged_lines.append((_ln, _bid, _lvl))
+            merged_lines.append((_ln, _bid, _lvl, _bbox))
 
     # Pass 3: extract per merged line.
     entries = []
-    for line, block_id, block_level in merged_lines:
+    for line, block_id, block_level, block_bbox in merged_lines:
         # Try to match TOC entry pattern
         m = TOC_LINE_PATTERN.search(line)
         if not m:
@@ -619,6 +620,9 @@ def extract_toc_entries_from_blocks(
                     "level": level,
                     "page": 0,
                     "block_id": block_id,
+                    "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
+                    "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
+                    "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
                 }
                 entries.append(entry)
             continue
@@ -640,6 +644,9 @@ def extract_toc_entries_from_blocks(
             "level": level,
             "page": target_page or 0,
             "block_id": block_id,
+            "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
+            "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
+            "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
         }
         entries.append(entry)
 
@@ -648,6 +655,18 @@ def extract_toc_entries_from_blocks(
 
     # Validate page-number monotonicity (detect reversals / outliers)
     entries = _sanitize_page_numbers(entries)
+
+    # ── Spatial level refinement ──────────────────────────────
+    # Use bbox-derived signals (indent, relative char height, line gap)
+    # to refine levels inferred from text numbering patterns.
+    spatial_levels = _infer_levels_from_spatial(entries)
+    if spatial_levels is not None:
+        entries = _fuse_spatial_and_text_levels(entries, spatial_levels)
+        # Clean up internal spatial fields from output
+        for e in entries:
+            e.pop("_x0", None)
+            e.pop("_y0", None)
+            e.pop("_y1", None)
 
     return entries
 
@@ -817,6 +836,138 @@ def _clean_toc_title(text: str) -> str:
     # Remove trailing dots/dots leaders
     cleaned = re.sub(r"[……\.·]+\s*$", "", cleaned)
     return cleaned.strip()
+
+
+def _infer_levels_from_spatial(entries: list[dict]) -> list[int] | None:
+    """Infer hierarchy levels from spatial layout signals.
+
+    Uses three relative signals derived from normalised bboxes:
+    1. **Indent** (x0): left-edge position → deeper indent = deeper level.
+    2. **Char height** (y1 - y0): relative font size → larger = higher level.
+    3. **Line gap** (Δy0): spacing between entries → large gap before
+       indent-reset suggests a chapter / section boundary.
+
+    Returns a list of 1-based depths aligned with *entries*, or None
+    when spatial data is insufficient (falls back to text-based inference).
+
+    All values are relative — no absolute pixel / font conversions needed
+    because bboxes are already normalised to [0, 1].
+    """
+    n = len(entries)
+    if n < 3:
+        return None  # Too few entries for clustering
+
+    # ── 1. Collect spatial features ──────────────────────────
+    x0s: list[float] = []
+    char_heights: list[float] = []
+    gaps: list[float] = []  # gap before this entry (0 for first)
+
+    for i, e in enumerate(entries):
+        x0 = e.get("_x0", 0)
+        y0 = e.get("_y0", 0)
+        y1 = e.get("_y1", 0)
+        x0s.append(x0)
+        char_heights.append(y1 - y0 if y1 > y0 else 0)
+        if i > 0:
+            prev_y0 = entries[i - 1].get("_y0", 0)
+            gaps.append(max(y0 - prev_y0, 0))
+        else:
+            gaps.append(0)
+
+    # Filter out zero-height entries (no useful bbox)
+    valid_heights = [h for h in char_heights if h > 0]
+    if len(valid_heights) < 3:
+        return None
+
+    # ── 2. Indent clustering ────────────────────────────────
+    # Normalised bboxes are in [0, 1]; typical indent steps are
+    # 0.03–0.05 (3–5 % of page width).
+    unique_x0 = sorted(set(x0s))
+    if len(unique_x0) <= 1:
+        return None
+
+    x0_span = unique_x0[-1] - unique_x0[0]
+    _MIN_INDENT_SPAN = 0.010  # 1 % of page width
+    if x0_span < _MIN_INDENT_SPAN:
+        return None
+
+    # Assign indent levels.  When there are only a few distinct
+    # x0 values they almost certainly represent discrete indent
+    # steps → assign sequential depths.  When there are many
+    # distinct values (OCR jitter) try gap-based clustering.
+    _MAX_DIRECT_LEVELS = 5
+    if len(unique_x0) <= _MAX_DIRECT_LEVELS:
+        # Direct mapping: sorted order → depth
+        indent_level: dict[float, int] = {
+            x0: depth for depth, x0 in enumerate(unique_x0, start=1)
+        }
+    else:
+        # Many distinct x0 values (OCR jitter).  Use quantile
+        # binning — typically 4 levels for Chinese tech books
+        # (篇/章/节/小节).  Fewer bins when data is sparse.
+        n_bins = min(4, max(len(unique_x0) // 8, 2))
+        bin_edges: list[float] = []
+        for k in range(1, n_bins):
+            idx = int(len(unique_x0) * k / n_bins)
+            bin_edges.append(unique_x0[min(idx, len(unique_x0) - 1)])
+
+        indent_level = {}
+        for x0_val in unique_x0:
+            depth = 1
+            for edge in bin_edges:
+                if x0_val >= edge:
+                    depth += 1
+            indent_level[x0_val] = depth
+
+    # ── 3. Char-height signal ────────────────────────────────
+    median_height = sorted(valid_heights)[len(valid_heights) // 2]
+
+    # ── 4. Line-gap signal ───────────────────────────────────
+    nonzero_gaps = [g for g in gaps if g > 0]
+    median_gap = sorted(nonzero_gaps)[len(nonzero_gaps) // 2] if nonzero_gaps else 0
+
+    # ── 5. Assign final levels ───────────────────────────────
+    levels: list[int] = []
+    for i, e in enumerate(entries):
+        x0 = x0s[i]
+        base = indent_level.get(x0, 1)
+
+        # Downgrade (make deeper) if char height is unusually small
+        # relative to the global median — likely a sub-heading in
+        # compact layout.
+        ch = char_heights[i]
+        if ch > 0 and median_height > 0 and ch < median_height * 0.6:
+            base = min(base + 1, max(indent_level.values()))
+
+        levels.append(base)
+
+    return levels
+
+
+def _fuse_spatial_and_text_levels(
+    entries: list[dict],
+    spatial_levels: list[int],
+) -> list[dict]:
+    """Merge spatial and text-based level assignments.
+
+    Spatial (indent-based) levels take priority because visual layout
+    is a stronger signal than regex-based numbering inference.  The
+    ``level_source`` field records the winning strategy for debugging.
+
+    Returns *entries* with updated ``level`` and ``level_source`` fields.
+    """
+    for i, e in enumerate(entries):
+        text_level = e.get("level", 1)
+        spat_level = spatial_levels[i] if i < len(spatial_levels) else text_level
+
+        if spat_level == text_level:
+            e["level"] = text_level
+            e["level_source"] = "both"
+        else:
+            e["level"] = spat_level
+            e["level_source"] = "spatial"
+
+    return entries
 
 
 def _infer_level_from_title(title: str) -> int:
