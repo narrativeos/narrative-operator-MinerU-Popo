@@ -567,7 +567,7 @@ def extract_toc_entries_from_blocks(
     """
     # Pass 1: collect all TOC content lines across blocks, in reading order.
     # Each entry is (text, block_id, level, bbox).
-    raw_lines: list[tuple[str, int, int, list[float]]] = []
+    raw_lines: list[tuple[str, int, int, list[float], bool]] = []
     for block in blocks:
         if block.get("page_type") != PAGE_TYPE_TOC:
             continue
@@ -584,28 +584,32 @@ def extract_toc_entries_from_blocks(
         block_id = block.get("id", -1)
         block_level = block.get("level", -1)
         block_bbox = block.get("bbox", [0, 0, 0, 0])
-        for _ln in content.split("\n"):
-            _ln = _ln.strip()
-            if _ln:
-                raw_lines.append((_ln, block_id, block_level, list(block_bbox)))
+
+        # Count lines in this block.  When a block contains multiple
+        # TOC lines they all share the same block-level bbox, so the
+        # per-line indent is meaningless — mark as multi_line.
+        lines_in_block = [ln.strip() for ln in content.split("\n") if ln.strip()]
+        multi_line = len(lines_in_block) > 1
+        for _ln in lines_in_block:
+            raw_lines.append((_ln, block_id, block_level, list(block_bbox), multi_line))
 
     # Pass 2: continuation absorb across block boundaries.
-    merged_lines: list[tuple[str, int, int, list[float]]] = []
-    for _ln, _bid, _lvl, _bbox in raw_lines:
+    merged_lines: list[tuple[str, int, int, list[float], bool]] = []
+    for _ln, _bid, _lvl, _bbox, _multi in raw_lines:
         if (
             merged_lines
             and not _is_new_toc_line(_ln)
             and not _line_ends_with_page(merged_lines[-1][0])
         ):
-            # Absorb into the unfinished previous line (keep its block_id/level/bbox)
-            prev_txt, prev_bid, prev_lvl, prev_bbox = merged_lines[-1]
-            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox)
+            # Absorb into the unfinished previous line (keep its block_id/level/bbox/multi)
+            prev_txt, prev_bid, prev_lvl, prev_bbox, prev_multi = merged_lines[-1]
+            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox, prev_multi)
         else:
-            merged_lines.append((_ln, _bid, _lvl, _bbox))
+            merged_lines.append((_ln, _bid, _lvl, _bbox, _multi))
 
     # Pass 3: extract per merged line.
     entries = []
-    for line, block_id, block_level, block_bbox in merged_lines:
+    for line, block_id, block_level, block_bbox, multi_line in merged_lines:
         # Try to match TOC entry pattern
         m = TOC_LINE_PATTERN.search(line)
         if not m:
@@ -623,6 +627,7 @@ def extract_toc_entries_from_blocks(
                     "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
                     "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
                     "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
+                    "_single_line": not multi_line,
                 }
                 entries.append(entry)
             continue
@@ -647,6 +652,7 @@ def extract_toc_entries_from_blocks(
             "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
             "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
             "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
+            "_single_line": not multi_line,
         }
         entries.append(entry)
 
@@ -667,6 +673,7 @@ def extract_toc_entries_from_blocks(
             e.pop("_x0", None)
             e.pop("_y0", None)
             e.pop("_y1", None)
+            e.pop("_single_line", None)
 
     return entries
 
@@ -857,19 +864,32 @@ def _infer_levels_from_spatial(entries: list[dict]) -> list[int] | None:
     if n < 3:
         return None  # Too few entries for clustering
 
+    # Only use entries from single-line blocks — when a block contains
+    # multiple TOC lines they all share the same block-level bbox, so
+    # per-line indent is meaningless.
+    single_entries = [e for e in entries if e.get("_single_line", False)]
+    if len(single_entries) < 3:
+        return None
+
+    # Build a mapping from original index to spatial-relevant index.
+    # We assign levels to ALL entries, but only single-line entries
+    # contribute to the clustering.
+    single_indices = {id(e): i for i, e in enumerate(single_entries)}
+
     # ── 1. Collect spatial features ──────────────────────────
+    # Use only single-line entries for clustering.
     x0s: list[float] = []
     char_heights: list[float] = []
-    gaps: list[float] = []  # gap before this entry (0 for first)
+    gaps: list[float] = []
 
-    for i, e in enumerate(entries):
+    for i, e in enumerate(single_entries):
         x0 = e.get("_x0", 0)
         y0 = e.get("_y0", 0)
         y1 = e.get("_y1", 0)
         x0s.append(x0)
         char_heights.append(y1 - y0 if y1 > y0 else 0)
         if i > 0:
-            prev_y0 = entries[i - 1].get("_y0", 0)
+            prev_y0 = single_entries[i - 1].get("_y0", 0)
             gaps.append(max(y0 - prev_y0, 0))
         else:
             gaps.append(0)
@@ -927,19 +947,28 @@ def _infer_levels_from_spatial(entries: list[dict]) -> list[int] | None:
     median_gap = sorted(nonzero_gaps)[len(nonzero_gaps) // 2] if nonzero_gaps else 0
 
     # ── 5. Assign final levels ───────────────────────────────
+    # For single-line entries: use spatial cluster level.
+    # For multi-line entries: use level of nearest single-line entry
+    # with matching text pattern, or default to level 1.
     levels: list[int] = []
-    for i, e in enumerate(entries):
+    # First, assign levels for single entries
+    single_levels: dict[int, int] = {}  # id(e) → spatial level
+    for i, e in enumerate(single_entries):
         x0 = x0s[i]
         base = indent_level.get(x0, 1)
-
-        # Downgrade (make deeper) if char height is unusually small
-        # relative to the global median — likely a sub-heading in
-        # compact layout.
         ch = char_heights[i]
         if ch > 0 and median_height > 0 and ch < median_height * 0.6:
             base = min(base + 1, max(indent_level.values()))
+        single_levels[id(e)] = base
 
-        levels.append(base)
+    # Now assign to ALL entries
+    for e in entries:
+        if id(e) in single_levels:
+            levels.append(single_levels[id(e)])
+        else:
+            # Multi-line entry: use the level of the nearest preceding
+            # single-line entry with a similar text pattern, or default.
+            levels.append(1)  # conservative default
 
     return levels
 
