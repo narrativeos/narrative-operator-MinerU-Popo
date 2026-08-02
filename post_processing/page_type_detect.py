@@ -619,6 +619,7 @@ def extract_toc_entries_from_blocks(
                 level = block_level
                 if level <= 0:
                     level = _infer_level_from_title(line)
+                num, ntype, _ = _extract_numbering(line)
                 entry = {
                     "title": line,
                     "level": level,
@@ -628,6 +629,8 @@ def extract_toc_entries_from_blocks(
                     "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
                     "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
                     "_single_line": not multi_line,
+                    "numbering": num,
+                    "numbering_type": ntype,
                 }
                 entries.append(entry)
             continue
@@ -644,6 +647,7 @@ def extract_toc_entries_from_blocks(
         if level <= 0:
             level = _infer_level_from_title(clean_title)
 
+        num, ntype, _ = _extract_numbering(clean_title)
         entry = {
             "title": clean_title,
             "level": level,
@@ -653,6 +657,8 @@ def extract_toc_entries_from_blocks(
             "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
             "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
             "_single_line": not multi_line,
+            "numbering": num,
+            "numbering_type": ntype,
         }
         entries.append(entry)
 
@@ -662,18 +668,27 @@ def extract_toc_entries_from_blocks(
     # Validate page-number monotonicity (detect reversals / outliers)
     entries = _sanitize_page_numbers(entries)
 
-    # ── Spatial level refinement ──────────────────────────────
-    # Use bbox-derived signals (indent, relative char height, line gap)
-    # to refine levels inferred from text numbering patterns.
+    # ── Level fusion (numbering > spatial > text) ──────────────
+    # Numbering priority is always applied even when spatial is
+    # unavailable — "1.1.1" is a stronger signal than any heuristic.
     spatial_levels = _infer_levels_from_spatial(entries)
     if spatial_levels is not None:
         entries = _fuse_spatial_and_text_levels(entries, spatial_levels)
-        # Clean up internal spatial fields from output
+    else:
+        # Apply numbering priority even without spatial data.
         for e in entries:
-            e.pop("_x0", None)
-            e.pop("_y0", None)
-            e.pop("_y1", None)
-            e.pop("_single_line", None)
+            _, _, num_depth = _extract_numbering(e.get("title", ""))
+            if num_depth is not None:
+                e["level"] = num_depth
+                e["level_source"] = "numbering"
+
+    # Clean up internal fields from output (always, not only when
+    # spatial inference ran).
+    for e in entries:
+        e.pop("_x0", None)
+        e.pop("_y0", None)
+        e.pop("_y1", None)
+        e.pop("_single_line", None)
 
     return entries
 
@@ -845,6 +860,41 @@ def _clean_toc_title(text: str) -> str:
     return cleaned.strip()
 
 
+# ── Numbering extraction ──────────────────────────────────────
+# Patterns for common Chinese technical book numbering styles.
+# Each pattern maps to a (numbering_type, canonical_depth).
+
+_NUMBERING_PATTERNS: list[tuple[str, str, int]] = [
+    # (regex, numbering_type, depth)
+    # Order matters: more-specific patterns first (e.g. dotted_3 before dotted_2).
+    (r"第[一二三四五六七八九十百千\d]+篇", "chinese_part", 1),
+    (r"第[一二三四五六七八九十百千\d]+章", "chinese_chapter", 2),
+    (r"第[一二三四五六七八九十百千\d]+节", "chinese_section", 3),
+    (r"\d+\.\d+\.\d+", "dotted_3", 4),
+    (r"\d+\.\d+", "dotted_2", 3),
+    (r"\d+[\.\)、．]", "dotted_1", 2),
+    (r"[一二三四五六七八九十]+[、．]", "chinese_numbered", 2),
+    (r"^\d+\s", "plain_numbered", 2),
+    (r"^(附录|参考文献|索引|后记|序言|前言)", "named_section", 2),
+]
+
+
+def _extract_numbering(title: str) -> tuple[str | None, str | None, int | None]:
+    """Extract numbering prefix, type, and canonical depth from a TOC title.
+
+    The canonical depth is the absolute hierarchy position implied by
+    the numbering style alone (e.g. ``1.1.1`` → 4, ``第1章`` → 2).
+
+    Returns (prefix, numbering_type, depth) or (None, None, None) when
+    no known numbering pattern is found.
+    """
+    for pattern, ntype, depth in _NUMBERING_PATTERNS:
+        m = re.match(pattern, title)
+        if m:
+            return m.group(), ntype, depth
+    return None, None, None
+
+
 def _infer_levels_from_spatial(entries: list[dict]) -> list[int] | None:
     """Infer hierarchy levels from spatial layout signals.
 
@@ -977,11 +1027,12 @@ def _fuse_spatial_and_text_levels(
     entries: list[dict],
     spatial_levels: list[int],
 ) -> list[dict]:
-    """Merge spatial and text-based level assignments.
+    """Merge numbering, spatial, and text-based level assignments.
 
-    Spatial (indent-based) levels take priority because visual layout
-    is a stronger signal than regex-based numbering inference.  The
-    ``level_source`` field records the winning strategy for debugging.
+    Priority: numbering > spatial > text.
+    Numbering (``1.1.1`` → depth 4) is the most reliable signal —
+    it is explicit, rule-based, and not subject to OCR jitter.
+    The ``level_source`` field records the winning strategy.
 
     Returns *entries* with updated ``level`` and ``level_source`` fields.
     """
@@ -989,12 +1040,20 @@ def _fuse_spatial_and_text_levels(
         text_level = e.get("level", 1)
         spat_level = spatial_levels[i] if i < len(spatial_levels) else text_level
 
-        if spat_level == text_level:
-            e["level"] = text_level
-            e["level_source"] = "both"
-        else:
+        # 1. Numbering is definitive when present.
+        _, _, num_depth = _extract_numbering(e.get("title", ""))
+        if num_depth is not None:
+            e["level"] = num_depth
+            e["level_source"] = "numbering"
+            continue
+
+        # 2. Spatial wins over text (when available / different).
+        if spat_level != text_level:
             e["level"] = spat_level
             e["level_source"] = "spatial"
+        else:
+            e["level"] = text_level
+            e["level_source"] = "both"
 
     return entries
 

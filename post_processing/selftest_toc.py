@@ -129,13 +129,14 @@ with tempfile.TemporaryDirectory() as tmpdir:
         check(f"Contains '{t[:40]}'", t in titles_set or any(t in ts for ts in titles_set))
 
     levels = Counter(e["level"] for e in entries)
-    # Spatial inference produces 1-based depths (1=top, …).
-    # Text fallback produces 3–7.  Adapt thresholds based on
-    # the observed level range.
+    # Numbering / spatial produce 1-based depths; text fallback
+    # produces 3–7.  Adapt thresholds based on the level source.
     max_level = max(levels.keys()) if levels else 0
-    is_spatial = any(e.get("level_source") == "spatial" for e in entries)
+    is_1based = any(
+        e.get("level_source") in ("spatial", "numbering") for e in entries
+    )
 
-    if is_spatial and max_level <= 4:
+    if is_1based and max_level <= 4:
         check("L1 (top)", levels.get(1, 0) >= 1, f"got {levels.get(1, 0)}")
         if max_level >= 2:
             check("L2", levels.get(2, 0) >= 5, f"got {levels.get(2, 0)}")
