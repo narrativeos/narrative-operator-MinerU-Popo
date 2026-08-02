@@ -875,9 +875,9 @@ _GENERIC_NUMBERING_RE = re.compile(
     r"(?:\d+(?:\.\d+)+)|"                               # 1.1.1
     r"(?:\d+[\.\)、．](?!\d))|"                          # 1. / 1) / 1、
     r"(?:\d+\s(?!\d))|"                                  # 1 Introduction
+    r"(?:[IVXivx]+[\.\)])|"                              # I. / iv)  ← Roman before letter
     r"(?:[A-Z][\.\)](?!\d))|"                            # A. / A)
     r"(?:[a-z][\)\.](?!\d))|"                            # a) / a.
-    r"(?:[IVXivx]+[\.\)])|"                              # I. / iv)
     r"(?:[一二三四五六七八九十]+[、．])|"                   # 一、
     r"(?:[（(]\d+[）)])|"                                 # (1)
     r"(?:[（(][A-Za-z][）)])|"                            # (a)
@@ -915,15 +915,15 @@ def _structure_signature(token: str) -> str:
     if re.match(r"^\d+[\.\)、．]$", token):
         return "n:1"
 
+    # Roman numeral + delimiter: I. / iv)  ← before letter check
+    m = re.match(r"^([IVXivx]+)([\.\)])$", token)
+    if m:
+        return f"r:{'U' if m.group(1).isupper() else 'L'}"
+
     # Letter + delimiter: a) / A.
     m = re.match(r"^([A-Za-z])([\)\.])$", token)
     if m:
         return f"l:{'U' if m.group(1).isupper() else 'L'}"
-
-    # Roman numeral + delimiter: I. / iv)
-    m = re.match(r"^([IVXivx]+)([\.\)])$", token)
-    if m:
-        return f"r:{'U' if m.group(1).isupper() else 'L'}"
 
     # Parenthesized: (1) / (a) / (i)
     m = re.match(r"^[（(](\d+|[A-Za-z]+|[IVXivx]+)[）)]$", token)

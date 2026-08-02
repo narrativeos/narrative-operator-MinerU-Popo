@@ -134,9 +134,9 @@ with tempfile.TemporaryDirectory() as tmpdir:
     max_level = max(levels.keys()) if levels else 0
     is_1based = any(
         e.get("level_source") in ("spatial", "numbering") for e in entries
-    )
+    ) or max_level <= 4
 
-    if is_1based and max_level <= 4:
+    if is_1based and max_level <= 6:
         check("L1 (top)", levels.get(1, 0) >= 1, f"got {levels.get(1, 0)}")
         if max_level >= 2:
             check("L2", levels.get(2, 0) >= 5, f"got {levels.get(2, 0)}")
