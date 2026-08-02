@@ -699,6 +699,9 @@ def extract_toc_entries_from_blocks(
         e.pop("_y1", None)
         e.pop("_single_line", None)
 
+    # ── 4. Confidence scoring ─────────────────────────────────
+    _score_toc_entries(entries)
+
     return entries
 
 
@@ -771,12 +774,13 @@ def _is_valid_toc_entry(title: str) -> bool:
     """Check if a TOC entry title is valid (not a garbage fragment).
 
     Filters out:
-    - Very short titles (< 4 chars) — likely line-split fragments like "1.1", "3"
+    - Very short titles (< 4 chars) — unless they are known
+      unnumbered headings like "序", "概述".
     - Pure number/separator fragments like "393 8", "705 13"
     - Section-number-only entries like "1.1", "1.2.10" without any Chinese text
     """
     title = title.strip()
-    if len(title) < 4:
+    if len(title) < 4 and not _is_toc_title_line(title):
         return False
     # Contains at least some Chinese characters or a meaningful word
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
@@ -817,13 +821,22 @@ def _line_ends_with_page(line: str) -> bool:
 def _is_toc_title_line(text: str) -> bool:
     """Check if a line looks like a TOC title entry (without page number).
 
-    Matches lines like "第1篇 液压技术基础", "第1章 液压理论", etc.
-    that appear on TOC pages but don't have dot leaders + page numbers.
+    Matches numbered patterns (第1章, 1.1) and common unnumbered
+    headings that frequently appear on Chinese book TOC pages
+    (概述, 前言, 参考文献, 序, etc.).
     """
-    return bool(re.match(
-        r"第[一二三四五六七八九十百千\d]+[篇章节部]",
-        text,
-    )) or bool(re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text))
+    # Numbered patterns
+    if re.match(r"第[一二三四五六七八九十百千\d]+[篇章节部]", text):
+        return True
+    if re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text):
+        return True
+    # Common unnumbered headings
+    _UNNUMBERED_HEADINGS = (
+        r"^(概述|前言|序言|Foreword|Preface|后记|跋|"
+        r"索引|Index|附录|Appendix|参考文献|References|"
+        r"目录|Contents|致谢|Acknowledgments)$"
+    )
+    return bool(re.match(_UNNUMBERED_HEADINGS, text))
 
 
 def _extract_target_page(text: str) -> int | None:
@@ -1207,6 +1220,59 @@ def _infer_levels_from_context(entries: list[dict]) -> None:
 
         if left_level is not None or right_level is not None:
             e["level_source"] = "context"
+
+
+def _score_toc_entries(entries: list[dict]) -> None:
+    """Assign confidence scores to TOC entries.
+
+    Each entry gets a ``confidence`` (0.0–1.0) and ``reliable`` (bool)
+    based on multiple quality signals.  Mutates *entries* in-place.
+
+    Signals (equal weight):
+    - **numbering**: entry has a recognised numbering prefix (0 or 1).
+    - **continuity**: relationship with the previous entry's numbering.
+    - **page_order**: target pages are non-decreasing.
+    - **title_quality**: title is ≥ 4 characters or a known short heading.
+    """
+    for i, e in enumerate(entries):
+        score = 0.0
+        n_signals = 0
+
+        # 1. Has numbering
+        if e.get("numbering") is not None:
+            score += 1.0
+        n_signals += 1
+
+        # 2. Numbering relationship with previous entry
+        if i > 0:
+            prev_num = entries[i - 1].get("numbering")
+            cur_num = e.get("numbering")
+            if prev_num is not None and cur_num is not None:
+                score += 0.8  # both numbered — strong signal
+            elif prev_num is None and cur_num is None:
+                score += 0.5  # both unnumbered — neutral
+            else:
+                score += 0.3  # transition (numbered↔unnumbered) — normal
+            n_signals += 1
+
+        # 3. Page monotonicity
+        if i > 0:
+            prev_page = entries[i - 1].get("page", 0)
+            cur_page = e.get("page", 0)
+            page_reliable = e.get("page_reliable", True)
+            if cur_page > 0 and prev_page > 0 and page_reliable:
+                score += 1.0 if cur_page >= prev_page else 0.0
+                n_signals += 1
+
+        # 4. Title quality (short known headings are OK)
+        title = e.get("title", "")
+        if len(title) >= 4 or _is_toc_title_line(title):
+            score += 1.0
+        n_signals += 1
+
+        conf = round(score / max(n_signals, 1), 3)
+        e["confidence"] = conf
+        e["reliable"] = conf >= 0.5
 
 
 def _infer_level_from_title(title: str) -> int:
