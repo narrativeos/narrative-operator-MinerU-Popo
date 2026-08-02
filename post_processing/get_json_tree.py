@@ -361,6 +361,57 @@ def rebalance_tree(tree: dict) -> dict:
     return tree
 
 
+def _merge_adjacent_titles(elements: list[dict]) -> list[dict]:
+    """Merge consecutive title blocks that are fragments of the same heading.
+
+    OCR often splits headings like ``第1篇 液压技术基础`` into two
+    blocks: ``第1篇`` and ``液压技术基础``.  When two adjacent elements
+    are both ``type == "title"`` and the second one has no numbering
+    prefix, they are merged into a single title element.
+
+    Returns a new list (does not mutate the input).
+    """
+    result: list[dict] = []
+    i = 0
+    while i < len(elements):
+        el = elements[i]
+
+        # Check if this title should be merged with the next.
+        if (
+            el.get("type") == "title"
+            and i + 1 < len(elements)
+            and elements[i + 1].get("type") == "title"
+        ):
+            next_el = elements[i + 1]
+            # Only merge when the second title has no numbering
+            # (it's a continuation fragment, not a new heading).
+            second_has_numbering = bool(
+                re.match(
+                    r"^(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+|\d+[\.\)、．])",
+                    next_el.get("content", ""),
+                )
+            )
+            if not second_has_numbering:
+                merged_content = el["content"] + " " + next_el["content"]
+                merged = dict(el, content=merged_content)
+                # Use the first title's bbox but extend to cover both
+                if "bbox" in el and "bbox" in next_el:
+                    merged["bbox"] = [
+                        min(el["bbox"][0], next_el["bbox"][0]),
+                        min(el["bbox"][1], next_el["bbox"][1]),
+                        max(el["bbox"][2], next_el["bbox"][2]),
+                        max(el["bbox"][3], next_el["bbox"][3]),
+                    ]
+                result.append(merged)
+                i += 2  # Skip both
+                continue
+
+        result.append(el)
+        i += 1
+
+    return result
+
+
 def build_tree_from_raw(raw_data):
     """Build a document tree from in-memory inference output.
 
@@ -390,6 +441,13 @@ def build_tree_from_raw(raw_data):
         if element.get('type') == 'text' and source_label in supplement_source_label_map:
             element['type'] = supplement_source_label_map[source_label]
     elements = merge_cross_page_tables(elements)
+    
+    # ── Merge adjacent title fragments ────────────────────────
+    # OCR frequently splits a single heading across multiple
+    # blocks: "第1篇" + "液压技术基础".  When two consecutive
+    # title blocks appear without intervening body content they
+    # are almost certainly fragments of the same heading.
+    elements = _merge_adjacent_titles(elements)
     
     def get_text_components(elements):
         text_components = []
