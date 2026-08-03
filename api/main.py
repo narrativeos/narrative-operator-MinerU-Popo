@@ -198,7 +198,7 @@ async def process_ocr_zip(
         # with FastAPI's async event loop. Run the pipeline in a thread
         # executor so asyncio.run() gets a fresh event loop.
         loop = asyncio.get_running_loop()
-        tree = await loop.run_in_executor(
+        result = await loop.run_in_executor(
             None, _process_pipeline, final_doc_id, model, extract_dir
         )
 
@@ -206,7 +206,7 @@ async def process_ocr_zip(
             doc_id=final_doc_id,
             status="success",
             message="Document processed successfully",
-            tree=TreeNode.model_validate(tree),
+            tree=TreeNode.model_validate(result["tree"]),
         )
     except Exception as e:
         return ProcessResponse(
@@ -322,12 +322,14 @@ async def get_async_task_result(task_id: str):
         if not result_data:
             raise HTTPException(status_code=500, detail="Result data missing")
 
-        tree_json = result_data.get("tree", "{}")
+        tree_data = result_data.get("tree", {})
         tree_node = None
         tree_error = None
         try:
-            tree = json.loads(tree_json)
-            tree_node = TreeNode.model_validate(tree)
+            if isinstance(tree_data, str):
+                # Handle legacy double-serialized tree (json.dumps'd inside result).
+                tree_data = json.loads(tree_data)
+            tree_node = TreeNode.model_validate(tree_data)
         except Exception as e:
             tree_error = f"Tree serialization failed: {e}"
 

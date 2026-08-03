@@ -1,6 +1,5 @@
 """Background worker for processing MinerU-Popo tasks from SQLite queue."""
 
-import json
 import os
 import shutil
 import sys
@@ -161,7 +160,7 @@ def process_task(task_id: str, worker_id: str) -> None:
             "doc_id": doc_id,
             "status": "success",
             "message": "Document processed successfully",
-            "tree": json.dumps(tree_data["tree"], ensure_ascii=False),
+            "tree": tree_data["tree"],
             "toc": tree_data.get("toc") or {},
             "metadata": tree_data.get("metadata") or {},
         }
