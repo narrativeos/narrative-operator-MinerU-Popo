@@ -19,6 +19,7 @@ ALLOWED_BLOCK_TYPES = {
     "title",
     "text",
     "list_item",
+    "ref_text",
     "equation",
     "image",
     "table",

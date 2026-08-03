@@ -677,6 +677,11 @@ def build_tree_from_raw(raw_data):
         "tree": text_tree,
         "toc": toc_data if toc_data else {"ranges": [], "entries": [], "page_types": {}},
     }
+
+    # ── Pass through reference entries ────────────────────────
+    if isinstance(raw_data, dict) and "reference" in raw_data:
+        output["reference"] = raw_data["reference"]
+
     return output
 
 

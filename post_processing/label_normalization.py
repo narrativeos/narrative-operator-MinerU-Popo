@@ -774,6 +774,8 @@ def map_mineru_label(label: str) -> tuple[str, str]:
         return "text", "equation"
     if label == "list":
         return "text", "list_item"
+    if label == "ref_text":
+        return "text", "ref_text"
     if label in {"discarded", "image_body", "table_body", "ocr_text"}:
         return SKIP_TYPE, SKIP_TYPE
     return "text", "text"

@@ -57,10 +57,12 @@ from table_utils import (
 from post_processing.page_type_detect import (
     annotate_blocks_with_page_type,
     extract_toc_entries_from_blocks,
+    extract_reference_entries_from_blocks,
     PAGE_TYPE_TOC,
     PAGE_TYPE_BODY,
     PAGE_TYPE_COPYRIGHT,
     PAGE_TYPE_COVER,
+    PAGE_TYPE_REFERENCE,
 )
 
 # Import copyright page metadata extraction (regex, no VLM needed)
@@ -1152,6 +1154,17 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         with_page = sum(1 for e in toc_entries if e["page"] > 0)
         print(f"  [toc] {len(toc_entries)} entries, {with_page} with page numbers")
 
+    # ── Reference Entry Extraction (regex, no VLM) ─────────────
+    ref_entries = []
+    ref_blocks_for_extraction = toc_blocks_for_extraction  # reuse content_list blocks if available
+    ref_pages = [pg for pg, pt in page_types.items() if pt == PAGE_TYPE_REFERENCE]
+    if ref_pages:
+        _report("ref_extract", f"Extracting reference entries from {len(ref_pages)} page(s)...")
+        ref_entries = extract_reference_entries_from_blocks(ref_blocks_for_extraction)
+        _report("ref_extract", f"Extracted {len(ref_entries)} reference entries")
+        typed = sum(1 for e in ref_entries if e.get("ref_type"))
+        print(f"  [ref] {len(ref_entries)} entries, {typed} with type tags")
+
     # ── Copyright Metadata Extraction (regex, no VLM) ───────────
     copyright_metadata = {}
     copyright_blocks = [b for b in doc_blocks if b.get("page_type") == PAGE_TYPE_COPYRIGHT]
@@ -1202,6 +1215,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             },
         },
     }
+    if ref_entries:
+        output_data["reference"] = {"entries": ref_entries}
     if copyright_metadata:
         output_data["metadata"] = copyright_metadata
 
