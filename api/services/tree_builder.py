@@ -65,7 +65,14 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     txt_path = Path(txt_dir) / f"{doc_id}.txt"
     txt_path.write_text("\n".join(_traverse(output["tree"])) + "\n", encoding="utf-8")
 
-    return {"tree": output["tree"], "toc": output.get("toc") or {}}
+    # Pass metadata through from inference output (if available).
+    metadata = raw_data.get("metadata", {}) if isinstance(raw_data, dict) else {}
+
+    return {
+        "tree": output["tree"],
+        "toc": output.get("toc") or {},
+        "metadata": metadata or output["tree"].get("doc_metadata", {}),
+    }
 
 
 def build_tree_from_file(input_path: str, output_dir: str, txt_dir: str) -> Dict[str, Any]:
