@@ -162,7 +162,8 @@ def process_task(task_id: str, worker_id: str) -> None:
             "status": "success",
             "message": "Document processed successfully",
             "tree": json.dumps(tree_data["tree"], ensure_ascii=False),
-            "toc": tree_data.get("toc", {}),
+            "toc": tree_data.get("toc") or {},
+            "metadata": tree_data.get("metadata") or {},
         }
         save_task_result(task_id, result)
 
