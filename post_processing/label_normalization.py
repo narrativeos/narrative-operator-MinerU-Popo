@@ -56,6 +56,7 @@ class NormalizedBlock:
     source_block_id: str | None = None
     source_block_ids: list[str] = field(default_factory=list)
     mineru_page_type: str | None = None
+    mineru_page_type_secondary: str | None = None
     meta: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -85,6 +86,9 @@ class NormalizedBlock:
         # Preserve MinerU page_type for downstream consumption
         if self.mineru_page_type:
             block["mineru_page_type"] = self.mineru_page_type
+        # Preserve MinerU page_type_secondary for mixed-page detection (e.g. toc+copyright)
+        if self.mineru_page_type_secondary:
+            block["mineru_page_type_secondary"] = self.mineru_page_type_secondary
         return block
 
 
@@ -132,6 +136,7 @@ class BaseReader:
         page_width: float | int | None = None,
         page_height: float | int | None = None,
         mineru_page_type: str | None = None,
+        mineru_page_type_secondary: str | None = None,
         meta: dict[str, Any] | None = None,
     ) -> NormalizedBlock:
         if canonical_type not in CANONICAL_TYPES:
@@ -149,6 +154,7 @@ class BaseReader:
             source_block_id=source_block_id,
             source_block_ids=source_block_ids or [],
             mineru_page_type=mineru_page_type,
+            mineru_page_type_secondary=mineru_page_type_secondary,
             meta=meta or {},
         )
 
@@ -657,6 +663,8 @@ class MineruReader(BaseReader):
             page_height = page_size[1] if len(page_size) > 1 else None
             # MinerU page_type is per-page (added by page_type_classifier)
             mineru_pt = page.get("page_type", "") or ""
+            # page_type_secondary: mixed-page detection (e.g. toc+copyright, toc+body)
+            mineru_pt_sec = page.get("page_type_secondary", "") or ""
             # New MinerU may use preproc_blocks instead of para_blocks
             page_blocks = page.get("para_blocks") or page.get("preproc_blocks", [])
             for item in page_blocks:
@@ -698,6 +706,7 @@ class MineruReader(BaseReader):
                         page_width=page_width,
                         page_height=page_height,
                         mineru_page_type=mineru_pt if mineru_pt else None,
+                        mineru_page_type_secondary=mineru_pt_sec if mineru_pt_sec else None,
                         meta=meta if meta else None,
                     )
                 )
@@ -722,6 +731,8 @@ class MineruReader(BaseReader):
                 continue
             # Capture MinerU page_type from content_list (per-block, same value per page)
             mineru_pt = item.get("page_type", "") or ""
+            # Capture page_type_secondary for mixed-page detection (e.g. toc+copyright)
+            mineru_pt_sec = item.get("page_type_secondary", "") or ""
             # Preserve original MinerU block_id for traceability
             source_block_id = item.get("block_id")
             source_block_ids = item.get("block_ids")
@@ -739,6 +750,7 @@ class MineruReader(BaseReader):
                     source_block_id=str(source_block_id) if source_block_id else None,
                     source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
                     mineru_page_type=mineru_pt if mineru_pt else None,
+                    mineru_page_type_secondary=mineru_pt_sec if mineru_pt_sec else None,
                     meta={"source": "content_list"},
                 )
             )

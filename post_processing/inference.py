@@ -116,6 +116,46 @@ def _map_mineru_page_type(mineru_pt: str) -> str:
     return mapped
 
 
+def _resolve_page_type(mineru_pt: str, mineru_pt_sec: str) -> str:
+    """Resolve the final Popo page type considering both primary and secondary MinerU types.
+
+    For mixed pages (e.g. toc+copyright), MinerU sets page_type to the dominant type
+    and page_type_secondary to the secondary type. If either indicates "toc", the page
+    should be treated as TOC for proper directory extraction.
+
+    Priority order:
+    1. If primary is "toc" → toc
+    2. If secondary is "toc" → toc (mixed page containing TOC)
+    3. Otherwise use the primary page type
+    """
+    pt = (mineru_pt or "").strip().lower()
+    pt_sec = (mineru_pt_sec or "").strip().lower()
+    
+    # If primary is toc, use it directly
+    if pt == "toc":
+        return PAGE_TYPE_TOC
+    
+    # If secondary is toc, this is a mixed page containing TOC content
+    if pt_sec == "toc":
+        return PAGE_TYPE_TOC
+    
+    # Otherwise use the primary page type
+    return _map_mineru_page_type(mineru_pt)
+
+
+def _is_page_type(block: dict, target_type: str) -> bool:
+    """Check if a block's page matches target_type, considering both primary and secondary types.
+
+    For mixed pages (e.g. toc+copyright), MinerU may set page_type to the dominant type
+    and page_type_secondary to the secondary type. This function checks both so that
+    copyright metadata can be extracted from mixed pages like toc+copyright.
+    """
+    pt = (block.get("page_type") or "").strip().lower()
+    pt_sec = (block.get("mineru_page_type_secondary") or "").strip().lower()
+    target = target_type.strip().lower()
+    return pt == target or pt_sec == target
+
+
 def _build_toc_ranges_from_page_types(page_types: dict[int, str]) -> list[tuple[int, int, str]]:
     """Derive TOC page ranges from per-page type annotations.
 
@@ -191,6 +231,7 @@ def _content_list_to_blocks(cl_data: list[dict]) -> list[dict]:
         bbox_raw = item.get('bbox', [0, 0, 0, 0])
         bbox = [v / 1000 for v in bbox_raw] if bbox_raw else [0, 0, 0, 0]
         mineru_pt = item.get('page_type', '') or ''
+        mineru_pt_sec = item.get('page_type_secondary', '') or ''
         blocks.append({
             'id': i,
             'type': str(item.get('type', 'text')),
@@ -201,6 +242,7 @@ def _content_list_to_blocks(cl_data: list[dict]) -> list[dict]:
             'level': item.get('text_level') or -1,
             'image': -1,
             'mineru_page_type': mineru_pt,
+            'mineru_page_type_secondary': mineru_pt_sec,
         })
     return blocks
 
@@ -858,6 +900,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     
     # Build page_types dict (page → Popo type) from MinerU page_type on each block.
     # MinerU page_type is per-page, so all blocks on the same page share the same value.
+    # Also considers page_type_secondary for mixed pages (e.g. toc+copyright).
     page_types: dict[int, str] = {}
     missing_count = 0
     for block in doc_blocks:
@@ -865,8 +908,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         if pg in page_types:
             continue
         mineru_pt = block.get("mineru_page_type", "")
-        if mineru_pt:
-            page_types[pg] = _map_mineru_page_type(mineru_pt)
+        mineru_pt_sec = block.get("mineru_page_type_secondary", "")
+        if mineru_pt or mineru_pt_sec:
+            page_types[pg] = _resolve_page_type(mineru_pt, mineru_pt_sec)
         else:
             missing_count += 1
     
@@ -890,14 +934,16 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             if isinstance(cl_data, list):
                 cl_blocks = _content_list_to_blocks(cl_data)
                 # Build page_types for content_list blocks from their mineru_page_type
+                # Also considers page_type_secondary for mixed pages (e.g. toc+copyright)
                 cl_page_types: dict[int, str] = {}
                 for blk in cl_blocks:
                     pg = blk.get("page", 0)
                     if pg in cl_page_types:
                         continue
                     mineru_pt = blk.get("mineru_page_type", "")
-                    if mineru_pt:
-                        cl_page_types[pg] = _map_mineru_page_type(mineru_pt)
+                    mineru_pt_sec = blk.get("mineru_page_type_secondary", "")
+                    if mineru_pt or mineru_pt_sec:
+                        cl_page_types[pg] = _resolve_page_type(mineru_pt, mineru_pt_sec)
                 annotate_blocks_with_page_type(cl_blocks, cl_page_types)
                 # Re-derive TOC ranges from content_list (may be more granular)
                 cl_toc_ranges = _build_toc_ranges_from_page_types(cl_page_types)
@@ -1166,8 +1212,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         print(f"  [ref] {len(ref_entries)} entries, {typed} with type tags")
 
     # ── Copyright Metadata Extraction (regex, no VLM) ───────────
+    # Use _is_page_type to also capture mixed pages (e.g. toc+copyright)
     copyright_metadata = {}
-    copyright_blocks = [b for b in doc_blocks if b.get("page_type") == PAGE_TYPE_COPYRIGHT]
+    copyright_blocks = [b for b in doc_blocks if _is_page_type(b, PAGE_TYPE_COPYRIGHT)]
     if copyright_blocks:
         _report("metadata", f"Extracting copyright metadata from {len(copyright_blocks)} blocks...")
         copyright_metadata = extract_copyright_metadata(copyright_blocks)
@@ -1177,7 +1224,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
     # ── Document Title Resolution (multi-source, no VLM) ────────
     # Extract title candidates from cover, TOC headers, and CIP data
-    cover_blocks = [b for b in doc_blocks if b.get("page_type") == PAGE_TYPE_COVER]
+    # Use _is_page_type to also capture mixed pages (e.g. cover+copyright)
+    cover_blocks = [b for b in doc_blocks if _is_page_type(b, PAGE_TYPE_COVER)]
     cover_title = extract_cover_title(cover_blocks) if cover_blocks else None
 
     # TOC header blocks: prefer content_list (has header blocks), fallback to doc_blocks
