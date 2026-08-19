@@ -781,13 +781,21 @@ def _improve_magazine_toc_quality(entries: list[dict]) -> None:
     if not entries:
         return
     
-    # Step 1: Normalize section header levels to L2
-    # Use feature-based detection instead of hardcoded list
+    # Step 1: Normalize section header levels to L1 (parent)
+    # Section headers are parent categories (no indent), sub-entries are children (indented).
+    # Use feature-based detection instead of hardcoded list.
     for i, entry in enumerate(entries):
         title = entry.get("title", "")
         if _is_magazine_section_header(title, entry, entries, i):
-            entry["level"] = 2
+            entry["level"] = 1
             entry["level_source"] = "magazine_section"
+            # Promote following sub-entries (articles) to level=2 (child)
+            for j in range(i + 1, len(entries)):
+                if entries[j].get("page", 0) == 0:
+                    break
+                if entries[j].get("level", 1) < 2:
+                    entries[j]["level"] = 2
+                    entries[j]["level_source"] = "magazine_subentry"
     
     # Step 2: Inherit page from next sub-entry for section headers with page=0
     for i, entry in enumerate(entries):
@@ -1242,14 +1250,18 @@ def _apply_magazine_rules(entries: list[dict]) -> list[dict]:
 def _validate_toc_levels(entries: list[dict]) -> None:
     """回归检验：基于标题长度和分级分布特征，修正可能的错误定级。
 
-    在初步定级完成后，通过统计特征检测异常条目并修正：
+    在初步定级完成后，通过统计特征检测异常条目并修正。
+
+    层级语义（杂志 TOC）：
+      - level=1: 栏目标题（父级，无缩进）— 通常短、双语
+      - level=2: 文章标题（子级，有缩进）— 可长可短
 
     规则：
-    - L1: level=2 标题过长（>=15字）且非双语 → 降级为 level=1
-    - L2: level=2 标题长度 > 同level中位数的1.5倍且非双语 → 降级为 level=1
-    - L3: level=1 双语短标题（≤15字）且有≥2个子条目 → 升级为 level=2
-    - L4: 连续3+个 level=2（异常密集）→ 降级中间项为 level=1
-    - L5: level=2 孤立（后面无子条目）且非双语 → 降级为 level=1
+    - L1: level=1 标题过长（>=15字）且非双语 → 实际上是文章，升级为 level=2
+    - L2: level=1 标题长度 > 同level中位数的1.5倍且非双语 → 升级为 level=2
+    - L3: level=2 双语短标题（≤15字）且有≥2个子条目 → 实际上是栏目，降级为 level=1
+    - L4: 连续3+个 level=1（异常密集）→ 降级中间项为 level=2
+    - L5: level=1 孤立（后面无子条目）且非双语 → 实际上是文章，升级为 level=2
 
     执行顺序：L4 → L1/L2/L5 → L3（避免规则间冲突）
     修正后的条目标记 level_source="regression" 便于追踪。
@@ -1269,14 +1281,14 @@ def _validate_toc_levels(entries: list[dict]) -> None:
         return has_cn and has_en
 
     # 辅助函数：统计当前条目后面的子条目数量
-    # 遇到 page=0 或另一个 level=2 条目时停止（section boundary）
+    # 遇到 page=0 或另一个 level=1 条目时停止（新 section boundary）
     def _count_sub_entries(idx: int) -> int:
         count = 0
         for j in range(idx + 1, len(entries)):
             if entries[j].get("page", 0) == 0:
                 break
-            # 遇到另一个 level=2 条目，说明进入了新的 section
-            if entries[j].get("level", 1) == 2:
+            # 遇到另一个 level=1 条目，说明进入了新的 section
+            if entries[j].get("level", 1) == 1:
                 break
             if entries[j].get("page", 0) > 0:
                 count += 1
@@ -1290,22 +1302,22 @@ def _validate_toc_levels(entries: list[dict]) -> None:
             level_lengths[lvl] = []
         level_lengths[lvl].append(len(e.get("title", "")))
 
-    # ── 第一轮：检测 L4（连续3+个 level=2，异常密集）──
+    # ── 第一轮：检测 L4（连续3+个 level=1，异常密集的栏目）──
     # 先处理连续密集问题，避免 L5 误杀
     # 记录 L4 保留的条目索引，L5 不应再处理它们
     l4_preserved: set[int] = set()
     i = 0
     while i < len(entries):
-        if entries[i].get("level", 1) == 2:
+        if entries[i].get("level", 1) == 1:
             j = i
-            while j < len(entries) and entries[j].get("level", 1) == 2:
+            while j < len(entries) and entries[j].get("level", 1) == 1:
                 j += 1
             run_length = j - i
             if run_length >= 3:
                 l4_preserved.add(i)  # 保留第一个
                 l4_preserved.add(j - 1)  # 保留最后一个
                 for k in range(i + 1, j - 1):
-                    entries[k]["level"] = 1
+                    entries[k]["level"] = 2
                     entries[k]["level_source"] = "regression"
             i = j
         else:
@@ -1326,42 +1338,42 @@ def _validate_toc_levels(entries: list[dict]) -> None:
         title_len = len(title)
         corrected = False
 
-        # L1: level=2 标题过长（>=15字）且非双语 → 降级
-        if level == 2 and title_len >= 15 and not _is_bilingual(title):
-            entry["level"] = 1
+        # L1: level=1 标题过长（>=15字）且非双语 → 实际上是文章，升级为 level=2
+        if level == 1 and title_len >= 15 and not _is_bilingual(title):
+            entry["level"] = 2
             entry["level_source"] = "regression"
             corrected = True
 
-        # L2: level=2 标题长度远超同 level 中位数（>1.5倍）→ 降级
+        # L2: level=1 标题长度远超同 level 中位数（>1.5倍）→ 升级为 level=2
         # 使用 1.5 倍而非 2 倍，以捕获相对较长的非双语标题
-        if not corrected and level == 2 and len(level_lengths.get(2, [])) >= 2:
-            med = _median(level_lengths[2])
+        if not corrected and level == 1 and len(level_lengths.get(1, [])) >= 2:
+            med = _median(level_lengths[1])
             if med > 0 and title_len > med * 1.5 and not _is_bilingual(title):
-                entry["level"] = 1
+                entry["level"] = 2
                 entry["level_source"] = "regression"
                 corrected = True
 
-        # L5: level=2 孤立（后面无子条目）→ 降级
-        # 但双语标题是强信号，不应仅因孤立而降级
+        # L5: level=1 孤立（后面无子条目）→ 实际上是文章，升级为 level=2
+        # 但双语标题是强信号，不应仅因孤立而升级
         # L4 保留的条目不再被 L5 处理（避免误杀连续密集区的首尾）
-        if not corrected and level == 2 and not _is_bilingual(title) and i not in l4_preserved:
+        if not corrected and level == 1 and not _is_bilingual(title) and i not in l4_preserved:
             sub_count = _count_sub_entries(i)
             if sub_count == 0:
-                entry["level"] = 1
+                entry["level"] = 2
                 entry["level_source"] = "regression"
                 corrected = True
 
-    # ── 第三轮：检测 L3（level=1 应升级为 level=2）──
+    # ── 第三轮：检测 L3（level=2 应降级为 level=1）──
     for i, entry in enumerate(entries):
         title = entry.get("title", "")
         level = entry.get("level", 1)
         title_len = len(title)
 
-        # L3: level=1 双语短标题（≤15字）且有≥2个子条目 → 升级为 level=2
-        if level == 1 and _is_bilingual(title) and title_len <= 15:
+        # L3: level=2 双语短标题（≤15字）且有≥2个子条目 → 实际上是栏目，降级为 level=1
+        if level == 2 and _is_bilingual(title) and title_len <= 15:
             sub_count = _count_sub_entries(i)
             if sub_count >= 2:
-                entry["level"] = 2
+                entry["level"] = 1
                 entry["level_source"] = "regression"
 
 
