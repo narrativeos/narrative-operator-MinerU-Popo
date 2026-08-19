@@ -156,14 +156,26 @@ def process_task(task_id: str, worker_id: str) -> None:
 
         # Save result (95% -> 100%)
         update_task_status(task_id, "processing", "[95%] Saving result...")
+        # Ensure toc is always a valid dict (never None or empty)
+        toc_data = tree_data.get("toc")
+        if not toc_data:
+            toc_data = {"ranges": [], "entries": [], "page_types": {}}
+        # Ensure metadata is always a valid dict
+        metadata_data = tree_data.get("metadata")
+        if not metadata_data:
+            metadata_data = {}
         result = {
             "doc_id": doc_id,
             "status": "success",
             "message": "Document processed successfully",
             "tree": tree_data["tree"],
-            "toc": tree_data.get("toc") or {},
-            "metadata": tree_data.get("metadata") or {},
+            "toc": toc_data,
+            "metadata": metadata_data,
         }
+        # Debug: log toc data before saving
+        print(f"  [worker] toc data type: {type(toc_data)}")
+        print(f"  [worker] toc entries count: {len(toc_data.get('entries', []))}")
+        print(f"  [worker] toc ranges: {toc_data.get('ranges', [])}")
         save_task_result(task_id, result)
 
         update_task_status(task_id, "completed", f"[100%] Processing completed ({total_pages} pages)")

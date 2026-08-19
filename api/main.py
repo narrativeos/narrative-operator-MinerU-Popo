@@ -341,6 +341,7 @@ async def get_async_task_result(task_id: str):
                 status=result_data.get("status", "success"),
                 message=result_data.get("message", "Document processed successfully"),
                 tree=tree_node,
+                toc=result_data.get("toc"),
             ),
             error=tree_error,
         )

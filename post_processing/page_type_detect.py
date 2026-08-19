@@ -522,6 +522,29 @@ def annotate_blocks_with_page_type(
 # Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+.
 TOC_PAGE_NUM_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*([\dIVXivx]+)\s*$")
 
+# Magazine-style: page number embedded in text (e.g. "025中华文脉" or "010京沪高铁" or "022 老舍笔下")
+# Matches 2-3 digit number followed by optional space then Chinese text (no dot leader).
+_MAGAZINE_PAGE_PATTERN = re.compile(r'(\d{2,3})\s*([\u4e00-\u9fff])')
+
+# ── New magazine TOC rules (feature-based detection) ──────────────
+
+# R1: 3-digit page number prefix at start of line (e.g. "010 京沪高铁...")
+# Leading zero is a strong signal of magazine-style TOC article entry.
+_MAGAZINE_PAGE_PREFIX_PATTERN = re.compile(r'^0\d{2}\s')
+
+# R2: Location-based sub-header: 2-4 Chinese chars that are city/place names
+# These act as category headers within sections like "专题/Feature"
+# Common Chinese city names for pattern matching
+_LOCATION_CANDIDATE_PATTERN = re.compile(r'^[\u4e00-\u9fff]{2,4}\s*$')
+
+# R5: Colon-separated sub-topic: "胜芳：运河边的商贸老时光"
+# Chinese colon (：) separates sub-topic name from description
+_MAGAZINE_SUBTOPIC_PATTERN = re.compile(r'^([\u4e00-\u9fff]{2,10})：(.+)$')
+
+# R6: Section gap threshold (in normalized y coordinates)
+# Large vertical gap between entries indicates a new section boundary
+_SECTION_GAP_THRESHOLD = 0.08  # 8% of page height in normalized coordinates
+
 # Section number prefix pattern (e.g., "第1章 ", "3.2 ", "Chapter 5 ")
 _SECTION_PREFIX = re.compile(
     r"^(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*)\s"
@@ -597,12 +620,29 @@ def extract_toc_entries_from_blocks(
     # Pass 2: continuation absorb across block boundaries.
     merged_lines: list[tuple[str, int, int, list[float], bool]] = []
     for _ln, _bid, _lvl, _bbox, _multi in raw_lines:
+        # Magazine-style: if previous line is a short city name (2-4 Chinese chars)
+        # without page number, and current line starts with page number prefix,
+        # combine them into one entry (e.g. "北京" + "022老舍..." → "北京022老舍...")
+        prev_txt = merged_lines[-1][0] if merged_lines else ""
+        _is_city_name = bool(re.match(r'^[\u4e00-\u9fff]{2,4}\s*$', prev_txt))
+        _is_page_prefix = bool(re.match(r'^\d{2,3}', _ln))
+        _prev_no_page = not _line_ends_with_page(prev_txt)
+        
         if (
             merged_lines
             and not _is_new_toc_line(_ln)
             and not _line_ends_with_page(merged_lines[-1][0])
         ):
             # Absorb into the unfinished previous line (keep its block_id/level/bbox/multi)
+            prev_txt, prev_bid, prev_lvl, prev_bbox, prev_multi = merged_lines[-1]
+            merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox, prev_multi)
+        elif (
+            merged_lines
+            and _is_city_name
+            and _is_page_prefix
+            and _prev_no_page
+        ):
+            # Magazine-style: combine city name with page-prefixed subtitle
             prev_txt, prev_bid, prev_lvl, prev_bbox, prev_multi = merged_lines[-1]
             merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox, prev_multi)
         else:
@@ -621,10 +661,14 @@ def extract_toc_entries_from_blocks(
                 if level <= 0:
                     level = _infer_level_from_title(line)
                 num, ntype = _extract_numbering(line)
+                # Try to extract page number from magazine-style entries (e.g. "010京沪高铁")
+                target_page = _extract_target_page(line)
+                # Clean the title (remove page number prefix, decorative chars, etc.)
+                clean_title = _clean_toc_title(line)
                 entry = {
-                    "title": line,
+                    "title": clean_title,
                     "level": level,
-                    "page": 0,
+                    "page": target_page or 0,
                     "block_id": block_id,
                     "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
                     "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
@@ -701,8 +745,624 @@ def extract_toc_entries_from_blocks(
 
     # ── 4. Confidence scoring ─────────────────────────────────
     _score_toc_entries(entries)
+    
+    # ── 5. Quality improvements for magazine-style TOC ─────────
+    _improve_magazine_toc_quality(entries)
+    
+    return entries
+
+
+# ─── Magazine TOC quality improvements ───────────────────────────
+
+# Patterns indicating merged/garbled entries
+_MERGED_ENTRY_PATTERNS = [
+    r'$\d+[^$]*$',  # LaTeX/math artifacts like $082270^{\circ}$
+    r'——.*——',  # Double em-dash (merged entries)
+    r'[:：].*[:：]',  # Multiple colons (merged entries)
+]
+
+
+def _improve_magazine_toc_quality(entries: list[dict]) -> None:
+    """Improve TOC quality for magazine-style documents.
+    
+    Fixes:
+    1. Normalize section header levels (bilingual headers like "印象 Impression")
+    2. Inherit page number from next sub-entry for section headers with page=0
+    3. Split merged/garbled entries
+    4. Clean LaTeX/math artifacts from titles
+    5. Apply new magazine TOC rules (R1-R6):
+       - R1: 3-digit page prefix detection
+       - R2: Location-based sub-headers
+       - R3: Multi-line article grouping
+       - R4: Grid layout detection
+       - R5: Colon-separated sub-topic parsing
+       - R6: Section boundary detection
+    """
+    if not entries:
+        return
+    
+    # Step 1: Normalize section header levels to L2
+    # Use feature-based detection instead of hardcoded list
+    for i, entry in enumerate(entries):
+        title = entry.get("title", "")
+        if _is_magazine_section_header(title, entry, entries, i):
+            entry["level"] = 2
+            entry["level_source"] = "magazine_section"
+    
+    # Step 2: Inherit page from next sub-entry for section headers with page=0
+    for i, entry in enumerate(entries):
+        if entry.get("page") == 0 and _is_magazine_section_header(entry.get("title", ""), entry, entries, i):
+            # Look ahead for next entry with page > 0
+            for j in range(i + 1, len(entries)):
+                if entries[j].get("page", 0) > 0:
+                    entry["page"] = entries[j]["page"]
+                    entry["page_reliable"] = False  # Mark as inherited
+                    break
+    
+    # Step 3: Clean LaTeX/math artifacts from all titles
+    for entry in entries:
+        title = entry.get("title", "")
+        cleaned = _clean_math_artifacts(title)
+        if cleaned != title:
+            entry["title"] = cleaned
+    
+    # Step 4: Split merged entries (e.g., "A——B" or "A:B:C")
+    split_entries = []
+    for entry in entries:
+        title = entry.get("title", "")
+        if _is_merged_entry(title):
+            # Try to split on common delimiters
+            parts = _split_merged_title(title)
+            for idx, part in enumerate(parts):
+                part = part.strip()
+                if part:
+                    new_entry = dict(entry)
+                    new_entry["title"] = part
+                    if idx > 0:
+                        new_entry["confidence"] = min(new_entry.get("confidence", 0.5), 0.4)
+                    split_entries.append(new_entry)
+        else:
+            split_entries.append(entry)
+    
+    # Replace entries with split versions if any splits occurred
+    if len(split_entries) != len(entries):
+        # Update the entries list in place
+        entries.clear()
+        entries.extend(split_entries)
+
+    # Step 5: Apply new magazine TOC rules (R1-R6)
+    _apply_magazine_rules(entries)
+
+    # Step 6: Regression validation — fix anomalies using title length & distribution
+    _validate_toc_levels(entries)
+
+
+def _is_magazine_section_header(title: str, entry: dict, entries: list, index: int) -> bool:
+    """Detect magazine-style section headers using feature rules.
+    
+    Features:
+    1. Bilingual pattern: Chinese chars + space + English word (e.g., "印象 Impression")
+    2. Short length: typically 2-15 characters
+    3. No page number: page=0 indicates section header
+    4. Multiple sub-entries: followed by ≥2 entries with page numbers
+    5. Similar length to peers: parallel section headers have similar lengths
+    6. Similar sub-count: parallel sections have similar article counts
+    """
+    title = title.strip()
+    if not title:
+        return False
+    
+    # Feature 1: Bilingual pattern (Chinese + English word, not LaTeX artifacts)
+    has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
+    # Match English words (2+ letters) but exclude LaTeX patterns like $...$
+    clean_title = re.sub(r'\$[^$]*\$', '', title)  # Remove LaTeX artifacts
+    has_english = bool(re.search(r'[A-Za-z]{2,}', clean_title))
+    is_bilingual = has_chinese and has_english
+    
+    # Feature 2: Short length (section headers are typically very short, 2-15 chars)
+    is_short = len(title) <= 15
+    
+    # Feature 3: No page number (section headers often have page=0)
+    has_no_page = entry.get("page", 0) == 0
+    # Hard guard: non-bilingual entries with page > 0 are articles, not section headers.
+    # This prevents false positives like "京沪高铁，让旅客出行更美好" (page=10)
+    # from being misclassified as section headers just because they are short and
+    # followed by many other entries.
+    if not is_bilingual and not has_no_page:
+        return False
+
+    
+    # Feature 4: Followed by **multiple** sub-entries with page numbers (≥2)
+    # Count consecutive sub-entries after this entry
+    sub_entry_count = 0
+    if index < len(entries) - 1:
+        for j in range(index + 1, len(entries)):
+            next_e = entries[j]
+            # Stop counting if we hit another page=0 entry (likely another section)
+            if next_e.get("page", 0) == 0:
+                break
+            if next_e.get("page", 0) > 0:
+                sub_entry_count += 1
+    has_multiple_subs = sub_entry_count >= 2  # At least 2 sub-entries
+    
+    # Feature 5: Similar length to other no-page entries (parallel sections)
+    # Collect lengths of all page=0 entries to check for length consistency
+    has_similar_length = False
+    if has_no_page:
+        no_page_entries = [e for e in entries if e.get("page", 0) == 0]
+        if len(no_page_entries) >= 3:  # Need at least 3 to compute meaningful stats
+            lengths = [len(e.get("title", "")) for e in no_page_entries]
+            current_len = len(title)
+            # Calculate mean and check if current length is within 1.5x of mean
+            mean_len = sum(lengths) / len(lengths)
+            if mean_len > 0:
+                ratio = current_len / mean_len
+                has_similar_length = 0.5 <= ratio <= 2.0  # Within 50%-200% of mean
+    
+    # Feature 6: Sub-entry count consistency among parallel sections
+    # If multiple page=0 entries exist, check if their sub-entry counts are similar
+    has_similar_sub_count = False
+    if has_no_page and has_multiple_subs:
+        no_page_entries = [e for e in entries if e.get("page", 0) == 0]
+        if len(no_page_entries) >= 3:
+            # Count sub-entries for each page=0 entry
+            sub_counts = []
+            for i, sec in enumerate(no_page_entries):
+                idx = entries.index(sec)
+                count = 0
+                for j in range(idx + 1, len(entries)):
+                    if entries[j].get("page", 0) == 0:
+                        break
+                    if entries[j].get("page", 0) > 0:
+                        count += 1
+                sub_counts.append(count)
+            # Check if current entry's sub count is within range of others
+            if len(sub_counts) >= 3:
+                valid_counts = [c for c in sub_counts if c >= 2]
+                if len(valid_counts) >= 2:
+                    mean_count = sum(valid_counts) / len(valid_counts)
+                    # Current count should be within 0.5-2.0x of mean
+                    if mean_count > 0:
+                        ratio = sub_entry_count / mean_count
+                        has_similar_sub_count = 0.5 <= ratio <= 2.0
+    
+    # Scoring: need multiple features to match
+    score = 0
+    if is_bilingual:
+        score += 2  # Strong indicator
+    if is_short:
+        score += 1
+    if has_no_page:
+        score += 1
+    if has_multiple_subs:
+        score += 2  # Multiple sub-entries is stronger signal
+    if has_similar_length:
+        score += 1  # Parallel section length consistency
+    if has_similar_sub_count:
+        score += 1  # Parallel section sub-count consistency
+    
+    # Threshold: need at least 2 features, or bilingual + 1 more
+    return score >= 3 or (is_bilingual and score >= 2)
+
+
+def _clean_math_artifacts(title: str) -> str:
+    """Remove LaTeX/math artifacts from title."""
+    import re
+    # Remove patterns like $082270^{\circ}$
+    title = re.sub(r'\$\d+[^$]*\$', '', title)
+    # Remove any remaining LaTeX math patterns
+    title = re.sub(r'\{[^}]*\}', '', title)
+    # Clean up extra spaces and punctuation
+    title = re.sub(r'\s+', ' ', title).strip()
+    # Remove trailing/leading punctuation
+    title = title.strip(' ,;:—-')
+    return title
+
+
+def _is_merged_entry(title: str) -> bool:
+    """Check if title appears to be merged entries."""
+    for pattern in _MERGED_ENTRY_PATTERNS:
+        if re.search(pattern, title):
+            return True
+    # Also check for very long titles with multiple colons/em-dashes
+    if title.count('——') > 0 or title.count(':') > 1 or title.count('：') > 1:
+        return True
+    if len(title) > 50 and ('——' in title or '：' in title):
+        return True
+    return False
+
+
+def _split_merged_title(title: str) -> list[str]:
+    """Split a merged title into separate entries."""
+    import re
+    # Split on em-dash or colon patterns
+    parts = re.split(r'[——:：]+', title)
+    # Clean each part
+    cleaned = []
+    for part in parts:
+        part = _clean_math_artifacts(part.strip())
+        if part:
+            cleaned.append(part)
+    return cleaned if cleaned else [title]
+
+
+# ═══════════════════════════════════════════════════════════════
+#  New Magazine TOC Rules (Feature-based Detection)
+# ═══════════════════════════════════════════════════════════════
+
+
+def _is_page_prefix_entry(title: str) -> bool:
+    """R1: Check if entry starts with a 3-digit page number prefix.
+
+    Magazine-style TOC entries often have the target page number embedded
+    at the beginning: "010 京沪高铁，让旅客出行更美好".
+    The leading zero is a strong signal (normal page numbers don't start
+    with zero in Chinese publishing).
+    """
+    return bool(_MAGAZINE_PAGE_PREFIX_PATTERN.match(title))
+
+
+def _is_location_subheader(title: str, entry: dict, entries: list, index: int) -> bool:
+    """R2: Detect location-based sub-headers (city/place names).
+
+    In magazine TOC sections like "专题/Feature", city names act as
+    category headers grouping related articles. These are typically:
+    - 2-4 Chinese characters (e.g., "北京", "黄山", "曲阜", "蚌埠")
+    - No page number (page=0)
+    - Followed by 1+ article entries with page numbers
+    """
+    title = title.strip()
+    if not _LOCATION_CANDIDATE_PATTERN.match(title):
+        return False
+    if entry.get("page", 0) != 0:
+        return False
+    if index >= len(entries) - 1:
+        return False
+    sub_count = 0
+    for j in range(index + 1, len(entries)):
+        next_e = entries[j]
+        if next_e.get("page", 0) == 0:
+            break
+        if next_e.get("page", 0) > 0:
+            sub_count += 1
+    return sub_count >= 1
+
+
+def _group_multi_line_articles(entries: list[dict]) -> list[dict]:
+    """R3: Group multi-line article entries with their sub-topics.
+
+    In magazine TOC, some articles span multiple lines:
+        056 水脉流转：古镇的千年故事
+        胜芳：运河边的商贸老时光
+        大汶口：...
+        三河：...
+
+    The first line has a page number + main title.
+    Subsequent lines are sub-topics (no page number, often with colon).
+    This function marks sub-topics as children of the parent article.
+    """
+    if not entries:
+        return entries
+
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        if entry.get("page", 0) > 0:
+            parent_level = entry.get("level", 3)
+            parent_title = entry.get("title", "")
+            sub_topics: list[dict] = []
+            j = i + 1
+            while j < len(entries):
+                next_e = entries[j]
+                # Stop if we hit another entry with a page number (new article)
+                if next_e.get("page", 0) > 0:
+                    break
+                # Stop if we hit a section header or location subheader
+                if next_e.get("page", 0) == 0:
+                    if _is_magazine_section_header(
+                        next_e.get("title", ""), next_e, entries, j
+                    ):
+                        break
+                    if _is_location_subheader(
+                        next_e.get("title", ""), next_e, entries, j
+                    ):
+                        break
+                next_title = next_e.get("title", "")
+                is_subtopic = bool(_MAGAZINE_SUBTOPIC_PATTERN.match(next_title))
+                if not is_subtopic and len(next_title) < 20:
+                    is_subtopic = True
+                if is_subtopic:
+                    next_e["level"] = parent_level + 1
+                    next_e["level_source"] = "multi_line_child"
+                    next_e["parent_page"] = entry["page"]
+                    next_e["parent_title"] = parent_title
+                    next_e["page"] = entry["page"]
+                    next_e["page_reliable"] = False
+                    sub_topics.append(next_e)
+                    j += 1
+                else:
+                    break
+            if sub_topics:
+                entry["sub_topics"] = sub_topics
+        i += 1
+    return entries
+
+
+def _detect_grid_layout(entries: list[dict]) -> list[dict]:
+    """R4: Detect grid layout in magazine TOC sections.
+
+    In "专题/Feature" sections, entries are often arranged in a 2-column
+    grid layout. Entries at similar Y-coordinates but different X-coordinates
+    are parallel entries (same level).
+    """
+    if len(entries) < 2:
+        return entries
+
+    ROW_THRESHOLD = 0.03  # 3% of page height
+    rows: list[list[dict]] = []
+    current_row: list[dict] = []
+
+    for entry in entries:
+        y0 = entry.get("_y0", 0)
+        if not current_row:
+            current_row.append(entry)
+        else:
+            last_y0 = current_row[-1].get("_y0", 0)
+            if abs(y0 - last_y0) <= ROW_THRESHOLD:
+                current_row.append(entry)
+            else:
+                if len(current_row) >= 2:
+                    rows.append(current_row)
+                current_row = [entry]
+
+    if len(current_row) >= 2:
+        rows.append(current_row)
+
+    for row in rows:
+        if len(row) < 2:
+            continue
+        x0_values = [e.get("_x0", 0) for e in row]
+        if len(set(x0_values)) < 2:
+            continue
+        levels = [e.get("level", 0) for e in row]
+        most_common_level = max(set(levels), key=levels.count)
+        for entry in row:
+            if entry.get("page", 0) > 0:
+                entry["level"] = most_common_level
+                entry["level_source"] = "grid_layout"
 
     return entries
+
+
+def _parse_colon_subtopics(entries: list[dict]) -> list[dict]:
+    """R5: Parse colon-separated sub-topics into structured fields.
+
+    Magazine TOC sub-topics often follow the pattern:
+        "胜芳：运河边的商贸老时光"
+        "大汶口：...的文明探脉"
+
+    Extracts the sub-topic name (before colon) as "subtitle"
+    and the description (after colon) as "description".
+    """
+    for entry in entries:
+        title = entry.get("title", "")
+        m = _MAGAZINE_SUBTOPIC_PATTERN.match(title)
+        if m:
+            entry["subtitle"] = m.group(1).strip()
+            entry["description"] = m.group(2).strip()
+            entry["is_subtopic"] = True
+    return entries
+
+
+def _detect_section_boundaries(entries: list[dict]) -> list[int]:
+    """R6: Detect section boundaries using large vertical gaps.
+
+    In magazine TOC, sections are separated by large vertical whitespace.
+    A gap > _SECTION_GAP_THRESHOLD (8% of page height) between consecutive
+    entries indicates a section boundary.
+
+    Returns a list of indices where new sections begin.
+    """
+    if len(entries) < 2:
+        return []
+
+    boundaries: list[int] = []
+    for i in range(1, len(entries)):
+        prev_y1 = entries[i - 1].get("_y1", 0)
+        curr_y0 = entries[i].get("_y0", 0)
+        if prev_y1 > 0 and curr_y0 > 0:
+            gap = curr_y0 - prev_y1
+            if gap >= _SECTION_GAP_THRESHOLD:
+                boundaries.append(i)
+
+    return boundaries
+
+
+def _apply_magazine_rules(entries: list[dict]) -> list[dict]:
+    """Apply all magazine TOC rules in order.
+
+    Order matters:
+    1. R5: Parse colon sub-topics first (extracts structure from raw titles)
+    2. R3: Group multi-line articles (needs R5 to identify sub-topics)
+    3. R1: Identify page-prefix entries (extracts page numbers)
+    4. R2: Identify location sub-headers (needs R1 to distinguish from articles)
+    5. R4: Detect grid layout (needs R2 to identify category boundaries)
+    6. R6: Detect section boundaries (final pass for section structure)
+
+    Mutates entries in-place and returns the same list.
+    """
+    if not entries:
+        return entries
+
+    # R5: Parse colon-separated sub-topics
+    _parse_colon_subtopics(entries)
+
+    # R3: Group multi-line articles with sub-topics
+    _group_multi_line_articles(entries)
+
+    # R1: Mark page-prefix entries and extract embedded page numbers
+    for entry in entries:
+        title = entry.get("title", "")
+        if _is_page_prefix_entry(title):
+            entry["is_page_prefix"] = True
+            if entry.get("page", 0) == 0:
+                m = _MAGAZINE_PAGE_PREFIX_PATTERN.match(title)
+                if m:
+                    prefix = m.group(0).strip()
+                    try:
+                        entry["page"] = int(prefix)
+                        entry["page_reliable"] = True
+                    except ValueError:
+                        pass
+
+    # R2: Identify location sub-headers
+    for i, entry in enumerate(entries):
+        if _is_location_subheader(entry.get("title", ""), entry, entries, i):
+            entry["level"] = 3
+            entry["level_source"] = "location_subheader"
+            entry["is_location"] = True
+
+    # R4: Detect grid layout
+    _detect_grid_layout(entries)
+
+    # R6: Detect section boundaries
+    boundaries = _detect_section_boundaries(entries)
+    if boundaries:
+        for idx in boundaries:
+            if idx < len(entries):
+                entries[idx]["is_section_boundary"] = True
+
+    return entries
+
+
+# ═══════════════════════════════════════════════════════════════
+#  Regression Validation — Post-TOC Quality Check
+# ═══════════════════════════════════════════════════════════════
+
+def _validate_toc_levels(entries: list[dict]) -> None:
+    """回归检验：基于标题长度和分级分布特征，修正可能的错误定级。
+
+    在初步定级完成后，通过统计特征检测异常条目并修正：
+
+    规则：
+    - L1: level=2 标题过长（>=15字）且非双语 → 降级为 level=1
+    - L2: level=2 标题长度 > 同level中位数的1.5倍且非双语 → 降级为 level=1
+    - L3: level=1 双语短标题（≤15字）且有≥2个子条目 → 升级为 level=2
+    - L4: 连续3+个 level=2（异常密集）→ 降级中间项为 level=1
+    - L5: level=2 孤立（后面无子条目）且非双语 → 降级为 level=1
+
+    执行顺序：L4 → L1/L2/L5 → L3（避免规则间冲突）
+    修正后的条目标记 level_source="regression" 便于追踪。
+    """
+    if not entries:
+        return
+
+    # 辅助函数：计算中位数
+    def _median(lst):
+        s = sorted(lst)
+        return s[len(s) // 2] if s else 0
+
+    # 辅助函数：判断是否为双语标题（中文+英文）
+    def _is_bilingual(title: str) -> bool:
+        has_cn = bool(re.search(r'[\u4e00-\u9fff]', title))
+        has_en = bool(re.search(r'[A-Za-z]{2,}', title))
+        return has_cn and has_en
+
+    # 辅助函数：统计当前条目后面的子条目数量
+    # 遇到 page=0 或另一个 level=2 条目时停止（section boundary）
+    def _count_sub_entries(idx: int) -> int:
+        count = 0
+        for j in range(idx + 1, len(entries)):
+            if entries[j].get("page", 0) == 0:
+                break
+            # 遇到另一个 level=2 条目，说明进入了新的 section
+            if entries[j].get("level", 1) == 2:
+                break
+            if entries[j].get("page", 0) > 0:
+                count += 1
+        return count
+
+    # 预计算各 level 的标题长度列表
+    level_lengths: dict[int, list[int]] = {}
+    for e in entries:
+        lvl = e.get("level", 1)
+        if lvl not in level_lengths:
+            level_lengths[lvl] = []
+        level_lengths[lvl].append(len(e.get("title", "")))
+
+    # ── 第一轮：检测 L4（连续3+个 level=2，异常密集）──
+    # 先处理连续密集问题，避免 L5 误杀
+    # 记录 L4 保留的条目索引，L5 不应再处理它们
+    l4_preserved: set[int] = set()
+    i = 0
+    while i < len(entries):
+        if entries[i].get("level", 1) == 2:
+            j = i
+            while j < len(entries) and entries[j].get("level", 1) == 2:
+                j += 1
+            run_length = j - i
+            if run_length >= 3:
+                l4_preserved.add(i)  # 保留第一个
+                l4_preserved.add(j - 1)  # 保留最后一个
+                for k in range(i + 1, j - 1):
+                    entries[k]["level"] = 1
+                    entries[k]["level_source"] = "regression"
+            i = j
+        else:
+            i += 1
+
+    # 重新计算 level 分布（L4 可能已修改）
+    level_lengths = {}
+    for e in entries:
+        lvl = e.get("level", 1)
+        if lvl not in level_lengths:
+            level_lengths[lvl] = []
+        level_lengths[lvl].append(len(e.get("title", "")))
+
+    # ── 第二轮：逐条检测 L1/L2/L5 ──
+    for i, entry in enumerate(entries):
+        title = entry.get("title", "")
+        level = entry.get("level", 1)
+        title_len = len(title)
+        corrected = False
+
+        # L1: level=2 标题过长（>=15字）且非双语 → 降级
+        if level == 2 and title_len >= 15 and not _is_bilingual(title):
+            entry["level"] = 1
+            entry["level_source"] = "regression"
+            corrected = True
+
+        # L2: level=2 标题长度远超同 level 中位数（>1.5倍）→ 降级
+        # 使用 1.5 倍而非 2 倍，以捕获相对较长的非双语标题
+        if not corrected and level == 2 and len(level_lengths.get(2, [])) >= 2:
+            med = _median(level_lengths[2])
+            if med > 0 and title_len > med * 1.5 and not _is_bilingual(title):
+                entry["level"] = 1
+                entry["level_source"] = "regression"
+                corrected = True
+
+        # L5: level=2 孤立（后面无子条目）→ 降级
+        # 但双语标题是强信号，不应仅因孤立而降级
+        # L4 保留的条目不再被 L5 处理（避免误杀连续密集区的首尾）
+        if not corrected and level == 2 and not _is_bilingual(title) and i not in l4_preserved:
+            sub_count = _count_sub_entries(i)
+            if sub_count == 0:
+                entry["level"] = 1
+                entry["level_source"] = "regression"
+                corrected = True
+
+    # ── 第三轮：检测 L3（level=1 应升级为 level=2）──
+    for i, entry in enumerate(entries):
+        title = entry.get("title", "")
+        level = entry.get("level", 1)
+        title_len = len(title)
+
+        # L3: level=1 双语短标题（≤15字）且有≥2个子条目 → 升级为 level=2
+        if level == 1 and _is_bilingual(title) and title_len <= 15:
+            sub_count = _count_sub_entries(i)
+            if sub_count >= 2:
+                entry["level"] = 2
+                entry["level_source"] = "regression"
 
 
 # Sliding-window size for page-monotonicity validation.
@@ -774,18 +1434,30 @@ def _is_valid_toc_entry(title: str) -> bool:
     """Check if a TOC entry title is valid (not a garbage fragment).
 
     Filters out:
-    - Very short titles (< 4 chars) — unless they are known
+    - Very short titles (< 2 chars) — unless they are known
       unnumbered headings like "序", "概述".
     - Pure number/separator fragments like "393 8", "705 13"
     - Section-number-only entries like "1.1", "1.2.10" without any Chinese text
+    - Footer/credit lines like "责任校对：苗丹", "责任编辑：xxx"
+    
+    For magazine-style TOC, allow shorter titles (2+ chars) since
+    section headers like "印象", "专题", "畅游" are valid.
     """
     title = title.strip()
+    # Allow magazine-style short titles (2+ chars)
+    if len(title) < 2:
+        return False
     if len(title) < 4 and not _is_toc_title_line(title):
         return False
     # Contains at least some Chinese characters or a meaningful word
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
     has_alpha = bool(re.search(r'[a-zA-Z]{2,}', title))
-    if not has_chinese and not has_alpha:
+    # Magazine-style: allow entries with page number prefix (e.g. "010京沪高铁")
+    has_page_prefix = bool(re.match(r'^\d{2,3}', title))
+    if not has_chinese and not has_alpha and not has_page_prefix:
+        return False
+    # Filter out footer/credit lines (e.g. "责任校对：苗丹", "责任编辑：xxx")
+    if re.match(r'^(责任校对|责任编辑|封面设计|版式设计|责任美编|责任印制|出版人|主编|副主编|执行主编|策划|统筹|采写|摄影|美术|校对|审稿|发行|印刷|装订)\s*[:：]\s*', title):
         return False
     return True
 
@@ -804,6 +1476,8 @@ def _is_new_toc_line(line: str) -> bool:
         _SECTION_PREFIX.match(line)
         or TOC_LINE_PATTERN_EN.match(line)
         or _is_toc_title_line(line)
+        # Magazine-style: sub-entry with colon (e.g. "长城：王朝的边界叙事")
+        or bool(re.match(r'^[\u4e00-\u9fff]{2,10}：', line))
     )
 
 
@@ -821,9 +1495,10 @@ def _line_ends_with_page(line: str) -> bool:
 def _is_toc_title_line(text: str) -> bool:
     """Check if a line looks like a TOC title entry (without page number).
 
-    Matches numbered patterns (第1章, 1.1) and common unnumbered
+    Matches numbered patterns (第1章, 1.1), common unnumbered
     headings that frequently appear on Chinese book TOC pages
-    (概述, 前言, 参考文献, 序, etc.).
+    (概述, 前言, 参考文献, 序, etc.), and magazine-style section
+    headers (双语标题, 短中文标题, 页码前缀等).
     """
     # Numbered patterns
     if re.match(r"第[一二三四五六七八九十百千\d]+[篇章节部]", text):
@@ -836,11 +1511,39 @@ def _is_toc_title_line(text: str) -> bool:
         r"索引|Index|附录|Appendix|参考文献|References|"
         r"目录|Contents|致谢|Acknowledgments)$"
     )
-    return bool(re.match(_UNNUMBERED_HEADINGS, text))
+    if re.match(_UNNUMBERED_HEADINGS, text):
+        return True
+    # Magazine-style: bilingual "中文 English" patterns (e.g. "印象 Impression")
+    if re.match(r"^[^\d]{1,10}\s+[A-Za-z]+$", text):
+        return True
+    # Magazine-style: bilingual "中文English" without space (e.g. "寻味Cuisine")
+    if re.match(r"^[^\d]{1,8}[A-Za-z]+[A-Za-z]+$", text):
+        return True
+    # Magazine-style: short Chinese title (2-8 chars) as standalone entry
+    if re.match(r'^[^\d]{2,8}$', text) and re.search(r'[\u4e00-\u9fff]', text):
+        return True
+    # Magazine-style: page number prefix followed by title (e.g. "010京沪高铁...")
+    if re.match(r'^\d{2,3}[^\d]', text):
+        return True
+    # Magazine-style: city name + page number + title (e.g. "曲阜025中华文脉...")
+    if re.match(r'^[\u4e00-\u9fff]{2,4}\d{2,3}', text):
+        return True
+    # Magazine-style: city name as standalone line (e.g. "北京")
+    # Only if it's a very short Chinese text (2-4 chars) - likely a city name
+    if re.match(r'^[\u4e00-\u9fff]{2,4}\s*$', text):
+        return True
+    # Magazine-style: title with decorative prefix (e.g. "… 多远都要在一起")
+    if re.match(r'^[…○●◆■▪•]+\s*', text) and len(text.strip()) >= 4:
+        return True
+    return False
 
 
 def _extract_target_page(text: str) -> int | None:
-    """Extract the target page number from a TOC entry text."""
+    """Extract the target page number from a TOC entry text.
+    
+    Handles both traditional TOC format (with dot leaders) and magazine-style
+    format (page number embedded in text, e.g. "025中华文脉" or "010京沪高铁").
+    """
     m = TOC_PAGE_NUM_PATTERN.search(text)
     if m:
         num_str = m.group(1)
@@ -849,6 +1552,13 @@ def _extract_target_page(text: str) -> int | None:
         except ValueError:
             # Roman numeral
             return _roman_to_int(num_str)
+    # Magazine-style: try embedded page number
+    m = _MAGAZINE_PAGE_PATTERN.search(text)
+    if m:
+        try:
+            return int(m.group(1))
+        except ValueError:
+            pass
     return None
 
 
@@ -871,14 +1581,27 @@ def _roman_to_int(s: str) -> int | None:
 
 
 def _clean_toc_title(text: str) -> str:
-    """Remove page number suffix and dot leaders from TOC entry text.
+    """Remove page number suffix, dot leaders, and decorative prefixes from TOC entry text.
 
     "第1章 液压理论 …… 25" → "第1章 液压理论"
+    "… 多远都要在一起" → "多远都要在一起"
+    "○○○ 热爱生活的'小太阳'" → "热爱生活的'小太阳'"
+    "010京沪高铁" → "京沪高铁"
+    "曲阜025中华文脉的时光印记" → "曲阜中华文脉的时光印记"
+    "北京022老舍笔下的秋之共鸣" → "北京老舍笔下的秋之共鸣"
     """
     # Remove trailing page number
     cleaned = TOC_PAGE_NUM_PATTERN.sub("", text)
     # Remove trailing dots/dots leaders
     cleaned = re.sub(r"[……\.·]+\s*$", "", cleaned)
+    # Remove leading decorative characters (…, ○○○, •, ◆, ■, etc.)
+    cleaned = re.sub(r'^[…○●◆■▪•]+\s*', '', cleaned)
+    # Remove leading page number prefix (e.g. "010京沪高铁" → "京沪高铁")
+    # Only if followed by Chinese text (magazine-style TOC entries)
+    cleaned = re.sub(r'^\d{2,3}(\s*)([\u4e00-\u9fff])', r'\2', cleaned)
+    # Remove embedded page number (e.g. "曲阜025中华文脉" → "曲阜中华文脉")
+    # Only when it's between Chinese characters (magazine-style city+page+title)
+    cleaned = re.sub(r'([\u4e00-\u9fff])\d{2,3}([\u4e00-\u9fff])', r'\1\2', cleaned)
     return cleaned.strip()
 
 

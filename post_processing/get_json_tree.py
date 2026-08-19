@@ -456,6 +456,12 @@ def build_tree_from_raw(raw_data):
         cur_text_cp = cp_init(cp_type="text", title = cur_text_title, level=1)
 
         for element in elements:
+            # Skip TOC page blocks - they are handled separately by extract_toc_entries_from_blocks
+            if element.get("page_type") == "toc":
+                continue
+            # Skip copyright page blocks - they are handled separately by extract_copyright_metadata
+            if element.get("page_type") == "copyright":
+                continue
             if element["type"] == "title" and element["level"] < 0:
                 element["type"] = "text"
 
@@ -517,6 +523,9 @@ def build_tree_from_raw(raw_data):
         # Track which footnote/caption block ids have been linked to a parent
         linked_block_ids = set()
         for element in elements:
+            # Skip TOC and copyright page blocks
+            if element.get("page_type") in ("toc", "copyright"):
+                continue
             if element['type'] in ['table', 'chart', 'image', 'seal', 'image_block']:
                 locations = element.get('merged_locations', [{'bbox':element['bbox'], 'page':element['page']}])
                 block_ids = element.get('merged_block_ids', [element['id']])

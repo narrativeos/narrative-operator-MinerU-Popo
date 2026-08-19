@@ -12,6 +12,7 @@ from page_type_detect import (
     _clean_toc_title,
     _is_toc_title_line,
     _roman_to_int,
+    _validate_toc_levels,
     detect_toc_pages,
     detect_page_types,
     extract_toc_entries_from_blocks,
@@ -140,6 +141,75 @@ check("Correct entry count", len(entries) >= 2, f"got {len(entries)}")
 check("First entry title", entries[0]["title"] == "第1章 液压理论")
 check("First entry page", entries[0]["page"] == 25)
 check("Garbage filtered", all(len(e["title"]) >= 4 for e in entries))
+
+# ── _validate_toc_levels (回归检验) ─────────────────────────
+print("\n_validate_toc_levels")
+
+# L1: level=2 标题过长且非双语 → 降级
+entries_l1 = [
+    {"title": "印象 Impression", "level": 2, "page": 10},
+    {"title": "京沪高铁，让旅客出行更美好，连接两座城市", "level": 2, "page": 10},  # 长标题非双语(21字)
+    {"title": "铁路客票，便民惠旅新升级", "level": 1, "page": 12},
+]
+_validate_toc_levels(entries_l1)
+check("L1 长标题非双语降级", entries_l1[1]["level"] == 1, f"got {entries_l1[1]['level']}")
+check("L1 双语短标题保持", entries_l1[0]["level"] == 2, f"got {entries_l1[0]['level']}")
+
+# L2: level=2 标题长度远超同level中位数 → 降级
+entries_l2 = [
+    {"title": "专题 Feature", "level": 2, "page": 22},       # 11字
+    {"title": "畅游 Journey", "level": 2, "page": 48},       # 11字
+    {"title": "风物Items", "level": 2, "page": 88},          # 8字
+    {"title": "这是一个非常长的栏目标题远超正常长度", "level": 2, "page": 50},  # 20字
+    {"title": "文章一", "level": 1, "page": 22},
+]
+_validate_toc_levels(entries_l2)
+check("L2 超长标题降级", entries_l2[3]["level"] == 1, f"got {entries_l2[3]['level']}")
+check("L2 正常标题保持", entries_l2[0]["level"] == 2, f"got {entries_l2[0]['level']}")
+
+# L3: level=1 双语短标题且有≥2子条目 → 升级
+entries_l3 = [
+    {"title": "印象 Impression", "level": 1, "page": 10},  # 双语短标题
+    {"title": "京沪高铁", "level": 1, "page": 10},
+    {"title": "铁路客票", "level": 1, "page": 12},
+    {"title": "专题 Feature", "level": 1, "page": 22},  # 双语短标题
+    {"title": "北京老舍", "level": 1, "page": 22},
+    {"title": "曲阜文脉", "level": 1, "page": 25},
+]
+_validate_toc_levels(entries_l3)
+check("L3 双语短标题升级", entries_l3[0]["level"] == 2, f"got {entries_l3[0]['level']}")
+check("L3 第二个双语标题升级", entries_l3[3]["level"] == 2, f"got {entries_l3[3]['level']}")
+check("L3 普通文章保持", entries_l3[1]["level"] == 1, f"got {entries_l3[1]['level']}")
+
+# L4: 连续3+个 level=2 → 降级中间项
+entries_l4 = [
+    {"title": "A", "level": 2, "page": 0},
+    {"title": "B", "level": 2, "page": 0},
+    {"title": "C", "level": 2, "page": 0},
+    {"title": "D", "level": 2, "page": 0},
+    {"title": "文章", "level": 1, "page": 10},
+]
+_validate_toc_levels(entries_l4)
+check("L4 保留第一个", entries_l4[0]["level"] == 2, f"got {entries_l4[0]['level']}")
+check("L4 降级中间项", entries_l4[1]["level"] == 1, f"got {entries_l4[1]['level']}")
+check("L4 降级中间项", entries_l4[2]["level"] == 1, f"got {entries_l4[2]['level']}")
+check("L4 保留最后一个", entries_l4[3]["level"] == 2, f"got {entries_l4[3]['level']}")
+
+# L5: level=2 孤立（无子条目）→ 降级
+entries_l5 = [
+    {"title": "孤立栏目", "level": 2, "page": 10},  # 后面无子条目
+    {"title": "正常栏目 Feature", "level": 2, "page": 20},  # 双语+有子条目
+    {"title": "文章一", "level": 1, "page": 20},
+    {"title": "文章二", "level": 1, "page": 22},
+]
+_validate_toc_levels(entries_l5)
+check("L5 孤立非双语降级", entries_l5[0]["level"] == 1, f"got {entries_l5[0]['level']}")
+check("L5 有子条目保持", entries_l5[1]["level"] == 2, f"got {entries_l5[1]['level']}")
+
+# 空输入
+_validate_toc_levels([])
+check("空输入不报错", True)
+
 
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")

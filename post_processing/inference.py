@@ -1193,12 +1193,22 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
     # ── TOC Entry Extraction (regex, no VLM) ────────────────────
     toc_entries = []
-    if toc_ranges:
-        _report("toc_extract", f"Extracting TOC entries from {len(toc_ranges)} range(s)...")
+    # Always attempt TOC extraction if we have toc_blocks_for_extraction with page_type=toc
+    # Even if toc_ranges is empty, there may be toc pages detected from content_list
+    has_toc_blocks = any(b.get("page_type") == PAGE_TYPE_TOC for b in toc_blocks_for_extraction)
+    if toc_ranges or has_toc_blocks:
+        _report("toc_extract", f"Extracting TOC entries from {len(toc_ranges)} range(s) + {sum(1 for b in toc_blocks_for_extraction if b.get('page_type') == PAGE_TYPE_TOC)} toc blocks...")
         toc_entries = extract_toc_entries_from_blocks(toc_blocks_for_extraction)
         _report("toc_extract", f"Extracted {len(toc_entries)} TOC entries")
         with_page = sum(1 for e in toc_entries if e["page"] > 0)
         print(f"  [toc] {len(toc_entries)} entries, {with_page} with page numbers")
+    else:
+        _report("toc_extract", "No TOC blocks found, skipping extraction")
+    # Debug: log final toc state
+    print(f"  [toc] Final toc_entries count: {len(toc_entries)}")
+    print(f"  [toc] toc_ranges: {toc_ranges}")
+    print(f"  [toc] has_toc_blocks: {has_toc_blocks}")
+
 
     # ── Reference Entry Extraction (regex, no VLM) ─────────────
     ref_entries = []
