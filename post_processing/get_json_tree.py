@@ -3,7 +3,10 @@ import json
 import argparse
 import re
 import difflib
+import uuid
+from collections import Counter
 from table_merge_utils import merge_cross_page_tables
+from page_type_detect import detect_layout_orientation
 
 
 special_types = ['table_footnote', 'table', 'chart', 'table_caption', 'image_footnote', 'image', 'image_caption', 'seal']
@@ -32,6 +35,7 @@ def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,bl
         'location': [] if not location else location,
         'block_ids': [] if not block_ids else block_ids,
         'source_block_ids': [] if source_block_ids is None else source_block_ids,
+        'node_id': str(uuid.uuid4()),
     }
     return cp
 
@@ -49,6 +53,207 @@ def _lcs_ratio(a: str, b: str) -> float:
     if not a or not b:
         return 0.0
     return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+# ─── Source type helpers ───
+
+def is_promoted_source(source: str) -> bool:
+    """Check if a source is a promoted/synthetic TOC source (not original TOC)."""
+    return source in ('body_promoted', 'toc_supplement', 'toc_extension')
+
+
+# ─── Title filtering helpers ───
+
+# 不应提升为 TOC 的标题模式（纯规则，不依赖特定内容）
+EXCLUDED_TITLE_PATTERNS = [
+    r'^\.{3,}$',  # 纯省略号 "..."
+    r'^[……]{2,}$',  # 纯中文省略号 "……"
+    r'^[A-Za-z]{1,4}$',  # 纯短英文 "OK"、"BRUNCH"
+    r'^\d{1,3}$',  # 纯数字 "1"、"42"
+    r'^[#\*]+$',  # 纯符号 "#*"
+    r'^[A-Za-z\d]{1,4}$',  # 短英文+数字 "A1"、"X2"
+]
+
+
+def _is_vertical_block(bbox: list) -> bool:
+    """判断块是否为竖排（高 > 宽）。
+
+    Args:
+        bbox: [x1, y1, x2, y2] 任意坐标系。
+
+    Returns:
+        True if the block is taller than it is wide (vertical text).
+    """
+    if len(bbox) < 4:
+        return False
+    w = abs(bbox[2] - bbox[0])
+    h = abs(bbox[3] - bbox[1])
+    return h > w
+
+
+def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 'horizontal') -> bool:
+    """Check if a title should be excluded from TOC promotion using pure rules.
+    
+    Returns True if the title should NOT be promoted.
+    All rules are content-agnostic (no specific keywords).
+    """
+    stripped = title.strip()
+    
+    # Rule 1: Empty or whitespace only
+    if not stripped:
+        return True
+    
+    # Rule 2: Pattern-based exclusions
+    for pattern in EXCLUDED_TITLE_PATTERNS:
+        if re.search(pattern, stripped):
+            return True
+    
+    # Rule 3: Too short - count meaningful characters
+    # Chinese chars, letters, digits are meaningful; punctuation/spaces are not
+    meaningful_chars = len([c for c in stripped if c.isalnum() or '\u4e00' <= c <= '\u9fff'])
+    if meaningful_chars < 4:
+        return True
+    
+    # Rule 4: Title is mostly punctuation/symbols (< 50% meaningful)
+    total_chars = len(stripped)
+    if total_chars > 0 and meaningful_chars / total_chars < 0.5:
+        return True
+    
+    # Rule 5: Title ends with common non-content suffixes (generic pattern)
+    # e.g. "XXX包"、"XXX券"、"XXX卡" - single char suffix that suggests ads
+    if len(stripped) <= 6 and stripped[-1] in ('包', '券', '卡', '册', '本'):
+        # Only exclude if the title is very short and ends with these chars
+        # Longer titles like "手工微缩模型：指尖上的微观绮梦" should pass
+        if meaningful_chars <= 4:
+            return True
+    
+    # Rule 6: 横排文档中，排除竖排块（书法、诗词等被误标为 title 的内容）
+    if layout_orientation == 'horizontal' and bbox and _is_vertical_block(bbox):
+        return True
+
+    return False
+
+
+# ─── Page density helpers ───
+
+MAX_TOC_ENTRIES_PER_PAGE = 3  # Max TOC entries allowed on same page
+
+
+def _count_entries_on_page(page: int, promoted: list) -> int:
+    """Count how many promoted entries are on the same page."""
+    return sum(1 for e in promoted if e.get("page", 0) == page)
+
+
+# ─── TOC Garbage Cleaning ───
+
+# Keywords that indicate header/footer/metadata rather than real TOC content
+_GARBAGE_KEYWORDS = [
+    '主管', '主办', '协办', '出版', '发行', '印刷', '编辑',
+    '责任编辑', '责任美编', '责任校对', '封面设计',
+    '广告经营许可证', '邮发代号', '定价',
+    '集团', '有限公司', '股份有限公司', '出版社',
+]
+
+
+def _is_garbage_toc_entry(entry: dict) -> bool:
+    """Check if a TOC entry is garbage (header/footer/metadata incorrectly extracted).
+    
+    Returns True if the entry should be removed.
+    
+    Detection rules:
+    1. Entry has no body link AND title is too long (>50 chars) - likely merged garbage
+    2. Entry has no body link AND title contains garbage keywords (header/footer)
+    3. Entry has no body link AND title is too short (<6 meaningful chars) - likely noise
+    """
+    title = entry.get("title", "")
+    linked_score = entry.get("linked_score")
+    source = entry.get("source", "")
+    
+    # Only clean original TOC entries, not promoted ones
+    if source != "original":
+        return False
+    
+    # If the entry is successfully linked to body, keep it
+    if linked_score is not None and linked_score >= 0.7:
+        return False
+    
+    # Rule 1: Title is too long (>25 chars) and unlinked - likely merged garbage
+    if len(title) > 25 and (linked_score is None or linked_score < 0.7):
+        return True
+    
+    # Rule 2: Title contains garbage keywords (header/footer/metadata)
+    # Only remove if the title is short AND mostly consists of the keyword
+    # This avoids removing legitimate long titles that happen to contain keywords
+    for keyword in _GARBAGE_KEYWORDS:
+        if keyword in title:
+            # For short keywords (<=2 chars), use stricter length check
+            # For long keywords (>=4 chars), use ratio check
+            if len(keyword) <= 2:
+                # Short keywords like "主管", "主办" - remove if title is very short
+                if len(title) <= 18:
+                    return True
+            else:
+                # Long keywords like "集团有限公司" - use ratio check
+                keyword_ratio = len(keyword) / len(title) if len(title) > 0 else 0
+                if (len(title) <= 20 and keyword_ratio > 0.3) or len(title) <= 12:
+                    return True
+    
+    # Rule 3: Title is too short (<6 meaningful chars) and unlinked - likely noise
+    # BUT keep numbered chapter titles (e.g., 第2章 理论, 1.1 概述)
+    if linked_score is None:
+        meaningful = len([c for c in title if c.isalnum() or '\u4e00' <= c <= '\u9fff'])
+        if meaningful < 6:
+            # Check if it's a numbered chapter title pattern
+            is_numbered = bool(re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|[1-9]\.\d+)', title))
+            if not is_numbered:
+                return True
+    
+    return False
+
+
+def _clean_garbage_toc_entries(entries: list[dict]) -> list[dict]:
+    """Remove garbage TOC entries (header/footer/metadata incorrectly extracted).
+    
+    Args:
+        entries: TOC entries after link_toc_to_body.
+    
+    Returns:
+        Filtered list with garbage entries removed.
+    """
+    cleaned = []
+    removed_count = 0
+    for entry in entries:
+        if _is_garbage_toc_entry(entry):
+            removed_count += 1
+        else:
+            cleaned.append(entry)
+    
+    if removed_count > 0:
+        print(f"[TOC Clean] Removed {removed_count} garbage entries")
+    
+    return cleaned
+
+
+# ─── Unified numbering parsing ───
+
+def _parse_numbering(title: str) -> tuple[str, int]:
+    """Parse title numbering. Returns (numbering_string, level_count).
+
+    Level count is the number of components in the numbering:
+        "1.1.2 X"   → ("1.1.2", 3)
+        "1.1 X"     → ("1.1",   2)
+        "1. X"      → ("1",     1)
+        "第1章 X"   → ("1",     1)
+        "第1篇 X"   → ("1",     1)
+        "X"         → ("",      0)
+    """
+    normalized = _normalize_numbering(title)
+    match = re.match(r'(\d+(?:\.\d+)*)', normalized)
+    if not match:
+        return ('', 0)
+    numbering = match.group(1)
+    level = len(numbering.split('.'))
+    return (numbering, level)
 
 
 def _toc_numbering_depth(title: str) -> int:
@@ -99,6 +304,103 @@ def _toc_numbering_depth(title: str) -> int:
     return 1  # default: unnumbered top-level heading
 
 
+def _normalize_numbering(title: str) -> str:
+    """Normalize title numbering by removing spaces between numbers and dots.
+    
+    Handles cases like "1. 1 X" → "1.1 X" and "1. 1. 2 X" → "1.1.2 X"
+    which are common in MinerU extraction results.
+    """
+    # Remove spaces between digit, dot, and digit: "1. 1" → "1.1"
+    normalized = re.sub(r'(\d+)\.\s+(\d+)', r'\1.\2', title)
+    # Handle multiple levels: "1. 1. 2" → "1.1.2"
+    normalized = re.sub(r'(\d+\.\d+)\.\s+(\d+)', r'\1.\2', normalized)
+    return normalized
+
+
+def _is_subsection(title_a: str, title_b: str) -> bool:
+    """Check if title_a is a subsection of title_b.
+    
+    For example:
+    - "1.1 X" is subsection of "1. X"
+    - "1.1.1 X" is subsection of "1.1 X"
+    - "2.1 X" is NOT subsection of "1. X"
+    """
+    num_a, _ = _parse_numbering(title_a)
+    num_b, _ = _parse_numbering(title_b)
+    
+    if not num_a or not num_b:
+        return False
+    
+    # title_a is subsection of title_b if num_a starts with num_b + "."
+    return num_a.startswith(num_b + ".")
+
+
+def _toc_promotion_score(bn: dict, promoted_list: list, all_body_nodes: list) -> int:
+    """Calculate promotion score for a body node to become a TOC entry.
+    
+    Higher score means more likely to be promoted.
+    Score >= 3: promote as TOC entry
+    Score < 3: skip (likely a subsection or content)
+    
+    Evidence types:
+    - Title pattern strength (第X章 > X.X.X > X.X > X.)
+    - Page gap from previous promoted entry
+    - Same-page clustering (negative score)
+    - Subsection detection (negative score)
+    """
+    score = 0
+    title = bn.get("title", "")
+    level = _toc_numbering_depth(title)
+    page = bn.get("page", 0)
+    
+    # Evidence 1: Title pattern strength
+    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
+        score += 4  # Strongest signal: main part
+    elif re.search(r"第[一二三四五六七八九十百千\d]+章", title):
+        score += 3  # Strong signal: chapter
+    elif level == 4:  # X.X.X pattern
+        score += 2
+    elif level == 3:  # X.X pattern
+        score += 1
+    elif level == 2:  # X. pattern
+        score += 0  # Weak signal
+    else:
+        score += 0  # No numbering
+    
+    # Evidence 2: Page gap from previous promoted entry
+    if promoted_list and page > 0:
+        prev_page = promoted_list[-1].get("page", 0)
+        page_gap = page - prev_page
+        if page_gap >= 10:
+            score += 1  # Large gap suggests new chapter
+        elif page_gap >= 5:
+            score += 0  # Medium gap
+        elif page_gap >= 2:
+            score += 0  # Small gap, neutral
+        else:
+            score -= 1  # Same page or very close, likely subsection
+    
+    # Evidence 3: Same-page clustering (negative)
+    if promoted_list:
+        same_page_count = sum(1 for p in promoted_list[-5:] if p.get("page", 0) == page)
+        if same_page_count >= 2:
+            score -= 3  # Too many entries on same page, likely subsections
+    
+    # Evidence 4: Subsection detection (strong negative)
+    if promoted_list:
+        prev_title = promoted_list[-1].get("title", "")
+        if _is_subsection(title, prev_title):
+            score -= 5  # Strong signal: this is a subsection, not a new TOC entry
+    
+    # Evidence 5: Early page bonus (book title, preface, etc.)
+    if page <= 5 and not promoted_list:
+        score += 4  # First few pages are likely book metadata
+    elif page <= 8 and not promoted_list:
+        score += 3  # Early pages, likely important sections
+    
+    return score
+
+
 def _collect_body_titles(tree: dict) -> list[dict]:
     """Collect all body title nodes from the tree with their page info."""
     titles = []
@@ -110,11 +412,13 @@ def _collect_body_titles(tree: dict) -> list[dict]:
                 # Get the first page from location
                 loc = node.get("location", [])
                 page = loc[0].get("page", 0) if loc else 0
+                bbox = loc[0].get("bbox") if loc else None
                 titles.append({
                     "title": node["title"],
                     "level": level,
                     "page": page,
                     "block_ids": node.get("block_ids", []),
+                    "bbox": bbox,
                 })
         for child in node.get("children", []):
             walk(child)
@@ -198,6 +502,492 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         result.append(linked_entry)
 
     return result
+
+def _extract_numbering(title: str) -> str:
+    """Extract numbering prefix from title.
+    
+    Returns normalized numbering like '1.1.2' or empty string if no numbering.
+    """
+    numbering, _ = _parse_numbering(title)
+    return numbering
+
+
+def _check_numbering_conflict(bn: dict, toc_entries: list, target_level: int) -> bool:
+    """Check if a body node's numbering conflicts with existing TOC entries at the same level.
+    
+    Returns True if there IS a conflict (should NOT be added at this level).
+    """
+    bn_numbering, _ = _parse_numbering(bn['title'])
+    if not bn_numbering:
+        return False  # No numbering means no numbering conflict
+    
+    for entry in toc_entries:
+        if entry.get('level') != target_level:
+            continue
+        if is_promoted_source(entry.get('source', '')):
+            continue  # Skip previously promoted entries
+        
+        entry_numbering, _ = _parse_numbering(entry.get('title', ''))
+        if not entry_numbering:
+            continue
+        
+        # Conflict if exact same numbering at same level
+        if bn_numbering == entry_numbering:
+            return True
+        
+        # Conflict if body node is a subsection of existing entry (should be extension, not supplement)
+        if bn_numbering.startswith(entry_numbering + '.'):
+            return True
+    
+    return False
+
+
+def _matches_existing_level_pattern(bn: dict, toc_entries: list, target_level: int) -> bool:
+    """Check if a body node matches the pattern of entries at a given TOC level.
+    
+    Uses both numbering depth and title pattern similarity.
+    """
+    # Check if numbering depth matches the target level
+    _, bn_level = _parse_numbering(bn['title'])
+    
+    # Get the typical level for entries at this level
+    level_values = []
+    for entry in toc_entries:
+        if entry.get('level') == target_level and not is_promoted_source(entry.get('source', '')):
+            _, lvl = _parse_numbering(entry.get('title', ''))
+            level_values.append(lvl)
+    
+    if level_values:
+        avg_level = sum(level_values) / len(level_values)
+        # Allow ±1 level difference
+        if abs(bn_level - avg_level) <= 1:
+            return True
+    
+    # If no numbering pattern match, check title length similarity
+    bn_title_len = len(_normalize_title(bn['title']))
+    level_lengths = []
+    for entry in toc_entries:
+        if entry.get('level') == target_level and not is_promoted_source(entry.get('source', '')):
+            title_len = len(_normalize_title(entry.get('title', '')))
+            if title_len >= 4:
+                level_lengths.append(title_len)
+    
+    if level_lengths:
+        avg_len = sum(level_lengths) / len(level_lengths)
+        # Allow 50% variance in title length
+        if abs(bn_title_len - avg_len) <= avg_len * 0.5:
+            return True
+    
+    return False
+
+
+def _find_parent_toc_entry(bn: dict, toc_entries: list) -> dict:
+    """Find the parent TOC entry for a body node.
+    
+    Uses a clear priority order:
+    1. Numbering prefix match (highest priority)
+    2. Page range match (medium priority)
+    3. Title similarity match (lowest priority)
+    
+    Returns the TOC entry that this body node should be a child of,
+    or None if no parent found.
+    """
+    bn_page = bn.get('page', 0)
+    bn_title = bn['title']
+    bn_numbering, _ = _parse_numbering(bn_title)
+    
+    best_parent = None
+    best_score = 0
+    
+    for entry in toc_entries:
+        score = 0
+        
+        # Priority 1: Numbering prefix match (highest confidence)
+        entry_numbering, _ = _parse_numbering(entry.get('title', ''))
+        if entry_numbering and bn_numbering.startswith(entry_numbering + '.'):
+            score += 10  # Strongest signal: this is a direct subsection
+        
+        # Priority 2: Page range match (medium confidence)
+        page_range = entry.get('page_range', [0, 0])
+        if page_range[0] <= bn_page <= page_range[1]:
+            score += 5
+        
+        # Priority 3: Title similarity match (lowest confidence)
+        if _lcs_ratio(_normalize_title(bn_title), _normalize_title(entry.get('title', ''))) >= 0.85:
+            score += 2
+        
+        if score > best_score:
+            best_score = score
+            best_parent = entry
+    
+    # Only return parent if score is significant
+    if best_score >= 5 and best_parent:
+        return best_parent
+    return None
+
+
+def _get_max_existing_level(toc_entries: list) -> int:
+    """Get the maximum level in existing TOC entries (excluding promoted ones)."""
+    max_level = 0
+    for entry in toc_entries:
+        if not is_promoted_source(entry.get('source', '')):
+            level = entry.get('level', 0)
+            if level > max_level:
+                max_level = level
+    return max_level
+
+
+MAX_TOC_DEPTH = 5  # Maximum total depth for TOC
+
+
+
+
+def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes):
+    """Try to supplement at existing level or extend as child."""
+    # Exclude non-content titles
+    if _is_excluded_title(bn["title"], bbox=bn.get("bbox")):
+        return None
+    
+    for target_level in sorted(existing_levels, reverse=True):
+        bn_numbering, bn_level = _parse_numbering(bn["title"])
+        if bn_numbering:
+            if not _check_numbering_conflict(bn, toc_entries + promoted, target_level):
+                # Check if numbering level matches the target level pattern
+                level_values = []
+                for entry in toc_entries:
+                    if entry.get("level") == target_level and not is_promoted_source(entry.get("source", '')):
+                        _, lvl = _parse_numbering(entry.get("title", ""))
+                        level_values.append(lvl)
+                if level_values:
+                    avg_level = sum(level_values) / len(level_values)
+                    if abs(bn_level - avg_level) <= 1:
+                        return dict(title=bn["title"], level=target_level, page=bn["page"],
+                            block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                            numbering=bn_numbering, numbering_type="supplement",
+                            page_reliable=True, level_source="toc_supplement",
+                            confidence=0.8, reliable=True, source="toc_supplement",
+                            linked_body_title=bn["title"], linked_body_page=bn["page"],
+                            linked_score=1.0, supplement_type="numbering")
+        else:
+            if _matches_existing_level_pattern(bn, toc_entries, target_level):
+                score = _toc_promotion_score(bn, promoted, body_nodes)
+                if score >= 2:
+                    return dict(title=bn["title"], level=target_level, page=bn["page"],
+                        block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                        numbering=None, numbering_type=None, page_reliable=True,
+                        level_source="toc_supplement", confidence=min(1.0, score/5.0),
+                        reliable=score >= 3, source="toc_supplement",
+                        linked_body_title=bn["title"], linked_body_page=bn["page"],
+                        linked_score=1.0, supplement_type="title_pattern")
+    
+    # Extension: find parent and add as child
+    all_entries = toc_entries + promoted
+    parent_entry = _find_parent_toc_entry(bn, all_entries)
+    if parent_entry:
+        child_level = parent_entry.get("level", 0) + 1
+        if child_level <= MAX_TOC_DEPTH:
+            # Limit children per parent to 10
+            parent_id = parent_entry.get("block_id")
+            children_count = sum(1 for e in promoted if e.get("parent_id") == parent_id)
+            if children_count < 10:
+                return dict(title=bn["title"], level=child_level, page=bn["page"],
+                    block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                    numbering=_extract_numbering(bn["title"]), numbering_type=None,
+                    page_reliable=True, level_source="toc_extension", confidence=0.7,
+                    reliable=True, source="toc_extension", linked_body_title=bn["title"],
+                    linked_body_page=bn["page"], linked_score=1.0,
+                    parent_id=parent_id, parent_title=parent_entry.get("title"))
+    return None
+
+
+def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict = None) -> list[dict]:
+    """Promote body nodes that have no TOC match into synthetic TOC entries.
+
+    Only promotes body nodes whose title is not already covered by an
+    existing TOC entry with a reliable link (linked_score >= 0.7).
+    
+    When there are no original TOC entries, only promote level 1-2 nodes
+    to avoid creating too many synthetic entries.
+    """
+    layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
+    body_nodes = _collect_body_titles(tree)
+    if not body_nodes:
+        return toc_entries
+
+    # Build a set of normalized titles already reliably covered by TOC
+    covered_norms: set[str] = set()
+    for entry in toc_entries:
+        lt = entry.get("linked_body_title")
+        if lt and entry.get("linked_score", 0) >= 0.7:
+            covered_norms.add(_normalize_title(lt))
+        # Also cover the TOC title itself
+        covered_norms.add(_normalize_title(entry.get("title", "")))
+
+    has_original_toc = len(toc_entries) > 0
+
+    # Get existing TOC levels for supplement logic
+    existing_levels = set()
+    for entry in toc_entries:
+        if not is_promoted_source(entry.get("source", "")):
+            existing_levels.add(entry.get("level", 0))
+    existing_levels.discard(0)
+
+    max_existing_level = _get_max_existing_level(toc_entries)
+
+    # When no original TOC, use evidence-based scoring to build TOC from body
+    # When has original TOC, only promote truly unmatched body nodes
+    promoted: list[dict] = []
+
+    for bn in body_nodes:
+        norm = _normalize_title(bn["title"])
+        if norm in covered_norms or len(norm) < 2:
+            continue
+        if bn["title"].strip() == "Default Title":
+            continue
+        # Exclude non-content titles using pure rules
+        if _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
+            continue
+        # Page density limit: skip if too many entries already on this page
+        if _count_entries_on_page(bn["page"], promoted) >= MAX_TOC_ENTRIES_PER_PAGE:
+            continue
+        # Check fuzzy match against covered norms to avoid duplicates
+        fuzzy_covered = False
+        for cn in covered_norms:
+            if len(cn) >= 4 and _lcs_ratio(norm, cn) >= 0.85:
+                fuzzy_covered = True
+                break
+        # Also check against already promoted titles to avoid duplicates
+        if not fuzzy_covered:
+            for p in promoted:
+                pn = _normalize_title(p.get("title", ""))
+                if len(pn) >= 4 and _lcs_ratio(norm, pn) >= 0.85:
+                    fuzzy_covered = True
+                    break
+        if fuzzy_covered:
+            continue
+        if has_original_toc and existing_levels:
+            result = _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes)
+            if result:
+                promoted.append(result)
+                continue
+        else:
+            score = _toc_promotion_score(bn, promoted, body_nodes)
+            if score < 3:
+                continue
+            level = _toc_numbering_depth(bn["title"])
+            if level <= 0:
+                level = 2
+            promoted.append({
+            "title": bn["title"],
+            "level": level,
+            "page": bn["page"],
+            "block_id": bn["block_ids"][0] if bn["block_ids"] else 0,
+            "numbering": None,
+            "numbering_type": None,
+            "page_reliable": True,
+            "level_source": "body_promoted",
+            "confidence": min(1.0, score / 5.0),
+            "reliable": score >= 3,
+            "source": "body_promoted",
+            "linked_body_title": bn["title"],
+            "linked_body_page": bn["page"],
+            "linked_score": 1.0,
+        })
+
+    merged = list(toc_entries) + promoted
+    merged.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+    return merged
+
+
+def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Assign body node_ids to each TOC entry based on page_range matching.
+
+    For double-page magazines: toc_page = 2 * pdf_page + k
+    We compute k from high-quality linked entries, then convert all TOC pages to PDF pages.
+    """
+    all_text_nodes: list[dict] = []
+
+    def _walk(node: dict):
+        if node.get("type") == "text" and node.get("title"):
+            loc = node.get("location", [])
+            page = loc[0].get("page", 0) if loc else 0
+            all_text_nodes.append({
+                "node_id": node.get("node_id", ""),
+                "title": node["title"],
+                "page": page,
+            })
+        for child in node.get("children", []):
+            _walk(child)
+
+    _walk(tree)
+
+    meaningful = [n for n in all_text_nodes
+                  if n["title"].strip() != "Default Title"
+                  and len(_normalize_title(n["title"])) >= 4]
+
+    # --- Compute page offset k for double-page layout ---
+    # Formula: toc_page = 2 * pdf_page + k  =>  pdf_page = (toc_page - k) / 2
+    k_values: list[int] = []
+    for e in toc_entries:
+        # Only use original TOC entries for k calculation, not promoted body nodes
+        if is_promoted_source(e.get("source", "")):
+            continue
+        score = e.get("linked_score") or 0
+        bp = e.get("linked_body_page")
+        tp = e.get("page", 0)
+        if score >= 0.95 and bp is not None and bp > 0:
+            k_values.append(tp - 2 * bp)
+
+    page_offset_k = 0  # default: no offset
+    if k_values:
+        offset_counter = Counter(k_values)
+        page_offset_k = offset_counter.most_common(1)[0][0]  # most common k
+
+    def _toc_to_pdf(toc_page: int) -> int:
+        """Convert TOC page to PDF page using double-page formula."""
+        return max(1, (toc_page - page_offset_k) // 2)
+
+    def _get_pdf_page(entry: dict) -> int:
+        """Get effective PDF page for an entry."""
+        # For promoted entries, page is already PDF page
+        if is_promoted_source(entry.get("source", "")):
+            return entry.get("page", 0)
+        # For original TOC entries, convert using formula
+        return _toc_to_pdf(entry.get("page", 0))
+
+    # Sort: original entries first (by effective PDF page), then promoted (by PDF page)
+    def entry_sort_key(e):
+        is_promoted = 1 if is_promoted_source(e.get("source", "")) else 0
+        return (is_promoted, _get_pdf_page(e), e.get("level", 0))
+
+    sorted_entries = sorted(toc_entries, key=entry_sort_key)
+
+    # Compute page_range using effective PDF pages
+    for i, entry in enumerate(sorted_entries):
+        start = _get_pdf_page(entry)
+        if i + 1 < len(sorted_entries):
+            end = _get_pdf_page(sorted_entries[i + 1]) - 1
+        else:
+            end = start
+        # Ensure end >= start (handles multiple entries on same page)
+        if end < start:
+            end = start
+        entry["page_range"] = [start, end]
+
+    last_page = max((n["page"] for n in meaningful), default=0)
+    if sorted_entries:
+        sorted_entries[-1]["page_range"][1] = last_page
+
+    assigned_node_ids: set[str] = set()
+    orphan_nodes: list[dict] = []
+
+    for entry in sorted_entries:
+        node_ids: list[str] = []
+        orphan_node_ids: list[str] = []
+        linked_title = entry.get("linked_body_title")
+        norm_linked = _normalize_title(linked_title) if linked_title else ""
+        p_start, p_end = entry.get("page_range", [0, 0])
+
+        for n in meaningful:
+            nid = n["node_id"]
+            if nid in assigned_node_ids:
+                continue
+            norm_body = _normalize_title(n["title"])
+            matched = False
+            if norm_linked:
+                if norm_body == norm_linked:
+                    matched = True
+                elif norm_body in norm_linked or norm_linked in norm_body:
+                    matched = True
+                elif _lcs_ratio(norm_body, norm_linked) >= 0.85:
+                    matched = True
+            if matched:
+                node_ids.append(nid)
+                assigned_node_ids.add(nid)
+                continue
+            if p_start <= n["page"] <= p_end:
+                orphan_node_ids.append(nid)
+                assigned_node_ids.add(nid)
+
+        entry["node_ids"] = node_ids
+        entry["orphan_node_ids"] = orphan_node_ids
+
+    for n in meaningful:
+        if n["node_id"] not in assigned_node_ids:
+            orphan_nodes.append({
+                "node_id": n["node_id"],
+                "title": n["title"],
+                "page": n["page"],
+                "reason": "no_toc_match_and_outside_all_page_ranges",
+            })
+
+    # Store metadata for debugging
+    if sorted_entries:
+        sorted_entries[0]["_page_offset_k"] = page_offset_k
+        sorted_entries[0]["_is_double_page"] = page_offset_k != 0
+
+    return sorted_entries, orphan_nodes
+
+def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
+    """Three-stage TOC-body alignment: link -> promote -> assign.
+
+    Stage 1: link_toc_to_body  (existing, kept for backward compat)
+    Stage 2: promote_body_to_toc  (body nodes -> synthetic TOC entries)
+    Stage 3: assign_nodes_to_entries  (node_ids per TOC entry)
+
+    Mutates toc_data in-place and returns it.
+    """
+    toc_entries = toc_data.get("entries", [])
+    
+    # If no TOC entries, promote body nodes to synthetic TOC entries
+    if not toc_entries:
+        body_nodes = _collect_body_titles(tree)
+        if body_nodes:
+            toc_entries = promote_body_to_toc(tree, [], toc_metadata)
+        else:
+            return toc_data
+    
+    # Normalize: ensure all original TOC entries have source='original'
+    for entry in toc_entries:
+        if not entry.get("source"):
+            entry["source"] = "original"
+    
+    # Run full alignment pipeline
+    linked_entries = link_toc_to_body(tree, toc_entries)
+    
+    # Clean garbage entries (header/footer/metadata incorrectly extracted)
+    linked_entries = _clean_garbage_toc_entries(linked_entries)
+    
+    enriched_entries = promote_body_to_toc(tree, linked_entries, toc_metadata)
+    final_entries, orphan_nodes = assign_nodes_to_entries(tree, enriched_entries)
+
+    # Extract page_offset_k and is_double_page from first entry (set by assign_nodes_to_entries)
+    page_offset_k = 0
+    is_double_page = False
+    if final_entries:
+        page_offset_k = final_entries[0].pop("_page_offset_k", 0)
+        is_double_page = final_entries[0].pop("_is_double_page", False)
+
+    # Get layout orientation from metadata
+    layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
+    layout_vertical_ratio = (toc_metadata or {}).get("layout_vertical_ratio", 0.0)
+
+    # Store metadata
+    toc_data["metadata"] = {
+        "is_double_page": is_double_page,
+        "page_offset_k": page_offset_k,
+        "layout_orientation": layout_orientation,
+        "layout_vertical_ratio": layout_vertical_ratio,
+    }
+
+    # Propagate layout_orientation to top level for easy access
+    toc_data["layout_orientation"] = layout_orientation
+    toc_data["layout_vertical_ratio"] = layout_vertical_ratio
+
+    toc_data["entries"] = final_entries
+    toc_data["orphan_nodes"] = orphan_nodes
+
+    return toc_data
 
 
 def _build_toc_level_map(
@@ -449,6 +1239,14 @@ def build_tree_from_raw(raw_data):
     # are almost certainly fragments of the same heading.
     elements = _merge_adjacent_titles(elements)
     
+    # ── Detect layout orientation (horizontal vs vertical) ────
+    # Used to filter vertical calligraphy/OCR noise from TOC promotion
+    layout_result = detect_layout_orientation(elements)
+    toc_metadata = {
+        "layout_orientation": layout_result.get("orientation", "horizontal"),
+        "layout_vertical_ratio": layout_result.get("vertical_ratio", 0.0),
+    }
+    
     def get_text_components(elements):
         text_components = []
         contd_list = []
@@ -668,11 +1466,11 @@ def build_tree_from_raw(raw_data):
         # Attach full metadata to root (in addition to the title field)
         text_tree["doc_metadata"] = doc_metadata
 
-    # ── TOC-Body Linking ─────────────────────────────────────
+    # ── TOC-Body Alignment (3-stage: link → promote → assign) ──
     toc_entries = toc_data.get("entries", [])
     if toc_entries:
-        linked_entries = link_toc_to_body(text_tree, toc_entries)
-        toc_data["entries"] = linked_entries
+        toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
+        linked_entries = toc_data.get("entries", [])
 
         # ── TOC-Guided Level Correction ──────────────────────
         # Use TOC numbering hierarchy to correct VLM-assigned heading
@@ -680,6 +1478,9 @@ def build_tree_from_raw(raw_data):
         # are no reliable TOC-body links.
         text_tree = correct_levels_by_toc(text_tree, linked_entries)
         text_tree = rebalance_tree(text_tree)
+    else:
+        # No TOC at all — try to build one from body
+        toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
 
     # Build output: always wrap with tree+toc for consistency
     output = {

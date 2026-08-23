@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Unit tests for TOC garbage cleaning functions in get_json_tree.py."""
+
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+
+from get_json_tree import (
+    _is_garbage_toc_entry,
+    _clean_garbage_toc_entries,
+)
+
+PASS = 0; FAIL = 0
+def check(name, condition, detail=""):
+    global PASS, FAIL
+    if condition: PASS += 1; print(f"  PASS  {name}")
+    else: FAIL += 1; print(f"  FAIL  {name}  {detail}")
+
+# ── _is_garbage_toc_entry - Rule 1: Title too long (>25 chars) ──
+print("\n_is_garbage_toc_entry - Rule 1: Title too long (>25 chars) and unlinked")
+
+entry_long = {
+    "title": "老字号的世纪坚守 纯白空间，体验黑珍珠餐厅的留白美学主管",
+    "level": 2, "page": 76, "source": "original", "linked_score": None,
+}
+check("Long unlinked title removed", _is_garbage_toc_entry(entry_long) == True)
+
+entry_long_linked = dict(entry_long, linked_score=0.95)
+check("Long linked title kept", _is_garbage_toc_entry(entry_long_linked) == False)
+
+entry_normal = {
+    "title": "270° 纯白空间，体验黑珍珠餐厅的留白美学",
+    "level": 2, "page": 36, "source": "original", "linked_score": None,
+}
+check("Normal unlinked title kept", _is_garbage_toc_entry(entry_normal) == False)
+
+# ── Rule 2: Garbage keywords (header/footer) ───────────────────
+print("\n_is_garbage_toc_entry - Rule 2: Garbage keywords")
+
+entry_zhuguan = {
+    "title": "主管：中国国家铁路集团有限公司",
+    "level": 2, "page": 76, "source": "original", "linked_score": None,
+}
+check("'主管' keyword removed", _is_garbage_toc_entry(entry_zhuguan) == True)
+
+entry_zhuban = {
+    "title": "主办：中国铁路文学艺术工作者联合会",
+    "level": 2, "page": 76, "source": "original", "linked_score": None,
+}
+check("'主办' keyword removed", _is_garbage_toc_entry(entry_zhuban) == True)
+
+entry_youxian = {
+    "title": "中国国家铁路集团有限公司",
+    "level": 2, "page": 76, "source": "original", "linked_score": None,
+}
+check("'有限公司' keyword removed", _is_garbage_toc_entry(entry_youxian) == True)
+
+# Long title with keyword should be removed by Rule 1 (>25 chars and unlinked)
+entry_long_keyword = {
+    "title": "关于中国国家铁路集团有限公司的改革与发展战略研究报告",
+    "level": 2, "page": 50, "source": "original", "linked_score": None,
+}
+check("Long title with keyword removed by Rule 1", _is_garbage_toc_entry(entry_long_keyword) == True)
+
+# Keyword but linked should be kept
+entry_keyword_linked = dict(entry_zhuguan, linked_score=0.85)
+check("Keyword title with link kept", _is_garbage_toc_entry(entry_keyword_linked) == False)
+
+# ── Rule 3: Title too short (<6 meaningful chars) ──────────────
+print("\n_is_garbage_toc_entry - Rule 3: Title too short")
+
+entry_short = {
+    "title": "OK",
+    "level": 5, "page": 10, "source": "original", "linked_score": None,
+}
+check("Short unlinked title removed", _is_garbage_toc_entry(entry_short) == True)
+
+entry_short_linked = dict(entry_short, linked_score=0.9)
+check("Short linked title kept", _is_garbage_toc_entry(entry_short_linked) == False)
+
+entry_normal2 = {
+    "title": "液压技术基础",
+    "level": 4, "page": 25, "source": "original", "linked_score": None,
+}
+check("Normal title kept", _is_garbage_toc_entry(entry_normal2) == False)
+
+# ── Only clean 'original' source ───────────────────────────────
+print("\n_is_garbage_toc_entry - Only clean 'original' source")
+
+entry_promoted = {
+    "title": "OK",
+    "level": 5, "page": 10, "source": "body_promoted", "linked_score": None,
+}
+check("Promoted entry NOT cleaned", _is_garbage_toc_entry(entry_promoted) == False)
+
+entry_supplement = {
+    "title": "主管：某某公司",
+    "level": 2, "page": 76, "source": "toc_supplement", "linked_score": None,
+}
+check("Supplement entry NOT cleaned", _is_garbage_toc_entry(entry_supplement) == False)
+
+# ── _clean_garbage_toc_entries - Batch cleaning ────────────────
+print("\n_clean_garbage_toc_entries - Batch cleaning")
+
+entries = [
+    {"title": "第1章 概述", "level": 4, "page": 25, "source": "original", "linked_score": 0.95},
+    {"title": "主管：中国国家铁路集团有限公司", "level": 2, "page": 76, "source": "original", "linked_score": None},
+    {"title": "1.1 流体力学", "level": 5, "page": 28, "source": "original", "linked_score": 0.9},
+    {"title": "主办：中国铁路文学艺术工作者联合会", "level": 2, "page": 76, "source": "original", "linked_score": None},
+    {"title": "第2章 理论", "level": 4, "page": 50, "source": "original", "linked_score": None},
+    {"title": "OK", "level": 5, "page": 10, "source": "original", "linked_score": None},
+    {"title": "270° 纯白空间", "level": 2, "page": 36, "source": "body_promoted", "linked_score": None},
+]
+
+cleaned = _clean_garbage_toc_entries(entries)
+# Should keep: 第1章 概述 (linked), 1.1 流体力学 (linked), 第2章 理论 (numbered, 6 chars), 270° 纯白空间 (promoted)
+# Should remove: 主管 (keyword+short), 主办 (keyword+short), OK (short), long keyword title (Rule 1)
+check("Cleaned count", len(cleaned) == 4, f"got {len(cleaned)}")
+check("Kept linked entry", any(e["title"] == "第1章 概述" for e in cleaned))
+check("Kept normal entry", any(e["title"] == "第2章 理论" for e in cleaned))
+check("Kept promoted entry", any(e["title"] == "270° 纯白空间" for e in cleaned))
+check("Removed 主管", not any("主管" in e["title"] for e in cleaned))
+check("Removed 主办", not any("主办" in e["title"] for e in cleaned))
+check("Removed OK", not any(e["title"] == "OK" for e in cleaned))
+
+# ── Real-world scenario from ejij_7 ────────────────────────────
+print("\nReal-world scenario from ejij_7 (page 76 garbage)")
+
+ejij_entries = [
+    {"title": "羊城餐桌十二时辰", "level": 2, "page": 76, "source": "original", "linked_score": 0.95},
+    {"title": "老字号的世纪坚守 纯白空间，体验黑珍珠餐厅的留白美学主管", "level": 2, "page": 76, "source": "original", "linked_score": None},
+    {"title": "中国国家铁路集团有限公司", "level": 2, "page": 76, "source": "original", "linked_score": None},
+]
+
+ejij_cleaned = _clean_garbage_toc_entries(ejij_entries)
+check("ejij_7: Kept valid entry", any(e["title"] == "羊城餐桌十二时辰" for e in ejij_cleaned))
+check("ejij_7: Removed merged garbage", not any("老字号的世纪坚守 纯白空间" in e["title"] for e in ejij_cleaned))
+check("ejij_7: Removed company name", not any("中国国家铁路集团有限公司" in e["title"] for e in ejij_cleaned))
+check("ejij_7: Final count", len(ejij_cleaned) == 1, f"got {len(ejij_cleaned)}")
+
+# ── Summary ────────────────────────────────────────────────────
+print(f"\n{'='*50}")
+print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")
+if FAIL > 0:
+    print(f"  FAILURES: {FAIL}")
+    sys.exit(1)
+else:
+    print("  All tests passed! ✓")
+
