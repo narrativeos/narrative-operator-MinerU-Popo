@@ -759,6 +759,7 @@ _MERGED_ENTRY_PATTERNS = [
     r'$\d+[^$]*$',  # LaTeX/math artifacts like $082270^{\circ}$
     r'——.*——',  # Double em-dash (merged entries)
     r'[:：].*[:：]',  # Multiple colons (merged entries)
+    r'\d{2,3}[\u4e00-\u9fff].*\d{2,3}[\u4e00-\u9fff]',  # Multiple page-prefixed entries merged on one line
 ]
 
 
@@ -789,13 +790,38 @@ def _improve_magazine_toc_quality(entries: list[dict]) -> None:
         if _is_magazine_section_header(title, entry, entries, i):
             entry["level"] = 1
             entry["level_source"] = "magazine_section"
-            # Promote following sub-entries (articles) to level=2 (child)
-            for j in range(i + 1, len(entries)):
-                if entries[j].get("page", 0) == 0:
+    
+    # Step 1b: Hierarchical level normalization within each section
+    # After section headers are identified as L1, normalize sub-entry levels
+    # to ensure continuity (no jumps > 1) and proper hierarchy.
+    # For magazine TOC: section header = L1, ALL sub-entries = L2.
+    # This fixes cases where spatial inference assigns inconsistent levels
+    # (e.g., 畅游 sub-entries get L4 while other sections get L2).
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        if entry.get("level", 1) == 1 and entry.get("level_source") == "magazine_section":
+            # Collect consecutive sub-entries under this section
+            sub_start = i + 1
+            sub_end = sub_start
+            while sub_end < len(entries):
+                e = entries[sub_end]
+                if e.get("page", 0) == 0:
                     break
-                if entries[j].get("level", 1) < 2:
-                    entries[j]["level"] = 2
-                    entries[j]["level_source"] = "magazine_subentry"
+                if e.get("level", 1) == 1:
+                    break  # Next section header
+                sub_end += 1
+            
+            # Normalize: ALL sub-entries under a magazine section header should be L2.
+            # This ensures level continuity (L1 -> L2, no jumps).
+            if sub_end > sub_start:
+                for s in entries[sub_start:sub_end]:
+                    s["level"] = 2
+                    s["level_source"] = "magazine_subentry"
+            
+            i = sub_end  # Skip past this section's sub-entries
+        else:
+            i += 1
     
     # Step 2: Inherit page from next sub-entry for section headers with page=0
     for i, entry in enumerate(entries):
@@ -977,6 +1003,9 @@ def _is_merged_entry(title: str) -> bool:
         return True
     if len(title) > 50 and ('——' in title or '：' in title):
         return True
+    # Check for multiple page-prefixed entries on one line (e.g. "010京沪... 012铁路... 014高铁...")
+    if len(title) > 30 and len(re.findall(r'\d{2,3}[\u4e00-\u9fff]', title)) >= 2:
+        return True
     return False
 
 
@@ -991,7 +1020,101 @@ def _split_merged_title(title: str) -> list[str]:
         part = _clean_math_artifacts(part.strip())
         if part:
             cleaned.append(part)
+    
+    # If we still detect multiple page-prefixed entries, split by page prefix
+    # (e.g. "010京沪... 012铁路... 014高铁..." → ["010京沪...", "012铁路...", "014高铁..."])
+    # Use a pattern that matches leading-zero 3-digit page numbers (010, 012, etc.)
+    # or 2-3 digit page numbers at word boundaries followed by Chinese text
+    page_prefix_pattern = r'(?:^|(?<=\s))0\d{2}[\u4e00-\u9fff]'
+    if len(re.findall(page_prefix_pattern, title)) >= 2:
+        # Split using lookahead for leading-zero page prefixes
+        parts = re.split(r'(?=(?:^|\s)0\d{2}[\u4e00-\u9fff])', title)
+        # Filter empty strings and pure whitespace
+        parts = [p.strip() for p in parts if p.strip()]
+        # Clean each part
+        cleaned = []
+        for part in parts:
+            part = _clean_math_artifacts(part.strip())
+            if part:
+                cleaned.append(part)
+    elif len(re.findall(r'\d{2,3}[\u4e00-\u9fff]', title)) >= 2:
+        # Fallback: split on whitespace between page-prefixed segments
+        # Match patterns like "010京沪... 012铁路..." by finding boundaries
+        parts = re.split(r'(?<=\d[\u4e00-\u9fff][\u4e00-\u9fff\s]*)(?=\d{2,3}[\u4e00-\u9fff])', title)
+        parts = [p.strip() for p in parts if p.strip()]
+        cleaned = []
+        for part in parts:
+            part = _clean_math_artifacts(part.strip())
+            if part:
+                cleaned.append(part)
+    
     return cleaned if cleaned else [title]
+
+
+# ═══════════════════════════════════════════════════════════════
+#  Layout Orientation Detection
+# ═══════════════════════════════════════════════════════════════
+
+
+def detect_layout_orientation(elements: list[dict]) -> dict:
+    """检测文档整体排版方向。
+    
+    分析所有块的 bbox 宽高比，判断文档是横排为主还是竖排为主。
+    
+    Args:
+        elements: 带 'bbox' 字段的块列表 [x1, y1, x2, y2]。
+        
+    Returns:
+        Dict with:
+        - 'orientation': 'horizontal' 或 'vertical'
+        - 'vertical_ratio': 竖排块比例 (0.0-1.0)
+        - 'total_blocks': 总块数
+        - 'vertical_blocks': 竖排块数
+        - 'horizontal_blocks': 横排块数
+    """
+    # 阈值：<30% 竖排 = 横排文档
+    VERTICAL_THRESHOLD = 0.30
+    
+    h_count = 0
+    v_count = 0
+    total = 0
+    
+    for el in elements:
+        bbox = el.get('bbox', [])
+        if len(bbox) < 4:
+            continue
+        w = abs(bbox[2] - bbox[0])
+        h = abs(bbox[3] - bbox[1])
+        # 跳过极小块（噪声、页码等）
+        if w < 0.01 and h < 0.01:
+            continue
+        if w < 5 and h < 5:
+            continue
+        total += 1
+        if w > h:
+            h_count += 1
+        else:
+            v_count += 1
+    
+    if total == 0:
+        return {
+            'orientation': 'horizontal',
+            'vertical_ratio': 0.0,
+            'total_blocks': 0,
+            'vertical_blocks': 0,
+            'horizontal_blocks': 0,
+        }
+    
+    v_ratio = v_count / total
+    orientation = 'horizontal' if v_ratio < VERTICAL_THRESHOLD else 'vertical'
+    
+    return {
+        'orientation': orientation,
+        'vertical_ratio': v_ratio,
+        'total_blocks': total,
+        'vertical_blocks': v_count,
+        'horizontal_blocks': h_count,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════
