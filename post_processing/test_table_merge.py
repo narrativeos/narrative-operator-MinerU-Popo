@@ -161,6 +161,47 @@ if result:
     check("pair (A,B) cell_list applied: x1x2", "x1x2" in base["content"])
     check("pair (B,C) cell_list applied: y3y4", "y3y4" in base["content"])
 
+# ── is_c1a_candidate: C1a candidate mining heuristic ───────────
+print("\nis_c1a_candidate - C1a mining heuristic")
+
+from table_utils import is_c1a_candidate
+
+# Clean 10-col grid, all rowspans consumed within table1, table2 first row
+# opens a new row group (rowspan=4) — the C1a pattern (Luokou p6->p7).
+C1A_TABLE1 = """
+<table>
+<tr><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th></tr>
+<tr><td rowspan="4">07-08</td><td>过渡时间/ms</td><td>76.1</td><td>75.2</td><td>76.3</td><td rowspan="4">08-09</td><td>过渡时间/ms</td><td>76.2</td><td>75.1</td><td>76.4</td></tr>
+<tr><td>过渡同期/ms</td><td>1.1</td><td>1.2</td><td>1.3</td><td>过渡同期/ms</td><td>1.4</td><td>1.5</td><td>1.6</td></tr>
+<tr><td>过渡同期/ms</td><td>1.1</td><td>1.2</td><td>1.3</td><td>过渡同期/ms</td><td>1.4</td><td>1.5</td><td>1.6</td></tr>
+<tr><td colspan="2">过渡同期/ms</td><td colspan="2">1.2</td><td colspan="2">过渡同期/ms</td><td colspan="2">1.4</td></tr>
+</table>
+"""
+C1A_TABLE2 = """
+<table>
+<tr><td rowspan="4">09-10</td><td>过渡时间/ms</td><td>76.9</td><td>75.5</td><td>76.8</td><td rowspan="4">10-11</td><td>过渡时间/ms</td><td>76.8</td><td>75.4</td><td>76.9</td></tr>
+<tr><td>过渡同期/ms</td><td>1.3</td><td>1.4</td><td>1.5</td><td>过渡同期/ms</td><td>1.6</td><td>1.7</td><td>1.8</td></tr>
+</table>
+"""
+soup_a1 = BeautifulSoup(C1A_TABLE1, "html.parser")
+soup_a2 = BeautifulSoup(C1A_TABLE2, "html.parser")
+check("C1a pattern is a candidate", is_c1a_candidate(soup_a1, soup_a2) is True)
+
+# C2 (p2->p3): table1 has an unconsumed rowspan (高压侧) — not C1a
+soup_c2_1 = BeautifulSoup(PAIRS[0]["table1_html"], "html.parser")
+soup_c2_2 = BeautifulSoup(PAIRS[0]["table2_html"], "html.parser")
+check("C2 (unconsumed rowspan) not a candidate", is_c1a_candidate(soup_c2_1, soup_c2_2) is False)
+
+# C1b (p3->p4): plain row boundary, table2 first row has no rowspan — not C1a
+soup_c1b_1 = BeautifulSoup(PAIRS[1]["table1_html"], "html.parser")
+soup_c1b_2 = BeautifulSoup(PAIRS[1]["table2_html"], "html.parser")
+check("C1b (no new row group) not a candidate", is_c1a_candidate(soup_c1b_1, soup_c1b_2) is False)
+
+# C3c (p5->p6): different tables, title-row start, grid mismatch — not C1a
+soup_c3_1 = BeautifulSoup(PAIRS[3]["table1_html"], "html.parser")
+soup_c3_2 = BeautifulSoup(PAIRS[3]["table2_html"], "html.parser")
+check("C3c (different tables) not a candidate", is_c1a_candidate(soup_c3_1, soup_c3_2) is False)
+
 # ── Post-merge validation (safety net) ─────────────────────────
 print("\n_validate_merged_html - safety net")
 

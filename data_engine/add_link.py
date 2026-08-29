@@ -479,7 +479,7 @@ def image_format(judge_blocks, raw_result, img_path):
     }
     return item
 
-def table_merge_format(judge_blocks, raw_result, img_path):
+def table_merge_format(judge_blocks, raw_result, img_path, category=None, doc_id=None, extra=None):
     input_list = []
     for block in judge_blocks:
         input_list.append("<|id|>{}<|page|>{}<|col_count|>{}<|caption|>{}<|last_rows|>{}<|first_rows|>{}".format(
@@ -509,6 +509,13 @@ def table_merge_format(judge_blocks, raw_result, img_path):
         ],
         "type": "grounding"
     }
+    # Stratified-evaluation metadata (backward compatible: omitted when absent)
+    if category is not None:
+        item["category"] = category
+    if doc_id is not None:
+        item["doc_id"] = doc_id
+    if extra:
+        item["meta"] = extra
     return item
 
 # ============================================================
@@ -699,6 +706,54 @@ def add_linkings_image(doc_label, blocks, image_cases, image_dir):
     return blocks, relations, res
 
 
+def _build_prefilter_negative_case(doc_label, blocks, table1_idx, table2_idx, image_dir, reason):
+    """Build a C3 negative training case for a pre-filter-rejected pair.
+
+    The pre-filter rejection itself is a negative signal (different tables),
+    so rejected pairs are collected as merge=0 / cell_list=[] samples.
+    The rejection reason is kept in meta for the 10-20% human re-check
+    sampling (see docs/table_merge_followup_training.md §4.3).
+    """
+    table1 = blocks[table1_idx]
+    table2 = blocks[table2_idx]
+    try:
+        soup1 = BeautifulSoup(table1.get("content", ""), "html.parser")
+        soup2 = BeautifulSoup(table2.get("content", ""), "html.parser")
+    except Exception:
+        return None
+    if not soup1.find_all("tr") or not soup2.find_all("tr"):
+        return None
+
+    header_rows, _, _ = detect_table_headers(soup1, soup2)
+    judge_blocks = [{
+        "idx": table1["id"],
+        "page": table1["page"],
+        "col_count": calculate_table_total_columns(soup1),
+        "caption": _get_caption_for_block(blocks, table1_idx),
+        "last_rows": get_visual_last_row_cells_content_with_span_info(soup1),
+        "first_rows": []
+    }, {
+        "idx": table2["id"],
+        "page": table2["page"],
+        "col_count": calculate_table_total_columns(soup2),
+        "caption": _get_caption_for_block(blocks, table2_idx),
+        "last_rows": [],
+        "first_rows": get_table_first_data_row_cells_with_span_info(soup2, header_rows)
+    }]
+
+    pages = [table1["page"], table2["page"]]
+    base64_image = concatenate_pdf_pages_with_border(doc_label, pages)
+    img_path = os.path.join(image_dir, "{}_table_merge_p{}p{}.jpeg".format(
+        os.path.basename(doc_label)[:-4], table1["page"], table2["page"]))
+    with open(img_path, 'wb') as f:
+        f.write(base64.b64decode(base64_image))
+
+    raw_result = [{"src": table1["id"], "tgt": table2["id"], "merge": 0, "cell_list": []}]
+    return table_merge_format(
+        judge_blocks, raw_result, img_path,
+        category="C3_prefilter", doc_id=doc_label, extra={"reason": reason})
+
+
 def add_linkings_table_merge(doc_label, blocks, table_merge_cases, image_dir):
     """Cross-Page Table Merge Detection with pre-LLM screening.
 
@@ -743,6 +798,20 @@ def add_linkings_table_merge(doc_label, blocks, table_merge_cases, image_dir):
         can_merge, reason = filter_table_merge_candidates(blocks, table1_idx, table2_idx)
         if not can_merge:
             print("  [SKIP] table_merge screened out: {}".format(reason))
+            # Collect rejected pairs as C3 negative samples (the pre-filter
+            # rejection itself is a negative signal); keep the reason in meta
+            # for 10-20% human re-check sampling.
+            negative_case = _build_prefilter_negative_case(
+                doc_label, blocks, table1_idx, table2_idx, image_dir, reason)
+            if negative_case is not None:
+                table_merge_cases.append(negative_case)
+                merge_relations.append({
+                    "src": blocks[table1_idx]["id"],
+                    "tgt": blocks[table2_idx]["id"],
+                    "cell_list": [],
+                    "pre_filtered": True,
+                    "reason": reason,
+                })
             continue
 
         table1 = blocks[table1_idx]
@@ -817,10 +886,13 @@ def add_linkings_table_merge(doc_label, blocks, table_merge_cases, image_dir):
                     "cell_list": []
                 })
         # Format train and test cases
-        img_path = os.path.join(image_dir, "{}{}".format(os.path.basename(doc_label)[:-4], "_table_merge.jpeg"))
+        # Per-pair image name: all pairs of a document must not share one
+        # file, otherwise every case but the last points at the wrong image.
+        img_path = os.path.join(image_dir, "{}_table_merge_p{}p{}.jpeg".format(
+            os.path.basename(doc_label)[:-4], table1["page"], table2["page"]))
         with open(img_path, 'wb') as f:
             f.write(base64.b64decode(base64_image))
-        table_merge_cases.append(table_merge_format(judge_blocks, res, img_path))
+        table_merge_cases.append(table_merge_format(judge_blocks, res, img_path, doc_id=doc_label))
 
     return blocks, merge_relations, res
 

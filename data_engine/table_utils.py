@@ -238,6 +238,56 @@ def calculate_row_effective_columns(soup, row_idx):
     row_effective_cols = build_table_occupied_matrix(soup)
     return row_effective_cols.get(row_idx, 0)
 
+def is_c1a_candidate(soup1, soup2, header_rows2=0, grid_tolerance=5):
+    """Heuristic for C1a (row-group boundary split) candidate mining.
+
+    A pair is a C1a candidate when:
+      (1) table1 has no cross-page cells: every rowspan is fully consumed
+          within table1;
+      (2) table2's first data row starts a new row group: it contains a
+          cell with rowspan > 1;
+      (3) the boundary rows belong to the same grid: the effective column
+          counts of table1's last row and table2's first data row differ by
+          at most grid_tolerance (MinerU cross-page colspans are irregular,
+          so compare grid widths, not visual cell counts; the tolerance is
+          deliberately loose because this is a candidate filter, not a
+          decision — candidates still go through LLM + human review);
+      (4) table2's first data row is not a continuation row: an empty cell
+          aligned with a non-empty cell of table1's last row indicates a C2
+          rowspan continuation (e.g. Luokou p2->p3 高压侧), not a C1a
+          row-group boundary.
+
+    Candidates still need strong-LLM pre-annotation + human review before
+    becoming training samples (see docs/table_merge_followup_training.md §4.3).
+    """
+    rows1 = soup1.find_all("tr")
+    if not rows1:
+        return False
+    # (1) no unconsumed rowspan in table1
+    for r, row in enumerate(rows1):
+        for cell in row.find_all(["td", "th"]):
+            if r + int(cell.get("rowspan", 1) or 1) > len(rows1):
+                return False
+    rows2 = soup2.find_all("tr")
+    if not rows2 or header_rows2 >= len(rows2):
+        return False
+    first_row2 = rows2[header_rows2]
+    cells2 = first_row2.find_all(["td", "th"])
+    # (2) first data row of table2 opens a new row group
+    if not any(int(c.get("rowspan", 1) or 1) > 1 for c in cells2):
+        return False
+    # (3) boundary rows share the same grid width (within tolerance)
+    eff1 = calculate_row_effective_columns(soup1, len(rows1) - 1)
+    eff2 = calculate_row_effective_columns(soup2, header_rows2)
+    if abs(eff1 - eff2) > grid_tolerance:
+        return False
+    # (4) no empty continuation cell aligned with a non-empty last-row cell
+    cells1 = rows1[-1].find_all(["td", "th"])
+    for c1, c2 in zip(cells1, cells2):
+        if not c2.get_text(strip=True) and c1.get_text(strip=True):
+            return False
+    return True
+
 def detect_table_headers_visual(soup1, soup2, max_header_rows=5):
     rows1 = soup1.find_all("tr")
     rows2 = soup2.find_all("tr")

@@ -253,27 +253,34 @@ Table Merge Detection: <|id|>20<|page|>7<|col_count|>10<|caption|><|last_rows|>[
    同样构造 `judge_blocks` 与拼接页图，以 `merge=0, cell_list=[]` 自动生成样本
    （预筛规则本身即负信号），并按 10%~20% 抽样送人工复核，防止预筛误杀污染负样本。
 
-2. **C1a 候选挖掘启发式**（P0）
+2. **C1a 候选挖掘启发式**（P0，已实现于 `data_engine/table_utils.py::is_c1a_candidate`）
    在语料上批量扫描相邻页表对，满足以下条件者进入 C1a 候选池：
    ```python
-   def is_c1a_candidate(soup1, soup2, header_rows2):
+   def is_c1a_candidate(soup1, soup2, header_rows2=0, grid_tolerance=5):
        rows1 = soup1.find_all("tr")
        # (1) table1 无跨页单元格：所有 rowspan 在表内消费完毕
        for r, row in enumerate(rows1):
            for cell in row.find_all(["td", "th"]):
-               if r + int(cell.get("rowspan", 1)) > len(rows1):
+               if r + int(cell.get("rowspan", 1) or 1) > len(rows1):
                    return False
-       # (2) table2 首个数据行开启新行组：存在 rowspan>1 的单元格
        first_row2 = soup2.find_all("tr")[header_rows2]
-       if not any(int(c.get("rowspan", 1)) > 1 for c in first_row2.find_all(["td", "th"])):
+       cells2 = first_row2.find_all(["td", "th"])
+       # (2) table2 首个数据行开启新行组：存在 rowspan>1 的单元格
+       if not any(int(c.get("rowspan", 1) or 1) > 1 for c in cells2):
            return False
        # (3) 边界行同属一个 grid：两行的有效列数（grid 宽度）差在容差内
-       #     注意 MinerU 跨页 colspan 不规则，用 grid 宽度而非视觉单元格数比较
-       if abs(grid_width(last_visual_row1) - grid_width(first_row2)) > 2:
+       #     注意 MinerU 跨页 colspan 不规则，用 grid 宽度而非视觉单元格数比较；
+       #     容差放宽到 5（洛口 p6 第 11 节表 14 列 grid vs p7 10 列 grid，差 4）
+       if abs(eff_cols(last_row1) - eff_cols(first_row2)) > grid_tolerance:
            return False
-       # (4) 可选强信号：末行/首行编号序列连续（如 08-09 -> 09-10）
+       # (4) table2 首行不是延续行：与 table1 末行非空单元格对齐的空格
+       #     表示 C2 rowspan 延续（如洛口 p2->p3 高压侧），不是 C1a 行组边界
+       for c1, c2 in zip(rows1[-1].find_all(["td", "th"]), cells2):
+           if not c2.get_text(strip=True) and c1.get_text(strip=True):
+               return False
        return True
    ```
+   洛口真实数据验证：p6(第11节)→p7 命中，p2→p3（C2）/p3→p4（C1b）/p5→p6（C3c）均排除。
    候选池再经强 LLM 预标注 + 人工复核产出最终标签。
 
 3. **标注流程**（P1）
