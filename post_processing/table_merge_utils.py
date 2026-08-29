@@ -214,13 +214,16 @@ def merge_table_html(previous_html, current_html, cell_list):
         table_cols1 = calculate_table_total_columns(soup1)
         table_cols2 = calculate_table_total_columns(soup2)
 
+        # NOTE: reference_row must be the same row that reference_structure /
+        # reference_visual_cols are derived from, otherwise rows matching one
+        # pattern get the other pattern's colspans applied (breaking the grid).
         if table_cols1 >= table_cols2 and first_data_row2 is not None:
             reference_structure = [int(cell.get("colspan", 1)) for cell in last_row1.find_all(["td", "th"])]
             reference_visual_cols = calculate_visual_columns(last_row1)
             adjust_table_rows_colspan(
                 rows2, header_count, len(rows2),
                 reference_structure, reference_visual_cols,
-                table_cols1, table_cols2, first_data_row2
+                table_cols1, table_cols2, last_row1
             )
         elif first_data_row2 is not None:
             reference_structure = [int(cell.get("colspan", 1)) for cell in first_data_row2.find_all(["td", "th"])]
@@ -228,7 +231,7 @@ def merge_table_html(previous_html, current_html, cell_list):
             adjust_table_rows_colspan(
                 rows1, 0, len(rows1),
                 reference_structure, reference_visual_cols,
-                table_cols2, table_cols1, last_row1
+                table_cols2, table_cols1, first_data_row2
             )
 
         if first_data_row2 is not None and isinstance(cell_list, list):
@@ -247,52 +250,92 @@ def merge_table_html(previous_html, current_html, cell_list):
     return str(soup1)
 
 
-def merge_cross_page_tables(elements):
-    id_to_index = {element["id"]: idx for idx, element in enumerate(elements) if "id" in element}
-    merged_partner_ids = set()
-
-    for idx, element in enumerate(elements):
-        if element.get("type") != "table":
-            continue
-        partner_id = element.get("table_merge", -1)
-        cell_list = element.get("cell_list", [])
-        if partner_id < 0 or partner_id in merged_partner_ids:
-            continue
-        partner_index = id_to_index.get(partner_id)
-        if partner_index is None or partner_index <= idx:
-            continue
-
-        partner = elements[partner_index]
-        if partner.get("type") != "table":
-            continue
-
-        merged_html = merge_table_html(element.get("content", ""), partner.get("content", ""), cell_list)
-        element["content"] = merged_html
-        element["merged_locations"] = [
-            {"bbox": element["bbox"], "page": element["page"]},
-            {"bbox": partner["bbox"], "page": partner["page"]},
-        ]
-        element["merged_block_ids"] = [element["id"], partner["id"]]
-        # Merge source_block_ids for full traceability
-        merged_src_ids = []
+def _collect_source_block_ids(*elements):
+    """Collect source_block_id(s) from elements, deduplicated, order preserved."""
+    merged_src_ids = []
+    for element in elements:
         for src_field in ("source_block_id", "source_block_ids"):
             val = element.get(src_field)
             if isinstance(val, list):
                 merged_src_ids.extend(val)
             elif val:
                 merged_src_ids.append(val)
-            val = partner.get(src_field)
-            if isinstance(val, list):
-                merged_src_ids.extend(val)
-            elif val:
-                merged_src_ids.append(val)
+    return list(dict.fromkeys(merged_src_ids))
+
+
+def merge_cross_page_tables(elements):
+    """Merge cross-page table chains into single elements.
+
+    Table blocks linked via ``table_merge`` (set by the merge-detection
+    stage) are merged transitively: a chain of tables where each page's
+    table continues on the next page collapses into one element whose
+    content is the sequentially merged HTML. Merging proceeds left-to-
+    right in document order so that each pair's ``cell_list`` (cross-page
+    rowspan coordinates) is applied between the correct two fragments.
+    """
+    id_to_element = {element["id"]: element for element in elements if "id" in element}
+    index_of = {id(element): idx for idx, element in enumerate(elements)}
+
+    # Build undirected merge links between table elements
+    links = {}
+    for element in elements:
+        if element.get("type") != "table":
+            continue
+        partner = id_to_element.get(element.get("table_merge", -1))
+        if partner is None or partner.get("type") != "table":
+            continue
+        a, b = sorted((element["id"], partner["id"]))
+        links.setdefault(a, set()).add(b)
+        links.setdefault(b, set()).add(a)
+
+    # Connected components (each one is a cross-page merge chain)
+    visited = set()
+    consumed_ids = set()
+    for start_id in sorted(links):
+        if start_id in visited:
+            continue
+        component = []
+        stack = [start_id]
+        while stack:
+            current = stack.pop()
+            if current in visited:
+                continue
+            visited.add(current)
+            component.append(id_to_element[current])
+            stack.extend(links[current] - visited)
+        if len(component) < 2:
+            continue
+
+        # Merge left-to-right in document order (page, then original position)
+        component.sort(key=lambda e: (e.get("page", 0), index_of[id(e)]))
+        base = component[0]
+        base["merged_locations"] = [{"bbox": base["bbox"], "page": base["page"]}]
+        base["merged_block_ids"] = [base["id"]]
+        src_id_elements = [base]
+
+        # The cell_list for pair (tail, other) is stored on the earlier block
+        # of the pair (inference writes it to both sides, but a middle block's
+        # value is overwritten by its *next* pair), so track the chain tail.
+        tail = base
+        for other in component[1:]:
+            cell_list = tail.get("cell_list") or other.get("cell_list") or []
+            base["content"] = merge_table_html(
+                base.get("content", ""), other.get("content", ""), cell_list
+            )
+            tail = other
+            base["merged_locations"].append({"bbox": other["bbox"], "page": other["page"]})
+            base["merged_block_ids"].append(other["id"])
+            src_id_elements.append(other)
+            consumed_ids.add(other["id"])
+
+            # Point any image/caption links at the consumed block to the survivor
+            for element in elements:
+                if element.get("image") == other["id"]:
+                    element["image"] = base["id"]
+
+        # Merge source_block_ids for full traceability
+        merged_src_ids = _collect_source_block_ids(*src_id_elements)
         if merged_src_ids:
-            element["merged_source_block_ids"] = list(dict.fromkeys(merged_src_ids))  # deduplicate, preserve order
+            base["merged_source_block_ids"] = merged_src_ids
 
-        for other in elements:
-            if other.get("image") == partner["id"]:
-                other["image"] = element["id"]
-
-        merged_partner_ids.add(partner_id)
-
-    return [element for element in elements if element.get("id") not in merged_partner_ids]
+    return [element for element in elements if element.get("id") not in consumed_ids]

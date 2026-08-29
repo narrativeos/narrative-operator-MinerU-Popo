@@ -242,53 +242,56 @@ def _check_width_difference(blocks, table1_idx, table2_idx):
 
 
 
-def _check_rows_match(soup1, soup2):
-    """Check if the last data row of table1 and first data row of table2
+def _check_rows_match(soup1, soup2, max_tail_rows=5):
+    """Check if a tail data row of table1 and the first data row of table2
     match in column structure (effective, actual, or visual columns).
 
-    Same logic as Magic-PDF's check_rows_match.
+    Same logic as Magic-PDF's check_rows_match, extended to compare the last
+    few rows of table1: the final row may be a sub-row of a rowspan group
+    (e.g. a "过渡同期" line under a merged 分接对 cell), whose column
+    structure does not represent the table's true row shape.
     """
     rows1 = soup1.find_all("tr")
     rows2 = soup2.find_all("tr")
     if not rows1 or not rows2:
         return False
 
-    # Last row of table1 that has cells
-    last_row, last_row_idx = None, None
-    for idx in range(len(rows1) - 1, -1, -1):
-        if rows1[idx].find_all(["td", "th"]):
-            last_row = rows1[idx]
-            last_row_idx = idx
-            break
-
     # Detect header rows between the two tables
     from table_utils import detect_table_headers
     header_count, _, _ = detect_table_headers(soup1, soup2)
 
     # First data row of table2
-    first_data_row, first_data_row_idx = None, None
+    first_data_row = None
     if len(rows2) > header_count:
         first_data_row = rows2[header_count]
-        first_data_row_idx = header_count
-
-    if not (last_row and first_data_row):
+    if first_data_row is None:
         return False
 
     # Effective columns (accounting for rowspan)
-    last_eff = calculate_row_effective_columns(soup1, last_row_idx)
-    first_eff = calculate_row_effective_columns(soup2, first_data_row_idx)
+    first_eff = calculate_row_effective_columns(soup2, header_count)
 
     # Column-span columns
-    last_cols = calculate_row_columns(last_row)
     first_cols = calculate_row_columns(first_data_row)
 
     # Visual columns (raw cell count)
-    last_vis = calculate_visual_columns(last_row)
     first_vis = calculate_visual_columns(first_data_row)
 
-    return (last_eff == first_eff or
-            last_cols == first_cols or
-            last_vis == first_vis)
+    tail_start = max(0, len(rows1) - max_tail_rows)
+    for idx in range(len(rows1) - 1, tail_start - 1, -1):
+        row = rows1[idx]
+        if not row.find_all(["td", "th"]):
+            continue
+
+        last_eff = calculate_row_effective_columns(soup1, idx)
+        last_cols = calculate_row_columns(row)
+        last_vis = calculate_visual_columns(row)
+
+        if (last_eff == first_eff or
+                last_cols == first_cols or
+                last_vis == first_vis):
+            return True
+
+    return False
 
 
 def _check_column_count(blocks, table1_idx, table2_idx):
