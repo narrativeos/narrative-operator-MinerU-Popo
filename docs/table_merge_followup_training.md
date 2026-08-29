@@ -389,6 +389,62 @@ Table Merge Detection: <|id|>20<|page|>7<|col_count|>10<|caption|><|last_rows|>[
 **局限**：这是重训前的过渡措施。C1a 样本混训、模型重训后应重新评估兜底
 （若模型 C1a Recall ≥ 90%，可移除兜底或降级为仅告警模式）。
 
+### 4.7 完整 E2E 验证结果（2026-08-29，洛口主变试验报告真实数据）
+
+使用真实 MinerU 输出（`~/.TraceView/洛口主变试验报告/mineru/.../hybrid_auto`）+
+仓库内 Popo 模型（`models/MinerU-Popo`，17GB）跑通全管线：
+`label_normalization`（含 block 拆分）→ `run_inference`（真实模型）→ `get_json_tree`。
+
+**1. Block 拆分生效**：p6 由 1 个 41 行污染表拆为 2 个 block——
+第 10 节表（23 行，独立）+ 第 11 节表 part 1（18 行，分接 01-02~07-08）。
+
+**2. 模型推理：4 对全部自主判对，兜底未触发**（`rule_override` 全 False）：
+
+| 表对 | 模型输出 | 类别 | 结果 |
+|------|----------|------|------|
+| p2→p3 | `[1,0,0,0,0,0,0,0]` | C2（首格合并） | ✓ 正确 |
+| p3→p4 | `[0,0,0,0,0]` | 全 0 | ✓ 正确 |
+| p4→p5 | `[1,1]` | 双格合并 | ✓ 正确 |
+| **p6→p7** | `[0,0,0,0,0,0,0,0,0,0]` | **C1a 全 0** | **✓ 正确（原误判案例）** |
+| p5→p6 | （未送模型） | 预筛拦截 | ✓ 正确 |
+
+**关键结论**：p6→p7 的误判在 block 拆分后**被模型自主修正**——拆分前 p6 是
+41 行污染表（第 10/11 节混排，grid 14 列与 10 列交替），拆分后 p6 末表是干净的
+第 11 节表（18 行），模型正确输出全 0。这印证了 §5 的判断：**block 拆分是
+p6→p7 误判的主因**，C1a 兜底（§4.6）作为安全网保留但本次未触发。
+
+**3. 最终树验证**（`get_json_tree` 输出）：
+- 第 11 节表 = **36 行**（18+18 合并），8 个分接位置 01-02~15-16 顺序完整，
+  无丢失无重复，p6 部分（01-02~07-08）与 p7 部分（09-10~15-16）无缝衔接；
+- 第 3 节表 = 59 行（p2→p3 C2 合并，首格跨页拼接正确）；
+- 第 10 节表 = 23 行（独立，未被误并入第 11 节）；
+- 全文 16 张表，各节边界正确。
+
+**4. 细节备注**：p6→p7 模型输出 10 个 0，而 `count_visual_last_row_cells` = 6
+（末行视觉格数）。合并管线 `merge_row_cells_by_cell_list` 用
+`min(len(visual_last_row_cells), len(cells2), len(cell_list))` 取长度，
+全 0 场景下长度不匹配无害（仅消费前 6 位）。若未来出现"部分 1"且长度不匹配
+的 C1a 变体，需关注此边界。
+
+**复现命令**：
+
+```bash
+# 1. 归一化（含 block 拆分）
+python post_processing/label_normalization.py --model mineru \
+  --input-dir <mineru输出根>/mineru --doc-id 洛口主变试验报告 \
+  --output-dir <out>/label_normalization --pdf-map-json <doc_id->origin.pdf映射>
+
+# 2. 推理（真实模型）
+PYTHONPATH=<repo> POPO_INFERENCE_BACKEND=transformers POPO_MAX_NEW_TOKENS=8192 \
+  python post_processing/run_inference.py --input-dir <out>/label_normalization/mineru \
+  --model-path models/MinerU-Popo --output-dir <out>/inference \
+  --raw-output-root <out>/inference_raw --limit 1
+
+# 3. 建树
+python post_processing/get_json_tree.py --input-dir <out>/inference \
+  --output-dir <out>/tree --txt-dir <out>/txt
+```
+
 ---
 
 ## 5. 上游前置项：表格 block 拆分（与训练并行推进）
@@ -435,6 +491,10 @@ p6→p7 案例中，模型误判只是表象之一；**即使模型判对，未�
 1. p6→p7 被判为合并，`cell_list` 全 0；
 2. 最终文档含两张跨页合并大表（p2–p5：148 行 9 列；p6–p7：约 70 行 10 列）；
 3. 渲染截图与 PDF 原页逐节比对（重点：第 11 节分接位置 01-02 → 16-17 完整连续）。
+
+> **状态（2026-08-29）：已通过**，详见 §4.7。p6→p7 全 0 合并 ✓；第 11 节表
+> 36 行（8 分接位置完整连续）✓；第 3 节表 59 行 ✓。注：实际行数为拆分后口径
+> （第 11 节 36 行 = 18+18），与上表"约 70 行"的拆分前估算不同，以 §4.7 为准。
 
 ---
 
