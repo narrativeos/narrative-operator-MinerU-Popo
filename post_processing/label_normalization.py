@@ -159,8 +159,24 @@ class BaseReader:
         )
 
 
+# OCR garbled-character fixes.
+# Some OCR engines misrecognize Chinese fullwidth punctuation as Yi Syllables
+# (U+A000–U+A4CF). Verified against 出版学基础正文 (hundreds of occurrences):
+#   ꎬ (U+A3AC) -> ， (fullwidth comma)
+#   ꎮ (U+A3AE) -> 。 (ideographic full stop)
+#   ꎻ (U+A3BB) -> ； (fullwidth semicolon)
+# Extend this table if more Yi-syllable punctuation garbling is observed.
+_GARBLED_CHAR_FIXES = {
+    "\uA3AC": "\uFF0C",  # ꎬ -> ，
+    "\uA3AE": "\u3002",  # ꎮ -> 。
+    "\uA3BB": "\uFF1B",  # ꎻ -> ；
+}
+
+
 def normalize_text(text: Any) -> str:
     text = "" if text is None else str(text)
+    for garbled, correct in _GARBLED_CHAR_FIXES.items():
+        text = text.replace(garbled, correct)
     text = text.replace("\u3000", " ").replace("\n", " ")
     return re.sub(r"\s+", " ", text).strip()
 
@@ -276,14 +292,36 @@ def page_sort_key(path: Path) -> tuple[int, str]:
     return (int(match.group(1)), path.name)
 
 
-def extract_middle_text(block: dict[str, Any]) -> str:
-    line_texts = []
+def _iter_middle_lines(block: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """Yield line dicts from a middle.json block, recursing into nested sub-blocks.
+
+    Newer MinerU versions store table HTML in nested ``blocks[].lines[].spans[].html``
+    (sub-block type ``table_body``) instead of a top-level text field.
+    """
     for line in block.get("lines", []):
+        if isinstance(line, dict):
+            yield line
+    for sub in block.get("blocks", []):
+        if isinstance(sub, dict):
+            yield from _iter_middle_lines(sub)
+
+
+def extract_middle_text(block: dict[str, Any]) -> str:
+    html_parts = []
+    line_texts = []
+    for line in _iter_middle_lines(block):
         spans = line.get("spans", [])
+        for span in spans:
+            html = span.get("html")
+            if html:
+                html_parts.append(str(html))
         text = "".join(str(span.get("content", "")) for span in spans)
         text = normalize_text(text)
         if text:
             line_texts.append(text)
+    if html_parts:
+        # Table HTML must be returned as-is (normalize_text would collapse whitespace)
+        return "".join(html_parts)
     return " ".join(line_texts)
 
 
@@ -291,6 +329,10 @@ def extract_block_content(block: dict[str, Any]) -> str:
     for key in ("content", "text", "html", "words"):
         if block.get(key):
             return normalize_text(block.get(key))
+    table_body = block.get("table_body")
+    if table_body:
+        # content_list.json stores table HTML under "table_body"; keep it raw
+        return str(table_body)
     return extract_middle_text(block)
 
 
