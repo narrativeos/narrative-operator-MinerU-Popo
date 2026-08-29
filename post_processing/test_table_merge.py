@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Unit tests for the cross-page table merge pipeline.
+
+Covers:
+  - filter_table_merge_candidates (pre-filter) on the 5 Luokou pairs
+  - merge_table_html (semantic merge) on the 4 mergeable Luokou pairs
+  - extract_last_coordinates (model output parsing)
+  - merge_cross_page_tables (3-table chain, cell_list propagation)
+
+Regression fixtures: eval/table_merge_gt/luokou_pairs.py
+Background: docs/table_merge_followup_training.md
+"""
+
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "data_engine"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "eval", "table_merge_gt"))
+
+from bs4 import BeautifulSoup
+
+from table_merge_utils import merge_table_html, merge_cross_page_tables
+from table_merge_filter import filter_table_merge_candidates
+from table_utils import extract_last_coordinates, calculate_visual_columns
+from luokou_pairs import PAIRS, make_blocks
+
+PASS = 0; FAIL = 0
+def check(name, condition, detail=""):
+    global PASS, FAIL
+    if condition: PASS += 1; print(f"  PASS  {name}")
+    else: FAIL += 1; print(f"  FAIL  {name}  {detail}")
+
+def rows_of(html):
+    return BeautifulSoup(html, "html.parser").find_all("tr")
+
+# ── Pre-filter: 5 Luokou pairs ──────────────────────────────────
+print("\nfilter_table_merge_candidates - Luokou pairs")
+
+for pair in PAIRS:
+    blocks = make_blocks(pair)
+    can_merge, reason = filter_table_merge_candidates(blocks, 0, 1)
+    expected = pair["expected"]["pre_filter"]
+    check(
+        f"{pair['name']} pre_filter == {expected}",
+        can_merge == expected,
+        f"got {can_merge}, reason: {reason}",
+    )
+
+# Regression guard for the tail-5 fix: p6->p7's LAST row alone (4 raw
+# cells) does NOT match table2's first row (10 raw cells); only a tail
+# row-group first row (10 raw cells) matches. Old last-row-only code
+# would have rejected this pair.
+soup1 = BeautifulSoup(PAIRS[4]["table1_html"], "html.parser")
+soup2 = BeautifulSoup(PAIRS[4]["table2_html"], "html.parser")
+check(
+    "p6->p7 last row alone does not match table2 first row (old code would reject)",
+    calculate_visual_columns(soup1.find_all("tr")[-1])
+    != calculate_visual_columns(soup2.find_all("tr")[0]),
+)
+
+# ── merge_table_html: 4 mergeable pairs ─────────────────────────
+print("\nmerge_table_html - Luokou pairs")
+
+# p2->p3: column 0 "高压侧" rowspan continues across the page break.
+# Merge semantics: text goes into table1's cell, table2's continuation
+# cell is decomposed, and table1's rowspan is extended (3 + 2 = 5).
+merged = merge_table_html(PAIRS[0]["table1_html"], PAIRS[0]["table2_html"], PAIRS[0]["expected"]["cell_list"])
+rows = rows_of(merged)
+check("p2->p3 merged row count == 5", len(rows) == 5, f"got {len(rows)}")
+gaoyas = [c for c in rows[1].find_all(["td", "th"]) if c.get_text(strip=True) == "高压侧"]
+check("p2->p3 高压侧 rowspan extended to 5",
+      gaoyas and gaoyas[0].get("rowspan") == "5",
+      f"got {gaoyas[0].get('rowspan') if gaoyas else 'missing'}")
+check("p2->p3 continuation cell removed, row starts with 11",
+      rows[3].find_all(["td", "th"])[0].get_text(strip=True) == "11")
+
+# p3->p4: plain row boundary, all-zero cell_list, no cell merging
+merged = merge_table_html(PAIRS[1]["table1_html"], PAIRS[1]["table2_html"], PAIRS[1]["expected"]["cell_list"])
+rows = rows_of(merged)
+# table2's header (9-col structure) does not match table1's (8-col),
+# so it is appended as a data row: 3 + 3 = 6 rows
+check("p3->p4 merged row count == 6", len(rows) == 6, f"got {len(rows)}")
+check("p3->p4 both boundary values kept", "7" in merged and "8" in merged)
+
+# p4->p5: "规程要求" big cell continues across the page break.
+# Both cells merge into table1's last row; table2's first data row becomes
+# fully empty and is skipped (not appended): 3 + 0 = 3 rows.
+merged = merge_table_html(PAIRS[2]["table1_html"], PAIRS[2]["table2_html"], PAIRS[2]["expected"]["cell_list"])
+rows = rows_of(merged)
+check("p4->p5 merged row count == 3", len(rows) == 3, f"got {len(rows)}")
+last_cells = rows[-1].find_all(["td", "th"])
+check("p4->p5 last row has 2 cells", len(last_cells) == 2, f"got {len(last_cells)}")
+check("p4->p5 规程要求 cell merged", last_cells[0].get_text(strip=True) == "规程要求")
+check("p4->p5 long text concatenated",
+      "1被测绕组" in last_cells[1].get_text() and "2换算至同一温度" in last_cells[1].get_text())
+
+# p6->p7: row-group boundary, all-zero cell_list, no cell merging
+merged = merge_table_html(PAIRS[4]["table1_html"], PAIRS[4]["table2_html"], PAIRS[4]["expected"]["cell_list"])
+rows = rows_of(merged)
+check("p6->p7 merged row count == 9", len(rows) == 9, f"got {len(rows)}")
+check("p6->p7 09-10 / 10-11 kept", "09-10" in merged and "10-11" in merged)
+first_cell = rows[7].find_all(["td", "th"])[0]
+check("p6->p7 no text concatenation (all zeros)", first_cell.get_text(strip=True) == "09-10",
+      f"got {first_cell.get_text(strip=True)!r}")
+
+# ── extract_last_coordinates ────────────────────────────────────
+print("\nextract_last_coordinates")
+
+check("plain list", extract_last_coordinates("[1, 0, 0, 0, 0, 0, 0, 0]") == [1, 0, 0, 0, 0, 0, 0, 0])
+all_zero = extract_last_coordinates("[0, 0, 0, 0, 0, 0]")
+check("all-zero list parsed", all_zero == [0, 0, 0, 0, 0, 0])
+check("all-zero list is truthy (merge proceeds)", bool(all_zero) is True)
+check("empty list parsed", extract_last_coordinates("[]") == [])
+check("empty list is falsy (rejection)", bool(extract_last_coordinates("[]")) is False)
+check("embedded list", extract_last_coordinates("The answer is [1, 1].") == [1, 1])
+check("no list -> None", extract_last_coordinates("no list here") is None)
+check("malformed -> None", extract_last_coordinates("[1, 2,") is None)
+
+# ── merge_cross_page_tables: 3-table chain ──────────────────────
+print("\nmerge_cross_page_tables - 3-table chain")
+
+CHAIN_A = """
+<table>
+<tr><th>甲</th><th>乙</th></tr>
+<tr><td>x1</td><td>y1</td></tr>
+</table>
+"""
+CHAIN_B = """
+<table>
+<tr><th>甲</th><th>乙</th></tr>
+<tr><td>x2</td><td>y2</td></tr>
+<tr><td>x3</td><td>y3</td></tr>
+</table>
+"""
+CHAIN_C = """
+<table>
+<tr><th>甲</th><th>乙</th></tr>
+<tr><td>x4</td><td>y4</td></tr>
+</table>
+"""
+# Final state after inference processes pairs (A,B) then (B,C):
+# B's table_merge/cell_list are overwritten by the (B,C) pair.
+elements = [
+    {"id": 1, "type": "table", "page": 2, "bbox": [0, 0, 10, 10],
+     "content": CHAIN_A, "table_merge": 2, "cell_list": [1, 0]},
+    {"id": 2, "type": "table", "page": 3, "bbox": [0, 0, 10, 10],
+     "content": CHAIN_B, "table_merge": 3, "cell_list": [0, 1]},
+    {"id": 3, "type": "table", "page": 4, "bbox": [0, 0, 10, 10],
+     "content": CHAIN_C, "table_merge": 2, "cell_list": [0, 1]},
+]
+result = merge_cross_page_tables(elements)
+check("chain collapses to 1 element", len(result) == 1, f"got {len(result)}")
+if result:
+    base = result[0]
+    check("survivor is the first block", base["id"] == 1)
+    check("merged_block_ids == [1, 2, 3]", base.get("merged_block_ids") == [1, 2, 3])
+    check("3 merged locations", len(base.get("merged_locations", [])) == 3)
+    rows = rows_of(base["content"])
+    # A(2) + B(3-1 header) + C(2-1 header) = 5 rows
+    check("chain merged row count == 5", len(rows) == 5, f"got {len(rows)}")
+    check("pair (A,B) cell_list applied: x1x2", "x1x2" in base["content"])
+    check("pair (B,C) cell_list applied: y3y4", "y3y4" in base["content"])
+
+# ── Summary ─────────────────────────────────────────────────────
+print("\n" + "=" * 50)
+print(f"  {PASS} passed, {FAIL} failed, {PASS + FAIL} total")
+if FAIL:
+    print(f"  FAILURES: {FAIL}")
+    sys.exit(1)
+print("  All tests passed! ✓")
