@@ -1,0 +1,112 @@
+{
+  "doc_id": "洛口主变试验报告",
+  "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)",
+  "note": "Real post-split table HTML from the verified E2E run, paired with human-verified ground-truth labels from eval/table_merge_gt/luokou_pairs.py. cell_list follows the annotation standard (docs/table_merge_followup_training.md §3.2).",
+  "pairs": [
+    {
+      "name": "p2->p3",
+      "doc_id": "洛口主变试验报告",
+      "page1": 2,
+      "page2": 3,
+      "table1_id": "洛口主变试验报告:7",
+      "table2_id": "洛口主变试验报告:9",
+      "table1_html": "<table><tr><td colspan=\"8\">3.绕组连同套管的直流电阻</td></tr><tr><td>绕组</td><td>分接开关位置</td><td>相别</td><td>出厂值(Ω)(18.1°C)</td><td>折算至出厂温度值(Ω)</td><td>实测值(Ω)</td><td>变化误差(%)</td><td>三相误差(%)</td></tr><tr><td rowspan=\"27\">高压侧</td><td rowspan=\"3\">1</td><td>A-0</td><td>0.3511</td><td>0.3524</td><td>0.3523</td><td>0.38</td><td rowspan=\"3\">0.88</td></tr><tr><td>B-0</td><td>0.3525</td><td>0.3534</td><td>0.3533</td><td>0.27</td></tr><tr><td>C-0</td><td>0.3547</td><td>0.3555</td><td>0.3554</td><td>0.24</td></tr><tr><td rowspan=\"3\">2</td><td>A-0</td><td>0.3450</td><td>0.3465</td><td>0.3464</td><td>0.45</td><td rowspan=\"3\">0.83</td></tr><tr><td>B-0</td><td>0.3464</td><td>0.3477</td><td>0.3476</td><td>0.39</td></tr><tr><td>C-0</td><td>0.3483</td><td>0.3494</td><td>0.3493</td><td>0.33</td></tr><tr><td rowspan=\"3\">3</td><td>A-0</td><td>0.3375</td><td>0.3389</td><td>0.3388</td><td>0.42</td><td rowspan=\"3\">0.88</td></tr><tr><td>B-0</td><td>0.3389</td><td>0.3400</td><td>0.3399</td><td>0.33</td></tr><tr><td>C-0</td><td>0.3412</td><td>0.3419</td><td>0.3418</td><td>0.22</td></tr><tr><td rowspan=\"3\">4</td><td>A-0</td><td>0.3313</td><td>0.3326</td><td>0.3325</td><td>0.40</td><td rowspan=\"3\">0.96</td></tr><tr><td>B-0</td><td>0.3327</td><td>0.3340</td><td>0.3339</td><td>0.40</td></tr><tr><td>C-0</td><td>0.3348</td><td>0.3358</td><td>0.3357</td><td>0.31</td></tr><tr><td rowspan=\"3\">5</td><td>A-0</td><td>0.3240</td><td>0.3255</td><td>0.3254</td><td>0.47</td><td rowspan=\"3\">0.83</td></tr><tr><td>B-0</td><td>0.3254</td><td>0.3266</td><td>0.3265</td><td>0.38</td></tr><tr><td>C-0</td><td>0.3275</td><td>0.3282</td><td>0.3281</td><td>0.22</td></tr><tr><td rowspan=\"3\">6</td><td>A-0</td><td>0.3178</td><td>0.3191</td><td>0.3190</td><td>0.42</td><td rowspan=\"3\">0.87</td></tr><tr><td>B-0</td><td>0.3192</td><td>0.3204</td><td>0.3203</td><td>0.38</td></tr><tr><td>C-0</td><td>0.3213</td><td>0.3219</td><td>0.3218</td><td>0.20</td></tr><tr><td rowspan=\"3\">7</td><td>A-0</td><td>0.3105</td><td>0.3121</td><td>0.3120</td><td>0.52</td><td rowspan=\"3\">0.86</td></tr><tr><td>B-0</td><td>0.3120</td><td>0.3131</td><td>0.3130</td><td>0.36</td></tr><tr><td>C-0</td><td>0.3140</td><td>0.3148</td><td>0.3147</td><td>0.26</td></tr><tr><td rowspan=\"3\">8</td><td>A-0</td><td>0.3046</td><td>0.3056</td><td>0.3055</td><td>0.34</td><td rowspan=\"3\">0.98</td></tr><tr><td>B-0</td><td>0.3060</td><td>0.3072</td><td>0.3071</td><td>0.40</td></tr><tr><td>C-0</td><td>0.3081</td><td>0.3086</td><td>0.3085</td><td>0.17</td></tr><tr><td rowspan=\"3\">9</td><td>A-0</td><td>0.2951</td><td>0.2961</td><td>0.2960</td><td>0.34</td><td rowspan=\"3\">0.57</td></tr><tr><td>B-0</td><td>0.2958</td><td>0.2969</td><td>0.2968</td><td>0.38</td></tr><tr><td>C-0</td><td>0.2972</td><td>0.2978</td><td>0.2977</td><td>0.21</td></tr></table>",
+      "table2_html": "<table><tr><td rowspan=\"24\"></td><td rowspan=\"3\">10</td><td>A-0</td><td>0.3025</td><td>0.3084</td><td>0.3033</td><td>0.30</td><td rowspan=\"3\">1.18</td></tr><tr><td>B-0</td><td>0.3040</td><td>0.3052</td><td>0.3051</td><td>0.40</td></tr><tr><td>C-0</td><td>0.3054</td><td>0.3076</td><td>0.3069</td><td>0.20</td></tr><tr><td rowspan=\"3\">11</td><td>A-0</td><td>0.3007</td><td>0.3106</td><td>0.3105</td><td>0.30</td><td rowspan=\"3\">1.18</td></tr><tr><td>B-0</td><td>0.3111</td><td>0.3123</td><td>0.3122</td><td>0.39</td></tr><tr><td>C-0</td><td>0.3137</td><td>0.3143</td><td>0.3142</td><td>0.20</td></tr><tr><td rowspan=\"3\">12</td><td>A-0</td><td>0.3160</td><td>0.3169</td><td>0.3168</td><td>0.29</td><td rowspan=\"3\">1.22</td></tr><tr><td>B-0</td><td>0.3174</td><td>0.3188</td><td>0.3187</td><td>0.45</td></tr><tr><td>C-0</td><td>0.3200</td><td>0.3208</td><td>0.3207</td><td>0.26</td></tr><tr><td rowspan=\"3\">13</td><td>A-0</td><td>0.3233</td><td>0.3245</td><td>0.3244</td><td>0.38</td><td rowspan=\"3\">1.04</td></tr><tr><td>B-0</td><td>0.3247</td><td>0.3260</td><td>0.3259</td><td>0.41</td></tr><tr><td>C-0</td><td>0.3273</td><td>0.3279</td><td>0.3278</td><td>0.19</td></tr><tr><td rowspan=\"3\">14</td><td>A-0</td><td>0.3298</td><td>0.3306</td><td>0.3305</td><td>0.25</td><td rowspan=\"3\">1.11</td></tr><tr><td>B-0</td><td>0.3311</td><td>0.3324</td><td>0.3323</td><td>0.40</td></tr><tr><td>C-0</td><td>0.3338</td><td>0.3343</td><td>0.3342</td><td>0.16</td></tr><tr><td rowspan=\"3\">15</td><td>A-0</td><td>0.3371</td><td>0.3383</td><td>0.3382</td><td>0.37</td><td rowspan=\"3\">1.06</td></tr><tr><td>B-0</td><td>0.3385</td><td>0.3398</td><td>0.3397</td><td>0.39</td></tr><tr><td>C-0</td><td>0.3410</td><td>0.3419</td><td>0.3418</td><td>0.27</td></tr><tr><td rowspan=\"3\">16</td><td>A-0</td><td>0.3435</td><td>0.3445</td><td>0.3444</td><td>0.30</td><td rowspan=\"3\">1.07</td></tr><tr><td>B-0</td><td>0.3451</td><td>0.3465</td><td>0.3464</td><td>0.42</td></tr><tr><td>C-0</td><td>0.3474</td><td>0.3482</td><td>0.3481</td><td>0.24</td></tr><tr><td rowspan=\"3\">17</td><td>A-0</td><td>0.3513</td><td>0.3521</td><td>0.3520</td><td>0.24</td><td rowspan=\"3\">0.93</td></tr><tr><td>B-0</td><td>0.3522</td><td>0.3536</td><td>0.3535</td><td>0.41</td></tr><tr><td>C-0</td><td>0.3544</td><td>0.3554</td><td>0.3553</td><td>0.29</td></tr><tr><td colspan=\"2\" rowspan=\"3\">低压侧(Ω)</td><td>a-b</td><td>0.005858</td><td>0.005892</td><td>0.005890</td><td>0.59</td><td rowspan=\"3\">0.34</td></tr><tr><td>b-c</td><td>0.005865</td><td>0.005898</td><td>0.005896</td><td>0.57</td></tr><tr><td>c-a</td><td>0.005880</td><td>0.005912</td><td>0.005910</td><td>0.55</td></tr><tr><td colspan=\"2\">规程要求</td><td colspan=\"6\">测量应在各分接头的所有位置进行,在同一温度下:1.6MVA以上变压器,各相绕组电阻相互间的差值,不应大于三相平均值的2%;无中性点引出的绕组,线间差值不应大于三相平均值的1%21.6MVA及以下变压器,相间差值一般不应大于三相平均值的4%;线间差值一般不应大于三相平均值的2%。3变压器(电抗器)与相同部位、相同温度下的出厂值比较,变化不应大于2%。</td></tr><tr><td colspan=\"2\">试验环境</td><td colspan=\"6\">温度:18°C</td></tr><tr><td colspan=\"2\">试验人员</td><td colspan=\"2\">刘超、苏玉磊</td><td colspan=\"2\">试验日期</td><td colspan=\"2\">2026年04月20日</td></tr></table>",
+      "expected": {
+        "merge": 1,
+        "cell_list": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pre_filter": true
+      },
+      "category": "C2"
+    },
+    {
+      "name": "p3->p4",
+      "doc_id": "洛口主变试验报告",
+      "page1": 3,
+      "page2": 4,
+      "table1_id": "洛口主变试验报告:10",
+      "table2_id": "洛口主变试验报告:12",
+      "table1_html": "<table><tr><td colspan=\"8\">4.所有分接头的电压比及接线组别</td></tr><tr><td colspan=\"2\" rowspan=\"2\">分接开关位置</td><td colspan=\"6\">高压/低压</td></tr><tr><td colspan=\"2\">额定变比</td><td>AB/ab误差(%)</td><td colspan=\"2\">BC/bc误差(%)</td><td>CA/ca误差(%)</td></tr><tr><td colspan=\"2\">1</td><td colspan=\"2\">11.524</td><td>0.11</td><td colspan=\"2\">0.14</td><td>0.15</td></tr><tr><td colspan=\"2\">2</td><td colspan=\"2\">11.393</td><td>0.19</td><td colspan=\"2\">0.22</td><td>0.23</td></tr><tr><td colspan=\"2\">3</td><td colspan=\"2\">11.262</td><td>0.09</td><td colspan=\"2\">0.12</td><td>0.13</td></tr><tr><td colspan=\"2\">4</td><td colspan=\"2\">11.131</td><td>0.17</td><td colspan=\"2\">0.18</td><td>0.21</td></tr><tr><td colspan=\"2\">5</td><td colspan=\"2\">11.000</td><td>0.05</td><td colspan=\"2\">0.07</td><td>0.09</td></tr><tr><td colspan=\"2\">6</td><td colspan=\"2\">10.870</td><td>0.13</td><td colspan=\"2\">0.16</td><td>0.17</td></tr><tr><td colspan=\"2\">7</td><td colspan=\"2\">10.738</td><td>0.03</td><td colspan=\"2\">0.05</td><td>0.05</td></tr></table>",
+      "table2_html": "<table><tr><td>8</td><td colspan=\"2\">10.608</td><td colspan=\"2\">0.11</td><td colspan=\"2\">0.13</td><td colspan=\"2\">0.14</td></tr><tr><td>9</td><td colspan=\"2\">10.476</td><td colspan=\"2\">0.08</td><td colspan=\"2\">0.03</td><td colspan=\"2\">0.04</td></tr><tr><td>10</td><td colspan=\"2\">10.346</td><td colspan=\"2\">0.08</td><td colspan=\"2\">0.10</td><td colspan=\"2\">0.11</td></tr><tr><td>11</td><td colspan=\"2\">10.214</td><td colspan=\"2\">试验专用章</td><td colspan=\"2\">-0.01</td><td colspan=\"2\">0.01</td></tr><tr><td>12</td><td colspan=\"2\">10.084</td><td colspan=\"2\">0.06</td><td colspan=\"2\">0.09</td><td colspan=\"2\">0.09</td></tr><tr><td>13</td><td colspan=\"2\">9.9524</td><td colspan=\"2\">-0.06</td><td colspan=\"2\">-0.04</td><td colspan=\"2\">-0.03</td></tr><tr><td>14</td><td colspan=\"2\">9.8219</td><td colspan=\"2\">0.03</td><td colspan=\"2\">0.05</td><td colspan=\"2\">0.06</td></tr><tr><td>15</td><td colspan=\"2\">9.6905</td><td colspan=\"2\">-0.09</td><td colspan=\"2\">-0.07</td><td colspan=\"2\">-0.06</td></tr><tr><td>16</td><td colspan=\"2\">9.5600</td><td colspan=\"2\">-0.00</td><td colspan=\"2\">0.02</td><td colspan=\"2\">0.03</td></tr><tr><td>17</td><td colspan=\"2\">9.4286</td><td colspan=\"2\">-0.12</td><td colspan=\"2\">-0.10</td><td colspan=\"2\">-0.09</td></tr><tr><td colspan=\"3\">三相接线组别引出线极性检查</td><td colspan=\"6\">YNd11与铭牌一致</td></tr><tr><td>规程要求</td><td colspan=\"8\">所有分接的电压比应符合电压比的规律。电压等级在35kV以下,电压比小于3的变压器电压比允许偏差应为±1%。其他所有变压器额定分接电压比允许偏差为±0.5%,其他分接的偏差应在变压器阻抗值(%)的1/10,且不应超过±1%。接线组别和极性与铭牌一致</td></tr><tr><td>试验环境</td><td colspan=\"8\">温度:18℃</td></tr><tr><td>试验人员</td><td colspan=\"3\">刘超、苏玉磊</td><td colspan=\"2\">试验日期</td><td colspan=\"3\">2026年04月20日</td></tr></table>",
+      "expected": {
+        "merge": 1,
+        "cell_list": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pre_filter": true
+      },
+      "category": "C1b"
+    },
+    {
+      "name": "p4->p5",
+      "doc_id": "洛口主变试验报告",
+      "page1": 4,
+      "page2": 5,
+      "table1_id": "洛口主变试验报告:14",
+      "table2_id": "洛口主变试验报告:16",
+      "table1_html": "<table><tr><td colspan=\"9\">6.本体连同套管的介质损耗角正切值tanδ和电容量</td></tr><tr><td colspan=\"2\">测试绕组</td><td colspan=\"2\"></td><td colspan=\"2\">高压对低压及地</td><td colspan=\"2\">低压对高压及地</td><td>高压、低压对地</td></tr><tr><td colspan=\"2\" rowspan=\"5\">Tanδ</td><td colspan=\"2\">出厂值(%)</td><td colspan=\"2\">0.216</td><td colspan=\"2\">0.288</td><td>0.295</td></tr><tr><td colspan=\"2\">实测值(%)</td><td colspan=\"2\">0.210</td><td colspan=\"2\">0.267</td><td>0.286</td></tr><tr><td colspan=\"2\">20℃出厂值(%)</td><td colspan=\"2\">0.225</td><td colspan=\"2\">0.300</td><td>0.307</td></tr><tr><td colspan=\"2\">20℃实测值(%)</td><td colspan=\"2\">0.221</td><td colspan=\"2\">0.281</td><td>0.301</td></tr><tr><td colspan=\"2\">差值(%)</td><td colspan=\"2\">0.97</td><td colspan=\"2\">0.93</td><td>0.97</td></tr><tr><td colspan=\"2\" rowspan=\"3\">C</td><td colspan=\"2\">出厂值(pF)</td><td colspan=\"2\">8262</td><td colspan=\"2\">13150</td><td>12330</td></tr><tr><td colspan=\"2\">实测值(pF)</td><td colspan=\"2\">8217</td><td colspan=\"2\">13050</td><td>12230</td></tr><tr><td colspan=\"2\">差值(%)</td><td colspan=\"2\">-0.54</td><td colspan=\"2\">0.20</td><td>0.29</td></tr><tr><td>规程要求</td><td colspan=\"8\">1被测绕组的tanδ值不宜大于产品出厂试验值的130%,当大于130%时,可结合其他绝缘试验结果综合分析判断;</td></tr></table>",
+      "table2_html": "<table><tr><td></td><td colspan=\"8\">②换算至同一温度进行比较70℃时介质损耗因数要求330kV及以上: tgδ≤0.5%;110(66)kV-220kV: tgδ≤0.8%;35kV及以下≤1.5%3绕组电容量与出厂试验值相超过±3%,应予以注意。</td></tr><tr><td>试验环境</td><td colspan=\"8\">温度: 18℃</td></tr><tr><td>试验人员</td><td colspan=\"3\">刘超、苏玉磊</td><td colspan=\"3\">试验日期</td><td colspan=\"2\">2026年04月20日</td></tr></table>",
+      "expected": {
+        "merge": 1,
+        "cell_list": [
+          1,
+          1
+        ],
+        "pre_filter": true
+      },
+      "category": "C2"
+    },
+    {
+      "name": "p5->p6",
+      "doc_id": "洛口主变试验报告",
+      "page1": 5,
+      "page2": 6,
+      "table1_id": "洛口主变试验报告:19",
+      "table2_id": "洛口主变试验报告:21",
+      "table1_html": "<table><tr><td colspan=\"9\">9.铁心和夹件(有外引接地线的)的绝缘电阻</td></tr><tr><td colspan=\"4\">试验位置</td><td colspan=\"5\">绝缘电阻(GΩ)</td></tr><tr><td colspan=\"4\">铁心对夹件及地</td><td colspan=\"5\">8.167</td></tr><tr><td colspan=\"4\">夹件对铁心及地</td><td colspan=\"5\">6.041</td></tr><tr><td colspan=\"4\">铁心对夹件</td><td colspan=\"5\">8.682</td></tr><tr><td colspan=\"4\">规程要求</td><td colspan=\"5\">采用2500V兆欧表测量,持续时间1min,绝缘电阻值不小于1000MΩ,应无闪络及击穿现象。</td></tr></table>",
+      "table2_html": "<table><tr><td colspan=\"14\">10.套管的介质损耗角正切值tanδ和电容量</td></tr><tr><td colspan=\"3\">相别/项目</td><td colspan=\"2\">tanδ(%)出厂值</td><td colspan=\"2\">tanδ(%)实测值</td><td>电容量铭牌值(pF)</td><td colspan=\"2\">电容量实测值(pF)</td><td colspan=\"2\">电容量互差(%)</td><td colspan=\"2\">绝缘电阻(GΩ)</td></tr><tr><td colspan=\"2\" rowspan=\"2\">A</td><td>主绝缘</td><td colspan=\"2\">0.292</td><td colspan=\"2\">0.279</td><td>259.2</td><td colspan=\"2\">259.0</td><td colspan=\"2\">-0.08</td><td colspan=\"2\">13.2</td></tr><tr><td>末屏对地</td><td colspan=\"9\"></td><td colspan=\"2\">5.6</td></tr><tr><td colspan=\"2\" rowspan=\"2\">B</td><td>主绝缘</td><td colspan=\"2\">0.284</td><td colspan=\"2\">0.279</td><td>261</td><td colspan=\"2\">260.2</td><td colspan=\"2\">-0.31</td><td colspan=\"2\">15.6</td></tr><tr><td>末屏对地</td><td colspan=\"9\"></td><td colspan=\"2\">5.8</td></tr><tr><td colspan=\"2\" rowspan=\"2\">C</td><td>主绝缘</td><td colspan=\"2\">0.292</td><td colspan=\"2\">0.289</td><td>263</td><td colspan=\"2\">261.5</td><td colspan=\"2\">-0.57</td><td colspan=\"2\">16.4</td></tr><tr><td>末屏对地</td><td colspan=\"9\"></td><td colspan=\"2\">7.4</td></tr><tr><td colspan=\"2\" rowspan=\"2\">O</td><td>主绝缘</td><td colspan=\"2\">0.290</td><td colspan=\"2\">0.276</td><td>320.0</td><td colspan=\"2\">318.4</td><td colspan=\"2\">-0.50</td><td colspan=\"2\">15.5</td></tr><tr><td>末屏对地</td><td colspan=\"9\"></td><td colspan=\"2\">6.1</td></tr><tr><td colspan=\"3\" rowspan=\"11\">规程要求</td><td colspan=\"11\">1)主绝缘20℃时的tanδ值不应大于下表中数值:</td></tr><tr><td colspan=\"3\">电压等级(kV)</td><td colspan=\"2\">20~35</td><td colspan=\"3\">66~110</td><td colspan=\"3\">220~500</td></tr><tr><td colspan=\"3\">油浸纸</td><td colspan=\"2\">0.007</td><td colspan=\"3\">0.007</td><td colspan=\"3\">0.005</td></tr><tr><td colspan=\"3\">胶浸纸</td><td colspan=\"2\">0.007</td><td colspan=\"3\">0.007</td><td colspan=\"3\">0.007</td></tr><tr><td colspan=\"3\">胶粘纸</td><td colspan=\"2\">0.015</td><td colspan=\"3\">0.01</td><td colspan=\"3\">0.01</td></tr><tr><td colspan=\"3\">气体绝缘</td><td colspan=\"2\">0.005</td><td colspan=\"3\">0.005</td><td colspan=\"3\">0.005</td></tr><tr><td colspan=\"3\">浇注或模塑树脂</td><td colspan=\"2\">0.015</td><td colspan=\"3\">0.015</td><td colspan=\"3\">0.015</td></tr><tr><td colspan=\"3\">油脂覆膜</td><td colspan=\"2\">0.005</td><td colspan=\"3\">0.005</td><td colspan=\"3\">0.005</td></tr><tr><td colspan=\"3\">胶浸纤维</td><td colspan=\"2\">0.005</td><td colspan=\"3\">0.005</td><td colspan=\"3\">0.005</td></tr><tr><td colspan=\"3\">其他</td><td colspan=\"8\">按供需双方协商</td></tr><tr><td colspan=\"11\">2)变压器电容量与出厂实验值相比不应超过±3%。3)tanδ值不应大于出厂值的130%。4)主绝缘的绝缘电阻值不低于10000MΩ,末屏对地的绝缘电阻值不低于1000MΩ</td></tr><tr><td colspan=\"3\">试验环境</td><td colspan=\"11\">温度:18℃</td></tr><tr><td colspan=\"3\">试验人员</td><td colspan=\"4\">刘超、苏玉磊</td><td colspan=\"2\">试验日期</td><td colspan=\"5\">2026年04月20日</td></tr></table>",
+      "expected": {
+        "merge": 0,
+        "cell_list": [],
+        "pre_filter": false
+      },
+      "category": "C3c"
+    },
+    {
+      "name": "p6->p7",
+      "doc_id": "洛口主变试验报告",
+      "page1": 6,
+      "page2": 7,
+      "table1_id": "洛口主变试验报告:22",
+      "table2_id": "洛口主变试验报告:24",
+      "table1_html": "<table><tr><td colspan=\"14\">11.有载调压切换装置的检查和试验</td></tr><tr><td>分接位置</td><td colspan=\"2\">项目</td><td>A相</td><td colspan=\"2\">B相</td><td>C相</td><td>分接位置</td><td colspan=\"2\">项目</td><td colspan=\"2\">A相</td><td>B相</td><td>C相</td></tr><tr><td rowspan=\"4\">01-02</td><td colspan=\"2\">过渡时间/ms</td><td>74.8</td><td colspan=\"2\">73.7</td><td>75.1</td><td rowspan=\"4\">02-03</td><td colspan=\"2\">过渡时间/ms</td><td colspan=\"2\">77.1</td><td>75.6</td><td>77.0</td></tr><tr><td colspan=\"2\">过渡电阻/Ω</td><td>2.45</td><td colspan=\"2\">2.48</td><td>2.47</td><td colspan=\"2\">过渡电阻/Ω</td><td colspan=\"2\">2.32</td><td>2.34</td><td>2.34</td></tr><tr><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.7</td><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.7</td></tr><tr><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.4</td><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.5</td></tr><tr><td rowspan=\"4\">03-04</td><td colspan=\"2\">过渡时间/ms</td><td>74.7</td><td colspan=\"2\">73.7</td><td>74.9</td><td rowspan=\"4\">04-05</td><td colspan=\"2\">过渡时间/ms</td><td colspan=\"2\">77.0</td><td>75.5</td><td>76.8</td></tr><tr><td colspan=\"2\">过渡电阻/Ω</td><td>2.49</td><td colspan=\"2\">2.50</td><td>2.52</td><td colspan=\"2\">过渡电阻/Ω</td><td colspan=\"2\">2.33</td><td>2.35</td><td>2.34</td></tr><tr><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.6</td><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.7</td></tr><tr><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.2</td><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.5</td></tr><tr><td rowspan=\"4\">05-06</td><td colspan=\"2\">过渡时间/ms</td><td>74.6</td><td colspan=\"2\">73.6</td><td>74.8</td><td rowspan=\"4\">06-07</td><td colspan=\"2\">过渡时间/ms</td><td colspan=\"2\">76.9</td><td>75.5</td><td>76.7</td></tr><tr><td colspan=\"2\">过渡电阻/Ω</td><td>2.48</td><td colspan=\"2\">2.50</td><td>2.51</td><td colspan=\"2\">过渡电阻/Ω</td><td colspan=\"2\">2.36</td><td>2.38</td><td>2.38</td></tr><tr><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.6</td><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.7</td></tr><tr><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.2</td><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.4</td></tr><tr><td rowspan=\"4\">07-08</td><td colspan=\"2\">过渡时间/ms</td><td>74.4</td><td colspan=\"2\">73.4</td><td>74.6</td><td rowspan=\"4\">08-09</td><td colspan=\"2\">过渡时间/ms</td><td colspan=\"2\">76.9</td><td>75.5</td><td>76.8</td></tr><tr><td colspan=\"2\">过渡电阻/Ω</td><td>2.49</td><td colspan=\"2\">2.53</td><td>2.54</td><td colspan=\"2\">过渡电阻/Ω</td><td colspan=\"2\">2.35</td><td>2.37</td><td>2.37</td></tr><tr><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.6</td><td colspan=\"2\">起跳同期/ms</td><td colspan=\"4\">0.7</td></tr><tr><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.2</td><td colspan=\"2\">过渡同期/ms</td><td colspan=\"4\">1.4</td></tr></table>",
+      "table2_html": "<table><tr><td rowspan=\"4\">09-10</td><td>过渡时间/ms</td><td>76.9</td><td>75.5</td><td>76.8</td><td rowspan=\"4\">10-11</td><td>过渡时间/ms</td><td>76.8</td><td>75.4</td><td>76.9</td></tr><tr><td>过渡电阻/Ω</td><td>2.35</td><td>2.37</td><td>2.37</td><td>过渡电阻/Ω</td><td>2.37</td><td>2.38</td><td>2.39</td></tr><tr><td>起跳同期/ms</td><td colspan=\"3\">0.7</td><td>起跳同期/ms</td><td colspan=\"3\">0.7</td></tr><tr><td>过渡同期/ms</td><td colspan=\"3\">1.4</td><td>过渡同期/ms</td><td colspan=\"3\">1.5</td></tr><tr><td rowspan=\"4\">11-12</td><td>过渡时间/ms</td><td>74.5</td><td>73.5</td><td>74.8</td><td rowspan=\"4\">12-13</td><td>过渡时间/ms</td><td>76.8</td><td>75.4</td><td>76.7</td></tr><tr><td>过渡电阻/Ω</td><td>2.51</td><td>2.54</td><td>2.55</td><td>过渡电阻/Ω</td><td>2.32</td><td>2.34</td><td>2.35</td></tr><tr><td>起跳同期/ms</td><td colspan=\"3\">0.7</td><td>起跳同期/ms</td><td colspan=\"3\">0.7</td></tr><tr><td>过渡同期/ms</td><td colspan=\"3\">1.3</td><td>过渡同期/ms</td><td colspan=\"3\">1.4</td></tr><tr><td rowspan=\"4\">13-14</td><td>过渡时间/ms</td><td>74.6</td><td>73.6</td><td>74.8</td><td rowspan=\"4\">14-15</td><td>过渡时间/ms</td><td>76.7</td><td>75.3</td><td>76.6</td></tr><tr><td>过渡电阻/Ω</td><td>2.50</td><td>2.55</td><td>2.55</td><td>过渡电阻/Ω</td><td>2.35</td><td>2.38</td><td>2.37</td></tr><tr><td>起跳同期/ms</td><td colspan=\"3\">0.6</td><td>起跳同期/ms</td><td colspan=\"3\">0.7</td></tr><tr><td>过渡同期/ms</td><td colspan=\"3\">1.2</td><td>过渡同期/ms</td><td colspan=\"3\">1.4</td></tr><tr><td rowspan=\"4\">15-16</td><td>过渡时间/ms</td><td>74.6</td><td>73.3</td><td>74.8</td><td rowspan=\"4\">16-17</td><td>过渡时间/ms</td><td>76.9</td><td>75.4</td><td>76.8</td></tr><tr><td>过渡电阻/Ω</td><td>2.52</td><td>2.51</td><td>2.57</td><td>过渡电阻/Ω</td><td>2.35</td><td>2.37</td><td>2.36</td></tr><tr><td>起跳同期/ms</td><td colspan=\"3\">0.8</td><td>起跳同期/ms</td><td colspan=\"3\">0.8</td></tr><tr><td>过渡同期/ms</td><td colspan=\"3\">1.5</td><td>过渡同期/ms</td><td colspan=\"3\">1.5</td></tr><tr><td colspan=\"10\">另附:有载调压切换装置试验报告及波形图</td></tr><tr><td colspan=\"2\">规程要求</td><td colspan=\"8\">应进行有载调压切换装置切换特性试验,检查全部动作顺序,过渡电阻阻值、三相同步偏差、切换时间等符合厂家技术要求。</td></tr></table>",
+      "expected": {
+        "merge": 1,
+        "cell_list": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pre_filter": true
+      },
+      "category": "C1a"
+    }
+  ]
+}

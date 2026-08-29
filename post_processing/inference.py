@@ -53,6 +53,7 @@ from table_utils import (
     extract_last_coordinates,
     calculate_table_total_columns,
     c1a_fallback_cell_list,
+    build_table_merge_prompt,
 )
 
 # Import page type detection (heuristic, no VLM needed)
@@ -652,31 +653,13 @@ def add_image(judge_blocks):
     return f"<image>\nImage-Text Correlation Analysis: {input_txt}"
 
 def add_table_merge(upper_row_ss, lower_row_ss, caption1="", caption2="", col_count1=0, col_count2=0):
-    prompt = f"""
-## Table 1 (Previous Page - Last Table)
-
-**Caption:** {caption1}
-**Column Count:** {col_count1}
-**Last Row(s) Data:**
-{upper_row_ss}
-
----
-
-## Table 2 (Current Page - First Table)
-
-**Caption:** {caption2}
-**Column Count:** {col_count2}
-**First Data Row(s):**
-{lower_row_ss}
-
-## Judgment Rules
-- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).
-- If the boundary row structures clearly do not match and there is no continuous numbering, output [].
-- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].
-- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.
-- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.
-"""
-    return prompt
+    # Delegate to the canonical prompt builder (single source of truth shared
+    # with retraining data generation — see data_engine/table_utils.py).
+    return build_table_merge_prompt(
+        upper_row_ss, lower_row_ss,
+        caption1=caption1, caption2=caption2,
+        col_count1=col_count1, col_count2=col_count2,
+    )
 
 def extract_label1(s):
 

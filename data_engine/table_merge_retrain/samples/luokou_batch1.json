@@ -1,0 +1,177 @@
+[
+  {
+    "conversations": [
+      {
+        "from": "human",
+        "value": "\n## Table 1 (Previous Page - Last Table)\n\n**Caption:** \n**Column Count:** 8\n**Last Row(s) Data:**\n[['rowspan=27, 高压侧', 'rowspan=3, 9', 'C-0', '0.2972', '0.2978', '0.2977', '0.21', 'rowspan=3, 0.57']]\n\n---\n\n## Table 2 (Current Page - First Table)\n\n**Caption:** \n**Column Count:** 8\n**First Data Row(s):**\n[['rowspan=24, ', 'rowspan=3, 10', 'A-0', '0.3025', '0.3084', '0.3033', '0.30', 'rowspan=3, 1.18']]\n\n## Judgment Rules\n- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).\n- If the boundary row structures clearly do not match and there is no continuous numbering, output [].\n- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].\n- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.\n- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.\n"
+      },
+      {
+        "from": "gpt",
+        "value": "[1, 0, 0, 0, 0, 0, 0, 0]"
+      }
+    ],
+    "type": "table_merge",
+    "category": "C2",
+    "doc_id": "洛口主变试验报告",
+    "meta": {
+      "pair": "p2->p3",
+      "doc_id": "洛口主变试验报告",
+      "table1_id": "洛口主变试验报告:7",
+      "table2_id": "洛口主变试验报告:9",
+      "page1": 2,
+      "page2": 3,
+      "merge": 1,
+      "cell_list": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "pre_filter": true,
+      "col_count1": 8,
+      "col_count2": 8,
+      "visual_last_row_cells": 8,
+      "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)"
+    }
+  },
+  {
+    "conversations": [
+      {
+        "from": "human",
+        "value": "\n## Table 1 (Previous Page - Last Table)\n\n**Caption:** \n**Column Count:** 8\n**Last Row(s) Data:**\n[['colspan=2, 7', 'colspan=2, 10.738', '0.03', 'colspan=2, 0.05', '0.05']]\n\n---\n\n## Table 2 (Current Page - First Table)\n\n**Caption:** \n**Column Count:** 9\n**First Data Row(s):**\n[['8', 'colspan=2, 10.608', 'colspan=2, 0.11', 'colspan=2, 0.13', 'colspan=2, 0.14']]\n\n## Judgment Rules\n- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).\n- If the boundary row structures clearly do not match and there is no continuous numbering, output [].\n- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].\n- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.\n- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.\n"
+      },
+      {
+        "from": "gpt",
+        "value": "[0, 0, 0, 0, 0]"
+      }
+    ],
+    "type": "table_merge",
+    "category": "C1b",
+    "doc_id": "洛口主变试验报告",
+    "meta": {
+      "pair": "p3->p4",
+      "doc_id": "洛口主变试验报告",
+      "table1_id": "洛口主变试验报告:10",
+      "table2_id": "洛口主变试验报告:12",
+      "page1": 3,
+      "page2": 4,
+      "merge": 1,
+      "cell_list": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "pre_filter": true,
+      "col_count1": 8,
+      "col_count2": 9,
+      "visual_last_row_cells": 5,
+      "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)"
+    }
+  },
+  {
+    "conversations": [
+      {
+        "from": "human",
+        "value": "\n## Table 1 (Previous Page - Last Table)\n\n**Caption:** \n**Column Count:** 9\n**Last Row(s) Data:**\n[['规程要求', 'colspan=8, 1被测绕组的tanδ值不宜大于产品出厂试验值的130%,当大于130%时,可结合其他绝缘试验结果综合分析判断;']]\n\n---\n\n## Table 2 (Current Page - First Table)\n\n**Caption:** \n**Column Count:** 9\n**First Data Row(s):**\n[['', 'colspan=8, 2换算至同一温度进行比较70°C时介质损耗因数要求330kV及以上: tgδ≤0.5%;110(66)kV-220kV: tgδ≤0.8%;35kV及以下≤1.5%3绕组电容量与出厂试验值相超过±3%,应予以注意。']]\n\n## Judgment Rules\n- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).\n- If the boundary row structures clearly do not match and there is no continuous numbering, output [].\n- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].\n- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.\n- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.\n"
+      },
+      {
+        "from": "gpt",
+        "value": "[1, 1]"
+      }
+    ],
+    "type": "table_merge",
+    "category": "C2",
+    "doc_id": "洛口主变试验报告",
+    "meta": {
+      "pair": "p4->p5",
+      "doc_id": "洛口主变试验报告",
+      "table1_id": "洛口主变试验报告:14",
+      "table2_id": "洛口主变试验报告:16",
+      "page1": 4,
+      "page2": 5,
+      "merge": 1,
+      "cell_list": [
+        1,
+        1
+      ],
+      "pre_filter": true,
+      "col_count1": 9,
+      "col_count2": 9,
+      "visual_last_row_cells": 2,
+      "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)"
+    }
+  },
+  {
+    "conversations": [
+      {
+        "from": "human",
+        "value": "\n## Table 1 (Previous Page - Last Table)\n\n**Caption:** \n**Column Count:** 9\n**Last Row(s) Data:**\n[['colspan=4, 规程要求', 'colspan=5, 采用2500V兆欧表测量,持续时间1min,绝缘电阻值不小于1000MΩ,应无闪络及击穿现象。']]\n\n---\n\n## Table 2 (Current Page - First Table)\n\n**Caption:** \n**Column Count:** 14\n**First Data Row(s):**\n[['colspan=14, 10.套管的介质损耗角正切值tanδ和电容量'], ['colspan=3, 相别/项目', 'colspan=2, tanδ(%)出厂值', 'colspan=2, tanδ(%)实测值', '电容量铭牌值(pF)', 'colspan=2, 电容量实测值(pF)', 'colspan=2, 电容量互差(%)', 'colspan=2, 绝缘电阻(GΩ)']]\n\n## Judgment Rules\n- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).\n- If the boundary row structures clearly do not match and there is no continuous numbering, output [].\n- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].\n- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.\n- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.\n"
+      },
+      {
+        "from": "gpt",
+        "value": "[]"
+      }
+    ],
+    "type": "table_merge",
+    "category": "C3c",
+    "doc_id": "洛口主变试验报告",
+    "meta": {
+      "pair": "p5->p6",
+      "doc_id": "洛口主变试验报告",
+      "table1_id": "洛口主变试验报告:19",
+      "table2_id": "洛口主变试验报告:21",
+      "page1": 5,
+      "page2": 6,
+      "merge": 0,
+      "cell_list": [],
+      "pre_filter": false,
+      "col_count1": 9,
+      "col_count2": 14,
+      "visual_last_row_cells": 2,
+      "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)"
+    }
+  },
+  {
+    "conversations": [
+      {
+        "from": "human",
+        "value": "\n## Table 1 (Previous Page - Last Table)\n\n**Caption:** \n**Column Count:** 14\n**Last Row(s) Data:**\n[['rowspan=4, 07-08', 'colspan=2, 过渡同期/ms', 'colspan=4, 1.2', 'rowspan=4, 08-09', 'colspan=2, 过渡同期/ms', 'colspan=4, 1.4']]\n\n---\n\n## Table 2 (Current Page - First Table)\n\n**Caption:** \n**Column Count:** 10\n**First Data Row(s):**\n[['rowspan=4, 09-10', '过渡时间/ms', '76.9', '75.5', '76.8', 'rowspan=4, 10-11', '过渡时间/ms', '76.8', '75.4', '76.9']]\n\n## Judgment Rules\n- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).\n- If the boundary row structures clearly do not match and there is no continuous numbering, output [].\n- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].\n- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.\n- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.\n"
+      },
+      {
+        "from": "gpt",
+        "value": "[0, 0, 0, 0, 0, 0]"
+      }
+    ],
+    "type": "table_merge",
+    "category": "C1a",
+    "doc_id": "洛口主变试验报告",
+    "meta": {
+      "pair": "p6->p7",
+      "doc_id": "洛口主变试验报告",
+      "table1_id": "洛口主变试验报告:22",
+      "table2_id": "洛口主变试验报告:24",
+      "page1": 6,
+      "page2": 7,
+      "merge": 1,
+      "cell_list": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "pre_filter": true,
+      "col_count1": 14,
+      "col_count2": 10,
+      "visual_last_row_cells": 6,
+      "source": "luokou_e2e_normalized_2026-08-29 (post block-splitting)"
+    }
+  }
+]

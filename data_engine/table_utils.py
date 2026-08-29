@@ -337,6 +337,103 @@ def c1a_fallback_cell_list(soup1, soup2, header_rows2=0, grid_tolerance=5):
         return None
     return [0] * n
 
+
+# ============================================================
+# Table-merge prompt / response — SINGLE SOURCE OF TRUTH
+#
+# These two functions are the canonical definition of the table-merge
+# task I/O. BOTH inference (post_processing/inference.py) and retraining
+# data generation (data_engine/table_merge_retrain/build_samples.py) must
+# call these, so that training and inference prompts are byte-identical.
+# Do not duplicate the template elsewhere.
+#
+# Background: docs/table_merge_followup_training.md §4.5 (the online model
+# works in this text-only markdown + bare-list format, NOT the legacy
+# token batch format).
+# ============================================================
+
+def build_table_merge_prompt(upper_row_ss, lower_row_ss,
+                             caption1="", caption2="",
+                             col_count1=0, col_count2=0):
+    """Build the cross-page table-merge prompt (text-only, single pair).
+
+    This is the exact prompt the Popo model receives at inference
+    (post_processing/inference.py::add_table_merge delegates here). The
+    boundary row data (``upper_row_ss`` / ``lower_row_ss``) is produced by
+    :func:`get_visual_last_row_cells_content_with_span_info` and
+    :func:`get_table_first_data_row_cells_with_span_info`.
+    """
+    return f"""
+## Table 1 (Previous Page - Last Table)
+
+**Caption:** {caption1}
+**Column Count:** {col_count1}
+**Last Row(s) Data:**
+{upper_row_ss}
+
+---
+
+## Table 2 (Current Page - First Table)
+
+**Caption:** {caption2}
+**Column Count:** {col_count2}
+**First Data Row(s):**
+{lower_row_ss}
+
+## Judgment Rules
+- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).
+- If the boundary row structures clearly do not match and there is no continuous numbering, output [].
+- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].
+- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.
+- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.
+"""
+
+
+def format_cell_list_response(cell_list):
+    """Format a ground-truth cell_list as the model's expected bare-list output.
+
+    Matches the online model's output convention exactly:
+      - merge, non-empty  -> "[1, 0, 0, 0]"  (comma + space separated)
+      - reject / no merge -> "[]"
+    """
+    if not cell_list:
+        return "[]"
+    return "[" + ", ".join(str(int(x)) for x in cell_list) + "]"
+
+
+def build_table_merge_sample(prompt, cell_list, category=None, doc_id=None, meta=None):
+    """Build one text-only SFT sample for the table-merge task.
+
+    Schema (LLaMA-Factory-style ``conversations``, no image — the task is
+    text-only at inference, see §4.5)::
+
+        {
+          "conversations": [
+            {"from": "human", "value": <prompt>},
+            {"from": "gpt",   "value": "[0, 0, 0]"}
+          ],
+          "type": "table_merge",
+          "category": "C1a",          # optional
+          "doc_id":   "...",          # optional
+          "meta":     {...}           # optional (pair, merge, cell_list, ...)
+        }
+    """
+    item = {
+        "conversations": [
+            {"from": "human", "value": prompt},
+            {"from": "gpt", "value": format_cell_list_response(cell_list)},
+        ],
+        "type": "table_merge",
+    }
+    if category is not None:
+        item["category"] = category
+    if doc_id is not None:
+        item["doc_id"] = doc_id
+    if meta:
+        item["meta"] = meta
+    return item
+
+
 def detect_table_headers_visual(soup1, soup2, max_header_rows=5):
     rows1 = soup1.find_all("tr")
     rows2 = soup2.find_all("tr")
