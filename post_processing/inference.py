@@ -52,6 +52,7 @@ from table_utils import (
     get_table_first_data_row_cells_with_span_info,
     extract_last_coordinates,
     calculate_table_total_columns,
+    c1a_fallback_cell_list,
 )
 
 # Import page type detection (heuristic, no VLM needed)
@@ -601,6 +602,27 @@ def filter_table_merge(blocks):
         })
 
     return merge_inputs
+
+def _c1a_fallback_for_pair(doc_blocks, mi):
+    """All-zero cell_list if the pair is a strong C1a candidate, else None.
+
+    Rule-level fallback for the known C1a misjudgment pattern (Luokou p6->p7):
+    the model rejects a cross-page continuation that is split exactly at a
+    row-group boundary (no cell cut across the page break). For this pattern
+    the all-zero merge is structurally safe — pure row concatenation, no cell
+    text concatenation — so the rejection can be overridden.
+
+    See docs/table_merge_followup_training.md §4.6.
+    """
+    try:
+        soup1 = BeautifulSoup(doc_blocks[mi["table1_idx"]].get("content", ""), "html.parser")
+        soup2 = BeautifulSoup(doc_blocks[mi["table2_idx"]].get("content", ""), "html.parser")
+    except Exception:
+        return None
+    if not soup1.find_all("tr") or not soup2.find_all("tr"):
+        return None
+    header_rows, _, _ = detect_table_headers(soup1, soup2)
+    return c1a_fallback_cell_list(soup1, soup2, header_rows)
 
 def add_contd(judge_blocks):
     input_list = []
@@ -1178,6 +1200,19 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         try:
             raw_output = popo_generate(prompt, None)
             cell_list = extract_last_coordinates(raw_output)
+            rule_override = False
+            if not (cell_list and isinstance(cell_list, list) and len(cell_list) > 0):
+                # Rule-level fallback (Luokou p6->p7): the model rejected a
+                # pair that is structurally a C1a row-group boundary split.
+                # An all-zero merge is safe for this pattern (pure row
+                # concatenation), so override the rejection.
+                fallback = _c1a_fallback_for_pair(doc_blocks, mi)
+                if fallback is not None:
+                    cell_list = fallback
+                    rule_override = True
+                    print(f"  [table_merge] C1a rule fallback: model rejected but pair is a "
+                          f"strong row-group-boundary candidate; overriding with all-zero "
+                          f"cell_list ({len(cell_list)} cells)")
             write_raw_record(
                 raw_doc_dir,
                 "table_merge",
@@ -1187,13 +1222,20 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                 prompt,
                 raw_output,
                 cell_list,
-                extra={"table1_idx": mi["table1_idx"], "table2_idx": mi["table2_idx"]},
+                extra={
+                    "table1_idx": mi["table1_idx"],
+                    "table2_idx": mi["table2_idx"],
+                    "rule_override": rule_override,
+                },
             )
             if cell_list and isinstance(cell_list, list) and len(cell_list) > 0:
                 doc_blocks[mi["table1_idx"]]["table_merge"] = doc_blocks[mi["table2_idx"]]["id"]
                 doc_blocks[mi["table2_idx"]]["table_merge"] = doc_blocks[mi["table1_idx"]]["id"]
                 doc_blocks[mi["table1_idx"]]["cell_list"] = cell_list
                 doc_blocks[mi["table2_idx"]]["cell_list"] = cell_list
+                if rule_override:
+                    doc_blocks[mi["table1_idx"]]["cell_list_source"] = "c1a_rule_fallback"
+                    doc_blocks[mi["table2_idx"]]["cell_list_source"] = "c1a_rule_fallback"
         except Exception as e:
             print(f"Table merge error: {e}")
         finally:

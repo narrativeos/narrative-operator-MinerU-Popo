@@ -325,6 +325,70 @@ Table Merge Detection: <|id|>20<|page|>7<|col_count|>10<|caption|><|last_rows|>[
    与训练数据同源，防止 prompt 与数据口径漂移。
 6. 推理侧 `add_table_merge` 同步上述规则要点（保持两侧语义一致）。
 
+### 4.5 Upstream 对比结论：训练/推理格式一致性核验（2026-08-29）
+
+**对比方法**：`git diff upstream/master 837da33`（upstream = `opendatalab/MinerU-Popo`，
+837da33 = 本轮修改前的本地状态），覆盖全部表格合并相关文件；并用洛口报告真实推理记录
+（`table_merge_chunk_0000~0003.json` 的 `raw_response`）交叉验证线上模型实际输出。
+
+**发现**：
+
+| 文件 | 本地 vs upstream 差异 | 说明 |
+|------|----------------------|------|
+| `data_engine/add_link.py` | **零 diff** | 训练数据生成与 upstream 完全一致 |
+| `data_engine/table_utils.py` | **零 diff**（本轮修改前） | `extract_last_coordinates` 等与 upstream 一致 |
+| `data_engine/table_merge_filter.py` | **零 diff** | 预筛与 upstream 一致 |
+| `post_processing/inference.py` | +502 / -43 行 | 本地改动为 async→顺序执行、内存清理、caption/col_count 接线等；**表格合并 prompt（`add_table_merge`）与解析器（`extract_last_coordinates`）调用不在 diff 中** |
+| `post_processing/table_merge_utils.py` | +39 / -64 行 | 合并管线重构，不涉及输入输出格式 |
+
+**结论**：
+
+1. **训练/推理格式不一致是 upstream 继承的，非本地修改引入**：
+   - 训练数据格式（`table_merge_format`）：批量 token 格式，输入
+     `<|id|>...<|col_count|>...<|caption|>...<|last_rows|>...<|first_rows|>...`，
+     输出 `<|src_id|>...<|tgt_id|>...<|merge|>...<|cell_list|>...`；
+   - 推理 prompt（`add_table_merge`）：markdown 单对格式；
+   - 推理解析器（`extract_last_coordinates`）：宽松解析模型输出中最后一个 `[...]` 裸列表。
+2. **线上模型实际输出为裸列表**（洛口真实记录）：`[1,0,0,0,0,0,0,0]` / `[0,0,0,0,0]` /
+   `[1,1]` / `[]`，与训练数据的 token 输出格式完全不符。说明线上模型并非由当前
+   `table_merge_format` 数据直接训练（或训练数据格式经历过变更、与推理侧未同步）。
+3. **p6→p7 误判是内容级问题，不是格式问题**：其余 3 对模型输出格式全部正确（裸列表），
+   仅 p6→p7 的合并决策错误（缺 C1a 样本，见 §2）。
+
+**对计划的影响**：
+
+- 保留既有风险项：格式一致性确认前，新数据不得直接混入存量训练集（§7）；
+  重训前必须统一格式（§4.3-5 的二选一方案）。
+- **规则级兜底（本轮已实现，见 §4.6）**：不依赖重训，用 `is_c1a_candidate` 启发式
+  兜住 C1a 误判模式，先保证洛口报告端到端正确。
+
+### 4.6 规则级兜底：C1a 误判救援（已实现，不依赖重训）
+
+**问题**：线上模型对 C1a 对（行组边界分页、无跨页单元格）输出 `[]` 拒绝
+（洛口 p6→p7）。重训完成前需要规则级兜底保证端到端正确。
+
+**实现**（本轮）：
+
+- `data_engine/table_utils.py::c1a_fallback_cell_list(soup1, soup2, header_rows2, grid_tolerance)`：
+  `is_c1a_candidate` 四条件全中时，返回长度 = table1 末行视觉单元格数的全 0 cell_list；
+  否则返回 None。配套 `count_visual_last_row_cells`（含 rowspan 延伸格计数，与 §3.2 口径一致）。
+- `post_processing/inference.py::_process_table_merge_pair`：模型输出为空（拒绝）时调用
+  `_c1a_fallback_for_pair`；命中则覆盖为全 0 合并，block 标记
+  `cell_list_source: "c1a_rule_fallback"`，raw 记录写入 `rule_override: true`（可审计）。
+
+**安全性论证**：C1a 对的全 0 合并是纯行拼接（无单元格文本拼接、无 rowspan 延伸），
+最坏假阳性（两张不同表被拼接）也不丢数据，仅逻辑表边界错误；触发条件是
+预筛（6 条件）∩ 模型拒绝 ∩ C1a（4 条件）的三重交集，范围极窄。
+
+**验证**：
+
+- 单测：`post_processing/test_table_merge.py`（C1a 命中返回 6 个 0 且与 GT 长度一致；
+  C2/C1b/C3c 均返回 None；全 0 合并管线行为 = 纯行拼接）。
+- 真实数据：洛口归一化数据（block 拆分后）p6→p7 命中，p2→p3（C2）/p3→p4（C1b）不命中。
+
+**局限**：这是重训前的过渡措施。C1a 样本混训、模型重训后应重新评估兜底
+（若模型 C1a Recall ≥ 90%，可移除兜底或降级为仅告警模式）。
+
 ---
 
 ## 5. 上游前置项：表格 block 拆分（与训练并行推进）

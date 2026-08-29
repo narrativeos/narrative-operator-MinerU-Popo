@@ -218,6 +218,50 @@ ok, reason = _validate_merged_html(
 )
 check("fails when table1 rows lost", ok is False and "lost" in reason, f"reason: {reason}")
 
+# ── c1a_fallback_cell_list: rule-level fallback for C1a misjudgment ──
+print("\nc1a_fallback_cell_list - C1a rule fallback")
+
+from table_utils import c1a_fallback_cell_list, count_visual_last_row_cells
+
+# Visual last-row cell count: rowspan-extended cells included.
+# C1A_TABLE1 last row: 07-08 (rowspan ext) + 2x colspan cells + 08-09
+# (rowspan ext) + 2x colspan cells = 6 visual cells.
+check("count_visual_last_row_cells C1a table1 == 6",
+      count_visual_last_row_cells(soup_a1) == 6,
+      f"got {count_visual_last_row_cells(soup_a1)}")
+check("count_visual_last_row_cells empty table == 0",
+      count_visual_last_row_cells(BeautifulSoup("<table></table>", "html.parser")) == 0)
+check("count_visual_last_row_cells plain table == last row cells",
+      count_visual_last_row_cells(BeautifulSoup(
+          "<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>",
+          "html.parser")) == 2)
+
+# C1a pattern (Luokou p6->p7 shape): model rejected -> fallback returns
+# all-zero cell_list, length = visual last-row cells = 6, matching the
+# ground-truth cell_list length in the regression fixture.
+fb = c1a_fallback_cell_list(soup_a1, soup_a2)
+check("C1a fallback returns all-zero list", fb == [0, 0, 0, 0, 0, 0], f"got {fb}")
+check("C1a fallback length matches GT cell_list length",
+      fb is not None and len(fb) == len(PAIRS[4]["expected"]["cell_list"]),
+      f"fb len {len(fb) if fb else None} vs GT {len(PAIRS[4]['expected']['cell_list'])}")
+
+# Non-C1a pairs: fallback must NOT fire (no override of model rejection).
+check("C2 (p2->p3) fallback is None", c1a_fallback_cell_list(soup_c2_1, soup_c2_2) is None)
+check("C1b (p3->p4) fallback is None", c1a_fallback_cell_list(soup_c1b_1, soup_c1b_2) is None)
+check("C3c (p5->p6) fallback is None", c1a_fallback_cell_list(soup_c3_1, soup_c3_2) is None)
+
+# Fallback cell_list must be safe for the merge pipeline: all zeros mean
+# pure row concatenation (merge_row_cells_by_cell_list skips every column).
+merged_fb = merge_table_html(C1A_TABLE1, C1A_TABLE2, fb)
+rows_fb = rows_of(merged_fb)
+check("C1a fallback merge keeps all rows (1+2 header-free concat)",
+      len(rows_fb) == len(BeautifulSoup(C1A_TABLE1, "html.parser").find_all("tr"))
+      + len(BeautifulSoup(C1A_TABLE2, "html.parser").find_all("tr")),
+      f"got {len(rows_fb)}")
+check("C1a fallback merge has no text concatenation",
+      rows_fb[5].find_all(["td", "th"])[0].get_text(strip=True) == "09-10",
+      f"got {rows_fb[5].find_all(['td', 'th'])[0].get_text(strip=True)!r}")
+
 # ── Summary ─────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {PASS} passed, {FAIL} failed, {PASS + FAIL} total")

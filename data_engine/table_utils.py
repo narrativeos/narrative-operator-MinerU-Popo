@@ -288,6 +288,55 @@ def is_c1a_candidate(soup1, soup2, header_rows2=0, grid_tolerance=5):
             return False
     return True
 
+def count_visual_last_row_cells(soup):
+    """Number of visual cells in the last row of the table.
+
+    Counts distinct cells occupying the last row, including cells extended
+    into it by rowspan. Matches the annotation spec: the cell_list length
+    equals the number of visual cells in table1's last row
+    (docs/table_merge_followup_training.md §3.2).
+    """
+    rows = soup.find_all("tr")
+    if not rows:
+        return 0
+    last_row_idx = len(rows) - 1
+    occupied = {}
+    for row_idx, row in enumerate(rows):
+        col_idx = 0
+        for cell in row.find_all(["td", "th"]):
+            while col_idx in occupied.get(row_idx, {}):
+                col_idx += 1
+            colspan = int(cell.get("colspan", 1) or 1)
+            rowspan = int(cell.get("rowspan", 1) or 1)
+            for r in range(row_idx, row_idx + rowspan):
+                if r not in occupied:
+                    occupied[r] = {}
+                for c in range(col_idx, col_idx + colspan):
+                    occupied[r][c] = id(cell)
+            col_idx += colspan
+    return len(set(occupied.get(last_row_idx, {}).values()))
+
+def c1a_fallback_cell_list(soup1, soup2, header_rows2=0, grid_tolerance=5):
+    """All-zero cell_list for a strong C1a candidate pair, else None.
+
+    Rule-level fallback for the known C1a misjudgment pattern (Luokou
+    p6->p7): when the model rejects a pair that is structurally a row-group
+    boundary split (no cell cut across the page break), the all-zero merge
+    is safe — pure row concatenation, no cell text concatenation, no rowspan
+    extension.
+
+    Returns a list of 0s whose length equals the number of visual cells in
+    table1's last row (annotation spec, docs/table_merge_followup_training.md
+    §3.2), or None when the pair is not a strong C1a candidate
+    (see is_c1a_candidate).
+    """
+    if not is_c1a_candidate(soup1, soup2, header_rows2, grid_tolerance):
+        return None
+    n = count_visual_last_row_cells(soup1)
+    if n <= 0:
+        return None
+    return [0] * n
+
 def detect_table_headers_visual(soup1, soup2, max_header_rows=5):
     rows1 = soup1.find_all("tr")
     rows2 = soup2.find_all("tr")
