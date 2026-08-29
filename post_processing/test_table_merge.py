@@ -161,6 +161,22 @@ if result:
     check("pair (A,B) cell_list applied: x1x2", "x1x2" in base["content"])
     check("pair (B,C) cell_list applied: y3y4", "y3y4" in base["content"])
 
+# ── Post-merge validation (safety net) ─────────────────────────
+print("\n_validate_merged_html - safety net")
+
+from table_merge_utils import _validate_merged_html
+
+ok, _ = _validate_merged_html(
+    "<table><tr><td>a</td></tr><tr><td>b</td></tr></table>",
+    "<table><tr><td>a</td></tr></table>",
+)
+check("passes when no rows lost", ok is True)
+ok, reason = _validate_merged_html(
+    "<table><tr><td>a</td></tr></table>",
+    "<table><tr><td>a</td></tr><tr><td>b</td></tr></table>",
+)
+check("fails when table1 rows lost", ok is False and "lost" in reason, f"reason: {reason}")
+
 # ── Summary ─────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {PASS} passed, {FAIL} failed, {PASS + FAIL} total")

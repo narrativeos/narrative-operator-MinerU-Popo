@@ -180,12 +180,14 @@ _RAW_LIST_
 ]
 
 ### Judgment Criteria
-(1) If the two table fragments have different column counts or clearly cannot belong to the same table, output [].
+(1) If the column structure of the boundary rows (last row of Table 1 vs first data row of Table 2) clearly does not match and there is no continuous numbering, output []. Note: the overall column counts of the two fragments may be unreliable (upstream blocks can be polluted); the boundary row structure is the deciding signal.
 (2) Otherwise, output exactly one object with a judgment list.
-(3) The length of judgment must be equal to the number of columns in the table. Each value corresponds to one column from left to right.
+(3) The length of judgment must equal the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Each value corresponds to one visual cell from left to right.
 (4) Use 1 if the two cells in the same column should be semantically merged into one logical cell, such as in cases of hyphenation, an incomplete phrase, a split date/number, or rowspan continuation.
 (5) Use 0 if the two cells in the same column are independent row contents, even if they are similar or identical.
 (6) For empty cells, make the decision based on the overall row context and table captions.
+(7) If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a judgment list of all 0s. An all-zero list means MERGE, not rejection.
+(8) If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].
 
 ### NOTE
 Respond strictly in the specified JSON output format. Do not explain your reasoning.

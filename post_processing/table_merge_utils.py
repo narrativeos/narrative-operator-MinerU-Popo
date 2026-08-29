@@ -189,6 +189,21 @@ def merge_row_cells_by_cell_list(visual_last_row_cells, first_data_row2, cell_li
     return False
 
 
+def _validate_merged_html(merged_html, previous_html):
+    """Post-merge sanity check.
+
+    The merge must never lose rows from table1: if the LLM misjudged two
+    different tables as one, the worst structural outcome is a corrupted
+    grid (data preserved), but a merge that drops table1 rows is strictly
+    worse than keeping table1 intact. Returns (ok, reason).
+    """
+    merged_rows = len(BeautifulSoup(merged_html, "html.parser").find_all("tr"))
+    previous_rows = len(BeautifulSoup(previous_html, "html.parser").find_all("tr"))
+    if merged_rows < previous_rows:
+        return False, "merged table lost {} row(s) from table1".format(previous_rows - merged_rows)
+    return True, ""
+
+
 def merge_table_html(previous_html, current_html, cell_list):
     """Merge two cross-page table HTML fragments using Magic-PDF style semantic merge."""
     soup1 = BeautifulSoup(previous_html, "html.parser")
@@ -247,7 +262,12 @@ def merge_table_html(previous_html, current_html, cell_list):
         row.extract()
         tbody1.append(row)
 
-    return str(soup1)
+    merged_html = str(soup1)
+    ok, reason = _validate_merged_html(merged_html, previous_html)
+    if not ok:
+        print(f"[table_merge] post-merge validation failed ({reason}); falling back to table1 only")
+        return previous_html
+    return merged_html
 
 
 def _collect_source_block_ids(*elements):

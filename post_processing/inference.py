@@ -45,12 +45,13 @@ def _get_default_overlap():
     return 1
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'data_engine'))
-from table_merge_filter import filter_table_merge_candidates
+from table_merge_filter import filter_table_merge_candidates, _get_caption_for_table
 from table_utils import (
     detect_table_headers,
     get_visual_last_row_cells_content_with_span_info,
     get_table_first_data_row_cells_with_span_info,
     extract_last_coordinates,
+    calculate_table_total_columns,
 )
 
 # Import page type detection (heuristic, no VLM needed)
@@ -593,6 +594,10 @@ def filter_table_merge(blocks):
             "table2_idx": table2_idx,
             "upper_row_ss": upper_row_ss,
             "lower_row_ss": lower_row_ss,
+            "caption1": _get_caption_for_table(blocks, table1_idx) or "",
+            "caption2": _get_caption_for_table(blocks, table2_idx) or "",
+            "col_count1": calculate_table_total_columns(soup1),
+            "col_count2": calculate_table_total_columns(soup2),
         })
 
     return merge_inputs
@@ -624,11 +629,12 @@ def add_image(judge_blocks):
 
     return f"<image>\nImage-Text Correlation Analysis: {input_txt}"
 
-def add_table_merge(upper_row_ss, lower_row_ss):
+def add_table_merge(upper_row_ss, lower_row_ss, caption1="", caption2="", col_count1=0, col_count2=0):
     prompt = f"""
 ## Table 1 (Previous Page - Last Table)
 
-**Caption:** :""
+**Caption:** {caption1}
+**Column Count:** {col_count1}
 **Last Row(s) Data:**
 {upper_row_ss}
 
@@ -636,9 +642,17 @@ def add_table_merge(upper_row_ss, lower_row_ss):
 
 ## Table 2 (Current Page - First Table)
 
-**Caption:** :""
+**Caption:** {caption2}
+**Column Count:** {col_count2}
 **First Data Row(s):**
 {lower_row_ss}
+
+## Judgment Rules
+- The column counts above may be unreliable (upstream blocks can be polluted); judge by the boundary row structure (last row of Table 1 vs first data row of Table 2).
+- If the boundary row structures clearly do not match and there is no continuous numbering, output [].
+- If the first data row of Table 2 is a header row or a full-width section title, the two fragments are different tables; output [].
+- If the two fragments are the same table split exactly at a row or row-group boundary (no cell is cut across the page break), output a list of all 0s. An all-zero list means MERGE, not rejection.
+- Output a list whose length equals the number of visual cells in the last row of Table 1 (including cells extended by rowspan). Use 1 for cells that must be semantically merged (hyphenation, split phrase/number, rowspan continuation), 0 for independent row contents.
 """
     return prompt
 
@@ -1155,7 +1169,11 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
     def _process_table_merge_pair(chunk_index, mi):
         """Process a single table merge pair sequentially."""
-        prompt = add_table_merge(mi["upper_row_ss"], mi["lower_row_ss"])
+        prompt = add_table_merge(
+            mi["upper_row_ss"], mi["lower_row_ss"],
+            caption1=mi.get("caption1", ""), caption2=mi.get("caption2", ""),
+            col_count1=mi.get("col_count1", 0), col_count2=mi.get("col_count2", 0),
+        )
         raw_output = ""
         try:
             raw_output = popo_generate(prompt, None)

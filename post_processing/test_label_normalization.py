@@ -4,7 +4,14 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
-from label_normalization import normalize_text, extract_block_content, extract_middle_text
+from label_normalization import (
+    normalize_text,
+    extract_block_content,
+    extract_middle_text,
+    NormalizedBlock,
+    split_table_html_at_section_titles,
+    split_polluted_table_blocks,
+)
 
 PASS = 0; FAIL = 0
 def check(name, condition, detail=""):
@@ -79,6 +86,73 @@ check("top-level html key still normalized",
       extract_block_content({"type": "table", "html": "<td>a</td>\n<td>b</td>"}) == "<td>a</td> <td>b</td>")
 check("fallback to middle text", extract_block_content(middle_text_block) == "第一行 文本 第二行")
 check("nested table via extract_block_content", extract_block_content(middle_table_block) == TABLE_HTML)
+
+# ── Table block splitting (polluted multi-table blocks) ─────────
+print("\nsplit_table_html_at_section_titles - polluted p6-style block")
+
+# Luokou p6: section 10 table (14-col grid) + section 11 table (10-col grid)
+# merged into one block by MinerU, boundary = numbered full-width title row.
+POLLUTED_TABLE = """
+<table>
+<tr><td colspan="14">10.套管的介质损耗角正切值tanδ和电容量</td></tr>
+<tr><th colspan="3">相别/项目</th><th colspan="11">数据</th></tr>
+<tr><td colspan="3">A相</td><td colspan="11">0.5</td></tr>
+<tr><td colspan="14">11.套管的过渡同期特性</td></tr>
+<tr><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th></tr>
+<tr><td>07-08</td><td>过渡时间/ms</td><td>76.1</td><td>75.2</td><td>76.3</td><td>08-09</td><td>过渡时间/ms</td><td>76.2</td><td>75.1</td><td>76.4</td></tr>
+</table>
+"""
+segments = split_table_html_at_section_titles(POLLUTED_TABLE)
+check("polluted table split into 2 segments", segments is not None and len(segments) == 2,
+      f"got {segments}")
+if segments and len(segments) == 2:
+    check("segment row ranges (0-2, 3-5)",
+          segments[0][1] == 0 and segments[0][2] == 2 and segments[1][1] == 3 and segments[1][2] == 5)
+    check("segment 1 keeps section 10 only",
+          "10.套管" in segments[0][0] and "11.套管" not in segments[0][0])
+    check("segment 2 keeps section 11 only",
+          "11.套管" in segments[1][0] and "10.套管" not in segments[1][0] and "07-08" in segments[1][0])
+
+# Clean single table: first row is its own title — never a split point
+CLEAN_TABLE = """
+<table>
+<tr><td colspan="10">10.套管的介质损耗角正切值tanδ和电容量</td></tr>
+<tr><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th><th>分接位置</th><th>项目</th><th>A相</th><th>B相</th><th>C相</th></tr>
+<tr><td>07-08</td><td>过渡时间/ms</td><td>76.1</td><td>75.2</td><td>76.3</td><td>08-09</td><td>过渡时间/ms</td><td>76.2</td><td>75.1</td><td>76.4</td></tr>
+</table>
+"""
+check("clean table not split", split_table_html_at_section_titles(CLEAN_TABLE) is None)
+
+# Numbered row that is NOT full-width (data row, e.g. "1被测绕组...") — no split
+PARTIAL_WIDTH_TABLE = """
+<table>
+<tr><th colspan="4">项目</th><th colspan="5">结果</th></tr>
+<tr><td colspan="4">绝缘电阻</td><td colspan="5">5000</td></tr>
+<tr><td colspan="4">1被测绕组的tanδ值</td><td colspan="5">合格</td></tr>
+</table>
+"""
+check("partial-width numbered row not a boundary",
+      split_table_html_at_section_titles(PARTIAL_WIDTH_TABLE) is None)
+
+print("\nsplit_polluted_table_blocks - block level")
+
+def make_table_block(content, block_id="doc:0", page=6, bbox=[50, 100, 550, 400]):
+    return NormalizedBlock(block_id=block_id, page=page, bbox=bbox,
+                           type="table", content=content, order=0, popo_type="table")
+
+split = split_polluted_table_blocks([make_table_block(POLLUTED_TABLE)])
+check("polluted block -> 2 blocks", len(split) == 2, f"got {len(split)}")
+if len(split) == 2:
+    check("segment 1 bbox slice", split[0].bbox == [50, 100, 550, 250], f"got {split[0].bbox}")
+    check("segment 2 bbox slice", split[1].bbox == [50, 250, 550, 400], f"got {split[1].bbox}")
+    check("source_block_ids trace original", split[0].source_block_ids == ["doc:0"])
+
+clean_split = split_polluted_table_blocks([make_table_block(CLEAN_TABLE)])
+check("clean block unchanged", len(clean_split) == 1 and clean_split[0].content == CLEAN_TABLE)
+
+text_block = NormalizedBlock(block_id="doc:1", page=6, bbox=[50, 10, 550, 50],
+                             type="text", content="正文", order=1, popo_type="text")
+check("non-table block passes through", split_polluted_table_blocks([text_block]) == [text_block])
 
 # ── Summary ────────────────────────────────────────────────────
 print(f"\n{'='*50}")

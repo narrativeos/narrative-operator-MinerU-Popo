@@ -16,6 +16,8 @@ from pathlib import Path
 import re
 from typing import Any, Iterable
 
+from bs4 import BeautifulSoup
+
 
 DEFAULT_MODELS = [
     "mineru",
@@ -1047,7 +1049,130 @@ def map_glm_label(label: str) -> tuple[str, str]:
     return "text", "text"
 
 
+_TABLE_SECTION_TITLE_RE = re.compile(r"^\s*\d{1,2}[\.、．]\s*\S")
+
+
+def _table_grid_width(table) -> int:
+    """Max columns occupied by any row (colspan/rowspan aware)."""
+    max_cols = 0
+    occupied: dict[int, set[int]] = {}
+    for row_idx, row in enumerate(table.find_all("tr")):
+        if row_idx not in occupied:
+            occupied[row_idx] = set()
+        col_idx = 0
+        for cell in row.find_all(["td", "th"]):
+            while col_idx in occupied[row_idx]:
+                col_idx += 1
+            colspan = int(cell.get("colspan", 1) or 1)
+            rowspan = int(cell.get("rowspan", 1) or 1)
+            for r in range(row_idx, row_idx + rowspan):
+                occupied.setdefault(r, set()).update(range(col_idx, col_idx + colspan))
+            col_idx += colspan
+            max_cols = max(max_cols, col_idx)
+    return max_cols
+
+
+def split_table_html_at_section_titles(html: str) -> list[tuple[str, int, int]] | None:
+    """Split a table HTML at numbered full-width section title rows.
+
+    Returns a list of ``(segment_html, first_row, last_row)`` tuples (2+
+    segments) when the table contains multiple logical tables, else None.
+    A boundary row is a single-cell row spanning the full grid width whose
+    text looks like a numbered section title (e.g. "10.套管的介质损耗角正切值
+    tanδ和电容量"). The table's first row is its own title — never a split
+    point.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    table = soup.find("table")
+    if table is None:
+        return None
+    rows = table.find_all("tr")
+    if len(rows) < 3:
+        return None
+
+    grid_width = _table_grid_width(table)
+    if grid_width <= 0:
+        return None
+
+    boundaries = []
+    for idx, row in enumerate(rows[1:], start=1):
+        cells = row.find_all(["td", "th"])
+        if len(cells) != 1:
+            continue
+        if int(cells[0].get("colspan", 1) or 1) != grid_width:
+            continue
+        if not _TABLE_SECTION_TITLE_RE.match(cells[0].get_text(strip=True)):
+            continue
+        boundaries.append(idx)
+
+    if not boundaries:
+        return None
+
+    segments: list[tuple[str, int, int]] = []
+    start = 0
+    for idx in boundaries:
+        if idx > start:
+            segment = BeautifulSoup("", "html.parser").new_tag("table")
+            for row in rows[start:idx]:
+                segment.append(row.__copy__())
+            segments.append((str(segment), start, idx - 1))
+        start = idx
+    if start < len(rows):
+        segment = BeautifulSoup("", "html.parser").new_tag("table")
+        for row in rows[start:]:
+            segment.append(row.__copy__())
+        segments.append((str(segment), start, len(rows) - 1))
+
+    if len(segments) < 2:
+        return None
+    return segments
+
+
+def split_polluted_table_blocks(blocks: list[NormalizedBlock]) -> list[NormalizedBlock]:
+    """Split table blocks that contain multiple logical tables.
+
+    MinerU sometimes merges consecutive section tables into one block (e.g.
+    Luokou p6: section 10 table + section 11 table in a single block). The
+    downstream cross-page merge then sees a polluted block with inconsistent
+    column structure. Each segment becomes its own block with a
+    row-proportional bbox slice; block ids are reassigned by the caller.
+    """
+    result: list[NormalizedBlock] = []
+    for block in blocks:
+        if block.type != "table" or "<table" not in (block.content or ""):
+            result.append(block)
+            continue
+        segments = split_table_html_at_section_titles(block.content)
+        if not segments:
+            result.append(block)
+            continue
+        x0, y0, x1, y1 = block.bbox
+        height = y1 - y0
+        total_rows = segments[-1][2] + 1
+        for seg_html, r0, r1 in segments:
+            result.append(
+                NormalizedBlock(
+                    block_id=block.block_id,  # reassigned by finalize_reader_result
+                    page=block.page,
+                    bbox=[x0, y0 + height * r0 / total_rows, x1, y0 + height * (r1 + 1) / total_rows],
+                    type=block.type,
+                    content=seg_html,
+                    order=block.order,
+                    popo_type=block.popo_type,
+                    title_level=block.title_level,
+                    source_label=block.source_label,
+                    source_block_id=block.source_block_id,
+                    source_block_ids=[block.block_id],
+                    mineru_page_type=block.mineru_page_type,
+                    mineru_page_type_secondary=block.mineru_page_type_secondary,
+                    meta=dict(block.meta),
+                )
+            )
+    return result
+
+
 def finalize_reader_result(model_name: str, doc_id: str, blocks: list[NormalizedBlock]) -> ReaderResult:
+    blocks = split_polluted_table_blocks(blocks)
     blocks = reassign_block_ids(blocks, doc_id)
     return ReaderResult(model_name=model_name, doc_id=doc_id, status="ok", blocks=blocks)
 
