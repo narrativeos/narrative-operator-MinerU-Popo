@@ -176,7 +176,17 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     # If the entry is successfully linked to body, keep it
     if linked_score is not None and linked_score >= 0.7:
         return False
-    
+
+    # Numbered structural entries (第X章/篇/节/部, X.X.Y) are real TOC
+    # entries, never garbage — keep them even when unlinked or when the
+    # title contains content words like 出版/编辑/印刷/发行. A publishing
+    # textbook has 出版 in nearly every chapter title, so the keyword rules
+    # below would otherwise systematically delete unlinked chapters.
+    # Garbage header/footer lines (e.g. "责任编辑：xxx", "出版：某某出版社",
+    # "主管：xxx") never start with these structural numbering patterns.
+    if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+)', title):
+        return False
+
     # Rule 1: Title is too long (>25 chars) and unlinked - likely merged garbage
     if len(title) > 25 and (linked_score is None or linked_score < 0.7):
         return True

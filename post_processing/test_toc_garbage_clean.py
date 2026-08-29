@@ -65,6 +65,37 @@ check("Long title with keyword removed by Rule 1", _is_garbage_toc_entry(entry_l
 entry_keyword_linked = dict(entry_zhuguan, linked_score=0.85)
 check("Keyword title with link kept", _is_garbage_toc_entry(entry_keyword_linked) == False)
 
+# ── Numbered structural entries are never garbage ───────────────
+# Regression: 出版学基础 lost 第二章/第六章/第十章/第十三章 because they
+# contain 出版/编辑 AND failed to link to body, so the keyword rules
+# deleted them. Numbered 第X章/篇/节/部 and X.X entries must be kept
+# even when unlinked, regardless of content-word keywords.
+print("\n_is_garbage_toc_entry - Numbered structural entries never garbage")
+
+ch_2 = {"title": "第二章 出版学基本原理", "level": 1, "page": 32, "source": "original", "linked_score": None}
+check("Unlinked 第二章 (含'出版') kept", _is_garbage_toc_entry(ch_2) == False)
+
+ch_6 = {"title": "第六章 出版人", "level": 1, "page": 163, "source": "original", "linked_score": None}
+check("Unlinked 第六章 (含'出版') kept", _is_garbage_toc_entry(ch_6) == False)
+
+ch_10 = {"title": "第十章 编辑", "level": 1, "page": 255, "source": "original", "linked_score": None}
+check("Unlinked 第十章 (含'编辑') kept", _is_garbage_toc_entry(ch_10) == False)
+
+ch_13 = {"title": "第十三章 大众出版", "level": 1, "page": 327, "source": "original", "linked_score": None}
+check("Unlinked 第十三章 (含'出版') kept", _is_garbage_toc_entry(ch_13) == False)
+
+# Long numbered chapter title (>25 chars) unlinked — still a real chapter
+ch_long = {"title": "第三节 中国书籍文化史上的编撰编辑活动及重要书籍文化成果", "level": 2, "page": 444, "source": "original", "linked_score": None}
+check("Long unlinked numbered 节 kept", _is_garbage_toc_entry(ch_long) == False)
+
+# Dotted numbered entry containing a keyword, unlinked — kept
+sec_dotted = {"title": "1.2 出版物的编辑加工", "level": 3, "page": 45, "source": "original", "linked_score": None}
+check("Unlinked dotted 1.2 (含'编辑') kept", _is_garbage_toc_entry(sec_dotted) == False)
+
+# But a NON-numbered garbage line with the same keywords is still removed
+garbage_chuban = {"title": "出版：高等教育出版社", "level": 2, "page": 2, "source": "original", "linked_score": None}
+check("Non-numbered '出版：xxx' still removed", _is_garbage_toc_entry(garbage_chuban) == True)
+
 # ── Rule 3: Title too short (<6 meaningful chars) ──────────────
 print("\n_is_garbage_toc_entry - Rule 3: Title too short")
 
