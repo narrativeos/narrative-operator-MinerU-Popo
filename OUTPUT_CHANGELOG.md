@@ -271,10 +271,15 @@ interface TocEntry {
   level 仍为 `parent+1`，与旧版输出一致
 - **无子节点的情况**：无法分类的表格（纯文本表、布局表）不产生子节点，
   `content` 仍是唯一表示（`toc` 字段仍会输出，无编号标题时为空数组）
+- **内嵌表提取**：标签行中内嵌的数据小表（如第 10 节 `规程要求` 内的
+  tanδ 限值表）拆为独立 `table_data` 子表，不再被扁平化成假 kv pair；
+  仅当 ≥3 连续同宽行（≥3 格）+ 全文本表头 + 数值签名同时满足才触发，
+  合法 4 格 kv 行 `[key1, val1, key2, val2]` 不受影响。触发时该表 kv
+  子表的 pair 数减少（洛口第 10 节：21 → 5），其余表输出不变
 - **审计结论不入树**：求和、偏差判定等结论是下游（审计引擎）职责，
   树只提供结构化数据
-- 完整 schema 与算法说明见 `docs/data_table_spec.md`
-- 回归测试：`post_processing/test_table_decompose.py`（199 项，基于洛口报告 16 个真实表块 + 多级标题合成表）
+- 完整 schema 与算法说明见 `docs/data_table_spec.md`（§4.5 内嵌表提取）
+- 回归测试：`post_processing/test_table_decompose.py`（219 项，基于洛口报告 16 个真实表块 + 多级标题/内嵌表合成表）
 
 ### 推理输出新增字段
 

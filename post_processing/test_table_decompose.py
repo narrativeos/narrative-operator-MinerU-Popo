@@ -117,7 +117,7 @@ EXPECTED = [
     (7, 2, 5, 4),          # [18]  7.交流耐压
     (8, 11, 5, 6),         # [19]  8.感应耐压
     (9, 3, 2, 1),          # [20]  9.铁心绝缘
-    (10, 8, 8, 21),        # [22]  10.套管tanδ
+    (10, 8, 8, 5),          # [22]  10.套管tanδ (嵌套限值表拆出, 见 nested 段)
     (11, 16, 10, 33),      # [23,25] 11.有载调压
     (12, None, None, 1),   # [26]  12.气体继电器
     (13, None, None, 1),   # [27]  13.压力释放器
@@ -497,6 +497,125 @@ dnodes2 = find_all(tnode2, "table_data")
 check("e2e level-2-only: sub-table levels parent+1",
       [d["level"] for d in dnodes2] == [3, 3],
       f"got {[d['level'] for d in dnodes2]}")
+
+# ── Embedded (nested) table extraction ──────────────────────────
+print("\nembedded (nested) table extraction")
+
+# Luokou [22] section 10: the 规程要求 block embeds a tanδ limit grid
+# (电压等级 × 绝缘类型).  It must be carved out as its own data sub-table
+# instead of being flattened into kv pairs.
+subs22 = subs_of(10)
+datas22 = [s for s in subs22 if s["kind"] == "data"]
+check("nested: block [22] has 2 data sub-tables", len(datas22) == 2,
+      f"got {len(datas22)}")
+nested22 = datas22[1]
+check("nested: main data unchanged (8 rows x 8 cols)",
+      len(datas22[0]["rows"]) == 8 and len(datas22[0]["headers"]) == 8)
+check("nested: headers from embedded header row",
+      [h["name"] for h in nested22["headers"]] ==
+      ["电压等级(kV)", "20~35", "66~110", "220~500"],
+      f"got {[h['name'] for h in nested22['headers']]}")
+check("nested: 7 data rows", len(nested22["rows"]) == 7,
+      f"got {len(nested22['rows'])}")
+check("nested: row_range [11, 19)", nested22["row_range"] == [11, 19],
+      f"got {nested22['row_range']}")
+r0 = nested22["rows"][0]
+check("nested: row0 油浸纸 20~35 == 0.007",
+      r0["cells"]["电压等级(kV)"]["value"] == "油浸纸"
+      and r0["cells"]["20~35"]["value"] == 0.007,
+      f"got {r0['cells']}")
+check("nested: row0 220~500 == 0.005",
+      r0["cells"]["220~500"]["value"] == 0.005)
+kvs22 = kv_subs(10)
+kv_keys22 = [p["key"] for p in kvs22[0]["pairs"]]
+check("nested: kv keeps 5 legitimate pairs",
+      kv_keys22 == ["规程要求", "其他", "试验环境", "试验人员", "试验日期"],
+      f"got {kv_keys22}")
+check("nested: kv row_range spans carved rows",
+      kvs22[0]["row_range"] == [10, 23], f"got {kvs22[0]['row_range']}")
+check("nested: no fake pairs from embedded grid",
+      all(k not in kv_keys22
+          for k in ("66~110", "0.007", "油浸纸", "电压等级(kV)")))
+
+# Synthetic: nested grid inside a data segment
+NESTED_HTML = """<table>
+<tr><td colspan="5">5.试验项目</td></tr>
+<tr><td>项目</td><td>数值</td><td>单位</td><td>结果</td><td>备注</td></tr>
+<tr><td>试验A</td><td>1.0</td><td>V</td><td>合格</td><td></td></tr>
+<tr><td colspan="2">规程要求</td><td colspan="3">1)数值不应大于下表:</td></tr>
+<tr><td>类别</td><td>一级</td><td>二级</td><td colspan="2">三级</td></tr>
+<tr><td>甲类</td><td>0.1</td><td>0.2</td><td colspan="2">0.3</td></tr>
+<tr><td>乙类</td><td>0.4</td><td>0.5</td><td colspan="2">0.6</td></tr>
+<tr><td colspan="5">2)其他要求</td></tr>
+</table>"""
+subs_n = decompose_table_html(NESTED_HTML)
+datas_n = [s for s in subs_n if s["kind"] == "data"]
+kvs_n = [s for s in subs_n if s["kind"] == "key_value"]
+check("synthetic: main + nested data sub-tables",
+      len(datas_n) == 2 and len(datas_n[0]["rows"]) == 1,
+      f"got {[(s['kind'], s['row_range']) for s in subs_n]}")
+check("synthetic: nested headers",
+      [h["name"] for h in datas_n[1]["headers"]] ==
+      ["类别", "一级", "二级", "三级"])
+check("synthetic: nested rows",
+      [(r["cells"]["类别"]["value"], r["cells"]["三级"]["value"])
+       for r in datas_n[1]["rows"]] == [("甲类", 0.3), ("乙类", 0.6)])
+check("synthetic: kv keeps intro pair only",
+      len(kvs_n) == 1 and [p["key"] for p in kvs_n[0]["pairs"]] == ["规程要求"],
+      f"got {kvs_n}")
+
+# False positive: 4-cell kv rows [key, val, key, val] are NOT a table
+KV4_HTML = """<table>
+<tr><td colspan="4">1.设备参数</td></tr>
+<tr><td>额定容量</td><td>50000</td><td>额定电压</td><td>110</td></tr>
+<tr><td>频率</td><td>50</td><td>相数</td><td>3</td></tr>
+<tr><td>重量</td><td>120</td><td>高度</td><td>2500</td></tr>
+</table>"""
+subs_k4 = decompose_table_html(KV4_HTML)
+check("kv 4-cell rows: no data sub-table",
+      len(subs_k4) == 1 and subs_k4[0]["kind"] == "key_value",
+      f"got {[(s['kind'], s['row_range']) for s in subs_k4]}")
+check("kv 4-cell rows: 6 pairs",
+      len(subs_k4[0]["pairs"]) == 6, f"got {len(subs_k4[0]['pairs'])}")
+
+# Short run (2 rows) is not a table
+SHORT_HTML = """<table>
+<tr><td colspan="5">1.参数</td></tr>
+<tr><td>项目</td><td>数值</td><td>单位</td><td>结果</td><td>备注</td></tr>
+<tr><td>试验A</td><td>1.0</td><td>V</td><td>合格</td><td></td></tr>
+<tr><td>类别</td><td>一级</td><td>二级</td><td colspan="2">三级</td></tr>
+<tr><td>甲类</td><td>0.1</td><td>0.2</td><td colspan="2">0.3</td></tr>
+</table>"""
+subs_s = decompose_table_html(SHORT_HTML)
+datas_s = [s for s in subs_s if s["kind"] == "data"]
+kvs_s = [s for s in subs_s if s["kind"] == "key_value"]
+check("short run: only the main data sub-table",
+      len(datas_s) == 1 and len(datas_s[0]["rows"]) == 1,
+      f"got {[(s['kind'], s['row_range']) for s in subs_s]}")
+check("short run: 2-row grid stays kv (4 pairs)",
+      len(kvs_s) == 1 and len(kvs_s[0]["pairs"]) == 4,
+      f"got {kvs_s}")
+
+# Nested grid inside a pure key-value segment (n_header == 0): the kv row
+# above the grid must not be swallowed as its header.
+NESTED_KV_HTML = """<table>
+<tr><td colspan="4">1.规程要求</td></tr>
+<tr><td>要求1</td><td>0.5</td><td>要求2</td><td>1.0</td></tr>
+<tr><td>类别</td><td>一级</td><td>二级</td><td>三级</td></tr>
+<tr><td>甲类</td><td>0.1</td><td>0.2</td><td>0.3</td></tr>
+<tr><td>乙类</td><td>0.4</td><td>0.5</td><td>0.6</td></tr>
+</table>"""
+subs_nk = decompose_table_html(NESTED_KV_HTML)
+datas_nk = [s for s in subs_nk if s["kind"] == "data"]
+kvs_nk = [s for s in subs_nk if s["kind"] == "key_value"]
+check("kv-segment nested: data sub-table carved out",
+      len(datas_nk) == 1 and len(datas_nk[0]["rows"]) == 2
+      and datas_nk[0]["row_range"] == [2, 5],
+      f"got {[(s['kind'], s['row_range']) for s in subs_nk]}")
+check("kv-segment nested: kv keeps row-1 pairs",
+      len(kvs_nk) == 1
+      and [p["key"] for p in kvs_nk[0]["pairs"]] == ["要求1", "要求2"],
+      f"got {kvs_nk}")
 
 # ── Edge cases ──────────────────────────────────────────────────
 print("\nedge cases")

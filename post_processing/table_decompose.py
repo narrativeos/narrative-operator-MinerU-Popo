@@ -472,10 +472,12 @@ def _build_data_segment(title, occupied, seg_grid, seg_vrows, row_idxs,
     and its logical cells can be aligned to the logical columns (see
     ``_align_row``).  Rows that cannot be aligned — structurally different
     rows appended to measurement tables (e.g. 起跳同期/过渡同期 summary
-    rows, 规程要求/试验环境/试验人员 label rows, embedded limit tables) —
-    form a separate ``key_value`` sub-table.
+    rows, 规程要求/试验环境/试验人员 label rows) — form a separate
+    ``key_value`` sub-table.  Consecutive label rows that themselves form
+    an embedded data table (e.g. the tanδ limit grid inside a 规程要求
+    block) are carved out as their own ``data`` sub-tables.
 
-    Returns a list of 0-2 sub-table dicts.
+    Returns a list of sub-table dicts.
     """
     last_header_abs = row_idxs[n_header - 1]
     header_abs = row_idxs[:n_header]
@@ -500,10 +502,20 @@ def _build_data_segment(title, occupied, seg_grid, seg_vrows, row_idxs,
         out.append(_build_data_subtable(
             title, logical_cols, row_idxs, record_idx, record_vals, page_of_row))
     if label_idx:
-        kv = _build_label_pairs_subtable(
-            title, seg_vrows, row_idxs, label_idx, page_of_row)
-        if kv:
-            out.append(kv)
+        label_vrows = [seg_vrows[i] for i in label_idx]
+        label_abs = [row_idxs[i] for i in label_idx]
+        nested_set = set()
+        for a, b in _find_nested_table_runs(label_vrows, label_abs):
+            out.append(_build_nested_table_subtable(
+                title, label_vrows[a:b], label_abs[a:b], page_of_row))
+            nested_set.update(range(a, b))
+        kv_idx = [label_idx[k] for k in range(len(label_idx))
+                  if k not in nested_set]
+        if kv_idx:
+            kv = _build_label_pairs_subtable(
+                title, seg_vrows, row_idxs, kv_idx, page_of_row)
+            if kv:
+                out.append(kv)
     return out
 
 
@@ -572,12 +584,18 @@ def _build_label_pairs_subtable(title, seg_vrows, row_idxs, label_idx,
     }
 
 
-def _build_key_value_subtable(title, seg_vrows, first_row_idx, page_of_row):
+def _build_key_value_subtable(title, seg_vrows, abs_idxs, page_of_row):
+    """Build a ``key_value`` sub-table from label rows.
+
+    ``seg_vrows[i]`` is the visual cells of the row whose absolute index is
+    ``abs_idxs[i]`` (the rows need not be consecutive — embedded table rows
+    may have been carved out).
+    """
     pairs = []
     for i, cells in enumerate(seg_vrows):
         if len(cells) < 2:
             continue
-        abs_idx = first_row_idx + i
+        abs_idx = abs_idxs[i]
         for j in range(0, len(cells) - 1, 2):
             key = cells[j]['text'].strip()
             if not key:
@@ -593,9 +611,123 @@ def _build_key_value_subtable(title, seg_vrows, first_row_idx, page_of_row):
     return {
         'kind': 'key_value',
         'title': title,
-        'row_range': [first_row_idx, first_row_idx + len(seg_vrows)],
+        'row_range': [abs_idxs[0], abs_idxs[-1] + 1],
         'pairs': pairs,
     }
+
+
+def _is_nested_table_run(run_vrows):
+    """Equal-width rows (>= 3 cells) forming an embedded data table.
+
+    The first row must be an all-text header (a kv row such as
+    [key1, 50000, key2, 110] carries numbers and is not a header); in at
+    least half of the remaining rows the third cell (index 2) must be
+    numeric.  This also rejects legitimate 4-cell kv rows [key1, val1,
+    key2, val2], whose third cell is a label.
+    """
+    if any(_is_numeric(c['text']) for c in run_vrows[0]):
+        return False
+    body = run_vrows[1:]
+    if not body:
+        return False
+    numeric_third = sum(1 for r in body if _is_numeric(r[2]['text']))
+    return numeric_third * 2 >= len(body)
+
+
+def _find_nested_table_runs(label_vrows, label_abs):
+    """Find embedded data tables among label rows.
+
+    A run is 3+ label rows that are consecutive in absolute row index and
+    all have the same cell count (>= 3), passing ``_is_nested_table_run``.
+    When a candidate start fails, the scan advances by one row (the real
+    table may start below a same-width kv row).
+
+    Args:
+        label_vrows: visual cell lists, one per label row (in row order).
+        label_abs: absolute table row index of each label row.
+
+    Returns:
+        List of (start, end) half-open index pairs into the label lists.
+    """
+    runs = []
+    i = 0
+    n = len(label_vrows)
+    while i < n:
+        if len(label_vrows[i]) >= 3:
+            j = i + 1
+            while (j < n
+                   and len(label_vrows[j]) == len(label_vrows[i])
+                   and label_abs[j] == label_abs[j - 1] + 1):
+                j += 1
+            if j - i >= 3 and _is_nested_table_run(label_vrows[i:j]):
+                runs.append((i, j))
+                i = j
+                continue
+        i += 1
+    return runs
+
+
+def _build_nested_table_subtable(title, run_vrows, run_abs_idxs, page_of_row):
+    """Build a ``data`` sub-table from an embedded table run.
+
+    The first row is the header; the remaining rows are records.  Column
+    names come from the header cells (empty names fall back to col_<i>).
+    """
+    header = run_vrows[0]
+    names = []
+    for idx, c in enumerate(header):
+        name = c['text'].strip() or 'col_{}'.format(idx)
+        names.append(name)
+    seen = set()
+    for idx, name in enumerate(names):
+        if name in seen:
+            names[idx] = '{}_{}'.format(name, idx)
+        seen.add(name)
+    units = [_extract_unit(c['text']) for c in header]
+    rows = []
+    for k in range(1, len(run_vrows)):
+        abs_idx = run_abs_idxs[k]
+        cells = {}
+        for idx, c in enumerate(run_vrows[k]):
+            parsed = _parse_value(c['text'])
+            if units[idx] and isinstance(parsed['value'], (int, float)):
+                parsed['unit'] = units[idx]
+            cells[names[idx]] = parsed
+        entry = {'row_index': abs_idx, 'cells': cells}
+        if page_of_row:
+            entry['page'] = page_of_row(abs_idx)
+        rows.append(entry)
+    return {
+        'kind': 'data',
+        'title': title,
+        'row_range': [run_abs_idxs[0], run_abs_idxs[-1] + 1],
+        'headers': [{'index': i, 'name': names[i], 'group': None,
+                     'unit': units[i]} for i in range(len(names))],
+        'rows': rows,
+    }
+
+
+def _build_kv_segment(title, seg_vrows, row_idxs, page_of_row):
+    """Build sub-tables for a key-value segment.
+
+    Embedded data tables are carved out first (same detection as in
+    ``_build_data_segment``); the remaining rows form one ``key_value``
+    sub-table (its row_range may span the carved-out rows — each pair
+    carries its exact row_index).
+    """
+    abs_idxs = list(row_idxs)
+    subs = []
+    nested_set = set()
+    for a, b in _find_nested_table_runs(seg_vrows, abs_idxs):
+        subs.append(_build_nested_table_subtable(
+            title, seg_vrows[a:b], abs_idxs[a:b], page_of_row))
+        nested_set.update(range(a, b))
+    kv = [i for i in range(len(seg_vrows)) if i not in nested_set]
+    if kv:
+        subs.append(_build_key_value_subtable(
+            title, [seg_vrows[i] for i in kv], [abs_idxs[i] for i in kv],
+            page_of_row))
+    return subs
 
 
 def decompose_table_html(html, page_of_row=None):
@@ -637,8 +769,8 @@ def decompose_table_html(html, page_of_row=None):
                 seg['title'], occupied, seg_grid, seg_vrows, row_idxs,
                 n_header, page_of_row)
         elif _classify_key_value(seg_vrows):
-            subs = [_build_key_value_subtable(
-                seg['title'], seg_vrows, row_idxs[0], page_of_row)]
+            subs = _build_kv_segment(
+                seg['title'], seg_vrows, row_idxs, page_of_row)
         # else: layout/text/unclassifiable — no child node
         for sub in subs:
             sub['depth'] = seg['depth']
