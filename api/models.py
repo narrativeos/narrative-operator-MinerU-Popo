@@ -18,6 +18,9 @@ class ProcessRequest(BaseModel):
 class Location(BaseModel):
     bbox: List[float]
     page: int
+    # Sub-tables: row range [start, end) within this page fragment's table
+    # HTML (absent for non-sub-table nodes).
+    row_range: Optional[List[int]] = None
 
 
 class TreeNode(BaseModel):
@@ -32,6 +35,14 @@ class TreeNode(BaseModel):
     source_block_ids: List[str] = []
     children: List["TreeNode"] = []
     img_path: str = ""
+    node_id: str = ""
+    # Table-level TOC (table nodes only): section titles inside the table,
+    # e.g. [{"title", "numbering", "level", "row_range", "page", "source"}].
+    toc: Optional[List[Dict[str, Any]]] = None
+    # Structured sub-table payloads (table_data / table_key_value nodes).
+    headers: Optional[List[Dict[str, Any]]] = None
+    rows: Optional[List[Dict[str, Any]]] = None
+    pairs: Optional[List[Dict[str, Any]]] = None
 
 
 class ProcessResponse(BaseModel):

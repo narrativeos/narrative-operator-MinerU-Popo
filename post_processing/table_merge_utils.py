@@ -283,6 +283,14 @@ def _collect_source_block_ids(*elements):
     return list(dict.fromkeys(merged_src_ids))
 
 
+def _row_text(html, row_idx):
+    """Text of the row at ``row_idx`` (0-based), or '' when out of range."""
+    rows = BeautifulSoup(html, "html.parser").find_all("tr")
+    if row_idx < 0 or row_idx >= len(rows):
+        return ""
+    return rows[row_idx].get_text(" ", strip=True)
+
+
 def merge_cross_page_tables(elements):
     """Merge cross-page table chains into single elements.
 
@@ -331,6 +339,10 @@ def merge_cross_page_tables(elements):
         base = component[0]
         base["merged_locations"] = [{"bbox": base["bbox"], "page": base["page"]}]
         base["merged_block_ids"] = [base["id"]]
+        # Row offset of each fragment in the merged content: fragment i's
+        # rows start at merged_row_offsets[i].  Used for row-level page
+        # tracing (e.g. table sub-table decomposition).
+        base["merged_row_offsets"] = [0]
         src_id_elements = [base]
 
         # The cell_list for pair (tail, other) is stored on the earlier block
@@ -339,12 +351,23 @@ def merge_cross_page_tables(elements):
         tail = base
         for other in component[1:]:
             cell_list = tail.get("cell_list") or other.get("cell_list") or []
+            prev_content = base.get("content", "")
+            prev_rows = len(BeautifulSoup(prev_content, "html.parser").find_all("tr"))
+            prev_tail_text = _row_text(prev_content, prev_rows - 1)
             base["content"] = merge_table_html(
-                base.get("content", ""), other.get("content", ""), cell_list
+                prev_content, other.get("content", ""), cell_list
             )
             tail = other
             base["merged_locations"].append({"bbox": other["bbox"], "page": other["page"]})
             base["merged_block_ids"].append(other["id"])
+            # Fragment start row: when other's first data row was merged
+            # into the previous tail row (its text changed), the fragment's
+            # content begins at that tail row; otherwise its rows start
+            # right after it.
+            if prev_rows and _row_text(base["content"], prev_rows - 1) != prev_tail_text:
+                base["merged_row_offsets"].append(prev_rows - 1)
+            else:
+                base["merged_row_offsets"].append(prev_rows)
             src_id_elements.append(other)
             consumed_ids.add(other["id"])
 

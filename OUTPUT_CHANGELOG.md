@@ -173,3 +173,113 @@ interface TocEntry {
 ```
 
 `body_start` 通过章标题推断（`_detect_body_start_from_headings`），不会将所有页面标记为 preface。
+
+---
+
+## 6. 表格子表分解（`table_data` / `table_key_value`）
+
+**变更类型**：新增（向后兼容，纯增量）
+
+**文件路径**：`outputs/trees/<doc_id>.json`（树输出）
+
+### 背景
+
+试验报告中的"填报型表单"表格在物理上是一个 `<table>`，但逻辑上包含多个子表：
+章节标题行（如 `3.绕组连同套管的直流电阻`）、键值段（设备参数）、行列数据段
+（测量明细表）。此前这些内容只能以布局保真的 HTML（`table.content`）形式存在，
+无法直接用于审计计算（求和、偏差分析）。
+
+### 新格式
+
+`table` 节点新增两类**子节点**（与 `table_caption` / `table_footnote` 同级）：
+
+```json
+{
+  "type": "table",
+  "content": "<table>...</table>",
+  "toc": [
+    {"title": "3.绕组连同套管的直流电阻", "numbering": "3.",
+     "level": 1, "row_range": [0, 1], "page": 2, "source": "table"},
+    {"title": "3.1 高压侧", "numbering": "3.1",
+     "level": 2, "row_range": [30, 31], "page": 3, "source": "table"}
+  ],
+  "children": [
+    {
+      "type": "table_data",
+      "title": "3.绕组连同套管的直流电阻",
+      "location": [
+        {"page": 2, "bbox": [...], "row_range": [2, 30]},
+        {"page": 3, "bbox": [...], "row_range": [0, 26]}
+      ],
+      "block_ids": [8, 10],
+      "source_block_ids": ["mineru-8", "mineru-10"],
+      "headers": [
+        {"index": 0, "name": "绕组", "group": null, "unit": null},
+        {"index": 3, "name": "出厂值(Ω)(18.1°C)", "group": null, "unit": "Ω"}
+      ],
+      "rows": [
+        {
+          "row_index": 2,
+          "page": 2,
+          "cells": {
+            "绕组": {"raw": "高压侧", "value": "高压侧"},
+            "实测值(Ω)": {"raw": "0.3523", "value": 0.3523, "unit": "Ω"}
+          }
+        }
+      ]
+    },
+    {
+      "type": "table_key_value",
+      "title": "1.设备参数",
+      "location": [{"page": 1, "bbox": [...], "row_range": [1, 7]}],
+      "block_ids": [6],
+      "source_block_ids": ["mineru-6"],
+      "pairs": [
+        {
+          "key": "额定容量(kVA)",
+          "value": {"raw": "50000", "value": 50000, "unit": "kVA"},
+          "row_index": 2,
+          "page": 1
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 字段说明
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `toc[]` | `list[dict]` | **表级 TOC**：表内章节标题结构（多级编号 `3.`/`3.1`/`3.1.1`），`{title, numbering, level, row_range, page?, source}`；`level` 为编号深度，`row_range` 为段数据行范围，`source` 固定 `table`。无编号标题时为空数组 |
+| `children[].type` | `str` | `table_data`（横表/明细表）或 `table_key_value`（纵表/属性表） |
+| `children[].title` | `str` | 章节标题行文本（无标题行时为空字符串） |
+| `children[].level` | `int` | `parent_level + 1 + (depth - min_depth)`；`depth` 为所属标题深度（无标题 0），`min_depth` 为表内最浅标题层级。单级标题表恒为 `parent+1`（与旧版一致） |
+| `children[].location[].row_range` | `[int, int)` | 该子表在**该页片段**表格 HTML 中的行范围 |
+| `table_data.headers[]` | `dict` | `{index, name, group, unit}`；`group` 为多行表头的上层分组（如 `高压/低压`） |
+| `table_data.rows[].cells` | `dict` | 列名 → `{raw, value, unit?}`；`value` 为 int/float/str/null |
+| `table_data.rows[].page` | `int` | 该行所在页码（跨页合并表按行追踪） |
+| `table_key_value.pairs[]` | `dict` | `{key, value, row_index, page}` |
+
+### 兼容性
+
+- **父节点不变**：`table.content`（布局保真 HTML）逐字节不变，子节点纯增量
+- **表级 TOC 与文档级 TOC 域隔离**：`table.toc` 是表级结构，不合并进
+  文档根 `toc.entries`，不经过 `link_toc_to_body`——即使某文档中两者
+  恰好描述同一组章节
+- **子表 level 向后兼容**：单级标题表（现状全部数据）`depth - min_depth = 0`，
+  level 仍为 `parent+1`，与旧版输出一致
+- **无子节点的情况**：无法分类的表格（纯文本表、布局表）不产生子节点，
+  `content` 仍是唯一表示（`toc` 字段仍会输出，无编号标题时为空数组）
+- **审计结论不入树**：求和、偏差判定等结论是下游（审计引擎）职责，
+  树只提供结构化数据
+- 完整 schema 与算法说明见 `docs/data_table_spec.md`
+- 回归测试：`post_processing/test_table_decompose.py`（199 项，基于洛口报告 16 个真实表块 + 多级标题合成表）
+
+### 推理输出新增字段
+
+跨页合并表元素（`merge_cross_page_tables` 产物）新增：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `merged_row_offsets` | `list[int]` | 每个片段在合并后内容中的起始行号，与 `merged_block_ids` / `merged_locations` 对齐；用于行级页码追踪 |

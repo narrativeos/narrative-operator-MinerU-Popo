@@ -6,6 +6,7 @@ import difflib
 import uuid
 from collections import Counter
 from table_merge_utils import merge_cross_page_tables
+from table_decompose import decompose_table_html, extract_table_toc
 from page_type_detect import detect_layout_orientation
 
 
@@ -1212,6 +1213,62 @@ def _merge_adjacent_titles(elements: list[dict]) -> list[dict]:
     return result
 
 
+def _make_page_of_row(element):
+    """Build a row_index -> page callable for a (possibly merged) table.
+
+    Uses ``merged_row_offsets`` (row offset of each fragment in the merged
+    content) aligned with ``merged_locations``.  Falls back to the element's
+    single page when the table was not cross-page merged.
+    """
+    locations = element.get('merged_locations')
+    offsets = element.get('merged_row_offsets')
+    if not locations or not offsets or len(offsets) != len(locations):
+        page = element.get('page')
+        return lambda row_idx: page
+
+    def page_of_row(row_idx):
+        idx = 0
+        for i, off in enumerate(offsets):
+            if row_idx >= off:
+                idx = i
+            else:
+                break
+        return locations[idx].get('page')
+
+    return page_of_row
+
+
+def _subtable_locations(element, row_range):
+    """Per-page location entries for a sub-table covering ``row_range``.
+
+    For cross-page merged tables the range is clipped to each fragment
+    (via ``merged_row_offsets``) so that every entry's ``row_range`` is
+    relative to that fragment's own table HTML.
+    """
+    start, end = row_range
+    locations = element.get('merged_locations')
+    offsets = element.get('merged_row_offsets')
+    if not locations or not offsets or len(offsets) != len(locations):
+        locations = [{'bbox': element['bbox'], 'page': element['page']}]
+        offsets = [0]
+    result = []
+    for i, loc in enumerate(locations):
+        frag_start = offsets[i]
+        frag_end = offsets[i + 1] if i + 1 < len(offsets) else float('inf')
+        lo = max(start, frag_start)
+        hi = min(end, frag_end)
+        if lo < hi:
+            result.append({
+                'page': loc['page'],
+                'bbox': loc['bbox'],
+                'row_range': [lo - frag_start, hi - frag_start],
+            })
+    if not result:
+        result = [{'page': locations[0]['page'], 'bbox': locations[0]['bbox'],
+                   'row_range': [start, end]}]
+    return result
+
+
 def build_tree_from_raw(raw_data):
     """Build a document tree from in-memory inference output.
 
@@ -1372,6 +1429,46 @@ def build_tree_from_raw(raw_data):
                             child_cp['img_path'] = elem['img_path']
                         child_cp['children'] = []
                         visual_component['children'].append(child_cp)
+
+                # Decompose filled-form tables into typed sub-tables
+                # (table_data / table_key_value children).  Purely additive:
+                # the parent node's content (layout-faithful HTML) is untouched.
+                if element['type'] == 'table':
+                    page_of_row = _make_page_of_row(element)
+                    content = element.get('content', '')
+                    # Table-level TOC: the section hierarchy inside this
+                    # table.  It is attached to the table node and stays
+                    # independent of the document-level TOC (never merged).
+                    table_toc = extract_table_toc(content, page_of_row=page_of_row)
+                    visual_component['toc'] = table_toc
+                    # Sub-table level = parent + 1 + (depth - min_depth);
+                    # min_depth normalizes tables whose numbering starts at
+                    # a deeper level (e.g. only "10.1" / "10.2").
+                    min_depth = min((e['level'] for e in table_toc), default=1)
+                    for sub in decompose_table_html(
+                            content, page_of_row=page_of_row):
+                        if sub['depth']:
+                            sub_level = (element.get('image', 0) + 1
+                                         + (sub['depth'] - min_depth))
+                        else:
+                            sub_level = element.get('image', 0) + 1
+                        sub_cp = cp_init(
+                            cp_type='table_data' if sub['kind'] == 'data'
+                            else 'table_key_value',
+                            title=sub['title'],
+                            level=sub_level,
+                            location=_subtable_locations(element, sub['row_range']),
+                            block_ids=block_ids,
+                            source_block_ids=src_ids,
+                        )
+                        sub_cp['children'] = []
+                        if sub['kind'] == 'data':
+                            sub_cp['headers'] = sub['headers']
+                            sub_cp['rows'] = sub['rows']
+                        else:
+                            sub_cp['pairs'] = sub['pairs']
+                        visual_component['children'].append(sub_cp)
+
                 visual_components.append(visual_component)
 
         # Handle orphan footnote/caption blocks that were not linked to any parent image/table
