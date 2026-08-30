@@ -7,6 +7,26 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 
+def _load_json_tolerant(path: Path) -> Any:
+    """Read a JSON file, tolerating trailing garbage after the first document.
+
+    ``inference.main()`` writes the result with a single ``json.dump``. If a
+    concurrent/overlapping write ever leaves a stale tail (e.g. an extra ``}``),
+    a strict ``json.loads`` raises ``Extra data: ...`` and fails the whole task.
+    ``raw_decode`` returns the first complete JSON value and ignores anything
+    after it, which is exactly the real inference result.
+
+    Raises:
+        ValueError: if the file does not contain a valid JSON document at all.
+    """
+    raw_text = path.read_text(encoding="utf-8")
+    try:
+        obj, _end = json.JSONDecoder().raw_decode(raw_text.lstrip())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Inference output is not valid JSON: {path} ({exc})") from exc
+    return obj
+
+
 def run_inference(
     doc_id: str,
     pages: Dict[str, List[Dict[str, Any]]],
@@ -72,8 +92,9 @@ def run_inference(
     if not output_path.exists():
         raise FileNotFoundError(f"Inference output not found: {output_path}")
     
-    result = json.loads(output_path.read_text(encoding="utf-8"))
-    return result
+    # Tolerate any trailing garbage after the first JSON document (see
+    # _load_json_tolerant) so a stale tail cannot fail the whole task.
+    return _load_json_tolerant(output_path)
 
 
 def run_inference_from_file(input_path: str, output_dir: str) -> List[Dict[str, Any]]:

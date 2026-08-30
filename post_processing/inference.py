@@ -1337,8 +1337,35 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         },
     )
 
-    with open(os.path.join(output_dir, f"{doc_stem}.json"), 'w', encoding='utf-8') as f:
+    output_json_path = os.path.join(output_dir, f"{doc_stem}.json")
+    tmp_json_path = output_json_path + ".tmp"
+    # Remove any stale target/tmp left by a prior interrupted run so leftover
+    # bytes can never be mistaken for (or mixed with) the current result.
+    for _stale in (output_json_path, tmp_json_path):
+        try:
+            os.remove(_stale)
+        except FileNotFoundError:
+            pass
+    # Write to a temp file and fsync, then validate BEFORE the atomic rename so
+    # the final file is never left in a corrupt/partial state (which would make
+    # the downstream json.loads fail with "Extra data: ...").
+    with open(tmp_json_path, 'w', encoding='utf-8') as f:
         json.dump(output_data, f, ensure_ascii=False, indent=4)
+        f.flush()
+        os.fsync(f.fileno())
+    with open(tmp_json_path, 'r', encoding='utf-8') as f:
+        _written_text = f.read()
+    try:
+        json.loads(_written_text)
+    except json.JSONDecodeError as exc:
+        try:
+            os.remove(tmp_json_path)
+        except OSError:
+            pass
+        raise ValueError(
+            f"Corrupt inference output while writing {output_json_path}: {exc}"
+        ) from exc
+    os.replace(tmp_json_path, output_json_path)
 
     # Document-level GC: free accumulated memory after processing entire document
     # This helps release memory that Python's allocator may have retained during

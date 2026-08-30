@@ -13,6 +13,7 @@ from api.config import (
     get_model_path,
     get_temp_dir,
     SYNC_TIMEOUT,
+    TASK_TTL_SECONDS,
 )
 from api.services.queue import (
     init_db,
@@ -194,6 +195,53 @@ def process_task(task_id: str, worker_id: str) -> None:
 # Counter for tracking processed documents (for periodic restart)
 _processed_count = 0
 
+
+def cleanup_old_work_dirs(max_age_seconds: Optional[int] = None) -> int:
+    """Remove work directories that are no longer needed.
+
+    Each task extracts a full ZIP plus inference output under
+    ``get_temp_dir()/{task_id}``. The async worker path never deletes these, so
+    the temp dir grows without bound and can eventually fill the disk (which
+    would make inference writes fail). This reclaims that space.
+
+    A directory is removed only when BOTH hold:
+      * its task is NOT pending/processing (active work is never touched), AND
+      * it is older than *max_age_seconds* (default TASK_TTL_SECONDS) by mtime.
+
+    Returns the number of directories removed.
+    """
+    if max_age_seconds is None:
+        max_age_seconds = TASK_TTL_SECONDS
+    temp_dir = get_temp_dir()
+    if not temp_dir.exists():
+        return 0
+    now = time.time()
+    removed = 0
+    for entry in temp_dir.iterdir():
+        if not entry.is_dir():
+            continue
+        # Never remove a dir whose task is still pending/processing.
+        try:
+            task = get_task_status(entry.name)
+        except Exception:
+            task = None
+        if task is not None and task.get("status") in ("pending", "processing"):
+            continue
+        try:
+            age = now - entry.stat().st_mtime
+        except OSError:
+            continue
+        if age < max_age_seconds:
+            continue
+        try:
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += 1
+            print(f"[cleanup] removed old work dir: {entry.name}")
+        except Exception:
+            pass
+    return removed
+
+
 def run_worker(worker_id: Optional[str] = None) -> None:
     """
     Run the worker loop, continuously processing tasks from the queue.
@@ -215,6 +263,14 @@ def run_worker(worker_id: Optional[str] = None) -> None:
     # Ensure database is initialized (important when running standalone)
     init_db()
 
+    # Reclaim temp space left by old finished/failed tasks on startup.
+    try:
+        _removed = cleanup_old_work_dirs()
+        if _removed:
+            print(f"[{worker_id}] Startup cleanup removed {_removed} old work dir(s)")
+    except Exception as e:
+        print(f"[{worker_id}] Startup work-dir cleanup failed: {e}")
+
     print(f"[{worker_id}] Starting worker...")
     if restart_interval > 0:
         print(f"[{worker_id}] Auto-restart enabled after {restart_interval} documents")
@@ -227,6 +283,12 @@ def run_worker(worker_id: Optional[str] = None) -> None:
                 process_task(task_id, worker_id)
                 print(f"[{worker_id}] Task {task_id} completed")
                 _processed_count += 1
+
+                # Periodically reclaim temp space from finished/failed tasks.
+                try:
+                    cleanup_old_work_dirs()
+                except Exception as e:
+                    print(f"[{worker_id}] work-dir cleanup failed: {e}")
 
                 # Check if restart is needed
                 if restart_interval > 0 and _processed_count >= restart_interval:
