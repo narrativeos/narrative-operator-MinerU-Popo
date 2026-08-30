@@ -4,8 +4,11 @@
 > 求和、偏差分析等计算。
 > **关联代码**：
 > - `post_processing/table_decompose.py` — 纯函数分解管线
+>   （`decompose_table_html` 子表 / `extract_table_toc` 表级 TOC /
+>   `extract_table_grid` 整表列式网格）
 > - `post_processing/get_json_tree.py` — 树集成（`add_special_elements`）
 > - `post_processing/table_merge_utils.py` — `merged_row_offsets`（行级页码追踪）
+> - `api/models.py` — `TreeNode.grid` 字段（API 返回时 Pydantic 校验贯通）
 > - `post_processing/test_table_decompose.py` — 回归测试（洛口 16 个真实表块）
 >
 > **数据来源**：本文所有示例均来自"洛口主变试验报告"真实推理输出
@@ -255,6 +258,66 @@ min_depth = min(toc 各条目 level)                # 表内最浅层级
 - 洛口报告 16 表中仅第 10 节触发（拆出 7 行限值表，kv 由 21 对降为
   5 对合法 pair）
 
+### 4.6 整表列式网格（`extract_table_grid` → `table.grid`）
+
+子表只覆盖可分类的段；`extract_table_grid` 额外输出**整表每一行**的
+列式语义化表示，挂在 table 节点的 `grid` 字段（与 `toc` 同级，纯增量，
+`content` 与子表不变）。目的：除 HTML 显示外，提供一份合并单元格已展开、
+可直接计算（如 `pd.DataFrame([r['cells'] for r in grid['rows']])`）的
+整表数据。
+
+```json
+"grid": {
+  "columns": [
+    {"index": 0, "name": "绕组", "group": null, "unit": null},
+    {"index": 3, "name": "出厂值(Ω)(18.1°C)", "group": null, "unit": "Ω"}
+  ],
+  "rows": [
+    {"row_index": 0, "page": 2, "kind": "title",
+     "cells": {"绕组": {"raw": "3.绕组连同套管的直流电阻",
+                        "value": "3.绕组连同套管的直流电阻"}}},
+    {"row_index": 1, "page": 2, "kind": "header",
+     "cells": {"绕组": {"raw": "绕组", "value": "绕组"}}},
+    {"row_index": 2, "page": 2, "kind": "data",
+     "cells": {"绕组": {"raw": "高压侧", "value": "高压侧"},
+               "分接开关位置": {"raw": "1", "value": 1},
+               "实测值(Ω)": {"raw": "0.3523", "value": 0.3523, "unit": "Ω"}}},
+    {"row_index": 30, "page": 3, "kind": "label",
+     "cells": {"绕组": {"raw": "试验人员", "value": "试验人员"}}}
+  ]
+}
+```
+
+| 字段 | 说明 |
+|------|------|
+| `columns[]` | 列定义 `{index, name, group, unit}`：取**第一个数据段**的逻辑列（与其 `table_data` 子表 `headers` 完全一致，复用 `_logical_columns` + `_split_overwide_columns`）；表内无数据段时按物理列回退 `col_<i>` |
+| `rows[]` | 整表每一行（行数 == HTML `<tr>` 数），`{row_index, kind, cells, page?}` |
+| `rows[].row_index` | 整表绝对行号（含标题行/表头行） |
+| `rows[].kind` | `title` / `header` / `data` / `label` / `other`，分类规则与 `decompose_table_html` 逐段一致（`_is_section_title_row` / `_count_header_rows` / `_row_has_numeric` + `_align_row` / `_classify_key_value`） |
+| `rows[].cells` | 列名 → `{raw, value, unit?}`（双值约定同 §1.4） |
+| `rows[].page` | 行级页码（`page_of_row` 回调，同 §5） |
+
+**合并单元格（展开填充，不保留 span 信息）**：
+
+- rowspan 向下填充：被跨的每一行都带该值（`_expand_grid` 占用矩阵）
+- colspan 按所在逻辑列记一个键：单元格映射到**包含其起始物理列**的逻辑列
+  （无包含则取最近 span）
+- **data 行是完整记录**：缺失的逻辑列补 `{raw: null, value: null}`，与
+  `table_data` 子表行逐格一致
+- **映射回退**：无法单射映射到逻辑列的行（结构异行），cells 键回退为
+  物理位置 `col_<起始列>`
+
+**不变量**：`grid` 中 `kind == "data"` 的行与第一个 `table_data` 子表的
+`rows` 逐格相等（row_index 与 cells 均一致）——洛口 16 表回归断言。
+
+**边界约定**：
+
+- 被拆为独立 `table_data` 子表的内嵌表行（§4.5），在 `grid` 中仍标
+  `label`（属于主表标签行区域）；其结构化数据以独立子表为准
+- 多数据段表（罕见）：`columns` 取第一个数据段的 schema，其余段的数据行
+  按该 schema 映射，映射失败时回退物理键
+- 空 HTML / 无 `<tr>` → `{"columns": [], "rows": []}`
+
 ## 5. 跨页合并表的行级页码追踪
 
 `merge_cross_page_tables` 在合并链上记录 `merged_row_offsets`：
@@ -285,7 +348,7 @@ min_depth = min(toc 各条目 level)                # 表内最浅层级
 
 ## 7. 回归测试
 
-`post_processing/test_table_decompose.py`（219 项）覆盖：
+`post_processing/test_table_decompose.py`（290 项）覆盖：
 
 - 占用矩阵展开（rowspan 填充 / colspan 重复）
 - 16 个洛口表块的切段、分类、行列数、kv 对数（逐表断言）
@@ -298,7 +361,11 @@ min_depth = min(toc 各条目 level)                # 表内最浅层级
   （title/numbering/level/row_range/page/source）、防误判守卫
   （`1.6MVA以上...` 长文本不识别为标题）、洛口 16 表 toc 回归
 - `build_tree_from_raw` 端到端集成（父节点不变、子节点字段、location 裁剪、
-  table 节点 `toc` 字段、子表 level 按 depth 定级）
+  table 节点 `toc` 字段、子表 level 按 depth 定级、`grid` 字段行数/列数/
+  data 行一致性/行级页码）
+- 整表列式网格（§4.6）：合并单元格展开（rowspan 填充 / colspan 映射）、
+  行分类（title/header/data/label）、kv 表 `col_<i>` 回退列、`page_of_row`
+  页码标注、16 表 grid 行数 == `<tr>` 数、grid data 行 == 子表 rows
 - 边界情况（空 HTML、幂等性）
 
 运行：`python3 post_processing/test_table_decompose.py`

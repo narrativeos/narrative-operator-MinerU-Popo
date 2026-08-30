@@ -288,3 +288,85 @@ interface TocEntry {
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `merged_row_offsets` | `list[int]` | 每个片段在合并后内容中的起始行号，与 `merged_block_ids` / `merged_locations` 对齐；用于行级页码追踪 |
+
+---
+
+## 7. 表格整表列式网格（`table.grid`）
+
+**变更类型**：新增（向后兼容，纯增量）
+
+**文件路径**：`outputs/trees/<doc_id>.json`（树输出）
+
+### 背景
+
+`table.content` 是布局保真的 HTML（MinerU 原生表格格式），适合显示但不
+适合直接计算；`table_data` / `table_key_value` 子表只覆盖可分类的段
+（数值数据行、键值行），无法分类的行（纯文本行、布局行、无表头表的行）
+只存在于 HTML 中。`grid` 提供**整表每一行**的列式语义化表示，合并单元格
+已展开，可直接转 DataFrame 计算。
+
+### 新格式
+
+`table` 节点新增 `grid` 字段（与 `toc` 同级）：
+
+```json
+{
+  "type": "table",
+  "content": "<table>...</table>",
+  "grid": {
+    "columns": [
+      {"index": 0, "name": "绕组", "group": null, "unit": null},
+      {"index": 3, "name": "出厂值(Ω)(18.1°C)", "group": null, "unit": "Ω"}
+    ],
+    "rows": [
+      {"row_index": 0, "page": 2, "kind": "title",
+       "cells": {"绕组": {"raw": "3.绕组连同套管的直流电阻",
+                          "value": "3.绕组连同套管的直流电阻"}}},
+      {"row_index": 1, "page": 2, "kind": "header",
+       "cells": {"绕组": {"raw": "绕组", "value": "绕组"}}},
+      {"row_index": 2, "page": 2, "kind": "data",
+       "cells": {"绕组": {"raw": "高压侧", "value": "高压侧"},
+                 "分接开关位置": {"raw": "1", "value": 1},
+                 "实测值(Ω)": {"raw": "0.3523", "value": 0.3523, "unit": "Ω"}}},
+      {"row_index": 30, "page": 3, "kind": "label",
+       "cells": {"绕组": {"raw": "试验人员", "value": "试验人员"}}}
+    ]
+  }
+}
+```
+
+### 字段说明
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `grid.columns[]` | `dict` | 列定义 `{index, name, group, unit}`，取第一个数据段的逻辑列（与其 `table_data` 子表 `headers` 完全一致）；无数据段时按物理列回退 `col_<i>` |
+| `grid.rows[]` | `dict` | **整表每一行**（行数 == HTML `<tr>` 数），`{row_index, kind, cells, page?}` |
+| `grid.rows[].row_index` | `int` | 整表绝对行号（含标题行/表头行） |
+| `grid.rows[].kind` | `str` | `title`（章节标题行）/ `header`（表头行）/ `data`（记录行）/ `label`（键值/标签行）/ `other`（无法分类）；分类规则与子表分解完全一致 |
+| `grid.rows[].cells` | `dict` | 列名 → `{raw, value, unit?}`（双值约定同子表） |
+| `grid.rows[].page` | `int` | 该行所在页码（跨页合并表按行追踪；无 `page_of_row` 时不输出） |
+
+### 合并单元格约定
+
+- **展开填充**：rowspan 向下填充（被跨的行都带该值）、colspan 按所在逻辑列
+  记一个键——每个物理格位置都有值，不保留 span 信息
+- **data 行是完整记录**：缺失的逻辑列补 `{raw: null, value: null}`，与
+  `table_data` 子表行逐格一致（`grid` 的 data 行 == 主数据子表的 rows）
+- **映射回退**：无法单射映射到逻辑列的行（如结构异行），cells 键回退为
+  物理位置 `col_<起始列>`
+
+### 兼容性
+
+- **父节点不变**：`table.content` 与既有子节点逐字节不变，`grid` 纯增量
+- **data 行不变量**：`grid` 中 `kind == "data"` 的行与第一个 `table_data`
+  子表的 `rows` 逐格相等（row_index 与 cells 均一致）
+- **内嵌表行**：被拆为独立 `table_data` 子表的内嵌表行，在 `grid` 中仍标
+  `label`（属于主表的标签行区域）；其结构化数据以独立子表为准
+- **体积**：整表数据以结构化形式再存一份，JSON 体积增大（洛口报告约
+  +50~100%）
+- **API 层字段贯通**：`api/models.py` 的 `TreeNode` 补充 `grid` 可选字段
+  （`Optional[Dict[str, Any]]`），否则 Pydantic 校验会静默丢弃该字段
+  （与 §6 中 `toc`/`headers`/`rows`/`pairs` 的修复同理）
+- 完整 schema 与算法说明见 `docs/data_table_spec.md`（§4.6 整表列式网格）
+- 回归测试：`post_processing/test_table_decompose.py`（290 项，含 grid
+  专项：合并单元格展开、行分类、kv 回退列、页码标注、16 表 data 行一致性）

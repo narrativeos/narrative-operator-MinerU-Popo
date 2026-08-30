@@ -6,7 +6,11 @@ import difflib
 import uuid
 from collections import Counter
 from table_merge_utils import merge_cross_page_tables
-from table_decompose import decompose_table_html, extract_table_toc
+from table_decompose import (
+    decompose_table_html,
+    extract_table_grid,
+    extract_table_toc,
+)
 from page_type_detect import detect_layout_orientation
 
 
@@ -1441,6 +1445,12 @@ def build_tree_from_raw(raw_data):
                     # independent of the document-level TOC (never merged).
                     table_toc = extract_table_toc(content, page_of_row=page_of_row)
                     visual_component['toc'] = table_toc
+                    # Full column-oriented grid of the whole table (every
+                    # row, merged cells expanded) — a directly computable
+                    # representation alongside the layout-faithful HTML.
+                    # Purely additive: content and sub-tables untouched.
+                    visual_component['grid'] = extract_table_grid(
+                        content, page_of_row=page_of_row)
                     # Sub-table level = parent + 1 + (depth - min_depth);
                     # min_depth normalizes tables whose numbering starts at
                     # a deeper level (e.g. only "10.1" / "10.2").

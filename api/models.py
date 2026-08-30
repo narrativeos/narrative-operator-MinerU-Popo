@@ -43,6 +43,11 @@ class TreeNode(BaseModel):
     headers: Optional[List[Dict[str, Any]]] = None
     rows: Optional[List[Dict[str, Any]]] = None
     pairs: Optional[List[Dict[str, Any]]] = None
+    # Full column-oriented grid of the whole table (table nodes only):
+    # {"columns": [{index, name, group, unit}],
+    #  "rows": [{row_index, kind, cells, page?}]} — every row, merged
+    # cells expanded; a directly computable view alongside content HTML.
+    grid: Optional[Dict[str, Any]] = None
 
 
 class ProcessResponse(BaseModel):

@@ -12,6 +12,9 @@ Covers:
   - merge_cross_page_tables emitting merged_row_offsets
   - multi-level section titles ("3." / "3.1" / "3.1.1"), the table-level
     TOC (extract_table_toc) and depth-based sub-table levels
+  - the full column-oriented grid (extract_table_grid): merged-cell
+    expansion, row kinds, kv fallback columns, page annotation, and
+    grid data rows == table_data sub-table rows on all 16 Luokou tables
   - end-to-end integration through build_tree_from_raw
 
 Run:  python3 post_processing/test_table_decompose.py
@@ -29,6 +32,7 @@ from bs4 import BeautifulSoup
 
 from table_decompose import (
     decompose_table_html,
+    extract_table_grid,
     extract_table_toc,
     _expand_grid,
     _split_segments,
@@ -344,6 +348,20 @@ check("location covers page 2 rows [2,30)",
 check("location covers page 3 rows [0,26)",
       loc_pages.get(3) == [0, 26], f"got {loc_pages}")
 
+check("table node has grid", "grid" in tnode)
+tgrid = tnode["grid"]
+check("grid rows == 59", len(tgrid["rows"]) == 59,
+      f"got {len(tgrid['rows'])}")
+check("grid columns == 8", len(tgrid["columns"]) == 8,
+      f"got {len(tgrid['columns'])}")
+gdata = [r for r in tgrid["rows"] if r["kind"] == "data"]
+check("grid data rows == child rows",
+      len(gdata) == len(dnode["rows"])
+      and all(a["cells"] == b["cells"] for a, b in zip(gdata, dnode["rows"])))
+gpages = {r["row_index"]: r["page"] for r in tgrid["rows"]}
+check("grid row 2 on page 2", gpages[2] == 2)
+check("grid row 31 on page 3", gpages[31] == 3)
+
 # ── Multi-level section titles and table-level TOC ─────────────
 print("\nmulti-level section titles and table-level TOC")
 
@@ -617,6 +635,81 @@ check("kv-segment nested: kv keeps row-1 pairs",
       and [p["key"] for p in kvs_nk[0]["pairs"]] == ["要求1", "要求2"],
       f"got {kvs_nk}")
 
+# ── Full table grid (extract_table_grid) ────────────────────────
+print("\nfull table grid (extract_table_grid)")
+
+GRID_HTML = """<table>
+<tr><td colspan="3">1.测试表</td></tr>
+<tr><td>项目</td><td>数值(Ω)</td><td>备注</td></tr>
+<tr><td rowspan="2">A相</td><td>1.2</td><td>ok</td></tr>
+<tr><td>1.3</td><td>ok2</td></tr>
+<tr><td>试验人员</td><td colspan="2">张三</td></tr>
+</table>"""
+g = extract_table_grid(GRID_HTML)
+check("grid columns from header",
+      [c["name"] for c in g["columns"]] == ["项目", "数值(Ω)", "备注"],
+      f"got {[c['name'] for c in g['columns']]}")
+check("grid column unit", g["columns"][1]["unit"] == "Ω")
+check("grid has all 5 rows", len(g["rows"]) == 5, f"got {len(g['rows'])}")
+check("grid row kinds",
+      [r["kind"] for r in g["rows"]] == ["title", "header", "data", "data",
+                                         "label"],
+      f"got {[r['kind'] for r in g['rows']]}")
+check("grid title row", g["rows"][0]["cells"]["项目"]["value"] == "1.测试表")
+check("grid rowspan fill: A相 on row 3",
+      g["rows"][3]["cells"]["项目"]["value"] == "A相",
+      f"got {g['rows'][3]['cells']}")
+check("grid data value typed + unit",
+      g["rows"][2]["cells"]["数值(Ω)"]
+      == {"raw": "1.2", "value": 1.2, "unit": "Ω"},
+      f"got {g['rows'][2]['cells']['数值(Ω)']}")
+check("grid label row colspan cell",
+      g["rows"][4]["cells"]["数值(Ω)"]["value"] == "张三",
+      f"got {g['rows'][4]['cells']}")
+
+gp = extract_table_grid(GRID_HTML, page_of_row=lambda r: 1 if r < 3 else 2)
+check("grid page annotation",
+      [r["page"] for r in gp["rows"]] == [1, 1, 1, 2, 2])
+check("grid no page without callback",
+      all("page" not in r for r in g["rows"]))
+
+# kv-only table: no data segment -> col_<i> fallback columns
+KV_GRID_HTML = """<table>
+<tr><td colspan="2">2.参数</td></tr>
+<tr><td>容量(kVA)</td><td>50000</td></tr>
+<tr><td>型号</td><td>ABC-110</td></tr>
+</table>"""
+gk = extract_table_grid(KV_GRID_HTML)
+check("kv grid fallback columns",
+      [c["name"] for c in gk["columns"]] == ["col_0", "col_1"],
+      f"got {[c['name'] for c in gk['columns']]}")
+check("kv grid kinds",
+      [r["kind"] for r in gk["rows"]] == ["title", "label", "label"],
+      f"got {[r['kind'] for r in gk['rows']]}")
+check("kv grid value typed",
+      gk["rows"][1]["cells"]["col_1"] == {"raw": "50000", "value": 50000})
+
+# Luokou regression: grid covers every row; data rows == sub-table rows
+for idx, t in enumerate(TABLES):
+    g = extract_table_grid(t["content"])
+    n_tr = len(BeautifulSoup(t["content"], "html.parser").find_all("tr"))
+    check(f"block {t['block_ids']} grid rows == tr count ({n_tr})",
+          len(g["rows"]) == n_tr, f"got {len(g['rows'])}")
+    d = data_sub(idx)
+    gdata = [r for r in g["rows"] if r["kind"] == "data"]
+    if d is None:
+        check(f"block {t['block_ids']} grid has no data rows", not gdata)
+    else:
+        check(f"block {t['block_ids']} grid data rows == sub-table rows",
+              [r["row_index"] for r in gdata]
+              == [r["row_index"] for r in d["rows"]]
+              and all(a["cells"] == b["cells"]
+                      for a, b in zip(gdata, d["rows"])))
+    n_title = sum(1 for r in g["rows"] if r["kind"] == "title")
+    exp_title = 0 if t["block_ids"] == [5] else 1
+    check(f"block {t['block_ids']} grid title rows == {exp_title}",
+          n_title == exp_title, f"got {n_title}")
+
 # ── Edge cases ──────────────────────────────────────────────────
 print("\nedge cases")
 
@@ -629,6 +722,15 @@ check("non-table html -> no sub-tables",
 a = decompose_table_html(t3["content"])
 b = decompose_table_html(t3["content"])
 check("idempotent", a == b)
+check("empty html -> empty grid",
+      extract_table_grid("") == {"columns": [], "rows": []})
+check("whitespace html -> empty grid",
+      extract_table_grid("  ") == {"columns": [], "rows": []})
+check("empty table -> empty grid",
+      extract_table_grid("<table></table>") == {"columns": [], "rows": []})
+ga = extract_table_grid(t3["content"])
+gb = extract_table_grid(t3["content"])
+check("grid idempotent", ga == gb)
 
 # ── Summary ─────────────────────────────────────────────────────
 print(f"\n{'=' * 50}\n{PASS} passed, {FAIL} failed")

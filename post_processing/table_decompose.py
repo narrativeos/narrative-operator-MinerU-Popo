@@ -25,6 +25,11 @@ Sub-table kinds (v1):
             emitted; the parent table's ``content`` remains the sole
             representation.
 
+``extract_table_grid`` additionally emits the *full* column-oriented grid
+of a table — every row (title/header/data/label/other) with merged cells
+expanded — as a directly computable representation attached to the table
+node's ``grid`` field.
+
 Pure functions only — no I/O, no global state.  See
 ``docs/data_table_spec.md`` for the full schema.
 """
@@ -821,3 +826,166 @@ def extract_table_toc(html, page_of_row=None):
             entry['page'] = page_of_row(seg['rows'][0])
         entries.append(entry)
     return entries
+
+
+def _grid_cell_targets(cells_phys, logical_cols, anchored):
+    """Map a row's logical cells to logical column indices.
+
+    Returns one target column index per cell (in physical order), or None
+    when the mapping is not usable (caller falls back to physical keys):
+
+    - len(cells) == L: map by order (same as ``_align_row``).
+    - len(cells) > L: not mappable.
+    - len(cells) < L: span containment (nearest span otherwise).  With
+      ``anchored`` (data rows) the first/last anchor check of
+      ``_align_row`` applies; without it (title/header/label/other rows)
+      only injectivity is required.
+    """
+    L = len(logical_cols)
+    if not cells_phys:
+        return []
+    if len(cells_phys) == L:
+        return list(range(L))
+    if len(cells_phys) > L:
+        return None
+    target = []
+    for _v, start in cells_phys:
+        col = None
+        for k, lc in enumerate(logical_cols):
+            s, e = lc['span']
+            if s <= start < e:
+                col = k
+                break
+        if col is None:
+            col = min(range(L),
+                      key=lambda k: abs(logical_cols[k]['span'][0] - start))
+        target.append(col)
+    if len(set(target)) != len(target):
+        return None
+    if anchored and (target[0] != 0 or target[-1] != L - 1):
+        return None
+    return target
+
+
+def extract_table_grid(html, page_of_row=None):
+    """Extract the full column-oriented grid of a table (all rows).
+
+    Every row of the table HTML is represented — section-title rows,
+    header rows, record rows, label rows and unclassifiable rows alike —
+    with merged cells expanded (rowspan forward-fill, colspan repeat), so
+    the result is directly computable (e.g. a pandas DataFrame over the
+    data rows' cells) without parsing the layout-faithful HTML.
+
+    Args:
+        html: table HTML (the table node's ``content``).
+        page_of_row: optional callable abs_row_index -> page number, used
+            to annotate rows with their page (cross-page merged tables).
+            When None, no page annotation is added.
+
+    Returns:
+        {'columns': [{'index', 'name', 'group', 'unit'}],
+         'rows': [{'row_index', 'kind', 'cells', 'page'?}]}
+
+        - ``columns``: the first data segment's logical columns (same
+          names/groups/units as its ``table_data`` sub-table headers);
+          when the table has no data segment, ``col_<i>`` per physical
+          column.
+        - ``rows[].kind``: 'title' | 'header' | 'data' | 'label' |
+          'other', classified exactly like ``decompose_table_html``
+          (data rows are precisely the ``table_data`` sub-table rows).
+        - ``rows[].cells``: column name -> {raw, value, unit?}.  Merged
+          cells are expanded: a rowspan fill appears in every row it
+          spans; a colspan cell is keyed by the logical column containing
+          its start.  Data rows are complete records — logical columns
+          with no cell in the row are filled with {raw: None, value:
+          None} (same as the sub-table rows).  Rows whose cells cannot be
+          mapped injectively to the logical columns fall back to physical
+          keys ``col_<start>``.
+    """
+    if not html or not html.strip():
+        return {'columns': [], 'rows': []}
+    soup = BeautifulSoup(html, 'html.parser')
+    vrows = _visual_rows_with_span(soup)
+    if not vrows:
+        return {'columns': [], 'rows': []}
+    total_cols = max((sum(c['colspan'] for c in row) for row in vrows), default=0)
+    grid = _expand_grid(soup)
+    occupied = _occupied_cells(soup)
+
+    # Classify every row, mirroring decompose_table_html segment by
+    # segment; remember the first data segment's logical columns as the
+    # table-level column schema.
+    kind_of_row = {}
+    table_columns = None
+    for seg in _split_segments(vrows, total_cols):
+        row_idxs = seg['rows']
+        seg_grid = [grid[i] for i in row_idxs]
+        seg_vrows = [vrows[i] for i in row_idxs]
+        n_header = _count_header_rows(seg_grid)
+        if (n_header >= 1 and len(seg_grid) > n_header
+                and _has_numeric_data(seg_grid[n_header:])):
+            last_header_abs = row_idxs[n_header - 1]
+            header_abs = row_idxs[:n_header]
+            n_cols = max(c for (r, c) in occupied if r == last_header_abs) + 1
+            logical_cols = _logical_columns(
+                occupied, last_header_abs, n_cols, header_abs)
+            data_cells = [_row_logical_cells(occupied, row_idxs[i], n_cols)
+                          for i in range(n_header, len(seg_grid))]
+            logical_cols = _split_overwide_columns(logical_cols, data_cells)
+            if table_columns is None:
+                table_columns = logical_cols
+            for i in range(n_header):
+                kind_of_row[row_idxs[i]] = 'header'
+            for i in range(n_header, len(seg_grid)):
+                vals = _align_row(data_cells[i - n_header], logical_cols)
+                if _row_has_numeric(seg_grid[i]) and vals is not None:
+                    kind_of_row[row_idxs[i]] = 'data'
+                else:
+                    kind_of_row[row_idxs[i]] = 'label'
+        elif _classify_key_value(seg_vrows):
+            for i in row_idxs:
+                kind_of_row[i] = 'label'
+        else:
+            for i in row_idxs:
+                kind_of_row[i] = 'other'
+    for i, cells in enumerate(vrows):
+        if _is_section_title_row(cells, total_cols):
+            kind_of_row[i] = 'title'
+
+    if table_columns is None:
+        table_columns = [{'name': 'col_{}'.format(i), 'group': None,
+                          'unit': None, 'span': (i, i + 1)}
+                         for i in range(total_cols)]
+
+    columns = [{'index': i, 'name': lc['name'], 'group': lc['group'],
+                'unit': lc['unit']} for i, lc in enumerate(table_columns)]
+
+    rows = []
+    for i in range(len(vrows)):
+        kind = kind_of_row.get(i, 'other')
+        cells_phys = _row_logical_cells(occupied, i, total_cols)
+        target = _grid_cell_targets(cells_phys, table_columns,
+                                    anchored=(kind == 'data'))
+        entry = {'row_index': i, 'kind': kind}
+        if page_of_row:
+            entry['page'] = page_of_row(i)
+        if target is not None:
+            cells = {}
+            for (v, _s), k in zip(cells_phys, target):
+                parsed = _parse_value(v)
+                lc = table_columns[k]
+                if lc['unit'] and isinstance(parsed['value'], (int, float)):
+                    parsed['unit'] = lc['unit']
+                cells[lc['name']] = parsed
+            if kind == 'data':
+                # Complete record: fill logical columns absent from the
+                # row (same as the table_data sub-table rows).
+                for lc in table_columns:
+                    if lc['name'] not in cells:
+                        cells[lc['name']] = _parse_value(None)
+        else:
+            cells = {'col_{}'.format(s): _parse_value(v)
+                     for v, s in cells_phys}
+        entry['cells'] = cells
+        rows.append(entry)
+    return {'columns': columns, 'rows': rows}
