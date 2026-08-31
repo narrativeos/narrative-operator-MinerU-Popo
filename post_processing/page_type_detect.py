@@ -648,6 +648,10 @@ def _make_clause_title(content: str, chapter: int, clause: int, num_tokens: int)
     The descriptor is the clause text after the number tokens (tag-stripped).
     For term clauses it is the term name; for regular clauses the first phrase.
     """
+    # Convert $...$ LaTeX (e.g. $\mathrm { S F _ { 6 } }$ -> SF6) to readable
+    # text first: MinerU emits spaces inside the math, which would otherwise
+    # make the "first phrase" a truncated fragment like "$\mathrm".
+    content = _clean_math_artifacts(content)
     num = f"{chapter}.0.{clause}"
     clean = re.sub(r"<[^>]+>", "", content)
     tokens = clean.split()
@@ -664,6 +668,8 @@ def _make_supplemented_title(content: str, chapter: int, clause: int) -> str:
     Strips the whole leading number region (digits/dots/spaces) rather than a
     fixed token count, since a corrupted number's extent is unknown.
     """
+    # Convert $...$ LaTeX to readable text first (see _make_clause_title).
+    content = _clean_math_artifacts(content)
     num = f"{chapter}.0.{clause}"
     clean = re.sub(r"<[^>]+>", "", content)
     m = re.match(r"^[\d\.．\s]+", clean)
@@ -1373,11 +1379,34 @@ def _is_magazine_section_header(title: str, entry: dict, entries: list, index: i
 
 
 def _clean_math_artifacts(title: str) -> str:
-    """Remove LaTeX/math artifacts from title."""
-    import re
-    # Remove patterns like $082270^{\circ}$
-    title = re.sub(r'\$\d+[^$]*\$', '', title)
-    # Remove any remaining LaTeX math patterns
+    r"""Normalize LaTeX/math artifacts in titles to readable text.
+
+    GB-standard TOC lines wrap units/subscripts in inline math:
+        $1\mathrm{kV}$   -> 1kV
+        $\mathrm{SF}_6$  -> SF6
+    Older magazine TOCs wrap page numbers in math ($082270^{\circ}$);
+    those are still dropped because a bare number is not content.
+    """
+    def _math_to_text(s: str) -> str:
+        s = re.sub(r'\\mathrm\s*', '', s)                    # \mathrm -> ''
+        s = re.sub(r'\\text\s*\{([^}]*)\}', r'\1', s)        # \text{X} -> X
+        s = s.replace('\\circ', '°').replace('\\cdot', '·')
+        s = re.sub(r'\\[a-zA-Z]+', '', s)                    # drop other commands
+        s = re.sub(r'[\{\}]', '', s)                         # drop braces
+        s = re.sub(r'[_^]', '', s)                           # drop sub/superscript markers
+        s = re.sub(r'\s+', '', s)                            # math mode ignores spaces
+        return s.strip()
+
+    def _math_repl(m: 're.Match') -> str:
+        text = _math_to_text(m.group(1))
+        # A bare number (e.g. a page number like 082270) is not content -> drop.
+        if re.fullmatch(r'[\d°·\s]+', text):
+            return ''
+        return text
+
+    # Convert $...$ math to plain text (pairs of $, non-greedy)
+    title = re.sub(r'\$([^$]*)\$', _math_repl, title)
+    # Remove any remaining unmatched braces
     title = re.sub(r'\{[^}]*\}', '', title)
     # Clean up extra spaces and punctuation
     title = re.sub(r'\s+', ' ', title).strip()

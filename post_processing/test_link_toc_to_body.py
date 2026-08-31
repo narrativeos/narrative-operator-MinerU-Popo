@@ -9,6 +9,7 @@ from get_json_tree import (
     _lcs_ratio,
     _collect_body_titles,
     link_toc_to_body,
+    _correct_mislinked_chapters,
 )
 
 PASS = 0; FAIL = 0
@@ -116,6 +117,29 @@ check("Back-matter dup: exact score", dup_result[0]["linked_score"] == 1.0)
 dup_titles = _collect_body_titles(dup_tree)
 check("Level-0 chapter is a candidate", dup_titles and any(t["level"] == 0 for t in dup_titles),
       f"levels={[t['level'] for t in dup_titles]}")
+
+# ── _correct_mislinked_chapters ─────────────────────────────
+print("\n_correct_mislinked_chapters")
+# 套管 scenario: ch 15 linked to its back-matter duplicate (PDF 153) while its
+# clauses sit at printed 48 (PDF 59 with offset 11).  ch 14 is correctly linked
+# (heading PDF 57, first clause PDF 57) and must be left untouched.
+corr_entries = [
+    {"source": "original", "level": 1, "numbering": "14 ", "title": "14 隔离开关",
+     "linked_body_page": 57, "node_ids": ["n14"]},
+    {"source": "clause", "level": 2, "numbering": "14.0.1", "linked_body_page": 46},
+    {"source": "original", "level": 1, "numbering": "15 ", "title": "15 套 管",
+     "linked_body_page": 153, "node_ids": ["n15_back"]},
+    {"source": "clause", "level": 2, "numbering": "15.0.1", "linked_body_page": 48},
+    {"source": "clause", "level": 2, "numbering": "15.0.2", "linked_body_page": 48},
+]
+_correct_mislinked_chapters(corr_entries, 11)
+check("Mislinked ch relinked to first clause (153 -> 59)",
+      corr_entries[2]["linked_body_page"] == 59,
+      f"got {corr_entries[2].get('linked_body_page')}")
+check("Mislinked ch node_ids cleared", corr_entries[2]["node_ids"] == [])
+check("Mislinked ch flagged", corr_entries[2].get("toc_link_corrected") is True)
+check("Correctly-linked ch untouched (57)",
+      corr_entries[0]["linked_body_page"] == 57 and "toc_link_corrected" not in corr_entries[0])
 
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")

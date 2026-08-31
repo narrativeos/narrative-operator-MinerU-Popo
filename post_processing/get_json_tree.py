@@ -998,6 +998,50 @@ def _compute_page_offset(entries: list[dict]) -> int:
     return offsets[len(offsets) // 2]
 
 
+def _correct_mislinked_chapters(entries: list[dict], page_offset: int) -> None:
+    """Relink level-1 chapters that point far past their own clauses.
+
+    A chapter heading precedes (or coincides with) its first clause.  When the
+    only exact title match for a chapter is its back-matter duplicate (修订说明 /
+    条文说明), the linker points the chapter at that later copy, so its
+    ``linked_body_page`` ends up far AFTER its clauses' pages.  Detect that
+    anomaly and relink the chapter to its first clause's page.
+
+    Coordinates: a chapter's ``linked_body_page`` is a PDF page (set by
+    ``link_toc_to_body`` from the body node page); a clause's is a printed page
+    (PDF - ``page_offset``, converted in ``align_toc_and_body``).  Both are put
+    on the PDF basis before comparing.  Mutates ``entries`` in place.
+    """
+    # chapter number -> earliest first-clause PDF page
+    first_clause_pdf: dict[str, int] = {}
+    for e in entries:
+        if e.get("source") != "clause":
+            continue
+        m = re.match(r"^(\d{1,2})\.0\.\d{1,2}$", e.get("numbering") or "")
+        lbp = e.get("linked_body_page")
+        if not m or lbp is None:
+            continue
+        chap = m.group(1)
+        pdf_page = lbp + page_offset  # printed -> PDF
+        if pdf_page < first_clause_pdf.get(chap, 10**9):
+            first_clause_pdf[chap] = pdf_page
+
+    for e in entries:
+        if e.get("source") != "original" or e.get("level") != 1:
+            continue
+        chap = (e.get("numbering") or "").strip().split(".")[0].strip()
+        ch_lbp = e.get("linked_body_page")
+        cl_lbp = first_clause_pdf.get(chap)
+        if not chap or ch_lbp is None or cl_lbp is None:
+            continue
+        # Chapter points far past its first clause -> matched a back-matter dup.
+        if ch_lbp > cl_lbp + 10:
+            e["linked_body_page"] = cl_lbp
+            e["linked_body_title"] = e.get("title")
+            e["node_ids"] = []          # old ids pointed at the back-matter dup
+            e["toc_link_corrected"] = True
+
+
 def _link_clause_entries_to_tree(
     tree: dict, all_entries: list[dict], page_offset: int,
 ) -> None:
@@ -1187,6 +1231,10 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         # Complete the traceability chain: link each clause to the tree node
         # containing its first block (node_ids / body_block_ids / page_range).
         _link_clause_entries_to_tree(tree, final_entries, offset)
+        # Relink any level-1 chapter the linker attached to its back-matter
+        # duplicate (e.g. "15 套管" -> 修订说明 copy) so it points at its real
+        # first clause instead of the appendix.
+        _correct_mislinked_chapters(final_entries, offset)
         toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).
