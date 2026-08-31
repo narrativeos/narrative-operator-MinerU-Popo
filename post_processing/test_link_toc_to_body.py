@@ -121,21 +121,23 @@ check("Level-0 chapter is a candidate", dup_titles and any(t["level"] == 0 for t
 # ── _correct_mislinked_chapters ─────────────────────────────
 print("\n_correct_mislinked_chapters")
 # 套管 scenario: ch 15 linked to its back-matter duplicate (PDF 153) while its
-# clauses sit at printed 48 (PDF 59 with offset 11).  ch 14 is correctly linked
-# (heading PDF 57, first clause PDF 57) and must be left untouched.
+# clauses sit at PDF 59.  ch 14 is correctly linked (heading PDF 57, first
+# clause PDF 57) and must be left untouched.
+# All linked_body_page values are now PDF pages (normalized by _normalize_toc_pages).
 corr_entries = [
     {"source": "original", "level": 1, "numbering": "14 ", "title": "14 隔离开关",
      "linked_body_page": 57, "node_ids": ["n14"]},
-    {"source": "clause", "level": 2, "numbering": "14.0.1", "linked_body_page": 46},
+    {"source": "clause", "level": 2, "numbering": "14.0.1", "linked_body_page": 57},
     {"source": "original", "level": 1, "numbering": "15 ", "title": "15 套 管",
      "linked_body_page": 153, "node_ids": ["n15_back"]},
-    {"source": "clause", "level": 2, "numbering": "15.0.1", "linked_body_page": 48},
-    {"source": "clause", "level": 2, "numbering": "15.0.2", "linked_body_page": 48},
+    {"source": "clause", "level": 2, "numbering": "15.0.1", "linked_body_page": 59},
+    {"source": "clause", "level": 2, "numbering": "15.0.2", "linked_body_page": 59},
 ]
 _correct_mislinked_chapters(corr_entries, 11)
 check("Mislinked ch relinked to first clause (153 -> 59)",
       corr_entries[2]["linked_body_page"] == 59,
       f"got {corr_entries[2].get('linked_body_page')}")
+check("Mislinked ch page updated", corr_entries[2].get("page") == 59)
 check("Mislinked ch node_ids cleared", corr_entries[2]["node_ids"] == [])
 check("Mislinked ch flagged", corr_entries[2].get("toc_link_corrected") is True)
 check("Correctly-linked ch untouched (57)",

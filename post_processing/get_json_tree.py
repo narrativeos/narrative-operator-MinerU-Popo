@@ -710,6 +710,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                     if abs(bn_level - avg_level) <= 1:
                         return dict(title=bn["title"], origin=bn["title"],
                             level=target_level, page=bn["page"],
+                            content_page=bn["page"],
                             block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                             numbering=bn_numbering, numbering_type="supplement",
                             page_reliable=True, level_source="toc_supplement",
@@ -722,6 +723,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                 if score >= 2:
                     return dict(title=bn["title"], origin=bn["title"],
                         level=target_level, page=bn["page"],
+                        content_page=bn["page"],
                         block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                         numbering=None, numbering_type=None, page_reliable=True,
                         level_source="toc_supplement", confidence=min(1.0, score/5.0),
@@ -741,6 +743,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
             if children_count < 10:
                 return dict(title=bn["title"], origin=bn["title"],
                     level=child_level, page=bn["page"],
+                    content_page=bn["page"],
                     block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                     numbering=_extract_numbering(bn["title"]), numbering_type=None,
                     page_reliable=True, level_source="toc_extension", confidence=0.7,
@@ -832,6 +835,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
             "origin": bn["title"],  # raw body heading text for text retrieval
             "level": level,
             "page": bn["page"],
+            "content_page": bn["page"],  # PDF 页码（提升条目无印刷页码）
             "block_id": bn["block_ids"][0] if bn["block_ids"] else 0,
             "numbering": None,
             "numbering_type": None,
@@ -850,11 +854,91 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     return merged
 
 
+def _normalize_toc_pages(entries: list[dict]) -> tuple[int, bool]:
+    """统一 TOC 页码到 PDF 页码基准。
+
+    两阶段处理：
+    1. 从可靠链接的原始 TOC 条目计算 offset：
+       - 双页杂志: 检测 toc_page ≈ 2 * pdf_page 模式，使用公式 pdf_page = (toc_page - k) // 2
+       - 单页文档: offset = median(linked_body_page - content_page)
+    2. 为所有条目分配最终 page (PDF 页码)：
+       - 已链接条目 (linked_score >= 0.7): page = linked_body_page
+       - 未链接原始条目: page = content_page + offset (或双页公式)
+       - 提升/条款条目: page = content_page (已是 PDF 页码)
+
+    保留 content_page 不变（原始来源页码）。
+
+    Args:
+        entries: TOC 条目列表（已包含 linked_body_page 和 content_page）。
+
+    Returns:
+        (page_offset, is_double_page): 计算得到的 offset 和是否双页杂志。
+    """
+    # ── Phase 1: 检测双页杂志并计算 offset ──
+    # 收集可靠链接的原始 TOC 条目的 (content_page, linked_body_page) 对
+    reliable_pairs: list[tuple[int, int]] = []
+    for e in entries:
+        if is_promoted_source(e.get("source", "")):
+            continue
+        score = e.get("linked_score") or 0
+        cp = e.get("content_page", e.get("page", 0)) or 0
+        lbp = e.get("linked_body_page")
+        if score >= 0.7 and lbp is not None and lbp > 0 and cp > 0:
+            reliable_pairs.append((cp, lbp))
+
+    page_offset = 0
+    is_double_page = False
+
+    if reliable_pairs:
+        # 检测双页模式: 如果多数条目满足 content_page ≈ 2 * linked_body_page
+        double_page_votes = 0
+        for cp, lbp in reliable_pairs:
+            if cp >= 2 * lbp - 2 and cp <= 2 * lbp + 2:
+                double_page_votes += 1
+        is_double_page = double_page_votes > len(reliable_pairs) * 0.6
+
+        if is_double_page:
+            # 双页公式: toc_page = 2 * pdf_page + k => pdf_page = (toc_page - k) // 2
+            k_values = [cp - 2 * lbp for cp, lbp in reliable_pairs]
+            if k_values:
+                offset_counter = Counter(k_values)
+                page_offset = offset_counter.most_common(1)[0][0]
+        else:
+            # 单页文档: offset = median(linked_body_page - content_page)
+            offsets = [lbp - cp for cp, lbp in reliable_pairs]
+            offsets.sort()
+            page_offset = offsets[len(offsets) // 2]
+
+    # ── Phase 2: 为所有条目分配最终 page (PDF 页码) ──
+    for e in entries:
+        source = e.get("source", "")
+        cp = e.get("content_page", e.get("page", 0)) or 0
+        lbp = e.get("linked_body_page")
+        score = e.get("linked_score") or 0
+
+        if is_promoted_source(source):
+            # 提升/补充/扩展条目: page 已是 PDF 页码
+            e["page"] = cp
+        elif lbp is not None and lbp > 0 and score >= 0.7:
+            # 已可靠链接: 直接使用正文匹配到的 PDF 页码
+            e["page"] = lbp
+        elif cp > 0:
+            # 未链接原始条目: 用 offset 估算 PDF 页码
+            if is_double_page:
+                e["page"] = max(1, (cp - page_offset) // 2)
+            else:
+                e["page"] = max(1, cp + page_offset)
+        else:
+            e["page"] = 0
+
+    return page_offset, is_double_page
+
+
 def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[dict], list[dict]]:
     """Assign body node_ids to each TOC entry based on page_range matching.
 
-    For double-page magazines: toc_page = 2 * pdf_page + k
-    We compute k from high-quality linked entries, then convert all TOC pages to PDF pages.
+    Expects all entries to have `page` already normalized to PDF page
+    (done by `_normalize_toc_pages` before this function is called).
     """
     all_text_nodes: list[dict] = []
 
@@ -876,48 +960,18 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
                   if n["title"].strip() != "Default Title"
                   and len(_normalize_title(n["title"])) >= 4]
 
-    # --- Compute page offset k for double-page layout ---
-    # Formula: toc_page = 2 * pdf_page + k  =>  pdf_page = (toc_page - k) / 2
-    k_values: list[int] = []
-    for e in toc_entries:
-        # Only use original TOC entries for k calculation, not promoted body nodes
-        if is_promoted_source(e.get("source", "")):
-            continue
-        score = e.get("linked_score") or 0
-        bp = e.get("linked_body_page")
-        tp = e.get("page", 0)
-        if score >= 0.95 and bp is not None and bp > 0:
-            k_values.append(tp - 2 * bp)
-
-    page_offset_k = 0  # default: no offset
-    if k_values:
-        offset_counter = Counter(k_values)
-        page_offset_k = offset_counter.most_common(1)[0][0]  # most common k
-
-    def _toc_to_pdf(toc_page: int) -> int:
-        """Convert TOC page to PDF page using double-page formula."""
-        return max(1, (toc_page - page_offset_k) // 2)
-
-    def _get_pdf_page(entry: dict) -> int:
-        """Get effective PDF page for an entry."""
-        # For promoted entries, page is already PDF page
-        if is_promoted_source(entry.get("source", "")):
-            return entry.get("page", 0)
-        # For original TOC entries, convert using formula
-        return _toc_to_pdf(entry.get("page", 0))
-
-    # Sort: original entries first (by effective PDF page), then promoted (by PDF page)
+    # Sort: original entries first (by PDF page), then promoted (by PDF page)
     def entry_sort_key(e):
         is_promoted = 1 if is_promoted_source(e.get("source", "")) else 0
-        return (is_promoted, _get_pdf_page(e), e.get("level", 0))
+        return (is_promoted, e.get("page", 0), e.get("level", 0))
 
     sorted_entries = sorted(toc_entries, key=entry_sort_key)
 
-    # Compute page_range using effective PDF pages
+    # Compute page_range using PDF pages (already normalized)
     for i, entry in enumerate(sorted_entries):
-        start = _get_pdf_page(entry)
+        start = entry.get("page", 0)
         if i + 1 < len(sorted_entries):
-            end = _get_pdf_page(sorted_entries[i + 1]) - 1
+            end = sorted_entries[i + 1].get("page", 0) - 1
         else:
             end = start
         # Ensure end >= start (handles multiple entries on same page)
@@ -972,11 +1026,6 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
                 "reason": "no_toc_match_and_outside_all_page_ranges",
             })
 
-    # Store metadata for debugging
-    if sorted_entries:
-        sorted_entries[0]["_page_offset_k"] = page_offset_k
-        sorted_entries[0]["_is_double_page"] = page_offset_k != 0
-
     return sorted_entries, orphan_nodes
 
 def _compute_page_offset(entries: list[dict]) -> int:
@@ -1007,10 +1056,8 @@ def _correct_mislinked_chapters(entries: list[dict], page_offset: int) -> None:
     ``linked_body_page`` ends up far AFTER its clauses' pages.  Detect that
     anomaly and relink the chapter to its first clause's page.
 
-    Coordinates: a chapter's ``linked_body_page`` is a PDF page (set by
-    ``link_toc_to_body`` from the body node page); a clause's is a printed page
-    (PDF - ``page_offset``, converted in ``align_toc_and_body``).  Both are put
-    on the PDF basis before comparing.  Mutates ``entries`` in place.
+    All pages are now on the PDF basis (normalized by ``_normalize_toc_pages``).
+    Mutates ``entries`` in place.
     """
     # chapter number -> earliest first-clause PDF page
     first_clause_pdf: dict[str, int] = {}
@@ -1022,9 +1069,9 @@ def _correct_mislinked_chapters(entries: list[dict], page_offset: int) -> None:
         if not m or lbp is None:
             continue
         chap = m.group(1)
-        pdf_page = lbp + page_offset  # printed -> PDF
-        if pdf_page < first_clause_pdf.get(chap, 10**9):
-            first_clause_pdf[chap] = pdf_page
+        # linked_body_page is already PDF page (no conversion needed)
+        if lbp < first_clause_pdf.get(chap, 10**9):
+            first_clause_pdf[chap] = lbp
 
     for e in entries:
         if e.get("source") != "original" or e.get("level") != 1:
@@ -1037,6 +1084,7 @@ def _correct_mislinked_chapters(entries: list[dict], page_offset: int) -> None:
         # Chapter points far past its first clause -> matched a back-matter dup.
         if ch_lbp > cl_lbp + 10:
             e["linked_body_page"] = cl_lbp
+            e["page"] = cl_lbp  # also update the normalized page
             e["linked_body_title"] = e.get("title")
             e["node_ids"] = []          # old ids pointed at the back-matter dup
             e["toc_link_corrected"] = True
@@ -1059,7 +1107,7 @@ def _link_clause_entries_to_tree(
        clause number of node content segments (handles UUID mismatches
        between content_list and middle.json).
 
-    Also fills ``page_range`` (printed-page space, consistent with the final
+    Also fills ``page_range`` (PDF-page space, consistent with the final
     ``page`` field): from the clause's page up to the page before the next
     same-chapter clause (or the next chapter for the last clause).
 
@@ -1109,7 +1157,8 @@ def _link_clause_entries_to_tree(
         if node is None:
             m = re.match(r"^(\d{1,2})\.0\.(\d{1,2})$", ce.get("numbering") or "")
             if m:
-                pdf_page = ce.get("page", 0) + page_offset
+                # page is already PDF page (normalized by _normalize_toc_pages)
+                pdf_page = ce.get("page", 0)
                 node = clause_node_map.get(
                     (pdf_page, (int(m.group(1)), int(m.group(2))))
                 )
@@ -1187,14 +1236,11 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     linked_entries = _clean_garbage_toc_entries(linked_entries)
     
     enriched_entries = promote_body_to_toc(tree, linked_entries, toc_metadata)
-    final_entries, orphan_nodes = assign_nodes_to_entries(tree, enriched_entries)
 
-    # Extract page_offset_k and is_double_page from first entry (set by assign_nodes_to_entries)
-    page_offset_k = 0
-    is_double_page = False
-    if final_entries:
-        page_offset_k = final_entries[0].pop("_page_offset_k", 0)
-        is_double_page = final_entries[0].pop("_is_double_page", False)
+    # ── 页码规范化: 统一所有条目的 page 为 PDF 页码 ──
+    page_offset, is_double_page = _normalize_toc_pages(enriched_entries)
+
+    final_entries, orphan_nodes = assign_nodes_to_entries(tree, enriched_entries)
 
     # Get layout orientation from metadata
     layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
@@ -1203,7 +1249,7 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # Store metadata
     toc_data["metadata"] = {
         "is_double_page": is_double_page,
-        "page_offset_k": page_offset_k,
+        "page_offset_k": page_offset,
         "layout_orientation": layout_orientation,
         "layout_vertical_ratio": layout_vertical_ratio,
     }
@@ -1218,23 +1264,22 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # ── Merge clause-level entries (X.0.Y) extracted from body text ──
     # These are numbered paragraphs (not headings) that the document's TOC
     # doesn't list.  Extracted from body blocks in inference.py and passed via
-    # toc_data["clause_entries"].  Convert their PDF pages to printed pages
-    # (consistent with the chapter entries) and append to the primary TOC.
+    # toc_data["clause_entries"].  Their pages are already PDF pages, so we
+    # just tag content_page and append to the primary TOC.
     clause_entries = toc_data.pop("clause_entries", [])
     if clause_entries:
-        offset = _compute_page_offset(final_entries)
         for ce in clause_entries:
-            ce["page"] = max(1, (ce.get("page", 0) or 0) - offset)
-            ce["linked_body_page"] = max(1, (ce.get("linked_body_page", 0) or 0) - offset)
+            ce["content_page"] = ce.get("page", 0) or 0  # 原始 PDF 页码
+            # page 和 linked_body_page 保持为 PDF 页码（不再转换为印刷页码）
         final_entries = final_entries + clause_entries
         final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
         # Complete the traceability chain: link each clause to the tree node
         # containing its first block (node_ids / body_block_ids / page_range).
-        _link_clause_entries_to_tree(tree, final_entries, offset)
+        _link_clause_entries_to_tree(tree, final_entries, page_offset)
         # Relink any level-1 chapter the linker attached to its back-matter
         # duplicate (e.g. "15 套管" -> 修订说明 copy) so it points at its real
         # first clause instead of the appendix.
-        _correct_mislinked_chapters(final_entries, offset)
+        _correct_mislinked_chapters(final_entries, page_offset)
         toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).

@@ -1080,6 +1080,7 @@ def extract_toc_entries_from_blocks(
             "origin": line,  # raw TOC line (pre-cleaning) for text retrieval
             "level": level,
             "page": target_page or 0,
+            "content_page": target_page or 0,  # 印刷页码（TOC 中显示的原始页码）
             "block_id": block_id,
             "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
             "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,

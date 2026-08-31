@@ -153,16 +153,17 @@ tree_link = {
          "node_id": "node-ch3", "children": []},
     ],
 }
+# All pages are now PDF pages (normalized by _normalize_toc_pages before this call)
 entries_link = [
-    {"title": "3 基本规定", "level": 1, "page": 4, "source": "original",
+    {"title": "3 基本规定", "level": 1, "page": 15, "source": "original",
      "numbering": "3", "linked_body_page": 15, "linked_score": 1.0},
-    {"title": "3.0.1 电气设备应按本标准进行交流耐压试验", "level": 2, "page": 4,
+    {"title": "3.0.1 电气设备应按本标准进行交流耐压试验", "level": 2, "page": 15,
      "source": "clause", "numbering": "3.0.1", "source_block_id": "uuid-301"},
     # UUID not present in the tree -> must resolve via (page, clause) fallback
-    {"title": "3.0.2 进行绝缘试验时", "level": 2, "page": 4,
+    {"title": "3.0.2 进行绝缘试验时", "level": 2, "page": 15,
      "source": "clause", "numbering": "3.0.2", "source_block_id": "uuid-missing"},
     # No UUID and no content match -> empty links
-    {"title": "9.0.1 不存在的条款", "level": 2, "page": 40,
+    {"title": "9.0.1 不存在的条款", "level": 2, "page": 51,
      "source": "clause", "numbering": "9.0.1", "source_block_id": None},
 ]
 _link_clause_entries_to_tree(tree_link, entries_link, page_offset=11)
@@ -175,24 +176,24 @@ check("3.0.2 node_ids via fallback", c302.get("node_ids") == ["node-ch3"],
 check("3.0.2 body_block_ids", c302.get("body_block_ids") == [98, 99])
 check("9.0.1 node_ids empty", c901.get("node_ids") == [])
 check("9.0.1 body_block_ids empty", c901.get("body_block_ids") == [])
-check("3.0.1 page_range", c301.get("page_range") == [4, 4],
+check("3.0.1 page_range", c301.get("page_range") == [15, 15],
       f"got {c301.get('page_range')}")
-check("3.0.2 page_range", c302.get("page_range") == [4, 4],
+check("3.0.2 page_range", c302.get("page_range") == [15, 15],
       f"got {c302.get('page_range')}")
 check("chapter entry untouched", "body_block_ids" not in entries_link[0])
 
 # page_range extends to next chapter for the last clause of a chapter
 entries_link2 = [
-    {"title": "3 基本规定", "level": 1, "page": 4, "source": "original",
+    {"title": "3 基本规定", "level": 1, "page": 15, "source": "original",
      "numbering": "3"},
-    {"title": "3.0.14 技术难度大", "level": 2, "page": 6, "source": "clause",
+    {"title": "3.0.14 技术难度大", "level": 2, "page": 17, "source": "clause",
      "numbering": "3.0.14", "source_block_id": None},
-    {"title": "4 同步发电机及调相机", "level": 1, "page": 7, "source": "original",
+    {"title": "4 同步发电机及调相机", "level": 1, "page": 21, "source": "original",
      "numbering": "4"},
 ]
 _link_clause_entries_to_tree(tree_link, entries_link2, page_offset=11)
 check("last clause page_range to next chapter",
-      entries_link2[1].get("page_range") == [6, 6],
+      entries_link2[1].get("page_range") == [17, 20],
       f"got {entries_link2[1].get('page_range')}")
 
 # ── Summary ──────────────────────────────────────────────────
