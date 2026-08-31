@@ -60,6 +60,7 @@ from table_utils import (
 from post_processing.page_type_detect import (
     annotate_blocks_with_page_type,
     extract_toc_entries_from_blocks,
+    extract_clause_entries_from_blocks,
     extract_reference_entries_from_blocks,
     PAGE_TYPE_TOC,
     PAGE_TYPE_BODY,
@@ -983,6 +984,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # back-matter section (条文说明/附录), not the document's main TOC.
     # Its entries duplicate the main chapters at later pages and would
     # pollute the final TOC, so drop those blocks from extraction.
+    back_matter_start = None  # first page of the back-matter section (if any)
     if len(toc_ranges) > 1:
         main_end = toc_ranges[0][1]
         sub_ranges = [
@@ -990,6 +992,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             if r[2] == "brief_toc" and r[0] > main_end + 10
         ]
         if sub_ranges:
+            back_matter_start = min(r[0] for r in sub_ranges)
             sub_pages = {pg for r in sub_ranges for pg in range(r[0], r[1] + 1)}
             before = len(toc_blocks_for_extraction)
             toc_blocks_for_extraction = [
@@ -1284,6 +1287,18 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     print(f"  [toc] toc_ranges: {toc_ranges}")
     print(f"  [toc] has_toc_blocks: {has_toc_blocks}")
 
+    # ── Clause-level (X.0.Y) entry extraction ────────────────────
+    # GB standard clauses are numbered paragraphs (not headings) that the
+    # document's TOC doesn't list.  Extract them from body text blocks so the
+    # final TOC has a second level.  Stored separately (clause_entries) and
+    # merged into the final TOC by align_toc_and_body (with page conversion).
+    clause_entries = extract_clause_entries_from_blocks(
+        toc_blocks_for_extraction, max_page=back_matter_start
+    )
+    if clause_entries:
+        _report("toc_extract", f"Extracted {len(clause_entries)} clause entries (L2)")
+        print(f"  [toc] {len(clause_entries)} clause entries (L2)")
+
 
     # ── Reference Entry Extraction (regex, no VLM) ─────────────
     ref_entries = []
@@ -1380,6 +1395,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             },
         },
     }
+    if clause_entries:
+        output_data["toc"]["clause_entries"] = clause_entries
     if ref_entries:
         output_data["reference"] = {"entries": ref_entries}
     if copyright_metadata:

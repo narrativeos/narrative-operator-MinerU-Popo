@@ -954,6 +954,25 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
 
     return sorted_entries, orphan_nodes
 
+def _compute_page_offset(entries: list[dict]) -> int:
+    """Compute the offset between body (PDF) pages and TOC (printed) pages.
+
+    For reliably linked entries, offset = linked_body_page - page.  Returns
+    the median offset (0 when no reliable links exist).  Used to convert
+    clause entries' PDF pages to the printed page numbering of the TOC.
+    """
+    offsets = []
+    for e in entries:
+        body_page = e.get("linked_body_page", 0) or 0
+        toc_page = e.get("page", 0) or 0
+        if body_page > 0 and toc_page > 0 and e.get("linked_score", 0) >= 0.7:
+            offsets.append(body_page - toc_page)
+    if not offsets:
+        return 0
+    offsets.sort()
+    return offsets[len(offsets) // 2]
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -1029,6 +1048,21 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
 
     toc_data["entries"] = final_entries
     toc_data["orphan_nodes"] = orphan_nodes
+
+    # ── Merge clause-level entries (X.0.Y) extracted from body text ──
+    # These are numbered paragraphs (not headings) that the document's TOC
+    # doesn't list.  Extracted from body blocks in inference.py and passed via
+    # toc_data["clause_entries"].  Convert their PDF pages to printed pages
+    # (consistent with the chapter entries) and append to the primary TOC.
+    clause_entries = toc_data.pop("clause_entries", [])
+    if clause_entries:
+        offset = _compute_page_offset(final_entries)
+        for ce in clause_entries:
+            ce["page"] = max(1, (ce.get("page", 0) or 0) - offset)
+            ce["linked_body_page"] = max(1, (ce.get("linked_body_page", 0) or 0) - offset)
+        final_entries = final_entries + clause_entries
+        final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+        toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).
     # These entries are kept as a parallel reference (title/level/page/language)
