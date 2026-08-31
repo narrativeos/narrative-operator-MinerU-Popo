@@ -100,6 +100,12 @@ _MINERU_TO_POPO_PAGE_TYPE: dict[str, str] = {
     "blank": "body",
     "index": "appendix",
     "glossary": "appendix",
+    # v2.2 new page types (standard documents: GB/JB national/industry standards)
+    "title_page": "cover",            # 扉页: standard name + number + structured fields
+    "announcement": "preface",        # 发布公告页: "第X号" announcement
+    "publication_info": "copyright",  # 出版信息页: publisher/address/price metadata
+    "foreword": "preface",            # 前言页: foreword + revision notes + drafting units
+    "normative_references": "reference",  # 引用标准页: "规范性引用文件" list
 }
 
 
@@ -972,6 +978,32 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                 _report("page_type", f"Using content_list.json for TOC extraction ({len(cl_blocks)} blocks)")
         except Exception as e:
             _report("page_type", f"Could not load content_list.json: {e}")
+    # ── Exclude sub-TOC ranges (e.g. 条文说明 section TOC) ──────────
+    # A short TOC range appearing well after the main TOC belongs to a
+    # back-matter section (条文说明/附录), not the document's main TOC.
+    # Its entries duplicate the main chapters at later pages and would
+    # pollute the final TOC, so drop those blocks from extraction.
+    if len(toc_ranges) > 1:
+        main_end = toc_ranges[0][1]
+        sub_ranges = [
+            r for r in toc_ranges[1:]
+            if r[2] == "brief_toc" and r[0] > main_end + 10
+        ]
+        if sub_ranges:
+            sub_pages = {pg for r in sub_ranges for pg in range(r[0], r[1] + 1)}
+            before = len(toc_blocks_for_extraction)
+            toc_blocks_for_extraction = [
+                b for b in toc_blocks_for_extraction
+                if b.get("page", 0) not in sub_pages
+            ]
+            _report(
+                "page_type",
+                "Excluding sub-TOC range(s) "
+                + ", ".join(f"p{r[0]}-{r[1]}" for r in sub_ranges)
+                + f" from main TOC extraction "
+                f"({before - len(toc_blocks_for_extraction)} blocks dropped)",
+            )
+
     if toc_ranges:
         toc_info = ", ".join(f"p{r[0]}-{r[1]}({r[2]})" for r in toc_ranges)
         _report("page_type", f"TOC detected: {toc_info}")
@@ -1301,6 +1333,36 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         copyright_metadata["title_aliases"] = resolved_title.get("aliases", [])
         copyright_metadata["title_confidence"] = resolved_title.get("confidence", "")
 
+    # ── Bilingual TOC: primary language + per-language summary ─────
+    # The primary language is the one with the most entries (tiebreaker: the
+    # language that appears first in reading order).  Downstream (align_toc_and_
+    # body) drives the tree with the primary-language TOC and stores the
+    # secondary language separately in toc["secondary_toc"].
+    _lang_counts: dict[str, int] = {}
+    _lang_first_index: dict[str, int] = {}
+    for _i, _e in enumerate(toc_entries):
+        _lang = _e.get("language", "unknown")
+        _lang_counts[_lang] = _lang_counts.get(_lang, 0) + 1
+        if _lang not in _lang_first_index:
+            _lang_first_index[_lang] = _i
+    if _lang_counts:
+        toc_primary_language = min(
+            _lang_counts, key=lambda l: (-_lang_counts[l], _lang_first_index[l])
+        )
+    else:
+        toc_primary_language = None
+    toc_language_summary: dict[str, dict] = {}
+    for _lang in _lang_counts:
+        _pages = [
+            e["page"] for e in toc_entries
+            if e.get("language") == _lang and e.get("page", 0) > 0
+        ]
+        toc_language_summary[_lang] = {
+            "count": _lang_counts[_lang],
+            "start_page": min(_pages) if _pages else None,
+            "end_page": max(_pages) if _pages else None,
+        }
+
     # ── Write output ────────────────────────────────────────────
     output_data = {
         "blocks": doc_blocks,
@@ -1310,6 +1372,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                 for r in toc_ranges
             ],
             "entries": toc_entries,
+            "primary_language": toc_primary_language,
+            "languages": toc_language_summary,
             "page_types": {
                 str(k): v for k, v in sorted(page_types.items())
                 if v != PAGE_TYPE_BODY

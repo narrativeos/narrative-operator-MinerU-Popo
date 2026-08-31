@@ -52,8 +52,10 @@ class TocRange:
 # Also: "I. Overview …… 1", "A. Background …… 2", "a) Detail …… 3"
 # Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+
 # to avoid matching decimal points inside titles (e.g. "4.0" is NOT a leader).
+# Page number may be bare ("…… 25") or parenthesized ("…… (25)") — the latter is
+# standard in GB/JB national-standard TOCs (e.g. "1 总 则 …… (1)").
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
 )
 
 # English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
@@ -520,7 +522,8 @@ def annotate_blocks_with_page_type(
 
 # Pattern to extract page number from TOC entry text.
 # Leader chars: ellipsis (……) / middle dot (·) allow 1+; ASCII '.' only allow 2+.
-TOC_PAGE_NUM_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*([\dIVXivx]+)\s*$")
+# Page number may be bare ("…… 25") or parenthesized ("…… (25)").
+TOC_PAGE_NUM_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*\(?\s*([\dIVXivx]+)\s*\)?\s*$")
 
 # Magazine-style: page number embedded in text (e.g. "025中华文脉" or "010京沪高铁" or "022 老舍笔下")
 # Matches 2-3 digit number followed by optional space then Chinese text (no dot leader).
@@ -710,8 +713,24 @@ def extract_toc_entries_from_blocks(
     # Filter out garbage entries (short fragments from line splits, pure numbers)
     entries = [e for e in entries if _is_valid_toc_entry(e["title"])]
 
-    # Validate page-number monotonicity (detect reversals / outliers)
-    entries = _sanitize_page_numbers(entries)
+    # Filter out TOC page headings ("目 次", "目录", "Contents", ...) — they
+    # label the TOC page itself and are not entries of the TOC.  Keeping them
+    # would add spurious L1 nodes and distort level validation.
+    entries = [e for e in entries if not _is_toc_heading_title(e["title"])]
+
+    # Tag each entry with its dominant language (bilingual TOC support).
+    # A bilingual document (e.g. 中文「目次」+ 英文 "Contents") produces two
+    # language groups; downstream uses this to keep the primary language as the
+    # tree-driving TOC and store the secondary language separately.
+    for e in entries:
+        e["language"] = _detect_line_language(e["title"])
+
+    # Validate page-number monotonicity PER LANGUAGE.  Sanitizing the combined
+    # list would treat the secondary language's first page (which restarts the
+    # page sequence) as a reversal outlier and wrongly zero it.  Grouping by
+    # language keeps each TOC section's pages validated as its own monotonic
+    # sequence.  (Entries are mutated in place, so original order is preserved.)
+    _sanitize_page_numbers_by_language(entries)
 
     # ── Level fusion (numbering > spatial > text) ──────────────
     # 1. Auto-discover numbering scheme and apply it.
@@ -1370,6 +1389,28 @@ def _apply_magazine_rules(entries: list[dict]) -> list[dict]:
 #  Regression Validation — Post-TOC Quality Check
 # ═══════════════════════════════════════════════════════════════
 
+def _run_is_flat_numbered(entries: list[dict], start: int, end: int) -> bool:
+    """Check whether entries[start:end] is a flat list of top-level chapters.
+
+    A flat book/standard TOC lists its top-level chapters as a sequence of
+    single-integer numbers ("1 总则", "2 术语", ... "26 低压电器").  When such
+    a sequence dominates an L1 run, the run is the document's genuine
+    top-level structure — not a mislabelled magazine section — and must not
+    be demoted by the L1/L2/L4/L5 regression rules.
+
+    Returns True when at least 3 entries in the run carry a single-integer
+    numbering (signature ``n:1``) and they form the majority of the run.
+    """
+    run_len = end - start
+    if run_len < 3:
+        return False
+    numbered = sum(
+        1 for k in range(start, end)
+        if entries[k].get("numbering_type") == "n:1"
+    )
+    return numbered >= 3 and numbered * 2 >= run_len
+
+
 def _validate_toc_levels(entries: list[dict]) -> None:
     """回归检验：基于标题长度和分级分布特征，修正可能的错误定级。
 
@@ -1429,6 +1470,9 @@ def _validate_toc_levels(entries: list[dict]) -> None:
     # 先处理连续密集问题，避免 L5 误杀
     # 记录 L4 保留的条目索引，L5 不应再处理它们
     l4_preserved: set[int] = set()
+    # Entries in genuine flat top-level chapter lists — protected from ALL
+    # demotion rules (L1/L2/L4/L5) below.
+    flat_top_indices: set[int] = set()
     i = 0
     while i < len(entries):
         if entries[i].get("level", 1) == 1:
@@ -1437,6 +1481,14 @@ def _validate_toc_levels(entries: list[dict]) -> None:
                 j += 1
             run_length = j - i
             if run_length >= 3:
+                # Flat book/standard TOC guard: a run dominated by
+                # single-integer numbered chapters ("1 总则", "2 术语", ...)
+                # is the document's real top-level structure, not a dense
+                # magazine section — keep every entry at L1.
+                if _run_is_flat_numbered(entries, i, j):
+                    flat_top_indices.update(range(i, j))
+                    i = j
+                    continue
                 l4_preserved.add(i)  # 保留第一个
                 l4_preserved.add(j - 1)  # 保留最后一个
                 for k in range(i + 1, j - 1):
@@ -1456,6 +1508,9 @@ def _validate_toc_levels(entries: list[dict]) -> None:
 
     # ── 第二轮：逐条检测 L1/L2/L5 ──
     for i, entry in enumerate(entries):
+        # Genuine top-level chapters (flat TOC) — level is final.
+        if i in flat_top_indices:
+            continue
         title = entry.get("title", "")
         level = entry.get("level", 1)
         title_len = len(title)
@@ -1565,6 +1620,35 @@ def _sanitize_page_numbers(entries: list[dict]) -> list[dict]:
     return entries
 
 
+def _sanitize_page_numbers_by_language(entries: list[dict]) -> list[dict]:
+    """Run page-number monotonicity validation per language group.
+
+    A bilingual TOC (e.g. 中文「目次」 followed by an English "Contents")
+    contains two independent page sequences.  Validating the combined list
+    would flag the secondary language's first page as a reversal outlier
+    (its page restarts from the beginning of the document) and wrongly zero
+    it.  Grouping entries by their ``language`` tag and validating each group
+    independently keeps every TOC section's pages monotonic within itself.
+
+    Entries are mutated in place, so the original reading order is preserved.
+
+    Args:
+        entries: List of TOC entries, each with a ``language`` field
+                 (set by ``_detect_line_language``).
+
+    Returns:
+        The same list, with per-language page anomalies zeroed and flagged.
+    """
+    groups: dict[str, list[dict]] = {}
+    for e in entries:
+        groups.setdefault(e.get("language", "unknown"), []).append(e)
+
+    for group in groups.values():
+        _sanitize_page_numbers(group)
+
+    return entries
+
+
 def _is_valid_toc_entry(title: str) -> bool:
     """Check if a TOC entry title is valid (not a garbage fragment).
 
@@ -1619,12 +1703,50 @@ def _is_new_toc_line(line: str) -> bool:
 # Line-tail page number: ellipsis/middle-dot 1+ or ASCII dot 2+, then digits to EOL.
 # NOTE: must NOT reuse TOC_PAGE_NUM_PATTERN — its char class includes ASCII '.'
 # which would misjudge "5.4" as already having a page number.
-_LEADER_TAIL_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*[\dIVXivx]+\s*$")
+_LEADER_TAIL_PATTERN = re.compile(r"(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?\s*$")
 
 
 def _line_ends_with_page(line: str) -> bool:
     """Whether the line already ends with a page number."""
     return bool(_LEADER_TAIL_PATTERN.search(line))
+
+
+# ── TOC line language detection (bilingual TOC support) ──────────
+# A line containing ANY CJK character is treated as a Chinese entry, even when
+# it embeds English technical terms (e.g. "4.2.4 Big Dog四足机器人液压系统").
+# A line with no CJK but with Latin words is an English entry (e.g. "1 General
+# provisions").  This lets us segment a bilingual TOC (中文「目次」+ 英文
+# "Contents") into a primary and a secondary language.
+_CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+
+
+def _detect_line_language(text: str) -> str:
+    """Detect the dominant language of a TOC line.
+
+    Returns:
+        'zh'      - contains CJK characters (Chinese entry; may embed English terms)
+        'en'      - no CJK but has Latin words (English entry)
+        'unknown' - neither (pure numbers / symbols)
+    """
+    if _CJK_CHAR_RE.search(text):
+        return "zh"
+    if _LATIN_WORD_RE.search(text):
+        return "en"
+    return "unknown"
+
+
+# TOC page headings: "目 次", "目录", "Contents", "Table of Contents", ...
+# These label the TOC page itself; they are not entries of the TOC.
+_TOC_HEADING_TITLE_RE = re.compile(
+    r"^(?:目\s*[次录]|contents|table\s+of\s+contents|inhaltsverzeichnis)$",
+    re.IGNORECASE,
+)
+
+
+def _is_toc_heading_title(title: str) -> bool:
+    """Check if a title is the TOC page's own heading (目次/目录/Contents)."""
+    return bool(_TOC_HEADING_TITLE_RE.match(title.strip()))
 
 
 def _is_toc_title_line(text: str) -> bool:
@@ -1639,6 +1761,10 @@ def _is_toc_title_line(text: str) -> bool:
     if re.match(r"第[一二三四五六七八九十百千\d]+[篇章节部]", text):
         return True
     if re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text):
+        return True
+    # Appendix with letter/number suffix: "附录 A 特殊试验项目", "Appendix A ..."
+    # (the bare "附录"/"Appendix" is handled by _UNNUMBERED_HEADINGS below)
+    if re.match(r"^(附录|Appendix)\s*[A-Z0-9]", text, re.IGNORECASE):
         return True
     # Common unnumbered headings
     _UNNUMBERED_HEADINGS = (
@@ -1687,13 +1813,18 @@ def _extract_target_page(text: str) -> int | None:
         except ValueError:
             # Roman numeral
             return _roman_to_int(num_str)
-    # Magazine-style: try embedded page number
-    m = _MAGAZINE_PAGE_PATTERN.search(text)
-    if m:
-        try:
-            return int(m.group(1))
-        except ValueError:
-            pass
+    # Magazine-style: try embedded page number.
+    # Only when there is NO dot-leader — standard/book TOC lines have a leader,
+    # and their leading number is a chapter number (e.g. "10 互感器 …… (32)"),
+    # NOT a page number. Without this guard the chapter number "10" is wrongly
+    # returned as the target page.
+    if not re.search(r"(?:[……·]{1,}|\.{2,})", text):
+        m = _MAGAZINE_PAGE_PATTERN.search(text)
+        if m:
+            try:
+                return int(m.group(1))
+            except ValueError:
+                pass
     return None
 
 
@@ -1725,18 +1856,32 @@ def _clean_toc_title(text: str) -> str:
     "曲阜025中华文脉的时光印记" → "曲阜中华文脉的时光印记"
     "北京022老舍笔下的秋之共鸣" → "北京老舍笔下的秋之共鸣"
     """
+    # Detect standard-format line: dot-leader followed by a PARENTHESIZED page
+    # number (e.g. "10 互感器 …… (32)"). This is the GB/JB national-standard TOC
+    # style. For these lines the leading number is a CHAPTER number, NOT a
+    # magazine page prefix, so magazine-style cleaning must be skipped —
+    # otherwise "10 互感器" gets corrupted to "互感器".
+    #
+    # Book lines use BARE page numbers ("10 液压系统 …… 50"); for those we keep
+    # the original magazine cleaning (removing the 2-3 digit prefix), which the
+    # numbering-scheme level inference relies on. Using the parenthesized-page
+    # marker (rather than mere leader presence) avoids regressing book TOCs.
+    has_paren_page = bool(
+        re.search(r"(?:[……·]{1,}|\.{2,})\s*\(\s*[\dIVXivx]+\s*\)", text)
+    )
     # Remove trailing page number
     cleaned = TOC_PAGE_NUM_PATTERN.sub("", text)
     # Remove trailing dots/dots leaders
     cleaned = re.sub(r"[……\.·]+\s*$", "", cleaned)
     # Remove leading decorative characters (…, ○○○, •, ◆, ■, etc.)
     cleaned = re.sub(r'^[…○●◆■▪•]+\s*', '', cleaned)
-    # Remove leading page number prefix (e.g. "010京沪高铁" → "京沪高铁")
-    # Only if followed by Chinese text (magazine-style TOC entries)
-    cleaned = re.sub(r'^\d{2,3}(\s*)([\u4e00-\u9fff])', r'\2', cleaned)
-    # Remove embedded page number (e.g. "曲阜025中华文脉" → "曲阜中华文脉")
-    # Only when it's between Chinese characters (magazine-style city+page+title)
-    cleaned = re.sub(r'([\u4e00-\u9fff])\d{2,3}([\u4e00-\u9fff])', r'\1\2', cleaned)
+    if not has_paren_page:
+        # Magazine-style: remove leading page number prefix
+        # (e.g. "010京沪高铁" → "京沪高铁")
+        cleaned = re.sub(r'^\d{2,3}(\s*)([\u4e00-\u9fff])', r'\2', cleaned)
+        # Remove embedded page number (e.g. "曲阜025中华文脉" → "曲阜中华文脉")
+        # Only when it's between Chinese characters (magazine-style city+page+title)
+        cleaned = re.sub(r'([\u4e00-\u9fff])\d{2,3}([\u4e00-\u9fff])', r'\1\2', cleaned)
     return cleaned.strip()
 
 

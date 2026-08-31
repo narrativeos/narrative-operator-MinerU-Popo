@@ -48,6 +48,9 @@ def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,bl
 def _normalize_title(title: str) -> str:
     """Normalize title for fuzzy matching: remove spaces, punctuation, common prefixes."""
     t = title.strip()
+    # Strip HTML/LaTeX markup tags (<sup>, <sub>, ...) — body titles often
+    # carry them while TOC titles don't, which breaks substring/LCS matching.
+    t = re.sub(r'<[^>]+>', '', t)
     t = re.sub(r'\s+', '', t)
     t = re.sub(r'[……\.·,，、。；;：:（）()【】\[\]]', '', t)
     return t
@@ -218,8 +221,10 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     if linked_score is None:
         meaningful = len([c for c in title if c.isalnum() or '\u4e00' <= c <= '\u9fff'])
         if meaningful < 6:
-            # Check if it's a numbered chapter title pattern
-            is_numbered = bool(re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|[1-9]\.\d+)', title))
+            # Check if it's a numbered chapter title pattern.
+            # Includes bare "N Title" (e.g. "1 总则") — top-level chapters in
+            # flat TOCs have no dot separator and can be very short.
+            is_numbered = bool(re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|[1-9]\.\d+|\d+\s+\S)', title))
             if not is_numbered:
                 return True
     
@@ -468,8 +473,12 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         entry_title = entry.get("title", "")
         norm_entry = _normalize_title(entry_title)
 
-        # Skip entries that are too short (likely garbage)
-        if len(norm_entry) < 4:
+        # Skip entries that are too short (likely garbage).
+        # Exception: short entries with a numeric prefix (e.g. "1 总则" →
+        # "1总则", 3 chars) are real top-level chapter titles — linking them
+        # lets the garbage cleaner keep them via linked_score.
+        has_numbering = bool(re.match(r"\d", entry_title.strip()))
+        if len(norm_entry) < 4 and not has_numbering:
             result.append(dict(entry, linked_body_title=None, linked_body_page=None, linked_score=None))
             continue
 
@@ -480,7 +489,9 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
 
         for bt in body_titles:
             norm_body = _normalize_title(bt["title"])
-            if len(norm_body) < 4:
+            # Short body titles with a numeric prefix (e.g. "1总则", 3 chars)
+            # are real chapter headings — keep them as match candidates.
+            if len(norm_body) < 4 and not re.match(r"\d", bt["title"].strip()):
                 continue
 
             # Fast path: exact match after normalization
@@ -950,24 +961,41 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     Stage 2: promote_body_to_toc  (body nodes -> synthetic TOC entries)
     Stage 3: assign_nodes_to_entries  (node_ids per TOC entry)
 
+    Bilingual TOC: when the document has a secondary-language TOC (e.g. an
+    English "Contents" alongside a Chinese 「目次」), only the primary-language
+    entries drive the tree; the secondary-language entries are stored
+    separately in toc_data["secondary_toc"] so they don't pollute the main
+    TOC with duplicate (translated) entries.
+
     Mutates toc_data in-place and returns it.
     """
-    toc_entries = toc_data.get("entries", [])
-    
-    # If no TOC entries, promote body nodes to synthetic TOC entries
+    all_entries = toc_data.get("entries", [])
+    primary_language = toc_data.get("primary_language")
+
+    # Separate primary and secondary language entries (bilingual TOC support).
+    # When no primary_language is set (single-language doc), all entries are
+    # primary and behavior is unchanged.
+    if primary_language:
+        toc_entries = [e for e in all_entries if e.get("language") == primary_language]
+        secondary_entries = [e for e in all_entries if e.get("language") != primary_language]
+    else:
+        toc_entries = all_entries
+        secondary_entries = []
+
+    # If no primary-language TOC entries, promote body nodes to synthetic TOC entries
     if not toc_entries:
         body_nodes = _collect_body_titles(tree)
         if body_nodes:
             toc_entries = promote_body_to_toc(tree, [], toc_metadata)
         else:
             return toc_data
-    
+
     # Normalize: ensure all original TOC entries have source='original'
     for entry in toc_entries:
         if not entry.get("source"):
             entry["source"] = "original"
-    
-    # Run full alignment pipeline
+
+    # Run full alignment pipeline (primary language only)
     linked_entries = link_toc_to_body(tree, toc_entries)
     
     # Clean garbage entries (header/footer/metadata incorrectly extracted)
@@ -1001,6 +1029,20 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
 
     toc_data["entries"] = final_entries
     toc_data["orphan_nodes"] = orphan_nodes
+
+    # Store the secondary-language TOC separately (bilingual support).
+    # These entries are kept as a parallel reference (title/level/page/language)
+    # and do NOT drive the tree.
+    if secondary_entries:
+        sec_lang_counts: dict[str, int] = {}
+        for e in secondary_entries:
+            lang = e.get("language", "unknown")
+            sec_lang_counts[lang] = sec_lang_counts.get(lang, 0) + 1
+        sec_language = max(sec_lang_counts, key=sec_lang_counts.get)
+        toc_data["secondary_toc"] = {
+            "language": sec_language,
+            "entries": secondary_entries,
+        }
 
     return toc_data
 
