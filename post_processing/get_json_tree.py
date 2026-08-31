@@ -11,7 +11,7 @@ from table_decompose import (
     extract_table_grid,
     extract_table_toc,
 )
-from page_type_detect import detect_layout_orientation
+from page_type_detect import detect_layout_orientation, _extract_clause_number
 
 
 special_types = ['table_footnote', 'table', 'chart', 'table_caption', 'image_footnote', 'image', 'image_caption', 'seal']
@@ -428,7 +428,13 @@ def _collect_body_titles(tree: dict) -> list[dict]:
     def walk(node):
         if node.get("type") == "text" and node.get("title"):
             level = node.get("level", -1)
-            if level > 0:
+            # Include level-0 title nodes.  The VLM sometimes labels real
+            # chapter headings with level 0; the old `level > 0` filter made
+            # those chapters invisible to the linker, which then matched the
+            # duplicate chapter list in the back matter (修订说明/条文说明)
+            # instead of the real chapter.  (Level < 0 nodes are synthetic
+            # containers without a real heading and stay excluded.)
+            if level >= 0:
                 # Get the first page from location
                 loc = node.get("location", [])
                 page = loc[0].get("page", 0) if loc else 0
@@ -452,8 +458,13 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
 
     Pure text matching approach — no VLM needed.
     - Level schemes differ between middle.json and TOC inference, so we don't filter by level.
-    - Page numbers are used as a confidence boost (prefer closer pages), not a hard filter.
-    - Normalized LCS ratio is the primary matching metric.
+    - Normalized exact / substring / LCS similarity is the matching metric.
+    - When a title is repeated verbatim (e.g. the chapter list duplicated in
+      the 修订说明 / 条文说明 back matter), the earliest occurrence in reading
+      order wins, so a chapter links to its real heading, not the back-matter
+      copy.  Page numbers are NOT used to score matches: the TOC page is the
+      printed page while the body node page is the PDF page (different
+      coordinate systems, offset by the document's front-matter depth).
 
     Args:
         tree: The document tree (root node with children).
@@ -482,10 +493,15 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
             result.append(dict(entry, linked_body_title=None, linked_body_page=None, linked_score=None))
             continue
 
-        entry_page = entry.get("page", 0)
-
         best_score = 0.0
         best_match = None
+        # Earliest (in document/reading order) exact match.  Chinese standards
+        # repeat the full chapter list verbatim in the back matter (修订说明 /
+        # 条文说明).  When both the real chapter and that duplicate are exact
+        # matches, the real chapter always precedes the back-matter copy in the
+        # document, so we prefer the earliest exact match to avoid linking a
+        # chapter to its back-matter duplicate.
+        exact_match = None
 
         for bt in body_titles:
             norm_body = _normalize_title(bt["title"])
@@ -497,23 +513,28 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
             # Fast path: exact match after normalization
             if norm_entry == norm_body:
                 score = 1.0
+                if exact_match is None:
+                    exact_match = bt  # body_titles is walked in reading order
             # Substring match (for truncated TOC entries)
             elif len(norm_entry) >= 6 and (norm_entry in norm_body or norm_body in norm_entry):
                 score = 0.95
             else:
                 score = _lcs_ratio(norm_entry, norm_body)
 
-            # Page proximity bonus: prefer matches on nearby pages
-            if entry_page > 0 and bt["page"] > 0:
-                page_dist = abs(bt["page"] - entry_page)
-                if page_dist <= 3:
-                    score += 0.02  # Small bonus for page proximity
-                elif page_dist <= 10:
-                    score += 0.01
+            # NOTE: no page-proximity bonus here.  The TOC entry page is the
+            # *printed* page while bt["page"] is the *PDF* page; they differ by
+            # the document's page offset, so comparing them directly would
+            # reward the wrong node.  Text similarity + document order is
+            # sufficient and coordinate-system safe.
 
             if score > best_score:
                 best_score = score
                 best_match = bt
+
+        # Prefer the earliest exact match over a later back-matter duplicate.
+        if exact_match is not None:
+            best_match = exact_match
+            best_score = 1.0
 
         linked_entry = dict(entry)
         if best_match and best_score >= LCS_THRESHOLD:
@@ -687,7 +708,8 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                 if level_values:
                     avg_level = sum(level_values) / len(level_values)
                     if abs(bn_level - avg_level) <= 1:
-                        return dict(title=bn["title"], level=target_level, page=bn["page"],
+                        return dict(title=bn["title"], origin=bn["title"],
+                            level=target_level, page=bn["page"],
                             block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                             numbering=bn_numbering, numbering_type="supplement",
                             page_reliable=True, level_source="toc_supplement",
@@ -698,7 +720,8 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
             if _matches_existing_level_pattern(bn, toc_entries, target_level):
                 score = _toc_promotion_score(bn, promoted, body_nodes)
                 if score >= 2:
-                    return dict(title=bn["title"], level=target_level, page=bn["page"],
+                    return dict(title=bn["title"], origin=bn["title"],
+                        level=target_level, page=bn["page"],
                         block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                         numbering=None, numbering_type=None, page_reliable=True,
                         level_source="toc_supplement", confidence=min(1.0, score/5.0),
@@ -716,7 +739,8 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
             parent_id = parent_entry.get("block_id")
             children_count = sum(1 for e in promoted if e.get("parent_id") == parent_id)
             if children_count < 10:
-                return dict(title=bn["title"], level=child_level, page=bn["page"],
+                return dict(title=bn["title"], origin=bn["title"],
+                    level=child_level, page=bn["page"],
                     block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                     numbering=_extract_numbering(bn["title"]), numbering_type=None,
                     page_reliable=True, level_source="toc_extension", confidence=0.7,
@@ -805,6 +829,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
                 level = 2
             promoted.append({
             "title": bn["title"],
+            "origin": bn["title"],  # raw body heading text for text retrieval
             "level": level,
             "page": bn["page"],
             "block_id": bn["block_ids"][0] if bn["block_ids"] else 0,
@@ -973,6 +998,103 @@ def _compute_page_offset(entries: list[dict]) -> int:
     return offsets[len(offsets) // 2]
 
 
+def _link_clause_entries_to_tree(
+    tree: dict, all_entries: list[dict], page_offset: int,
+) -> None:
+    """Attach tree-node traceability to clause (X.0.Y) TOC entries.
+
+    Clause entries are merged into the final TOC *after*
+    ``assign_nodes_to_entries`` has run, so they never receive ``node_ids``.
+    This pass resolves each clause to the tree node containing its first
+    block, completing the traceability chain
+    (toc entry -> block -> tree node -> source blocks):
+
+    1. Primary: match the clause's ``source_block_id`` (MinerU UUID) against
+       tree nodes' ``source_block_ids``.
+    2. Fallback: match by (PDF page, clause number) against the leading
+       clause number of node content segments (handles UUID mismatches
+       between content_list and middle.json).
+
+    Also fills ``page_range`` (printed-page space, consistent with the final
+    ``page`` field): from the clause's page up to the page before the next
+    same-chapter clause (or the next chapter for the last clause).
+
+    Mutates the clause entries (found in ``all_entries`` by source) in place.
+    """
+    nodes: list[dict] = []
+
+    def _walk(node: dict):
+        loc = node.get("location") or []
+        page = loc[0].get("page", 0) if loc else 0
+        nodes.append({
+            "node_id": node.get("node_id", ""),
+            "block_ids": node.get("block_ids", []),
+            "source_block_ids": node.get("source_block_ids", []),
+            "page": page,
+            "content": str(node.get("content", "")),
+        })
+        for child in node.get("children", []):
+            _walk(child)
+
+    _walk(tree)
+
+    # MinerU UUID -> tree node (first node claiming the UUID wins).
+    uuid_map: dict[str, dict] = {}
+    for n in nodes:
+        for sid in n["source_block_ids"]:
+            uuid_map.setdefault(sid, n)
+
+    # Fallback index: (pdf_page, (chapter, clause)) -> node, built from the
+    # leading clause number of each content segment.
+    clause_node_map: dict[tuple[int, tuple[int, int]], dict] = {}
+    for n in nodes:
+        if not n["content"]:
+            continue
+        for seg in n["content"].split("<|txt_split|>"):
+            cn = _extract_clause_number(seg)
+            if cn:
+                clause_node_map.setdefault((n["page"], (cn[0], cn[1])), n)
+
+    for i, ce in enumerate(all_entries):
+        if ce.get("source") != "clause":
+            continue
+        node = None
+        sid = ce.get("source_block_id")
+        if sid:
+            node = uuid_map.get(sid)
+        if node is None:
+            m = re.match(r"^(\d{1,2})\.0\.(\d{1,2})$", ce.get("numbering") or "")
+            if m:
+                pdf_page = ce.get("page", 0) + page_offset
+                node = clause_node_map.get(
+                    (pdf_page, (int(m.group(1)), int(m.group(2))))
+                )
+        if node is not None:
+            ce["node_ids"] = [node["node_id"]]
+            ce["body_block_ids"] = list(node["block_ids"])
+        else:
+            ce["node_ids"] = []
+            ce["body_block_ids"] = []
+        ce.setdefault("orphan_node_ids", [])
+
+        # page_range: up to the page before the next same-chapter clause, or
+        # the next chapter for the last clause of the chapter.
+        start = ce.get("page", 0)
+        end = start
+        m = re.match(r"^(\d{1,2})\.0\.(\d{1,2})$", ce.get("numbering") or "")
+        ch = int(m.group(1)) if m else None
+        for e in all_entries[i + 1:]:
+            ep = e.get("page", 0)
+            em = re.match(r"^(\d{1,2})\.0\.(\d{1,2})$", e.get("numbering") or "")
+            if em and ch is not None and int(em.group(1)) == ch:
+                end = max(start, ep - 1)
+                break
+            if e.get("level", 0) == 1 and ep > start:
+                end = max(start, ep - 1)
+                break
+        ce["page_range"] = [start, end]
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -1062,6 +1184,9 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
             ce["linked_body_page"] = max(1, (ce.get("linked_body_page", 0) or 0) - offset)
         final_entries = final_entries + clause_entries
         final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+        # Complete the traceability chain: link each clause to the tree node
+        # containing its first block (node_ids / body_block_ids / page_range).
+        _link_clause_entries_to_tree(tree, final_entries, offset)
         toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).

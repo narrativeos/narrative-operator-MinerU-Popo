@@ -677,8 +677,16 @@ def _make_supplemented_title(content: str, chapter: int, clause: int) -> str:
 def _clause_entry(
     content: str, chapter: int, clause: int, page: int,
     num_tokens: int | None, supplemented: bool = False,
+    block: dict | None = None,
 ) -> dict:
-    """Build a clause TOC entry dict.  ``num_tokens=None`` => supplemented."""
+    """Build a clause TOC entry dict.  ``num_tokens=None`` => supplemented.
+
+    ``block`` is the body block the clause was extracted from; it provides the
+    traceability fields (``block_id`` = extraction-block int id,
+    ``source_block_id`` = MinerU UUID bridging to middle.json / tree nodes,
+    ``bbox``).  ``origin`` always keeps the block's raw OCR text so downstream
+    consumers can locate and split the original text.
+    """
     if supplemented or num_tokens is None:
         title = _make_supplemented_title(content, chapter, clause)
     else:
@@ -695,6 +703,10 @@ def _clause_entry(
         "linked_score": 1.0,
         "linked_body_title": None,
         "linked_body_page": page,
+        "block_id": block.get("id", -1) if block else -1,
+        "source_block_id": (block or {}).get("source_block_id"),
+        "bbox": (block or {}).get("bbox"),
+        "origin": content,
     }
     if supplemented:
         entry["clause_supplemented"] = True
@@ -730,7 +742,7 @@ def _extract_clauses_by_rule(blocks: list[dict], max_page: int | None) -> list[d
         if key in seen:
             continue
         seen.add(key)
-        entries.append(_clause_entry(content, chapter, clause, b.get("page", 0), num_tokens))
+        entries.append(_clause_entry(content, chapter, clause, b.get("page", 0), num_tokens, block=b))
     return entries
 
 
@@ -756,7 +768,7 @@ def _supplement_clauses_by_continuity(
 
     # Candidate blocks: body text blocks that look like a clause start.
     candidates = [
-        (b.get("page", 0), content)
+        (b, content)
         for b, content in _iter_body_clause_blocks(blocks, max_page)
         if _leading_chapter(content) is not None
     ]
@@ -777,7 +789,8 @@ def _supplement_clauses_by_continuity(
                 continue
             lo_page, hi_page = min(prev_page, next_page), max(prev_page, next_page)
             matched = []
-            for pg, content in candidates:
+            for b, content in candidates:
+                pg = b.get("page", 0)
                 if not (lo_page <= pg <= hi_page):
                     continue
                 r = _extract_clause_number(content)
@@ -785,11 +798,12 @@ def _supplement_clauses_by_continuity(
                     continue  # already a known clause
                 if _leading_chapter(content) != ch:
                     continue
-                matched.append((pg, content))
+                matched.append((b, content))
             if len(matched) == 1:
-                pg, content = matched[0]
+                b, content = matched[0]
+                pg = b.get("page", 0)
                 supplemented.append(
-                    _clause_entry(content, ch, n, pg, None, supplemented=True)
+                    _clause_entry(content, ch, n, pg, None, supplemented=True, block=b)
                 )
                 by_num[(ch, n)] = pg
                 present.add(n)
@@ -834,14 +848,14 @@ def _infer_clauses_from_subitems(
         return entries
 
     # Ordered body blocks with their clause number (if any).
-    ordered: list[tuple[int, str, tuple[int, int] | None]] = []
+    ordered: list[tuple[dict, str, tuple[int, int] | None]] = []
     for b, c in _iter_body_clause_blocks(blocks, max_page):
         cn = _extract_clause_number(c)
-        ordered.append((b.get("page", 0), c, (cn[0], cn[1]) if cn else None))
+        ordered.append((b, c, (cn[0], cn[1]) if cn else None))
 
     # Map each known clause to its first block index.
     clause_idx: dict[tuple[int, int], int] = {}
-    for i, (_pg, _c, cn) in enumerate(ordered):
+    for i, (_b, _c, cn) in enumerate(ordered):
         if cn and cn in by_num and cn not in clause_idx:
             clause_idx[cn] = i
 
@@ -864,7 +878,7 @@ def _infer_clauses_from_subitems(
             for i in range(pi + 1, ni):
                 sn = _subitem_number(ordered[i][1])
                 if sn is not None:
-                    runs.append((i, ordered[i][0], sn))
+                    runs.append((i, ordered[i][0].get("page", 0), sn))
             # Last reset (numbering back to 1 after the first element).
             last_reset = None
             for k in range(1, len(runs)):
@@ -873,6 +887,7 @@ def _infer_clauses_from_subitems(
             if last_reset is None or len(runs) - last_reset < 2:
                 continue
             block_idx, first_page, _ = runs[last_reset]
+            first_block = ordered[block_idx][0]
             content = ordered[block_idx][1]
             inferred.append({
                 "title": f"{ch}.0.{n} （编号缺失，据子项推断）",
@@ -886,6 +901,10 @@ def _infer_clauses_from_subitems(
                 "linked_score": 1.0,
                 "linked_body_title": None,
                 "linked_body_page": first_page,
+                "block_id": first_block.get("id", -1),
+                "source_block_id": first_block.get("source_block_id"),
+                "bbox": first_block.get("bbox"),
+                "origin": content,
                 "clause_supplemented": True,
                 "clause_inferred": True,
             })
@@ -1023,6 +1042,7 @@ def extract_toc_entries_from_blocks(
                 clean_title = _clean_toc_title(line)
                 entry = {
                     "title": clean_title,
+                    "origin": line,  # raw TOC line (pre-cleaning) for text retrieval
                     "level": level,
                     "page": target_page or 0,
                     "block_id": block_id,
@@ -1051,6 +1071,7 @@ def extract_toc_entries_from_blocks(
         num, ntype = _extract_numbering(clean_title)
         entry = {
             "title": clean_title,
+            "origin": line,  # raw TOC line (pre-cleaning) for text retrieval
             "level": level,
             "page": target_page or 0,
             "block_id": block_id,

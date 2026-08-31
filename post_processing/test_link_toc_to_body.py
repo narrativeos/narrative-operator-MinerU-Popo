@@ -82,6 +82,41 @@ check("Normalized score", result2[0].get("linked_score", 0) > 0.7,
 # Empty tree
 check("Empty tree", link_toc_to_body({"type": "root", "level": 0, "children": []}, toc_entries) == toc_entries)
 
+# ── Regression: back-matter duplicate chapter list (修订说明) ──
+# Chinese standards repeat the full chapter list verbatim in the back matter.
+# The real chapter (VLM level 0, early page) must win over the back-matter
+# copy (level 2, later page) even though both are exact matches.  This was the
+# root cause of all clause entries collapsing onto "1 总则": the real chapters
+# were hidden by the old `level > 0` filter, so the linker picked the back-matter
+# duplicates, producing a ~104 page offset that clamped every clause page to 1.
+print("\nlink_toc_to_body: back-matter duplicate (regression)")
+dup_tree = {
+    "type": "root", "level": 0, "children": [
+        # Real chapter: VLM labelled it level 0, early in the document
+        {"type": "text", "title": "5 直流电机", "level": 0,
+         "location": [{"page": 27}], "block_ids": [1], "children": []},
+        {"type": "text", "title": "5.0.1 试验项目", "level": 3,
+         "location": [{"page": 27}], "block_ids": [2], "children": []},
+        # Back-matter duplicate chapter list (修订说明), later in the document
+        {"type": "text", "title": "修 订 说 明", "level": 1,
+         "location": [{"page": 104}], "block_ids": [3], "children": [
+             {"type": "text", "title": "5 直流电机", "level": 2,
+              "location": [{"page": 118}], "block_ids": [4], "children": []},
+         ]},
+    ]
+}
+dup_toc = [{"title": "5 直流电机", "level": 1, "page": 16}]
+dup_result = link_toc_to_body(dup_tree, dup_toc)
+check("Back-matter dup: links to real chapter (pg 27, not 118)",
+      dup_result[0]["linked_body_page"] == 27,
+      f"got {dup_result[0].get('linked_body_page')}")
+check("Back-matter dup: exact score", dup_result[0]["linked_score"] == 1.0)
+
+# Level-0 title nodes must be collected as link candidates.
+dup_titles = _collect_body_titles(dup_tree)
+check("Level-0 chapter is a candidate", dup_titles and any(t["level"] == 0 for t in dup_titles),
+      f"levels={[t['level'] for t in dup_titles]}")
+
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")
 print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")
