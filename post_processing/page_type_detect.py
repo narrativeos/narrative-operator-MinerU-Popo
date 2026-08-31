@@ -796,16 +796,116 @@ def _supplement_clauses_by_continuity(
     return supplemented
 
 
+def _subitem_number(content: str):
+    """Return the first-level sub-item (款) number if the block starts with a
+    bare number followed by text (e.g. "1 测量绝缘电阻"), else None.
+
+    Excludes clause numbers (X 0 Y) and nested "N）..." items, so only the
+    top-level 款 numbering is considered.
+    """
+    clean = re.sub(r"<[^>]+>", "", content)
+    m = re.match(r"^(\d{1,2})\s+\S", clean)
+    if not m:
+        return None
+    if _extract_clause_number(content) is not None:
+        return None
+    return int(m.group(1))
+
+
+def _infer_clauses_from_subitems(
+    entries: list[dict], blocks: list[dict], max_page: int | None,
+) -> list[dict]:
+    """Pass 3: infer a missing clause from a sub-item (款) sequence reset.
+
+    When a clause's number is dropped by OCR, its sub-items remain.  Between two
+    known neighboring clauses (N-1 and N+1), the sub-items form runs; if the
+    numbering RESETS back to 1 after the prev clause's own run, the sub-items
+    after the last reset belong to the missing clause N.  Infer N when the last
+    reset is followed by >= 2 sub-items (avoids single-fragment noise).  The
+    number comes from continuity and the page from the first inferred sub-item;
+    the entry is flagged ``clause_inferred`` and given a marker title.
+    """
+    by_num: dict[tuple[int, int], int] = {}
+    for e in entries:
+        m = re.match(r"^(\d{1,2})\.0\.(\d{1,2})$", e.get("numbering") or "")
+        if m:
+            by_num[(int(m.group(1)), int(m.group(2)))] = e.get("page", 0)
+    if not by_num:
+        return entries
+
+    # Ordered body blocks with their clause number (if any).
+    ordered: list[tuple[int, str, tuple[int, int] | None]] = []
+    for b, c in _iter_body_clause_blocks(blocks, max_page):
+        cn = _extract_clause_number(c)
+        ordered.append((b.get("page", 0), c, (cn[0], cn[1]) if cn else None))
+
+    # Map each known clause to its first block index.
+    clause_idx: dict[tuple[int, int], int] = {}
+    for i, (_pg, _c, cn) in enumerate(ordered):
+        if cn and cn in by_num and cn not in clause_idx:
+            clause_idx[cn] = i
+
+    chapters: dict[int, set[int]] = {}
+    for (ch, cl) in by_num:
+        chapters.setdefault(ch, set()).add(cl)
+
+    inferred = list(entries)
+    for ch in sorted(chapters):
+        present = chapters[ch]
+        for n in range(min(present), max(present) + 1):
+            if n in present:
+                continue
+            pi = clause_idx.get((ch, n - 1))
+            ni = clause_idx.get((ch, n + 1))
+            if pi is None or ni is None or ni <= pi + 1:
+                continue
+            # Sub-items strictly between the two neighbor clauses.
+            runs: list[tuple[int, int, int]] = []  # (block_idx, page, number)
+            for i in range(pi + 1, ni):
+                sn = _subitem_number(ordered[i][1])
+                if sn is not None:
+                    runs.append((i, ordered[i][0], sn))
+            # Last reset (numbering back to 1 after the first element).
+            last_reset = None
+            for k in range(1, len(runs)):
+                if runs[k][2] == 1:
+                    last_reset = k
+            if last_reset is None or len(runs) - last_reset < 2:
+                continue
+            block_idx, first_page, _ = runs[last_reset]
+            content = ordered[block_idx][1]
+            inferred.append({
+                "title": f"{ch}.0.{n} （编号缺失，据子项推断）",
+                "level": 2,
+                "page": first_page,  # PDF page; converted to printed downstream
+                "numbering": f"{ch}.0.{n}",
+                "numbering_type": "d:3",
+                "level_source": "clause",
+                "source": "clause",
+                "language": _detect_line_language(content),
+                "linked_score": 1.0,
+                "linked_body_title": None,
+                "linked_body_page": first_page,
+                "clause_supplemented": True,
+                "clause_inferred": True,
+            })
+            by_num[(ch, n)] = first_page
+            present.add(n)
+    return inferred
+
+
 def extract_clause_entries_from_blocks(
     blocks: list[dict],
     max_page: int | None = None,
 ) -> list[dict]:
-    """Extract clause-level (X.0.Y) entries from body text blocks (two-pass).
+    """Extract clause-level (X.0.Y) entries from body text blocks (three-pass).
 
     Pass 1 (rule): parse the clause number at block start, handling OCR
     variants (plain, dotted, <sub>-wrapped dots, space-split chapter).
-    Pass 2 (continuity): fill numbering gaps by locating the clause between its
-    neighbors (recovers corrupted numbers that pass 1 can't parse).
+    Pass 2 (continuity): fill numbering gaps by locating a clause-start block
+    between the neighbors (recovers corrupted numbers that pass 1 can't parse).
+    Pass 3 (sub-item inference): when a clause's number is dropped entirely,
+    infer it from a sub-item (款) numbering reset between the neighbors.
 
     The returned entries carry the block's PDF page; the caller converts it to
     the printed page (consistent with the chapter TOC entries) before merging.
@@ -819,6 +919,7 @@ def extract_clause_entries_from_blocks(
     """
     entries = _extract_clauses_by_rule(blocks, max_page)
     entries = _supplement_clauses_by_continuity(entries, blocks, max_page)
+    entries = _infer_clauses_from_subitems(entries, blocks, max_page)
     return entries
 
 
