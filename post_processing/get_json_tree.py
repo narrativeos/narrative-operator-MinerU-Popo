@@ -763,6 +763,9 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     to avoid creating too many synthetic entries.
     """
     layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
+    page_types = (toc_metadata or {}).get("page_types", {})
+    # Pages that should never produce TOC entries (cover, copyright, etc.)
+    _NON_CONTENT_PAGE_TYPES = {"cover", "copyright"}
     body_nodes = _collect_body_titles(tree)
     if not body_nodes:
         return toc_entries
@@ -796,6 +799,9 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         if norm in covered_norms or len(norm) < 2:
             continue
         if bn["title"].strip() == "Default Title":
+            continue
+        # Skip body nodes on non-content pages (cover, copyright)
+        if str(bn["page"]) in page_types and page_types[str(bn["page"])] in _NON_CONTENT_PAGE_TYPES:
             continue
         # Exclude non-content titles using pure rules
         if _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
@@ -1220,6 +1226,10 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     if not toc_entries:
         body_nodes = _collect_body_titles(tree)
         if body_nodes:
+            if toc_metadata is None:
+                toc_metadata = {}
+            if "page_types" not in toc_metadata:
+                toc_metadata["page_types"] = toc_data.get("page_types", {})
             toc_entries = promote_body_to_toc(tree, [], toc_metadata)
         else:
             return toc_data
@@ -1234,6 +1244,12 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     
     # Clean garbage entries (header/footer/metadata incorrectly extracted)
     linked_entries = _clean_garbage_toc_entries(linked_entries)
+    
+    # Pass page_types to promotion so cover/copyright titles are excluded
+    if toc_metadata is None:
+        toc_metadata = {}
+    if "page_types" not in toc_metadata:
+        toc_metadata["page_types"] = toc_data.get("page_types", {})
     
     enriched_entries = promote_body_to_toc(tree, linked_entries, toc_metadata)
 
@@ -1280,6 +1296,18 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         # duplicate (e.g. "15 套管" -> 修订说明 copy) so it points at its real
         # first clause instead of the appendix.
         _correct_mislinked_chapters(final_entries, page_offset)
+        # Re-sort after page corrections (mislinked chapters may have moved)
+        final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+        # Recompute page_range after re-sort
+        for i, entry in enumerate(final_entries):
+            start = entry.get("page", 0)
+            if i + 1 < len(final_entries):
+                end = final_entries[i + 1].get("page", 0) - 1
+            else:
+                end = start
+            if end < start:
+                end = start
+            entry["page_range"] = [start, end]
         toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).
