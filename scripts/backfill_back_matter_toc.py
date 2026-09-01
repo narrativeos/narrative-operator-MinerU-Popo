@@ -34,6 +34,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "post_processing"))
 
 from page_type_detect import extract_toc_entries_from_blocks, PAGE_TYPE_TOC  # noqa: E402
+from get_json_tree import apply_back_matter_toc, rebalance_tree  # noqa: E402
 
 
 def _resolve_result_path(arg: str) -> str:
@@ -146,6 +147,16 @@ def main() -> None:
     language = max(lang_counts, key=lang_counts.get) if lang_counts else "zh"
 
     toc["back_matter_toc"] = {"language": language, "entries": entries}
+
+    # Drive the back-matter section's tree from this TOC (link entries to the
+    # sub-chapter nodes + correct their levels), mirroring the pipeline.
+    tree = result.get("tree")
+    if isinstance(tree, dict):
+        tree, toc = apply_back_matter_toc(tree, toc)
+        tree = rebalance_tree(tree)
+        result["tree"] = tree
+        linked = sum(1 for e in entries if e.get("node_ids"))
+        print(f"Tree driven   : {linked}/{len(entries)} back-matter entries linked")
 
     print(f"Sub-TOC pages : {sorted(sub_pages)}")
     print(f"Offset        : {offset} (double_page={is_double})")

@@ -444,7 +444,18 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
   `page_offset`（后附章节与正文共用同一正文页码体系）把印刷页码换算为 PDF 页码，
   保留 `content_page`（印刷页码）。
 - **存储**：结果存入 `toc.back_matter_toc = {language, entries}`，与 `secondary_toc`
-  （双语目录）平行，**不驱动树**，仅作平行参考。
+  （双语目录）平行。
+- **驱动后附章节树**（`apply_back_matter_toc`）：用这份目录驱动后附章节
+  （修订说明/条文说明）的树，使其与主正文结构一致、全局统一：
+  1. **溯源链接**：把每个条目链接到它指向的子章节节点，写入 `node_ids` /
+     `page_range` / `linked_body_title` / `linked_body_page` / `linked_score`
+     （与主 `toc.entries[]` 同构）。匹配以「PDF 页码 + 标题」为准，限定在后附章节
+     页码范围内，避免误链到主正文的同名章节。
+  2. **层级修正**：按 `tree_level = section_level + back_matter_toc_level` 修正子章节
+     节点层级（`section_level` 取后附章节节点层级）。原本被 VLM 误判为兄弟节点的
+     后附附录（如 附录 B/D/F）会被折入后附章节之下，成为其子节点。
+  3. 该步骤在 `correct_levels_by_toc` 之后、`rebalance_tree` 之前执行；无后附目录时
+     为 no-op。
 
 ### 字段说明
 
@@ -453,6 +464,9 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
 | `toc.back_matter_toc` | `dict` | 后附章节（条文说明/附录）的目录；无后附目录时不输出 |
 | `toc.back_matter_toc.language` | `str` | 该目录的主导语言（如 `zh`） |
 | `toc.back_matter_toc.entries[]` | `list[dict]` | 目录条目，字段同 `toc.entries[]`（`title`/`level`/`page`(PDF)/`content_page`(印刷)/`block_id`/`language` 等） |
+| `toc.back_matter_toc.entries[].node_ids` | `list[str]` | 该条目指向的后附章节子章节节点 `node_id`（由 `apply_back_matter_toc` 填充） |
+| `toc.back_matter_toc.entries[].page_range` | `list[int]` | 该条目覆盖的 PDF 页码区间 `[start, end]` |
+| `toc.back_matter_toc.entries[].linked_body_*` | — | `linked_body_title` / `linked_body_page` / `linked_score`，链接到的子章节节点信息 |
 
 ### 兼容性
 
@@ -462,5 +476,8 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
   透传，无需改模型。
 - **离线回填**：`scripts/backfill_back_matter_toc.py` 可对既有 `popo_result.json`
   应用同一逻辑（`python3 scripts/backfill_back_matter_toc.py <project_dir> [--dry-run]`）。
-- 回归测试：`post_processing/test_back_matter_toc.py`（9 项：单独存储、主 TOC 不污染、
-  页码按主目录 offset 规范化、无后附目录时不输出）。
+- **树结构**：`apply_back_matter_toc` 只调整**后附章节内部**的层级与链接，不触碰主正文
+  章节；后附章节的 `node_id` / 内容不变，仅层级与父子关系按目录归一。
+- 回归测试：`post_processing/test_back_matter_toc.py`（21 项：单独存储、主 TOC 不污染、
+  页码按主目录 offset 规范化、无后附目录时不输出、条目溯源链接、子章节层级修正、
+  后附附录折入章节、无后附目录时 no-op）。

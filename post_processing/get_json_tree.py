@@ -1620,6 +1620,127 @@ def rebalance_tree(tree: dict) -> dict:
     return tree
 
 
+def _find_parent_node(root: dict, target: dict):
+    """Return the parent of *target* within *root*, or None if not found."""
+    def _walk(node: dict):
+        for child in node.get("children", []):
+            if child is target:
+                return node
+            found = _walk(child)
+            if found is not None:
+                return found
+        return None
+    return _walk(root)
+
+
+def apply_back_matter_toc(tree: dict, toc_data: dict) -> tuple[dict, dict]:
+    """Drive the back-matter section's tree from its own TOC.
+
+    The back-matter section (e.g. 修订说明 / 条文说明) carries a secondary
+    table of contents (``toc.back_matter_toc``) whose entries mirror the
+    document's chapters but point at the section's sub-chapter nodes.  This
+    function makes that section structurally consistent with the main body:
+
+    1. Links each back-matter TOC entry to the sub-chapter node it points to
+       (``node_ids`` / ``page_range`` / ``linked_body_*``), so the entries
+       carry the same traceability as the main TOC entries.
+    2. Corrects the sub-chapter node levels from the back-matter TOC:
+       ``tree_level = section_level + back_matter_toc_level``.
+
+    Both steps are no-ops when there is no back-matter TOC.  Mutates *tree*
+    and *toc_data* in-place and returns them.
+    """
+    back_matter_entries = (toc_data.get("back_matter_toc") or {}).get("entries", [])
+    if not back_matter_entries:
+        return tree, toc_data
+
+    # Collect all titled text nodes with their first page.
+    all_text_nodes: list[dict] = []
+
+    def _walk(node: dict):
+        if node.get("type") == "text" and node.get("title"):
+            loc = node.get("location") or []
+            page = loc[0].get("page", 0) if loc else 0
+            all_text_nodes.append({
+                "node": node,
+                "node_id": node.get("node_id", ""),
+                "title": node["title"],
+                "page": page,
+            })
+        for child in node.get("children", []):
+            _walk(child)
+
+    _walk(tree)
+
+    bm_pages = [e.get("page", 0) for e in back_matter_entries if e.get("page", 0) > 0]
+    if not bm_pages:
+        return tree, toc_data
+    bm_min_page = min(bm_pages)
+    bm_max_node_page = max(
+        (n["page"] for n in all_text_nodes if n["page"] >= bm_min_page),
+        default=bm_pages[-1],
+    )
+
+    def _title_match(a: str, b: str) -> bool:
+        na, nb = _normalize_title(a), _normalize_title(b)
+        if not na or not nb:
+            return False
+        return na == nb or na in nb or nb in na
+
+    sorted_entries = sorted(back_matter_entries, key=lambda e: e.get("page", 0))
+
+    # page_range: from this entry's page to just before the next (last entry
+    # extends to the end of the back-matter section).
+    for i, entry in enumerate(sorted_entries):
+        start = entry.get("page", 0)
+        end = (sorted_entries[i + 1].get("page", 0) - 1
+               if i + 1 < len(sorted_entries) else bm_max_node_page)
+        if end < start:
+            end = start
+        entry["page_range"] = [start, end]
+
+    # Link each entry to its sub-chapter node (page + title).
+    linked: list[tuple[dict, dict]] = []
+    for entry in sorted_entries:
+        p = entry.get("page", 0)
+        best = None
+        # Primary: exact page + title match.
+        for n in all_text_nodes:
+            if (n["page"] == p and n["page"] >= bm_min_page
+                    and _title_match(n["title"], entry.get("title", ""))):
+                best = n
+                break
+        # Fallback: nearest page (within 2) + title match.
+        if best is None:
+            for n in sorted(all_text_nodes, key=lambda x: abs(x["page"] - p)):
+                if abs(n["page"] - p) > 2 or n["page"] < bm_min_page:
+                    break
+                if _title_match(n["title"], entry.get("title", "")):
+                    best = n
+                    break
+        if best is not None:
+            entry["node_ids"] = [best["node_id"]]
+            entry["linked_body_title"] = best["title"]
+            entry["linked_body_page"] = best["page"]
+            entry["linked_score"] = 1.0
+            linked.append((entry, best["node"]))
+        else:
+            entry["node_ids"] = []
+            entry["linked_body_title"] = None
+            entry["linked_body_page"] = None
+            entry["linked_score"] = 0.0
+
+    # Correct sub-chapter levels: tree_level = section_level + bm_level.
+    if linked:
+        section_node = _find_parent_node(tree, linked[0][1])
+        section_level = section_node.get("level", 0) if section_node else 0
+        for entry, node in linked:
+            bm_level = entry.get("level", 1) or 1
+            node["level"] = section_level + bm_level
+
+    return tree, toc_data
+
+
 # Separator tokens used to join body blocks inside a text node's ``content``.
 _CLAUSE_SEG_SPLIT = re.compile(r"(<\|txt_split\|>|<\|txt_contd\|>)")
 # A clause TOC entry's numbering looks like "3.0.1" (chapter 0 clause).
@@ -2213,10 +2334,16 @@ def build_tree_from_raw(raw_data):
         # levels, then rebalance the tree. Both are no-ops when there
         # are no reliable TOC-body links.
         text_tree = correct_levels_by_toc(text_tree, linked_entries)
+        # Drive the back-matter section (修订说明 / 条文说明) from its own
+        # TOC: link its entries to the sub-chapter nodes and correct their
+        # levels, so the section is structured consistently with the main
+        # body.  No-op when there is no back-matter TOC.
+        text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
         text_tree = rebalance_tree(text_tree)
     else:
         # No TOC at all — try to build one from body
         toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
+        text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered
