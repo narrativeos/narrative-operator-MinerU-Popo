@@ -67,6 +67,7 @@ from post_processing.page_type_detect import (
     PAGE_TYPE_COPYRIGHT,
     PAGE_TYPE_COVER,
     PAGE_TYPE_REFERENCE,
+    PAGE_TYPE_ANNOUNCEMENT,
 )
 
 # Import copyright page metadata extraction (regex, no VLM needed)
@@ -103,7 +104,7 @@ _MINERU_TO_POPO_PAGE_TYPE: dict[str, str] = {
     "glossary": "appendix",
     # v2.2 new page types (standard documents: GB/JB national/industry standards)
     "title_page": "cover",            # 扉页: standard name + number + structured fields
-    "announcement": "preface",        # 发布公告页: "第X号" announcement
+    "announcement": PAGE_TYPE_ANNOUNCEMENT,        # 发布公告页: "第X号" announcement
     "publication_info": "copyright",  # 出版信息页: publisher/address/price metadata
     "foreword": "preface",            # 前言页: foreword + revision notes + drafting units
     "normative_references": "reference",  # 引用标准页: "规范性引用文件" list

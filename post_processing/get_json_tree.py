@@ -12,6 +12,7 @@ from table_decompose import (
     extract_table_toc,
 )
 from page_type_detect import detect_layout_orientation, _extract_clause_number
+from extract_ordered_lists import extract_ordered_lists
 
 
 special_types = ['table_footnote', 'table', 'chart', 'table_caption', 'image_footnote', 'image', 'image_caption', 'seal']
@@ -765,7 +766,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
     page_types = (toc_metadata or {}).get("page_types", {})
     # Pages that should never produce TOC entries (cover, copyright, etc.)
-    _NON_CONTENT_PAGE_TYPES = {"cover", "copyright"}
+    _NON_CONTENT_PAGE_TYPES = {"cover", "copyright", "announcement"}
     body_nodes = _collect_body_titles(tree)
     if not body_nodes:
         return toc_entries
@@ -1920,6 +1921,9 @@ def build_tree_from_raw(raw_data):
     else:
         # No TOC at all — try to build one from body
         toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
+
+    # Extract ordered lists from leaf text nodes (purely additive)
+    extract_ordered_lists(text_tree)
 
     # Build output: always wrap with tree+toc for consistency
     output = {
