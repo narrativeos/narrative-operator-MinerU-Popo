@@ -388,3 +388,39 @@ interface TocEntry {
 - 完整 schema 与算法说明见 `docs/data_table_spec.md`（§4.6 整表列式网格）
 - 回归测试：`post_processing/test_table_decompose.py`（290 项，含 grid
   专项：合并单元格展开、行分类、kv 回退列、页码标注、16 表 data 行一致性）
+
+## 8. 条款级文本拆分为子节点（`split_clauses_into_nodes`）
+
+### 背景
+
+GB 标准类文档中，章节（如「3 基本规定」）正文里的编号段落（`3.0.1`、`3.0.2` …，
+OCR 形如 `3 0 1`）此前全部堆在章节节点的 `content` 里，没有拆成独立节点。
+本次变更利用 TOC 已有的条款条目（`source == "clause"`，经
+`_link_clause_entries_to_tree` 通过 `node_ids` 关联到正文节点）把这些编号段落
+拆成章节的 `level+1` 子节点。
+
+### 行为
+
+- **触发条件**：文本节点 `content` 中检测到 ≥2 个条款起始（`_extract_clause_number`
+  识别 `X 0 Y` 模式）。与是否有 TOC 条目无关，因此正文主章节与「修订说明」等
+  未列入 TOC 的后附章节都会被拆分。
+- **标题 / 溯源**：优先取匹配 TOC 条款条目的 `title` / `block_id` / `page` /
+  `bbox` / `source_block_id`；无匹配时标题由 `_make_clause_title` 从条款文本生成，
+  溯源字段留空。
+- **父节点**：仅保留首个条款之前的前言（preamble）作为自身 `content`；原有非条款
+  子节点（表格、图片等）保留在新条款子节点之后。
+- **有序列表**：拆分在 `extract_ordered_lists` 之前执行，故各条款子节点会各自
+  提取 `ordered_lists`（如 `3.0.1` 下的 1/2/3 子项）。
+- **执行时机**：`build_tree_from_raw` 中，`align_toc_and_body` 与 `rebalance_tree`
+  之后、`extract_ordered_lists` 之前。
+- **幂等**：拆分后父节点只剩前言、每个条款子节点仅含一个条款起始，二次运行不再
+  产生新节点。
+
+### 兼容性
+
+- **纯增量**：不改动既有节点的 `content` 字节（条款内容按原分隔符逐字节切片），
+  仅新增子节点；无条款的节点完全不受影响。
+- **离线回填**：`scripts/split_clauses.py` 可对既有 `popo_result.json` 应用同一逻辑
+  （`python3 scripts/split_clauses.py <project_dir> [--dry-run]`），无需重跑推理。
+- 回归测试：`post_processing/test_get_json_tree.py`（新增 3 项：含 TOC 拆分、
+  单条款不拆、无 TOC 内容生成标题）。

@@ -378,6 +378,211 @@ def test_caption_as_child_of_parent_image():
         print("  PASS: caption is independent child node of parent image")
 
 
+def test_split_clauses_into_nodes():
+    """Test that clause-level text (X.0.Y) is split into child nodes.
+
+    A chapter text node whose content holds several numbered paragraphs
+    (3.0.1, 3.0.2, ...) plus a preamble should be carved into one child node
+    per clause, with titles/traceability taken from the linked TOC clause
+    entries.  The parent keeps only its preamble, and the operation is
+    idempotent.
+    """
+    from get_json_tree import split_clauses_into_nodes
+
+    chapter_node_id = "chapter-node-1"
+    tree = {
+        "type": "root",
+        "title": "",
+        "content": "",
+        "level": -1,
+        "node_id": "root-node",
+        "children": [
+            {
+                "type": "text",
+                "title": "3 基 本 规 定",
+                "content": (
+                    "本章规定了基本要求。<|txt_split|>"
+                    "3 0 1 电气设备应按本标准进行交流耐压试验<|txt_split|>"
+                    "1 交流耐压试验持续时间应为1min<|txt_split|>"
+                    "3 0 2 进行绝缘试验时宜将设备分离单独试验<|txt_split|>"
+                    "3 0 3 油浸式变压器的绝缘试验应在充满合格油后进行"
+                ),
+                "level": 1,
+                "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 15}],
+                "block_ids": [1, 2, 3, 4, 5],
+                "source_block_ids": ["s1", "s2", "s3", "s4", "s5"],
+                "node_id": chapter_node_id,
+                "children": [],
+            }
+        ],
+    }
+    toc_data = {
+        "entries": [
+            {
+                "source": "clause",
+                "numbering": "3.0.1",
+                "title": "3.0.1 电气设备应按本标准进行交流耐压试验",
+                "page": 15,
+                "block_id": 2,
+                "source_block_id": "s2",
+                "bbox": [0.1, 0.2, 0.9, 0.3],
+                "node_ids": [chapter_node_id],
+            },
+            {
+                "source": "clause",
+                "numbering": "3.0.2",
+                "title": "3.0.2 进行绝缘试验时",
+                "page": 15,
+                "block_id": 4,
+                "source_block_id": "s4",
+                "bbox": [0.1, 0.4, 0.9, 0.5],
+                "node_ids": [chapter_node_id],
+            },
+            {
+                "source": "clause",
+                "numbering": "3.0.3",
+                "title": "3.0.3 油浸式变压器的绝缘试验",
+                "page": 15,
+                "block_id": 5,
+                "source_block_id": "s5",
+                "bbox": [0.1, 0.6, 0.9, 0.7],
+                "node_ids": [chapter_node_id],
+            },
+        ]
+    }
+
+    split_clauses_into_nodes(tree, toc_data)
+
+    chapter = tree["children"][0]
+    # Parent keeps only the preamble.
+    assert chapter["content"] == "本章规定了基本要求。", (
+        f"Expected preamble only, got {chapter['content']!r}"
+    )
+    # Three clause children, in order.
+    clause_children = [c for c in chapter["children"] if c.get("type") == "text"]
+    assert len(clause_children) == 3, f"Expected 3 clause children, got {len(clause_children)}"
+    assert [c["title"] for c in clause_children] == [
+        "3.0.1 电气设备应按本标准进行交流耐压试验",
+        "3.0.2 进行绝缘试验时",
+        "3.0.3 油浸式变压器的绝缘试验",
+    ]
+    # Clause 3.0.1 keeps its ordered-list sub-item in the content.
+    assert "1 交流耐压试验持续时间应为1min" in clause_children[0]["content"]
+    # Traceability comes from the TOC entry.
+    assert clause_children[0]["block_ids"] == [2]
+    assert clause_children[0]["source_block_ids"] == ["s2"]
+    assert clause_children[0]["location"] == [{"bbox": [0.1, 0.2, 0.9, 0.3], "page": 15}]
+    assert clause_children[0]["level"] == 2
+
+    # Idempotency: a second pass must not create more nodes.
+    before = len(chapter["children"])
+    split_clauses_into_nodes(tree, toc_data)
+    assert len(chapter["children"]) == before, "split_clauses_into_nodes is not idempotent"
+    print("  PASS: clause-level text split into child nodes (idempotent)")
+
+
+def test_split_clauses_single_clause_untouched():
+    """A text node with fewer than two clause starts is left untouched."""
+    from get_json_tree import split_clauses_into_nodes
+
+    chapter_node_id = "chapter-node-2"
+    tree = {
+        "type": "root",
+        "title": "",
+        "content": "",
+        "level": -1,
+        "node_id": "root-node",
+        "children": [
+            {
+                "type": "text",
+                "title": "1 总则",
+                "content": "1 0 1 为适应电气装置安装工程的需要制定本标准",
+                "level": 1,
+                "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 12}],
+                "block_ids": [1, 2],
+                "source_block_ids": ["s1", "s2"],
+                "node_id": chapter_node_id,
+                "children": [],
+            }
+        ],
+    }
+    toc_data = {
+        "entries": [
+            {
+                "source": "clause",
+                "numbering": "1.0.1",
+                "title": "1.0.1 为适应电气装置安装工程",
+                "page": 12,
+                "block_id": 2,
+                "source_block_id": "s2",
+                "bbox": [0.1, 0.2, 0.9, 0.3],
+                "node_ids": [chapter_node_id],
+            }
+        ]
+    }
+
+    split_clauses_into_nodes(tree, toc_data)
+
+    chapter = tree["children"][0]
+    # Only one clause -> no split, content and children unchanged.
+    assert chapter["content"] == "1 0 1 为适应电气装置安装工程的需要制定本标准"
+    assert chapter["children"] == []
+    print("  PASS: single-clause node left untouched")
+
+
+def test_split_clauses_without_toc_entries():
+    """A node with clause starts but no TOC entries is still split.
+
+    Back-matter such as the 修订说明 section references clauses (X.0.Y) that are
+    not listed in the TOC.  The split must still happen, with titles synthesized
+    from the clause text and no traceability (empty block_ids/location).
+    """
+    from get_json_tree import split_clauses_into_nodes
+
+    node_id = "revision-node-1"
+    tree = {
+        "type": "root",
+        "title": "",
+        "content": "",
+        "level": -1,
+        "node_id": "root-node",
+        "children": [
+            {
+                "type": "text",
+                "title": "3 基 本 规 定",
+                "content": (
+                    "3 0 1 本条中的进行交流耐压试验是指进行工频交流或直流耐压试验"
+                    "<|txt_split|>"
+                    "3 0 3 本条对变压器注油后绝缘试验前的静置时间的规定"
+                ),
+                "level": 2,
+                "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 60}],
+                "block_ids": [1, 2],
+                "source_block_ids": ["s1", "s2"],
+                "node_id": node_id,
+                "children": [],
+            }
+        ],
+    }
+    # No clause entries at all (e.g. back-matter not covered by the TOC).
+    toc_data = {"entries": []}
+
+    split_clauses_into_nodes(tree, toc_data)
+
+    chapter = tree["children"][0]
+    assert chapter["content"] == "", "preamble should be empty"
+    clause_children = [c for c in chapter["children"] if c.get("type") == "text"]
+    assert len(clause_children) == 2, f"Expected 2 clause children, got {len(clause_children)}"
+    # Titles are synthesized from the clause text (number + descriptor).
+    assert clause_children[0]["title"].startswith("3.0.1")
+    assert clause_children[1]["title"].startswith("3.0.3")
+    # No TOC entry -> no traceability.
+    assert clause_children[0]["block_ids"] == []
+    assert clause_children[0]["location"] == []
+    assert clause_children[0]["level"] == 3  # parent level 2 + 1
+    print("  PASS: clause split without TOC entries (content-generated titles)")
+
+
 if __name__ == "__main__":
     print("Running get_json_tree tests...")
     test_orphan_image_footnote_not_lost()
@@ -386,4 +591,7 @@ if __name__ == "__main__":
     test_orphan_image_caption_not_lost()
     test_orphan_table_caption_not_lost()
     test_caption_as_child_of_parent_image()
+    test_split_clauses_into_nodes()
+    test_split_clauses_single_clause_untouched()
+    test_split_clauses_without_toc_entries()
     print("All tests passed!")
