@@ -48,6 +48,10 @@ class TreeNode(BaseModel):
     #  "rows": [{row_index, kind, cells, page?}]} — every row, merged
     # cells expanded; a directly computable view alongside content HTML.
     grid: Optional[Dict[str, Any]] = None
+    # Ordered lists detected in text content (text nodes only):
+    # [{"items": [{"num": 1, "text": "..."}],
+    #   "segment_range": [0, 1], "starts_at_one": true}]
+    ordered_lists: Optional[List[Dict[str, Any]]] = None
 
 
 class ProcessResponse(BaseModel):
