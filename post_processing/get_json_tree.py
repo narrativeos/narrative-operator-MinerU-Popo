@@ -1344,6 +1344,39 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
             "entries": secondary_entries,
         }
 
+    # ── Store the back-matter section TOC (e.g. 条文说明) ─────────
+    # A back-matter section (条文说明/附录) may carry its own TOC, extracted
+    # separately in inference.py (toc_data["back_matter_toc_entries"]).  Its
+    # entries duplicate the main chapters at later pages, so they are kept OUT
+    # of the main TOC (to avoid polluting it) but stored here as a parallel
+    # reference.  The back-matter section shares the document's content
+    # pagination, so its printed page numbers are normalized to PDF pages with
+    # the SAME offset computed for the main TOC above.
+    back_matter_entries = toc_data.pop("back_matter_toc_entries", [])
+    if back_matter_entries:
+        for e in back_matter_entries:
+            cp = e.get("content_page", e.get("page", 0)) or 0
+            e["content_page"] = cp  # 印刷页码（TOC 中显示的原始页码）
+            # ``page`` still holds the printed page number at this point;
+            # convert to PDF page using the main TOC's offset (mirrors the
+            # unlinked-entry branch of _normalize_toc_pages).
+            if cp > 0:
+                if is_double_page:
+                    e["page"] = max(1, (cp - page_offset) // 2)
+                else:
+                    e["page"] = max(1, cp + page_offset)
+            else:
+                e["page"] = 0
+        bm_lang_counts: dict[str, int] = {}
+        for e in back_matter_entries:
+            lang = e.get("language", "unknown")
+            bm_lang_counts[lang] = bm_lang_counts.get(lang, 0) + 1
+        bm_language = max(bm_lang_counts, key=bm_lang_counts.get) if bm_lang_counts else "zh"
+        toc_data["back_matter_toc"] = {
+            "language": bm_language,
+            "entries": back_matter_entries,
+        }
+
     return toc_data
 
 

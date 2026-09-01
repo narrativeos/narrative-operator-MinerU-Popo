@@ -1015,12 +1015,16 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                 _report("page_type", f"Using content_list.json for TOC extraction ({len(cl_blocks)} blocks)")
         except Exception as e:
             _report("page_type", f"Could not load content_list.json: {e}")
-    # ── Exclude sub-TOC ranges (e.g. 条文说明 section TOC) ──────────
+    # ── Split off sub-TOC ranges (e.g. 条文说明 section TOC) ─────────
     # A short TOC range appearing well after the main TOC belongs to a
     # back-matter section (条文说明/附录), not the document's main TOC.
-    # Its entries duplicate the main chapters at later pages and would
-    # pollute the final TOC, so drop those blocks from extraction.
+    # Its entries duplicate the main chapters at later pages, so they must
+    # NOT be merged into the main TOC (that would pollute it).  Instead we
+    # keep those blocks aside and extract them separately into
+    # ``back_matter_toc_entries`` so the back-matter section's own TOC is
+    # still captured (stored in toc["back_matter_toc"] downstream).
     back_matter_start = None  # first page of the back-matter section (if any)
+    back_matter_toc_blocks: list[dict] = []
     if len(toc_ranges) > 1:
         main_end = toc_ranges[0][1]
         sub_ranges = [
@@ -1031,16 +1035,22 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             back_matter_start = min(r[0] for r in sub_ranges)
             sub_pages = {pg for r in sub_ranges for pg in range(r[0], r[1] + 1)}
             before = len(toc_blocks_for_extraction)
+            # Keep the sub-TOC blocks aside for separate extraction, then
+            # drop them from the main TOC extraction set.
+            back_matter_toc_blocks = [
+                b for b in toc_blocks_for_extraction
+                if b.get("page", 0) in sub_pages
+            ]
             toc_blocks_for_extraction = [
                 b for b in toc_blocks_for_extraction
                 if b.get("page", 0) not in sub_pages
             ]
             _report(
                 "page_type",
-                "Excluding sub-TOC range(s) "
+                "Splitting sub-TOC range(s) "
                 + ", ".join(f"p{r[0]}-{r[1]}" for r in sub_ranges)
-                + f" from main TOC extraction "
-                f"({before - len(toc_blocks_for_extraction)} blocks dropped)",
+                + f" out of main TOC extraction "
+                f"({before - len(toc_blocks_for_extraction)} blocks set aside)",
             )
 
     if toc_ranges:
@@ -1323,6 +1333,22 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     print(f"  [toc] toc_ranges: {toc_ranges}")
     print(f"  [toc] has_toc_blocks: {has_toc_blocks}")
 
+    # ── Back-matter section TOC extraction (e.g. 条文说明) ─────────
+    # The sub-TOC blocks set aside above belong to a back-matter section
+    # (条文说明/附录) that carries its own TOC.  Extract those entries
+    # separately so the section's TOC is captured without polluting the
+    # main TOC.  Stored in toc["back_matter_toc_entries"] and normalized +
+    # stored in toc["back_matter_toc"] by align_toc_and_body.
+    back_matter_toc_entries: list[dict] = []
+    if back_matter_toc_blocks:
+        back_matter_toc_entries = extract_toc_entries_from_blocks(back_matter_toc_blocks)
+        _report(
+            "toc_extract",
+            f"Extracted {len(back_matter_toc_entries)} back-matter TOC entries "
+            f"(条文说明/section TOC)",
+        )
+        print(f"  [toc] {len(back_matter_toc_entries)} back-matter TOC entries")
+
     # ── Clause-level (X.0.Y) entry extraction ────────────────────
     # GB standard clauses are numbered paragraphs (not headings) that the
     # document's TOC doesn't list.  Extract them from body text blocks so the
@@ -1433,6 +1459,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     }
     if clause_entries:
         output_data["toc"]["clause_entries"] = clause_entries
+    if back_matter_toc_entries:
+        output_data["toc"]["back_matter_toc_entries"] = back_matter_toc_entries
     if ref_entries:
         output_data["reference"] = {"entries": ref_entries}
     if copyright_metadata:

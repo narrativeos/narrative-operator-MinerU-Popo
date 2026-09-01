@@ -424,3 +424,43 @@ OCR 形如 `3 0 1`）此前全部堆在章节节点的 `content` 里，没有拆
   （`python3 scripts/split_clauses.py <project_dir> [--dry-run]`），无需重跑推理。
 - 回归测试：`post_processing/test_get_json_tree.py`（新增 3 项：含 TOC 拆分、
   单条款不拆、无 TOC 内容生成标题）。
+
+## 9. 后附章节目录提取（`toc.back_matter_toc`）
+
+### 背景
+
+GB 标准类文档在正文之后常有「附:条文说明」等后附章节，其内部会再带一份**章节目录**
+（如 GB50150 的 PDF 106-107 页，列出章节 1-26 + 附录 B/D/F，页码相对正文偏移）。
+此前 `inference.py` 会把这份子目录的块**直接丢弃**（理由是"条目会在更晚页码重复
+主章节，污染主 TOC"），导致后附章节的目录完全不被提取。
+
+### 行为
+
+- **拆分而非丢弃**：`inference.py` 检测到主目录之后出现的 `brief_toc` 范围
+  （`start > main_end + 10`）时，把这些块**单独抽出**（`back_matter_toc_blocks`），
+  用 `extract_toc_entries_from_blocks` 提取为 `back_matter_toc_entries`，仍从主目录
+  提取集中剔除（不污染主 TOC）。
+- **页码规范化**：`align_toc_and_body` 取出 `back_matter_toc_entries`，用主目录算出的
+  `page_offset`（后附章节与正文共用同一正文页码体系）把印刷页码换算为 PDF 页码，
+  保留 `content_page`（印刷页码）。
+- **存储**：结果存入 `toc.back_matter_toc = {language, entries}`，与 `secondary_toc`
+  （双语目录）平行，**不驱动树**，仅作平行参考。
+
+### 字段说明
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `toc.back_matter_toc` | `dict` | 后附章节（条文说明/附录）的目录；无后附目录时不输出 |
+| `toc.back_matter_toc.language` | `str` | 该目录的主导语言（如 `zh`） |
+| `toc.back_matter_toc.entries[]` | `list[dict]` | 目录条目，字段同 `toc.entries[]`（`title`/`level`/`page`(PDF)/`content_page`(印刷)/`block_id`/`language` 等） |
+
+### 兼容性
+
+- **主 TOC 不变**：`toc.entries` 与既有 `secondary_toc` 完全不受影响；后附目录条目
+  只进 `back_matter_toc`，不并入主目录。
+- **API 层**：`toc` 在 `api/models.py` 中为 `Optional[Dict[str, Any]]`，新字段自动
+  透传，无需改模型。
+- **离线回填**：`scripts/backfill_back_matter_toc.py` 可对既有 `popo_result.json`
+  应用同一逻辑（`python3 scripts/backfill_back_matter_toc.py <project_dir> [--dry-run]`）。
+- 回归测试：`post_processing/test_back_matter_toc.py`（9 项：单独存储、主 TOC 不污染、
+  页码按主目录 offset 规范化、无后附目录时不输出）。
