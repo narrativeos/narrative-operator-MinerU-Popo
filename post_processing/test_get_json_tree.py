@@ -62,7 +62,7 @@ def test_orphan_image_footnote_not_lost():
         # Read output
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         # Search for image_footnote in tree
         def find_by_type(node, target_type):
@@ -123,7 +123,7 @@ def test_no_title_document_images_not_lost():
 
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         def find_by_type(node, target_type):
             results = []
@@ -174,7 +174,7 @@ def test_orphan_table_footnote_not_lost():
 
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         def find_by_type(node, target_type):
             results = []
@@ -226,7 +226,7 @@ def test_orphan_image_caption_not_lost():
 
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         def find_by_type(node, target_type):
             results = []
@@ -279,7 +279,7 @@ def test_orphan_table_caption_not_lost():
 
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         def find_by_type(node, target_type):
             results = []
@@ -345,7 +345,7 @@ def test_caption_as_child_of_parent_image():
 
         output_file = os.path.join(output_dir, "test.json")
         with open(output_file, "r", encoding="utf-8") as f:
-            tree = json.load(f)
+            tree = json.load(f)["tree"]
 
         def find_by_type(node, target_type):
             results = []

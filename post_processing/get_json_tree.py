@@ -11,7 +11,15 @@ from table_decompose import (
     extract_table_grid,
     extract_table_toc,
 )
-from page_type_detect import detect_layout_orientation, _extract_clause_number
+from page_type_detect import (
+    detect_layout_orientation,
+    _extract_clause_number,
+    build_toc_level_model,
+    resolve_toc_level,
+    _is_top_level_section,
+    _GENERIC_NUMBERING_RE,
+    _token_matches_top_family,
+)
 from extract_ordered_lists import extract_ordered_lists
 
 
@@ -277,52 +285,22 @@ def _parse_numbering(title: str) -> tuple[str, int]:
     return (numbering, level)
 
 
-def _toc_numbering_depth(title: str) -> int:
-    """Derive 1-based heading depth from title numbering pattern.
+def _toc_numbering_depth(title: str, model: dict | None = None) -> int:
+    """Derive 1-based heading depth for a body title, anchored to the model.
 
-    Unlike _infer_level_from_title() which returns fixed level values (3-7),
-    this returns the logical nesting depth starting from 1 for use in
-    tree hierarchy construction.
+    Thin wrapper over page_type_detect.resolve_toc_level() so the
+    body-promotion path uses the SAME top-down level model as the
+    TOC-extraction path (single source of truth).  *model* is the dict from
+    build_toc_level_model(); when None the per-title book-style fallback is
+    used.
 
-    "第1篇 基础" → 1  (top-level part)
-    "第1章 概述" → 2  (chapter under part, or top-level in books without 篇)
-    "1.1 背景"   → 3  (section under chapter)
-    "1.1.1 定义" → 4  (subsection)
-    "一、绪论"   → 2  (Chinese numbered heading)
-    "附录A"      → 2  (appendix)
-    "参考文献"    → 2  (references)
-    "1. 概述"    → 2  (basic numbered)
-    "概述"       → 1  (unnamed, default)
+    Canonical front/back matter is always level 1; the confirmed top-level
+    numbering family is level 1; dotted "N.N" is level 2, "N.N.N" level 3,
+    etc.  This makes flat "N title" GB-standard chapters anchor at level 1
+    and keeps the part/chapter/section hierarchy consistent with the
+    TOC-extraction path.
     """
-    # 篇 is the highest level in Chinese technical books
-    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
-        return 1
-    # 章 is typically depth 2 (under 篇) or depth 1 (without 篇)
-    if re.search(r"第[一二三四五六七八九十百千\d]+章", title):
-        return 2
-    # ── Numbered sections: ORDER MATTERS ──────────────────────
-    # Patterns must be checked from most-specific (most dots) to
-    # least-specific.  "1.1.1" matches all three; "1.1" matches
-    # the last two; "1." matches only the last.
-    # X.X.X → depth 4 (detailed subsection)
-    if re.match(r"\d+\.\d+\.\d+", title):
-        return 4
-    # X.X → depth 3 (section)
-    if re.match(r"\d+\.\d+", title):
-        return 3
-    # X. or X) or X、 → depth 2 or 3, conservative: 2
-    if re.match(r"\d+[\.\)、．]", title):
-        return 2
-    # Chinese numbered: 一、 二、 etc.
-    if re.match(r"[一二三四五六七八九十]+[、．]", title):
-        return 2
-    # 附录 / 参考文献 / 索引 etc. → depth 1 (top-level sections)
-    if re.match(r"(附录|参考文献|索引|后记|序言|前言)", title):
-        return 2
-    # Plain number prefix → depth 2 (moderate confidence)
-    if re.match(r"\d+", title):
-        return 2
-    return 1  # default: unnumbered top-level heading
+    return resolve_toc_level(title, model)
 
 
 def _normalize_numbering(title: str) -> str:
@@ -356,37 +334,64 @@ def _is_subsection(title_a: str, title_b: str) -> bool:
     return num_a.startswith(num_b + ".")
 
 
-def _toc_promotion_score(bn: dict, promoted_list: list, all_body_nodes: list) -> int:
+def _matches_top_family(title: str, model: dict | None = None) -> bool:
+    """Whether a title carries the document's confirmed top-level style.
+
+    Uses the model's top family (and, for the chapter family, the confirmed
+    篇/章/节 rank) so only true top-level chapters match — 节 is a sub-level
+    and does not.  Reuses page_type_detect._token_matches_top_family so the
+    body-promotion path and the TOC-extraction path agree.
+    """
+    if not model or not model.get("top_family"):
+        return False
+    m = _GENERIC_NUMBERING_RE.match((title or "").strip())
+    if not m:
+        return False
+    return _token_matches_top_family(m.group(), model["top_family"], model.get("top"))
+
+
+def _toc_promotion_score(bn: dict, promoted_list: list, all_body_nodes: list,
+                         model: dict | None = None) -> int:
     """Calculate promotion score for a body node to become a TOC entry.
-    
+
     Higher score means more likely to be promoted.
     Score >= 3: promote as TOC entry
     Score < 3: skip (likely a subsection or content)
-    
+
     Evidence types:
-    - Title pattern strength (第X章 > X.X.X > X.X > X.)
+    - Title pattern strength (第X篇 > 第X章 > deeper numbering)
+    - Top-level scheme match (when the document's numbering family is known)
     - Page gap from previous promoted entry
     - Same-page clustering (negative score)
     - Subsection detection (negative score)
+
+    *model* is the top-down level model from build_toc_level_model(); the
+    title depth is resolved through it so promotion scoring uses the same
+    anchoring as the TOC-extraction path.
     """
     score = 0
     title = bn.get("title", "")
-    level = _toc_numbering_depth(title)
+    level = _toc_numbering_depth(title, model)
     page = bn.get("page", 0)
-    
-    # Evidence 1: Title pattern strength
+
+    # Evidence 1: Title pattern strength (deeper numbering = weaker top signal)
     if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
         score += 4  # Strongest signal: main part
     elif re.search(r"第[一二三四五六七八九十百千\d]+章", title):
         score += 3  # Strong signal: chapter
-    elif level == 4:  # X.X.X pattern
+    elif level == 4:  # deep subsection (X.X.X in book-style fallback)
         score += 2
-    elif level == 3:  # X.X pattern
+    elif level == 3:  # mid-level section (X.X.X anchored / X.X fallback)
         score += 1
-    elif level == 2:  # X. pattern
+    elif level == 2:  # section (X.X anchored / X. fallback)
         score += 0  # Weak signal
     else:
-        score += 0  # No numbering
+        score += 0  # top-level (handled by Evidence 1b) or no numbering
+
+    # Evidence 1b: matches the document's confirmed top-level numbering
+    # style (e.g. flat "N 标题" GB-standard chapters) — strongest signal.
+    if model and _matches_top_family(title, model):
+        score += 4
     
     # Evidence 2: Page gap from previous promoted entry
     if promoted_list and page > 0:
@@ -791,6 +796,19 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
 
     max_existing_level = _get_max_existing_level(toc_entries)
 
+    # Build the document's top-down level model from the original TOC
+    # (top-down anchoring).  Promoted body headings then get depths and
+    # promotion scores relative to the SAME model the TOC-extraction path
+    # used, so the two agree (e.g. flat "N 标题" GB-standard chapters anchor
+    # at level 1, and 篇/章/节 keep their confirmed sub-hierarchy).
+    model: dict | None = None
+    original_entries = [
+        e for e in toc_entries
+        if not is_promoted_source(e.get("source", ""))
+    ]
+    if len(original_entries) >= 3:
+        model = build_toc_level_model(original_entries)
+
     # When no original TOC, use evidence-based scoring to build TOC from body
     # When has original TOC, only promote truly unmatched body nodes
     promoted: list[dict] = []
@@ -831,10 +849,10 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
                 promoted.append(result)
                 continue
         else:
-            score = _toc_promotion_score(bn, promoted, body_nodes)
+            score = _toc_promotion_score(bn, promoted, body_nodes, model)
             if score < 3:
                 continue
-            level = _toc_numbering_depth(bn["title"])
+            level = _toc_numbering_depth(bn["title"], model)
             if level <= 0:
                 level = 2
             promoted.append({
@@ -1337,6 +1355,14 @@ def _build_toc_level_map(
     Only entries with linked_score >= threshold are used to avoid
     polluting the level map with uncertain matches.
 
+    The depth is taken directly from the TOC entry's own ``level`` field —
+    the ground-truth hierarchy computed during TOC extraction.  This avoids
+    the per-title numbering fallback in :func:`_toc_numbering_depth`, which
+    (with no level model) mis-anchors flat GB-standard chapters such as
+    "3 基本规定" at depth 2, demoting them one level below their true rank.
+    A model-based fallback is kept only for the rare case where an entry
+    lacks a valid level.
+
     Args:
         linked_toc_entries: TOC entries after link_toc_to_body().
         threshold: Minimum linked_score for a link to be considered reliable.
@@ -1344,23 +1370,41 @@ def _build_toc_level_map(
     Returns:
         Dict mapping normalized body title → 1-based toc depth.
     """
+    # Fallback model for entries missing a valid level (rare).
+    model = build_toc_level_model(linked_toc_entries)
     level_map: dict[str, int] = {}
     for entry in linked_toc_entries:
+        is_clause = entry.get("source") == "clause"
         score = entry.get("linked_score")
-        if score is None or score < threshold:
+        # Clause entries (X.0.Y) are merged after assign_nodes_to_entries and
+        # carry no linked_score; they are body-extracted so trust them directly.
+        if not is_clause and (score is None or score < threshold):
             continue
         body_title = entry.get("linked_body_title")
         if not body_title:
+            if not is_clause:
+                continue
+            # Clause entries have no linked_body_title; match by their own
+            # title so their level (2) can correct the clause heading node.
+            body_title = entry.get("title", "")
+        if not body_title:
             continue
         toc_title = entry.get("title", "")
-        depth = _toc_numbering_depth(toc_title)
+        depth = entry.get("level")
+        if not isinstance(depth, int) or isinstance(depth, bool) or depth < 1:
+            depth = _toc_numbering_depth(toc_title, model)
         norm_key = _normalize_title(body_title)
-        if norm_key and len(norm_key) >= 4:
+        # Numbered chapter titles (e.g. "1 总则", "2 术语") can be as short as
+        # 3 normalized chars; allow a 3-char floor for them while keeping the
+        # 4-char floor for unnumbered titles (avoids matching generic words).
+        numbering, _ = _parse_numbering(body_title)
+        min_len = 3 if numbering else 4
+        if norm_key and len(norm_key) >= min_len:
             level_map[norm_key] = depth
 
     # Normalize: shift all depths so the minimum starts at 1.
-    # _toc_numbering_depth returns chapter as depth 2 (assuming a 篇 above),
-    # but many books have no 篇, so chapters should be depth 1.
+    # (Safety net: if a document's TOC has no level-1 entries, the
+    # shallowest level is promoted to 1.)
     if level_map:
         min_depth = min(level_map.values())
         if min_depth > 1:
@@ -1370,12 +1414,52 @@ def _build_toc_level_map(
     return level_map
 
 
+def _build_toc_canonical_pages(linked_toc_entries: list[dict]) -> dict[str, int]:
+    """Map normalized title → canonical body page from reliable TOC entries.
+
+    The canonical page is the entry's ``linked_body_page``.  A back-matter
+    duplicate chapter list (e.g. the 修订说明 / 条文说明 copy of "1 总则")
+    carries the same title but sits on a page far from the real body page.
+    Matching a node's page against this map lets us tell the real chapter
+    (always within a few pages of the canonical page) from its duplicate
+    (100+ pages away) *without* relying on ``node_ids`` — which is empty for
+    some chapters (e.g. 1 总则 / 2 术语 / 18 电容器), so a node-id-based
+    exclusion would miss their duplicates.
+    """
+    canonical: dict[str, int] = {}
+    for entry in linked_toc_entries:
+        score = entry.get("linked_score")
+        if score is None or score < 0.85:
+            continue
+        linked_page = entry.get("linked_body_page")
+        if linked_page is None:
+            continue
+        title = entry.get("linked_body_title") or entry.get("title")
+        if not title:
+            continue
+        key = _normalize_title(title)
+        if key and key not in canonical:
+            canonical[key] = linked_page
+    return canonical
+
+
+# A node whose page is this far from its title's canonical body page is a
+# back-matter duplicate.  The real chapter is always within a few pages of its
+# canonical page (even when the entry was relinked to the first clause), while
+# the 修订说明 duplicate sits 100+ pages later.
+_BACK_MATTER_PAGE_TOLERANCE = 10
+
+
 def correct_levels_by_toc(tree: dict, linked_toc_entries: list[dict]) -> dict:
     """Correct body title levels using TOC-inferred hierarchy.
 
     Walks the tree DFS and overrides node levels where a reliable TOC link
     exists. Unlinked nodes get levels adjusted relative to their nearest
     linked ancestor (preserving the VLM's relative ordering).
+
+    Back-matter duplicate chapter lists (linked to a TOC entry but on a
+    different page than the entry's real body page) are excluded from the
+    title-based override so they are not wrongly promoted to top level.
 
     This is a no-op when there are no reliable TOC-body links.
 
@@ -1387,7 +1471,8 @@ def correct_levels_by_toc(tree: dict, linked_toc_entries: list[dict]) -> dict:
         The same tree with corrected levels (mutated in-place).
     """
     level_map = _build_toc_level_map(linked_toc_entries)
-    if not level_map:
+    canonical_pages = _build_toc_canonical_pages(linked_toc_entries)
+    if not level_map and not canonical_pages:
         return tree  # No reliable TOC links → skip entirely
 
     def walk(node: dict, inherited_toc_depth: int, inherited_vlm_level: int):
@@ -1399,7 +1484,19 @@ def correct_levels_by_toc(tree: dict, linked_toc_entries: list[dict]) -> dict:
         if node.get("type") == "text" and node.get("title"):
             vlm_level = node.get("level", -1)
             norm_title = _normalize_title(node.get("title", ""))
-            toc_depth = level_map.get(norm_title)
+            # Back-matter duplicate: same title as a TOC entry but on a page
+            # far from the entry's real body page → keep its VLM level.
+            canonical_page = canonical_pages.get(norm_title)
+            loc = node.get("location") or []
+            node_page = loc[0].get("page") if loc else None
+            if (
+                canonical_page is not None
+                and node_page is not None
+                and abs(node_page - canonical_page) > _BACK_MATTER_PAGE_TOLERANCE
+            ):
+                toc_depth = None
+            else:
+                toc_depth = level_map.get(norm_title)
 
             if toc_depth is not None:
                 # Direct TOC match → hard override
@@ -1871,6 +1968,17 @@ def build_tree_from_raw(raw_data):
                 tree_node = text_tree
             if tree_node:
                 tree_node['children'].append(visual_component)
+
+        # The visual components' `level` field was (ab)used as the parent block
+        # id for the linking above; it is meaningless as a hierarchy level in
+        # the output (e.g. a table showing level=98).  Now that linking is done,
+        # reset every non-text node's level to -1 so the output is clean.
+        def _reset_visual_levels(node):
+            if node.get("type") != "text":
+                node["level"] = -1
+            for child in node.get("children", []):
+                _reset_visual_levels(child)
+        _reset_visual_levels(text_tree)
 
         return text_tree
 
