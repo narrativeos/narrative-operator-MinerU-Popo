@@ -55,12 +55,28 @@ def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,bl
     return cp
 
 
+def _strip_latex(t: str) -> str:
+    """Strip LaTeX markup so a body title matches its plain-text TOC counterpart.
+
+    Body titles often carry LaTeX (``\\mathrm { S F _ { 6 } }``, ``$SF_6$``,
+    ``\\text{...}``) while TOC titles are plain text (``SF6``).  Without this,
+    the normalized titles diverge and fuzzy matching fails.  Normal titles
+    (no backslash / brace / dollar / underscore) pass through unchanged.
+    """
+    t = re.sub(r'\\[A-Za-z]+', '', t)  # \mathrm, \text, \%, ...
+    t = t.replace('$', '')             # math-mode delimiters
+    t = re.sub(r'[{}]', '', t)         # braces
+    t = t.replace('_', '')             # subscript markers
+    return t
+
+
 def _normalize_title(title: str) -> str:
     """Normalize title for fuzzy matching: remove spaces, punctuation, common prefixes."""
     t = title.strip()
     # Strip HTML/LaTeX markup tags (<sup>, <sub>, ...) — body titles often
     # carry them while TOC titles don't, which breaks substring/LCS matching.
     t = re.sub(r'<[^>]+>', '', t)
+    t = _strip_latex(t)
     t = re.sub(r'\s+', '', t)
     t = re.sub(r'[……\.·,，、。；;：:（）()【】\[\]]', '', t)
     return t
@@ -982,9 +998,30 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
 
     _walk(tree)
 
+    # Precompute normalized titles once (used by the length filters and the
+    # title matcher below).
+    for n in all_text_nodes:
+        n["norm"] = _normalize_title(n["title"])
+
+    # Nodes eligible for page-range (orphan) assignment: titles long enough to
+    # be unambiguous by page proximity.
     meaningful = [n for n in all_text_nodes
                   if n["title"].strip() != "Default Title"
-                  and len(_normalize_title(n["title"])) >= 4]
+                  and len(n["norm"]) >= 4]
+    # Nodes eligible for TITLE matching: a lower floor (>= 2) so short numbered
+    # chapter titles ("1总则", "2术语" — 3 normalized chars) can still be linked
+    # by their unambiguous exact/substring title match.  The page-range orphan
+    # path above keeps the >= 4 floor to avoid grabbing generic short words.
+    title_nodes = [n for n in all_text_nodes
+                   if n["title"].strip() != "Default Title"
+                   and len(n["norm"]) >= 2]
+
+    def _fuzzy_match(norm_body: str, norm_linked: str) -> bool:
+        if not norm_linked or not norm_body:
+            return False
+        if norm_body in norm_linked or norm_linked in norm_body:
+            return True
+        return _lcs_ratio(norm_body, norm_linked) >= 0.85
 
     # Sort: original entries first (by PDF page), then promoted (by PDF page)
     def entry_sort_key(e):
@@ -1019,22 +1056,42 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
         norm_linked = _normalize_title(linked_title) if linked_title else ""
         p_start, p_end = entry.get("page_range", [0, 0])
 
+        # Title-match in 4 tiers, most precise first, stopping at the first
+        # tier that yields a node:
+        #   1. exact match within the page range
+        #   2. exact match anywhere
+        #   3. fuzzy (substring/LCS) match within the page range
+        #   4. fuzzy match anywhere
+        # Exact matches take priority over fuzzy so a chapter links to its own
+        # heading rather than a clause whose title merely contains the chapter
+        # title (e.g. "10互感器" ⊂ "10.0.10 互感器误差…").  In-range takes
+        # priority over anywhere so the real body node wins over a same-titled
+        # back-matter duplicate (e.g. "3 基本规定" body @p15 vs 条文说明 @p110).
+        if norm_linked:
+            tiers = (
+                (lambda n: n["norm"] == norm_linked, True),
+                (lambda n: n["norm"] == norm_linked, False),
+                (lambda n: _fuzzy_match(n["norm"], norm_linked), True),
+                (lambda n: _fuzzy_match(n["norm"], norm_linked), False),
+            )
+            for match_fn, in_range_only in tiers:
+                if node_ids:
+                    break
+                for n in title_nodes:
+                    nid = n["node_id"]
+                    if nid in assigned_node_ids:
+                        continue
+                    if in_range_only and not (p_start <= n["page"] <= p_end):
+                        continue
+                    if match_fn(n):
+                        node_ids.append(nid)
+                        assigned_node_ids.add(nid)
+
+        # Orphan: meaningful (>= 4 char) nodes within the page range that were
+        # not title-matched above.
         for n in meaningful:
             nid = n["node_id"]
             if nid in assigned_node_ids:
-                continue
-            norm_body = _normalize_title(n["title"])
-            matched = False
-            if norm_linked:
-                if norm_body == norm_linked:
-                    matched = True
-                elif norm_body in norm_linked or norm_linked in norm_body:
-                    matched = True
-                elif _lcs_ratio(norm_body, norm_linked) >= 0.85:
-                    matched = True
-            if matched:
-                node_ids.append(nid)
-                assigned_node_ids.add(nid)
                 continue
             if p_start <= n["page"] <= p_end:
                 orphan_node_ids.append(nid)

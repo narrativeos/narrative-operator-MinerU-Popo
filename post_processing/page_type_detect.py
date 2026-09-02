@@ -57,7 +57,7 @@ class TocRange:
 # Page number may be bare ("…… 25") or parenthesized ("…… (25)") — the latter is
 # standard in GB/JB national-standard TOCs (e.g. "1 总 则 …… (1)").
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
 )
 
 # English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
@@ -1988,6 +1988,10 @@ def _validate_toc_levels(entries: list[dict]) -> None:
                 l4_preserved.add(i)  # 保留第一个
                 l4_preserved.add(j - 1)  # 保留最后一个
                 for k in range(i + 1, j - 1):
+                    # Canonical front/back matter (附录/Appendix/前言/...) is
+                    # top-level by typicality — never demote it to L2.
+                    if _is_top_level_section(entries[k].get("title", "")):
+                        continue
                     entries[k]["level"] = 2
                     entries[k]["level_source"] = "regression"
             i = j
@@ -2011,6 +2015,11 @@ def _validate_toc_levels(entries: list[dict]) -> None:
         level = entry.get("level", 1)
         title_len = len(title)
         corrected = False
+        # Canonical front/back matter (附录/Appendix/前言/参考文献/...) is
+        # top-level by typicality regardless of title length or isolation —
+        # a long English "Appendix F ..." is still L1, so skip all demotion.
+        if _is_top_level_section(title):
+            continue
 
         # L1: level=1 标题过长（>=15字）且非双语 → 实际上是文章，升级为 level=2
         if level == 1 and title_len >= 15 and not _is_bilingual(title):
