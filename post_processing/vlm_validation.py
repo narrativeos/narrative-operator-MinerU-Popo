@@ -1,0 +1,346 @@
+"""Rule-based validation and remediation of VLM title levels.
+
+The VLM assigns a *draft* level to each title block.  That draft is a strong
+signal but not the sole basis for the document hierarchy: the tree structure
+is built entirely from those levels, so a single mis-assigned level cascades
+into a wrong parent-child relationship.
+
+This module cross-validates the VLM draft against rule-based signals and
+remediates anomalies.  The overall goal is to *optimize the VLM*: the
+correction log produced here measures VLM accuracy and surfaces the error
+patterns that should be fed back into VLM training.
+
+Design principles
+-----------------
+- **VLM is a strong signal, not the sole basis.**  Each rule-based signal
+  carries a confidence weight; the highest-confidence available signal wins.
+- **Deterministic signals first.**  Numbering depth and text patterns are
+  unambiguous and are applied as hard overrides.
+- **Consistency as a soft fallback.**  When no deterministic signal applies,
+  the VLM's relative offset from the nearest corrected ancestor is preserved
+  (the previous ``correct_levels_by_toc`` behaviour).
+- **Auditable.**  Every title gets a :class:`LevelDecision`; corrections are
+  written to a JSON log for auditing and VLM-accuracy measurement.
+
+Signals (in order of confidence)
+--------------------------------
+- S2 ``toc``        TOC-inferred depth          (0.95, ground truth)
+- S1 ``numbering``  numbering depth → level     (0.90, deterministic)
+- S3 ``pattern``    appendix / back-matter / std number (0.85, deterministic)
+- S4 ``consistency`` preserve VLM offset from corrected ancestor (0.70)
+- S5 ``vlm``        the VLM draft itself        (0.60, fallback)
+
+Only *title levels* are validated here.  Other VLM tasks (contd / image /
+table_merge) are not covered because rule-based signals are weak for them.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, asdict
+from typing import Optional
+
+# NOTE: imported from get_json_tree (bare import, matching the package
+# convention).  get_json_tree imports THIS module only at function level
+# (inside build_tree_from_raw), so there is no circular import: by the time
+# vlm_validation is imported, get_json_tree is already fully initialised.
+from get_json_tree import _normalize_title, _parse_numbering
+from page_type_detect import resolve_toc_level
+
+# ── Confidence weights ─────────────────────────────────────────
+# Ordered so the fusion picks the most reliable signal.  TOC is the
+# document's own description of its structure (ground truth), so it outranks
+# the numbering heuristic when the two disagree.
+CONF_TOC = 0.95
+CONF_NUMBERING = 0.90
+CONF_PATTERN = 0.85
+CONF_CONSISTENCY = 0.70
+CONF_VLM = 0.60
+
+# A node whose page is farther than this from a TOC entry's canonical body
+# page is treated as a back-matter duplicate and NOT overridden by the TOC
+# level.  Mirrors get_json_tree._BACK_MATTER_PAGE_TOLERANCE.
+_BACK_MATTER_PAGE_TOLERANCE = 10
+
+# ── Dataclasses ────────────────────────────────────────────────
+
+
+@dataclass
+class LevelSignal:
+    """A single rule-based signal for a title's level."""
+
+    source: str        # "toc" / "numbering" / "pattern" / "consistency"
+    level: int         # the level this signal suggests (-1 = demote to text)
+    confidence: float  # 0.0 - 1.0
+    detail: str = ""   # human-readable detail (e.g. "depth=3")
+
+
+@dataclass
+class LevelDecision:
+    """The final level decision for one title node."""
+
+    block_id: int
+    title: str
+    vlm_level: int
+    final_level: int
+    signals: list      # list[LevelSignal]
+    corrected: bool
+    reason: str
+
+
+# ── Signal extractors ──────────────────────────────────────────
+
+
+def extract_numbering_signal(title: str, level_model: dict | None) -> Optional[LevelSignal]:
+    """S1: numbering depth → absolute level, anchored to the level model.
+
+    Only numbered titles produce a signal.  The depth is resolved through
+    :func:`resolve_toc_level` (the single source of truth shared with the
+    TOC-extraction path) so flat GB-standard chapters ("1 范围") anchor at
+    level 1 and dotted "N.N.N" anchor at level 3, etc.
+    """
+    numbering, depth = _parse_numbering(title)
+    if not numbering or depth < 1:
+        return None
+    level = resolve_toc_level(title, level_model)
+    return LevelSignal("numbering", level, CONF_NUMBERING, f"depth={depth}")
+
+
+def extract_toc_signal(
+    title: str,
+    toc_level_map: dict,
+    node_page: int | None,
+    canonical_pages: dict,
+) -> Optional[LevelSignal]:
+    """S2: TOC-inferred depth → absolute level.
+
+    A back-matter duplicate (same title as a TOC entry but on a page far from
+    the entry's real body page) yields no signal, so it keeps its VLM level
+    instead of being wrongly promoted to top level.
+    """
+    norm = _normalize_title(title)
+    if norm not in toc_level_map:
+        return None
+    canonical_page = canonical_pages.get(norm)
+    if (
+        canonical_page is not None
+        and node_page is not None
+        and abs(node_page - canonical_page) > _BACK_MATTER_PAGE_TOLERANCE
+    ):
+        return None
+    return LevelSignal("toc", toc_level_map[norm], CONF_TOC)
+
+
+def extract_pattern_signal(title: str) -> Optional[LevelSignal]:
+    """S3: text pattern → level (appendix / back-matter / standard number)."""
+    t = title.strip()
+    if not t:
+        return None
+    # Appendix headings ("附 录 A", "附录B") are top-level sections.
+    if re.match(r"附\s*录\s*[A-Z0-9]", t):
+        return LevelSignal("pattern", 1, CONF_PATTERN, "appendix")
+    # Canonical back-matter sections are top-level.
+    if t in ("条文说明", "编制说明", "修订说明"):
+        return LevelSignal("pattern", 1, CONF_PATTERN, "back_matter")
+    # A bare standard number ("Q/GDW 11651.1") is metadata, not a heading.
+    if _is_standard_number(t):
+        return LevelSignal("pattern", -1, 0.90, "demote_to_text")
+    return None
+
+
+def _is_standard_number(t: str) -> bool:
+    """Whether *t* is ONLY a standard number (e.g. ``Q/GDW 11651.1``).
+
+    Requires the whole string to be letters + optional slash + digits, so a
+    real heading that merely *starts* with a standard number is not matched.
+    """
+    return bool(re.match(r"^[A-Z]{1,6}[/\s]*[A-Z]{0,6}\s*\d+(\.\d+)?$", t))
+
+
+# ── Signal fusion ──────────────────────────────────────────────
+
+
+def fuse_signals(signals: list[LevelSignal], vlm_level: int) -> LevelDecision:
+    """Fuse the available signals into a single level decision.
+
+    The highest-confidence signal wins.  When several signals agree on the
+    winning level the decision is noted as multi-signal-confirmed (a useful
+    VLM-accuracy metric).  With no signals the VLM draft is kept unchanged.
+    """
+    if not signals:
+        return LevelDecision(
+            block_id=-1, title="", vlm_level=vlm_level,
+            final_level=vlm_level, signals=[], corrected=False,
+            reason="no signals (kept VLM level)",
+        )
+    ordered = sorted(signals, key=lambda s: s.confidence, reverse=True)
+    best = ordered[0]
+    agreeing = [s for s in ordered if s.level == best.level]
+    final_level = best.level
+    corrected = final_level != vlm_level
+    reason = f"{best.source} (confidence {best.confidence:.2f})"
+    if best.detail:
+        reason += f" [{best.detail}]"
+    if len(agreeing) > 1:
+        others = ", ".join(s.source for s in agreeing[1:])
+        reason += f", confirmed by {others}"
+    return LevelDecision(
+        block_id=-1, title="", vlm_level=vlm_level,
+        final_level=final_level, signals=ordered,
+        corrected=corrected, reason=reason,
+    )
+
+
+
+# ── Orchestrator ───────────────────────────────────────────────
+
+
+def validate_title_levels(
+    tree: dict,
+    toc_level_map: dict,
+    canonical_pages: dict,
+    level_model: dict | None,
+) -> tuple[dict, list[LevelDecision]]:
+    """Validate and remediate every title node's level in the tree.
+
+    Walks the tree in document (DFS) order.  For each text-title node it
+    extracts the S1/S2/S3 signals, fuses them, and overrides the VLM level
+    when a signal wins.  Nodes with no deterministic signal fall back to S4
+    (preserve the VLM's relative offset from the nearest corrected ancestor).
+
+    Args:
+        tree: The document tree (root node), mutated in place.
+        toc_level_map: normalized title → TOC depth (from ``_build_toc_level_map``).
+        canonical_pages: normalized title → canonical body page
+            (from ``_build_toc_canonical_pages``).
+        level_model: TOC level model (from ``build_toc_level_model``), or None.
+
+    Returns:
+        ``(tree, decisions)`` — the (mutated) tree and one LevelDecision per
+        title node, in document order.
+    """
+    decisions: list[LevelDecision] = []
+
+    def walk(node: dict, inherited_depth: int = 0, inherited_vlm_level: int = 0) -> None:
+        if node.get("type") == "text" and node.get("title"):
+            vlm_level = node.get("level", -1)
+            loc = node.get("location") or []
+            node_page = loc[0].get("page") if loc else None
+
+            # S1 / S2 / S3 — deterministic signals from the title text.
+            signals: list[LevelSignal] = []
+            s = extract_numbering_signal(node["title"], level_model)
+            if s:
+                signals.append(s)
+            s = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
+            if s:
+                signals.append(s)
+            s = extract_pattern_signal(node["title"])
+            if s:
+                signals.append(s)
+
+            decision = fuse_signals(signals, vlm_level)
+            block_ids = node.get("block_ids") or []
+            decision.block_id = block_ids[0] if block_ids else -1
+            decision.title = node["title"]
+
+            # S4 — no deterministic signal: preserve the VLM's relative offset
+            # from the nearest corrected ancestor (previous behaviour).
+            if not signals and inherited_depth > 0 and vlm_level > 0:
+                delta = vlm_level - inherited_vlm_level
+                corrected = inherited_depth + max(delta, 1)
+                final_level = max(corrected, inherited_depth + 1)
+                decision = LevelDecision(
+                    block_id=decision.block_id,
+                    title=node["title"],
+                    vlm_level=vlm_level,
+                    final_level=final_level,
+                    signals=[],
+                    corrected=final_level != vlm_level,
+                    reason=f"consistency (offset from ancestor at depth {inherited_depth})",
+                )
+
+            decisions.append(decision)
+
+            # Apply the correction (only positive levels; -1 = demote is
+            # handled by the caller's text-conversion pass, not here).
+            if decision.corrected and decision.final_level > 0:
+                node["level"] = decision.final_level
+
+            # Update the inherited context for descendants.
+            if decision.final_level > 0:
+                inherited_depth = decision.final_level
+                inherited_vlm_level = vlm_level if vlm_level > 0 else decision.final_level
+
+        for child in node.get("children", []):
+            walk(child, inherited_depth, inherited_vlm_level)
+
+    walk(tree)
+    return tree, decisions
+
+
+# ── Correction log ─────────────────────────────────────────────
+
+
+def write_correction_log(decisions: list[LevelDecision], path: str) -> None:
+    """Write the per-title level decisions to a JSON log.
+
+    The log is the primary artifact for VLM-accuracy measurement: it records
+    every title, the VLM draft, the rule-based decision, the signals that
+    drove it, and whether the VLM was corrected.
+    """
+    if not decisions:
+        return
+    corrected = [d for d in decisions if d.corrected]
+    log = {
+        "total_titles": len(decisions),
+        "corrected": len(corrected),
+        "correction_rate": round(len(corrected) / len(decisions), 4),
+        "decisions": [asdict(d) for d in decisions],
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(log, f, ensure_ascii=False, indent=2)
+
+
+def summarize_corrections(decisions: list[LevelDecision]) -> dict:
+    """Aggregate the decisions into a compact VLM-accuracy summary.
+
+    Returns a dict with the total/corrected counts, the correction rate, and
+    a per-signal breakdown of how often each signal source drove a correction.
+    """
+    if not decisions:
+        return {"total_titles": 0, "corrected": 0, "correction_rate": 0.0, "by_signal": {}}
+    corrected = [d for d in decisions if d.corrected]
+    by_signal: dict[str, int] = {}
+    for d in corrected:
+        key = d.signals[0].source if d.signals else "consistency"
+        by_signal[key] = by_signal.get(key, 0) + 1
+    return {
+        "total_titles": len(decisions),
+        "corrected": len(corrected),
+        "correction_rate": round(len(corrected) / len(decisions), 4),
+        "by_signal": by_signal,
+    }
+
+
+
+def write_correction_log_dicts(decisions: list[dict], path: str) -> None:
+    """Write pre-serialized (dict) level decisions to a JSON log.
+
+    This is the dict-twin of :func:`write_correction_log` for callers that
+    already hold the decisions as plain dicts (e.g. the CLI, which reads them
+    back out of the JSON-serializable output of ``build_tree_from_raw``).
+    """
+    if not decisions:
+        return
+    corrected = [d for d in decisions if d.get("corrected")]
+    log = {
+        "total_titles": len(decisions),
+        "corrected": len(corrected),
+        "correction_rate": round(len(corrected) / len(decisions), 4),
+        "decisions": decisions,
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(log, f, ensure_ascii=False, indent=2)
+

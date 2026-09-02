@@ -2482,15 +2482,23 @@ def build_tree_from_raw(raw_data):
 
     # ── TOC-Body Alignment (3-stage: link → promote → assign) ──
     toc_entries = toc_data.get("entries", [])
+    vlm_decisions: list = []
     if toc_entries:
         toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
         linked_entries = toc_data.get("entries", [])
 
-        # ── TOC-Guided Level Correction ──────────────────────
-        # Use TOC numbering hierarchy to correct VLM-assigned heading
-        # levels, then rebalance the tree. Both are no-ops when there
-        # are no reliable TOC-body links.
-        text_tree = correct_levels_by_toc(text_tree, linked_entries)
+        # ── TOC-Guided Level Correction (signal fusion framework) ──
+        # Cross-validate the VLM's draft levels against rule-based signals
+        # (S1 numbering depth / S2 TOC / S3 text pattern / S4 consistency),
+        # remediate anomalies, and record every decision for VLM-accuracy
+        # measurement.  Replaces the old correct_levels_by_toc (a strict
+        # superset: it also applies numbering-depth and text-pattern signals).
+        from vlm_validation import validate_title_levels
+        toc_level_map = _build_toc_level_map(linked_entries)
+        toc_canonical_pages = _build_toc_canonical_pages(linked_entries)
+        toc_model = build_toc_level_model(linked_entries)
+        text_tree, vlm_decisions = validate_title_levels(
+            text_tree, toc_level_map, toc_canonical_pages, toc_model)
         # Drive the back-matter section (修订说明 / 条文说明) from its own
         # TOC: link its entries to the sub-chapter nodes and correct their
         # levels, so the section is structured consistently with the main
@@ -2516,6 +2524,12 @@ def build_tree_from_raw(raw_data):
         "tree": text_tree,
         "toc": toc_data if toc_data else {"ranges": [], "entries": [], "page_types": {}},
     }
+    # VLM level-validation decisions (for VLM-accuracy measurement).  Stored
+    # as plain dicts so the output stays JSON-serializable; the CLI writes
+    # them to vlm_corrections.json and the API can surface them too.
+    if vlm_decisions:
+        from dataclasses import asdict
+        output["vlm_decisions"] = [asdict(d) for d in vlm_decisions]
 
     # ── Pass through reference entries ────────────────────────
     if isinstance(raw_data, dict) and "reference" in raw_data:
@@ -2538,6 +2552,16 @@ def construct_json_tree(input_file, output_dir, txt_dir):
 
     with open(os.path.join(output_dir, os.path.basename(input_file)), 'w', encoding='utf-8') as f:
         json.dump(output, f, ensure_ascii=False, indent=4)
+
+    # ── VLM level-correction log (for VLM-accuracy measurement) ──
+    # The decisions are plain dicts (see build_tree_from_raw).  Write them to
+    # a dedicated log so VLM level errors can be audited and fed back into
+    # VLM training.
+    vlm_decisions = output.get("vlm_decisions")
+    if vlm_decisions:
+        from vlm_validation import write_correction_log_dicts
+        correction_log_path = os.path.join(output_dir, "vlm_corrections.json")
+        write_correction_log_dicts(vlm_decisions, correction_log_path)
 
     # ── Text preview ─────────────────────────────────────────
     def traverse_tree(node, depth=0, lines_list=None):
