@@ -59,7 +59,7 @@ from table_utils import (
 # Import page type detection (heuristic, no VLM needed)
 from post_processing.page_type_detect import (
     annotate_blocks_with_page_type,
-    detect_toc_pages,
+    cross_validate_toc_pages,
     extract_toc_entries_from_blocks,
     extract_clause_entries_from_blocks,
     extract_reference_entries_from_blocks,
@@ -193,26 +193,6 @@ def _build_toc_ranges_from_page_types(page_types: dict[int, str]) -> list[tuple[
     label = "full_toc" if (prev - start) >= 3 else "brief_toc"
     ranges.append((start, prev, label))
     return ranges
-
-
-def _apply_heuristic_toc_fallback(blocks: list[dict], page_types: dict[int, str]) -> bool:
-    """Fallback: heuristically detect TOC pages when MinerU labelled none.
-
-    MinerU sometimes mislabels a TOC page (e.g. a single-page GB-standard
-    "目 次" page as "half_title").  When no page carries a toc annotation,
-    run the layout/content heuristic and mark its pages as toc.
-
-    Returns True when the fallback added toc pages.
-    """
-    if any(pt == PAGE_TYPE_TOC for pt in page_types.values()):
-        return False
-    ranges = detect_toc_pages(blocks)
-    if not ranges:
-        return False
-    for r in ranges:
-        for p in range(r.start_page, r.end_page + 1):
-            page_types[p] = PAGE_TYPE_TOC
-    return True
 
 
 def _find_content_list(input_label: str) -> str | None:
@@ -972,10 +952,12 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _report("page_type", f"WARNING: {missing_count} pages have no MinerU page_type (block 0 sampled)")
 
     # MinerU sometimes mislabels TOC pages (e.g. a single-page GB-standard
-    # "目 次" page as "half_title").  When it labelled no toc page at all,
-    # fall back to the layout/content heuristic.
-    if _apply_heuristic_toc_fallback(doc_blocks, page_types):
-        _report("page_type", "Heuristic TOC fallback applied (MinerU labelled no toc page)")
+    # "目 次" page as "half_title", or table-heavy body pages as "toc").
+    # Cross-validate MinerU's annotations against the layout/content heuristic:
+    # add strong TOC pages MinerU missed, demote sparse header-less toc ranges.
+    # Falls back to full heuristic detection when MinerU labelled no toc page.
+    if cross_validate_toc_pages(doc_blocks, page_types):
+        _report("page_type", "TOC page cross-validation applied (MinerU annotations refined by heuristic)")
 
     annotate_blocks_with_page_type(doc_blocks, page_types)
 
@@ -1004,8 +986,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                     mineru_pt_sec = blk.get("mineru_page_type_secondary", "")
                     if mineru_pt or mineru_pt_sec:
                         cl_page_types[pg] = _resolve_page_type(mineru_pt, mineru_pt_sec)
-                if _apply_heuristic_toc_fallback(cl_blocks, cl_page_types):
-                    _report("page_type", "Heuristic TOC fallback applied to content_list blocks")
+                if cross_validate_toc_pages(cl_blocks, cl_page_types):
+                    _report("page_type", "TOC page cross-validation applied to content_list blocks")
                 annotate_blocks_with_page_type(cl_blocks, cl_page_types)
                 # Re-derive TOC ranges from content_list (may be more granular)
                 cl_toc_ranges = _build_toc_ranges_from_page_types(cl_page_types)

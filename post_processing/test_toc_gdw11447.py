@@ -242,6 +242,87 @@ check("plain '1 范围' matches top family",
       gjt._matches_top_family("1 范围", model) is True)
 check("no model -> no top match", gjt._matches_top_family("1 范围", None) is False)
 
+# ── 7. cross_validate_toc_pages: refine MinerU page_type annotations ──
+# MinerU can (a) MISS the real single-page "目 次" TOC (label it cover/
+# half_title) and (b) FALSE-POSITIVE on table-heavy body pages (label them
+# toc).  cross_validate_toc_pages must add the missed strong TOC page and
+# demote the sparse header-less toc ranges, without touching legit TOCs.
+print("\ncross_validate_toc_pages (MinerU 标注交叉验证)")
+from page_type_detect import (
+    cross_validate_toc_pages,
+    PAGE_TYPE_TOC,
+    PAGE_TYPE_BODY,
+    PAGE_TYPE_COVER,
+)
+
+# Real single-page TOC (p2): explicit header + dense dot-leader lines -> strong
+real_toc_blocks = [
+    {"id": 0, "type": "text", "content": "目 次",
+     "page": 2, "bbox": [0.455, 0.150, 0.566, 0.175]},
+    {"id": 1, "type": "text", "content": toc_content,
+     "page": 2, "bbox": [0.085, 0.200, 0.915, 0.850]},
+]
+# Body false-positive pages (p32-34): chapter headings, no dot leaders, no header
+body_fp_blocks = [
+    {"id": 10, "type": "text", "content": "12 电容器",
+     "page": 32, "bbox": [0.1, 0.1, 0.9, 0.15]},
+    {"id": 11, "type": "text", "content": "12.1 框架式并联电容器",
+     "page": 32, "bbox": [0.1, 0.2, 0.9, 0.25]},
+    {"id": 12, "type": "text", "content": "12.2 集合式电容器",
+     "page": 33, "bbox": [0.1, 0.1, 0.9, 0.15]},
+    {"id": 13, "type": "text", "content": "12.3 断路器断口并联电容器",
+     "page": 34, "bbox": [0.1, 0.1, 0.9, 0.15]},
+]
+xval_blocks = real_toc_blocks + body_fp_blocks
+
+# S1: MinerU misses p2 (cover) + false-positives p32-34 (toc) -> the exact
+#     Q/GDW 11447 failure mode.
+pt = {2: PAGE_TYPE_COVER, 32: PAGE_TYPE_TOC, 33: PAGE_TYPE_TOC, 34: PAGE_TYPE_TOC}
+check("S1 changed", cross_validate_toc_pages(xval_blocks, pt) is True)
+check("S1 p2 added as toc", pt.get(2) == PAGE_TYPE_TOC, repr(pt.get(2)))
+check("S1 p32 demoted to body", pt.get(32) == PAGE_TYPE_BODY, repr(pt.get(32)))
+check("S1 p33 demoted to body", pt.get(33) == PAGE_TYPE_BODY, repr(pt.get(33)))
+check("S1 p34 demoted to body", pt.get(34) == PAGE_TYPE_BODY, repr(pt.get(34)))
+
+# S2: MinerU already correct (p2=toc) -> idempotent, no spurious change.
+pt2 = {2: PAGE_TYPE_TOC}
+check("S2 no change when already correct",
+      cross_validate_toc_pages(real_toc_blocks, pt2) is False)
+check("S2 p2 stays toc", pt2.get(2) == PAGE_TYPE_TOC, repr(pt2.get(2)))
+
+# S3: MinerU labelled no toc page -> full heuristic fallback (Case A).
+pt3 = {2: PAGE_TYPE_COVER, 32: PAGE_TYPE_BODY}
+check("S3 fallback changed", cross_validate_toc_pages(xval_blocks, pt3) is True)
+check("S3 fallback adds strong p2", pt3.get(2) == PAGE_TYPE_TOC, repr(pt3.get(2)))
+
+# S4: legit multi-page TOC (header p1 + dense p2,p3) must NOT be demoted.
+multi_toc_blocks = [
+    {"id": 20, "type": "text", "content": "目 录",
+     "page": 1, "bbox": [0.4, 0.1, 0.6, 0.15]},
+    {"id": 21, "type": "text", "content": toc_content,
+     "page": 1, "bbox": [0.1, 0.2, 0.9, 0.9]},
+    {"id": 22, "type": "text", "content": toc_content,
+     "page": 2, "bbox": [0.1, 0.1, 0.9, 0.9]},
+    {"id": 23, "type": "text", "content": toc_content,
+     "page": 3, "bbox": [0.1, 0.1, 0.9, 0.9]},
+]
+pt4 = {1: PAGE_TYPE_TOC, 2: PAGE_TYPE_TOC, 3: PAGE_TYPE_TOC}
+cross_validate_toc_pages(multi_toc_blocks, pt4)
+check("S4 multi-page TOC kept",
+      all(pt4.get(p) == PAGE_TYPE_TOC for p in (1, 2, 3)), repr(pt4))
+
+# S5: safety net - a single sparse toc range with no strong page must NOT be
+#     demoted to zero toc pages (keep the questionable TOC over having none).
+sparse_blocks = [
+    {"id": 30, "type": "text",
+     "content": "3.1 额定电压 …… 5\n3.2 额定电流 …… 6",
+     "page": 10, "bbox": [0.1, 0.1, 0.9, 0.3]},
+]
+pt5 = {10: PAGE_TYPE_TOC}
+cross_validate_toc_pages(sparse_blocks, pt5)
+check("S5 never demote to zero toc pages",
+      pt5.get(10) == PAGE_TYPE_TOC, repr(pt5.get(10)))
+
 # ── Summary ──────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {passed} passed, {failed} failed, {passed + failed} total")

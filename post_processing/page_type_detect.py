@@ -417,6 +417,104 @@ def _classify_toc_range(toc_range: TocRange, pages: dict[int, list[dict]]) -> st
     return "full"
 
 
+# Minimum average TOC-line density for a MinerU-labelled toc range to be
+# trusted when it carries no explicit TOC header.  Below this, the range is
+# treated as a body false positive (e.g. table-heavy pages MinerU mislabelled
+# as toc).  Legit TOC pages are dense (many dot-leader entries); body
+# false positives are sparse (0-2 incidental dotted lines).
+_MIN_TRUSTED_TOC_DENSITY = 3.0
+
+
+def _consecutive_page_ranges(page_set: set[int]) -> list[tuple[int, int]]:
+    """Group a set of page numbers into consecutive (start, end) ranges."""
+    if not page_set:
+        return []
+    pages = sorted(page_set)
+    ranges: list[tuple[int, int]] = []
+    start = prev = pages[0]
+    for p in pages[1:]:
+        if p == prev + 1:
+            prev = p
+        else:
+            ranges.append((start, prev))
+            start = prev = p
+    ranges.append((start, prev))
+    return ranges
+
+
+def cross_validate_toc_pages(blocks: list[dict], page_types: dict[int, str]) -> bool:
+    """Cross-validate MinerU toc annotations against the layout/content heuristic.
+
+    MinerU's page_type classifier can mislabel TOC pages in two ways:
+      * MISS the real TOC (e.g. a single-page GB-standard "目 次" page labelled
+        half_title/cover), and
+      * FALSE-POSITIVE on body pages (e.g. table-heavy pages labelled toc).
+
+    The layout/content heuristic (_is_strong_toc_page / TOC-line density) is more
+    robust for these cases, so we use it to refine MinerU's annotations:
+      1. ADD strong heuristic TOC pages (explicit 目录/目次/Contents header + dense
+         TOC lines) that MinerU did not label as toc.
+      2. DEMOTE MinerU-labelled toc ranges that carry no explicit TOC header and
+         have low TOC-line density (likely body false positives) — but never to
+         the point of leaving zero toc pages.
+
+    When MinerU labelled no toc page at all, this falls back to full heuristic
+    detection (the previous "heuristic toc fallback" behaviour).
+
+    Args:
+        blocks: Normalized blocks with page, type, content, bbox fields.
+        page_types: Mutable dict page -> Popo page type; refined in place.
+
+    Returns:
+        True when page_types was modified.
+    """
+    pages = _group_blocks_by_page(blocks)
+    if not pages:
+        return False
+
+    mineru_toc = {pg for pg, t in page_types.items() if t == PAGE_TYPE_TOC}
+
+    # Case A: MinerU labelled no toc page -> full heuristic fallback.
+    if not mineru_toc:
+        ranges = detect_toc_pages(blocks)
+        if not ranges:
+            return False
+        for r in ranges:
+            for p in range(r.start_page, r.end_page + 1):
+                page_types[p] = PAGE_TYPE_TOC
+        return True
+
+    # Case B: MinerU labelled some toc pages -> cross-validate.
+    changed = False
+    strong_pages = {pg for pg, pb in pages.items() if _is_strong_toc_page(pb)}
+    toc_lines = {pg: _toc_line_count(pb) for pg, pb in pages.items()}
+
+    # B1. ADD strong heuristic TOC pages MinerU missed.
+    for pg in sorted(strong_pages - mineru_toc):
+        page_types[pg] = PAGE_TYPE_TOC
+        changed = True
+
+    # B2. DEMOTE false-positive MinerU toc ranges (no header + low density).
+    toc_pages = {pg for pg, t in page_types.items() if t == PAGE_TYPE_TOC}
+    demote: set[int] = set()
+    for start, end in _consecutive_page_ranges(toc_pages):
+        if any(pg in strong_pages for pg in range(start, end + 1)):
+            continue  # range has an explicit TOC header -> trust it
+        total = sum(toc_lines.get(pg, 0) for pg in range(start, end + 1))
+        density = total / (end - start + 1)
+        if density >= _MIN_TRUSTED_TOC_DENSITY:
+            continue  # dense TOC lines -> trust it
+        demote.update(range(start, end + 1))
+
+    # Safety: never demote to zero toc pages.
+    if demote and (toc_pages - demote):
+        for pg in demote:
+            page_types[pg] = PAGE_TYPE_BODY
+            changed = True
+
+    return changed
+
+
 # General page type detection
 
 # Patterns for detecting special page types from text content
