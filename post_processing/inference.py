@@ -1443,6 +1443,11 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         output_data["toc"]["clause_entries"] = clause_entries
     if back_matter_toc_entries:
         output_data["toc"]["back_matter_toc_entries"] = back_matter_toc_entries
+    # Store the back-matter section's first page so downstream promotion can
+    # skip the back matter's own sections (their numbering restarts at 1 and
+    # would otherwise leak into the main TOC as spurious entries).
+    if back_matter_start is not None:
+        output_data["toc"]["back_matter_start"] = back_matter_start
     if ref_entries:
         output_data["reference"] = {"entries": ref_entries}
     if copyright_metadata:

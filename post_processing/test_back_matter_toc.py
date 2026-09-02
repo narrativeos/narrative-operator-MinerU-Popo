@@ -218,6 +218,85 @@ check("tree unchanged when no back-matter TOC", tree5 == tree5_before)
 check("toc unchanged when no back-matter TOC", toc5 == toc5_before)
 
 
+# ── 6. promotion skips back-matter sections (numbering restarts at 1) ────
+# Regression for Q/GDW 11651: the 编制说明 section's own sub-sections
+# ("1 编制背景", "2 编制主要原则", ...) restart numbering at 1 and were
+# promoted into the main TOC as spurious entries colliding with the real
+# chapters.  When back_matter_start is provided, body nodes on/after that
+# page must be excluded from promotion.
+print("\n=== 6. promotion skips back-matter sections ===")
+from get_json_tree import promote_body_to_toc
+
+
+def _bn(title, page):
+    return {"type": "text", "title": title, "level": 1, "content": title,
+            "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
+            "block_ids": [page], "children": []}
+
+
+_bm_tree = {"type": "root", "title": "r", "level": -1, "children": [
+    _bn("1 范围", 5), _bn("2 规范性引用文件", 5), _bn("4.1 验收对象", 6),
+    _bn("1 编制背景", 52), _bn("2 编制主要原则", 52),
+]}
+_bm_toc = [
+    {"title": "1 范围", "level": 1, "page": 5, "source": "original"},
+    {"title": "2 规范性引用文件", "level": 1, "page": 5, "source": "original"},
+    {"title": "4.1 验收对象", "level": 2, "page": 6, "source": "original"},
+]
+# With back_matter_start=52: back-matter sections must NOT be promoted
+_bm_with = promote_body_to_toc(
+    _bm_tree, [dict(e) for e in _bm_toc],
+    {"page_types": {}, "layout_orientation": "horizontal", "back_matter_start": 52})
+_bm_promoted = [e for e in _bm_with if e.get("source") in ("toc_supplement", "toc_extension", "body_promoted")]
+check("back-matter sections not promoted (with back_matter_start)",
+      not any("编制" in e.get("title", "") for e in _bm_promoted),
+      [e.get("title") for e in _bm_promoted])
+# Without back_matter_start: the same sections WOULD be promoted (test is meaningful)
+_bm_without = promote_body_to_toc(
+    _bm_tree, [dict(e) for e in _bm_toc],
+    {"page_types": {}, "layout_orientation": "horizontal"})
+_bm_promoted2 = [e for e in _bm_without if e.get("source") in ("toc_supplement", "toc_extension", "body_promoted")]
+check("back-matter sections promoted when back_matter_start absent (control)",
+      any("编制" in e.get("title", "") for e in _bm_promoted2),
+      [e.get("title") for e in _bm_promoted2])
+
+
+# ── 7. sub-sub-sections nest under the deepest numbered ancestor ───────
+# Regression for Q/GDW 11651: "4.2.1" was promoted at L2 (flattened) instead
+# of L3 because _find_parent_toc_entry picked the shallowest numbered ancestor
+# ("4") over the specific one ("4.2") on a score tie, giving child_level = 2.
+# The most specific (longest-numbering) ancestor must win so "4.2.1" nests
+# under "4.2" at L3.
+print("\n=== 7. sub-sub-sections nest under deepest ancestor ===")
+
+
+def _bn7(title, page):
+    return {"type": "text", "title": title, "level": 1, "content": title,
+            "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
+            "block_ids": [page], "children": []}
+
+
+_p4_tree = {"type": "root", "title": "r", "level": -1, "children": [
+    _bn7("4 验收", 6), _bn7("4.1 验收对象", 6), _bn7("4.2 验收方法", 6),
+    _bn7("4.2.1 资料检查", 6), _bn7("4.2.2 现场检查", 6),
+]}
+_p4_toc = [
+    {"title": "4 验收", "level": 1, "page": 6, "source": "original"},
+    {"title": "4.1 验收对象", "level": 2, "page": 6, "source": "original"},
+    {"title": "4.2 验收方法", "level": 2, "page": 6, "source": "original"},
+]
+_p4_merged = promote_body_to_toc(
+    _p4_tree, [dict(e) for e in _p4_toc],
+    {"page_types": {}, "layout_orientation": "horizontal"})
+_p4_levels = {e["title"]: e.get("level") for e in _p4_merged}
+check("4.2.1 promoted at L3 (under 4.2)", _p4_levels.get("4.2.1 资料检查") == 3,
+      _p4_levels.get("4.2.1 资料检查"))
+check("4.2.2 promoted at L3 (under 4.2)", _p4_levels.get("4.2.2 现场检查") == 3,
+      _p4_levels.get("4.2.2 现场检查"))
+check("4.1 unchanged at L2", _p4_levels.get("4.1 验收对象") == 2,
+      _p4_levels.get("4.1 验收对象"))
+
+
 # ── Summary ──────────────────────────────────────────────────────────
 print(f"\n{'=' * 50}")
 print(f"Back-matter TOC tests: {PASS} passed, {FAIL} failed")

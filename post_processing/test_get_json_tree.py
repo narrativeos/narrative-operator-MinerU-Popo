@@ -583,6 +583,113 @@ def test_split_clauses_without_toc_entries():
     print("  PASS: clause split without TOC entries (content-generated titles)")
 
 
+def test_front_matter_excluded_from_body_tree():
+    """Cover / half-title front matter must not leak into the body tree.
+
+    Regression for Q/GDW 11651: the cover's full title and the half-title's
+    standard number ("Q/GDW 11651.1—2017") were captured as spurious top-level
+    nodes (the standard number even became a "Default Title" node).  Only toc /
+    copyright / cover / half_title pages are front matter; foreword and body
+    chapters must be kept.
+    """
+    from get_json_tree import build_tree_from_raw
+
+    def _blk(btype, content, page, page_type, level=-1):
+        return {"id": page * 100 + abs(hash(content)) % 100, "type": btype,
+                "content": content, "level": level, "page": page,
+                "page_type": page_type, "bbox": [0.1, 0.1, 0.9, 0.2],
+                "contd": -1, "image": -1, "source_block_id": 0}
+
+    elements = [
+        _blk("title", "变电站设备验收规范 第1部分：油浸式变压器（电抗器）", 1, "cover", level=1),
+        _blk("text", "Q/GDW 11651.1—2017", 2, "half_title"),
+        _blk("title", "前 言", 4, "foreword", level=1),
+        _blk("text", "为规范变电站内变压器的验收，特制定本部分。", 4, "foreword"),
+        _blk("title", "1 范围", 5, "chapter_start", level=1),
+        _blk("text", "本部分规定了变电站设备验收的要求。", 5, "chapter_start"),
+        _blk("title", "2 规范性引用文件", 5, "chapter_start", level=1),
+        _blk("text", "下列文件对于本文件的应用是必不可少的。", 5, "chapter_start"),
+    ]
+    out = build_tree_from_raw({"blocks": elements,
+                               "toc": {"ranges": [], "entries": []}, "metadata": {}})
+    top_titles = [c.get("title") for c in out["tree"].get("children", [])]
+
+    assert "Default Title" not in top_titles, top_titles
+    assert not any("变电站设备验收规范" in (t or "") for t in top_titles), top_titles
+    assert not any("Q/GDW" in (t or "") for t in top_titles), top_titles
+    assert "前 言" in top_titles, top_titles
+    assert "1 范围" in top_titles, top_titles
+    assert "2 规范性引用文件" in top_titles, top_titles
+    print("  PASS: front matter (cover/half_title) excluded from body tree")
+
+
+def test_plain_chapter_not_merged_with_preceding_title():
+    """A plain top-level chapter ("1 范围") must not be merged into the
+    preceding title.  Regression for Q/GDW 11651: the full document title on
+    the first body page swallowed "1 范围" because the merge regex did not
+    recognize a plain "N " chapter as numbered.  Continuation fragments (no
+    numbering) and 4-digit years must still merge.
+    """
+    from get_json_tree import _merge_adjacent_titles
+
+    def _t(content):
+        return {"type": "title", "content": content, "level": 1, "page": 4,
+                "bbox": [0.1, 0.1, 0.9, 0.2], "block_ids": [1], "id": 1}
+
+    # Plain "N " chapter is a new heading -> NOT merged
+    r = _merge_adjacent_titles([_t("变电站设备验收规范 第 1部分：油浸式变压器（电抗器）"),
+                                _t("1 范围")])
+    assert [e["content"] for e in r] == [
+        "变电站设备验收规范 第 1部分：油浸式变压器（电抗器）", "1 范围"], r
+    # CJK directly after the number (no space) is also a chapter -> NOT merged
+    r2 = _merge_adjacent_titles([_t("某某规范"), _t("2 规范性引用文件")])
+    assert len(r2) == 2, r2
+    # Continuation fragment (no numbering) -> merged
+    r3 = _merge_adjacent_titles([_t("第 1篇"), _t("液压技术基础")])
+    assert len(r3) == 1 and r3[0]["content"] == "第 1篇 液压技术基础", r3
+    # 4-digit year is not a chapter number -> merged
+    r4 = _merge_adjacent_titles([_t("GB/T 1234"), _t("2017 版")])
+    assert len(r4) == 1, r4
+    print("  PASS: plain 'N ' chapter not merged; fragments/years still merge")
+
+
+def test_document_title_not_leaked_as_body_node():
+    """The document's own title must not become a spurious body node.
+
+    Regression for Q/GDW 11651: the full document title reappears as a running
+    subtitle on the first body page and is misclassified as a heading by the
+    VLM, creating a fake top-level node.  Title blocks that closely match the
+    resolved document title are dropped, while real chapters are kept.
+    """
+    from get_json_tree import build_tree_from_raw
+
+    doc_title = "变电站设备验收规范 第1部分：油浸式变压器（电抗器）"
+
+    def _blk(btype, content, page, page_type, level=-1):
+        return {"id": page * 100 + abs(hash(content)) % 100, "type": btype,
+                "content": content, "level": level, "page": page,
+                "page_type": page_type, "bbox": [0.1, 0.1, 0.9, 0.2],
+                "contd": -1, "image": -1, "source_block_id": 0}
+
+    elements = [
+        # Full doc title leaked onto the first body page (VLM mislabels it a title)
+        _blk("title", "变电站设备验收规范 第 1部分：油浸式变压器（电抗器）", 5, "chapter_start", level=1),
+        _blk("title", "1 范围", 5, "chapter_start", level=1),
+        _blk("text", "本部分规定了变电站设备验收的要求。", 5, "chapter_start"),
+        _blk("title", "2 规范性引用文件", 5, "chapter_start", level=1),
+        _blk("text", "下列文件对于本文件的应用是必不可少的。", 5, "chapter_start"),
+    ]
+    out = build_tree_from_raw({"blocks": elements,
+                               "toc": {"ranges": [], "entries": []},
+                               "metadata": {"title": doc_title}})
+    top_titles = [c.get("title") for c in out["tree"].get("children", [])]
+
+    assert not any("变电站设备验收规范" in (t or "") for t in top_titles), top_titles
+    assert "1 范围" in top_titles, top_titles
+    assert "2 规范性引用文件" in top_titles, top_titles
+    print("  PASS: document title not leaked as a body node; chapters kept")
+
+
 if __name__ == "__main__":
     print("Running get_json_tree tests...")
     test_orphan_image_footnote_not_lost()
@@ -594,4 +701,7 @@ if __name__ == "__main__":
     test_split_clauses_into_nodes()
     test_split_clauses_single_clause_untouched()
     test_split_clauses_without_toc_entries()
+    test_front_matter_excluded_from_body_tree()
+    test_plain_chapter_not_merged_with_preceding_title()
+    test_document_title_not_leaked_as_body_node()
     print("All tests passed!")

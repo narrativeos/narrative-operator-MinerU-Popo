@@ -501,11 +501,24 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         return toc_entries
 
     LCS_THRESHOLD = 0.70
+    # Numbering-assisted matching (applied in the loop below): when two titles
+    # share the SAME non-empty numeric numbering (e.g. "4", "4.1"), the number
+    # is the strongest identity signal.  Source documents sometimes reorder
+    # words between the TOC and the body heading (e.g. TOC "4 验收流程及要求"
+    # vs body "4 验收要求及流程"), which drops the raw LCS below LCS_THRESHOLD
+    # and breaks the link — leaving the chapter's VLM level uncorrected and the
+    # chapter nested under the wrong parent.  Accept such a match at a lower
+    # floor.  The score must stay >= _build_toc_level_map's 0.85 threshold so
+    # the corrected level actually propagates, and < 0.95/1.0 so genuine
+    # substring/exact matches still win.
+    _NUMBERING_ASSIST_FLOOR = 0.50
+    _NUMBERING_ASSIST_SCORE = 0.90
 
     result = []
     for entry in toc_entries:
         entry_title = entry.get("title", "")
         norm_entry = _normalize_title(entry_title)
+        entry_numbering, _ = _parse_numbering(entry_title)
 
         # Skip entries that are too short (likely garbage).
         # Exception: short entries with a numeric prefix (e.g. "1 总则" →
@@ -543,6 +556,16 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
                 score = 0.95
             else:
                 score = _lcs_ratio(norm_entry, norm_body)
+                # Numbering-assisted match: same numeric numbering + a
+                # reasonably similar remainder (word-order differences survive
+                # the LCS floor) → treat as the same section.
+                if (
+                    score < LCS_THRESHOLD
+                    and entry_numbering
+                    and entry_numbering == _extract_numbering(bt["title"])
+                    and score >= _NUMBERING_ASSIST_FLOOR
+                ):
+                    score = _NUMBERING_ASSIST_SCORE
 
             # NOTE: no page-proximity bonus here.  The TOC entry page is the
             # *printed* page while bt["page"] is the *PDF* page; they differ by
@@ -675,7 +698,12 @@ def _find_parent_toc_entry(bn: dict, toc_entries: list) -> dict:
         # Priority 1: Numbering prefix match (highest confidence)
         entry_numbering, _ = _parse_numbering(entry.get('title', ''))
         if entry_numbering and bn_numbering.startswith(entry_numbering + '.'):
-            score += 10  # Strongest signal: this is a direct subsection
+            # Strongest signal: this is a direct subsection.  Weight by the
+            # length of the matched numbering so the MOST specific (deepest)
+            # ancestor wins — "4.2.1" must nest under "4.2", not the shallow
+            # "4".  Without this, the first (shallowest) tie wins and the
+            # sub-sub-section is flattened one level too high.
+            score += 10 + len(entry_numbering)
         
         # Priority 2: Page range match (medium confidence)
         page_range = entry.get('page_range', [0, 0])
@@ -731,8 +759,15 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                 if level_values:
                     avg_level = sum(level_values) / len(level_values)
                     if abs(bn_level - avg_level) <= 1:
+                        # When the numbering is deeper than the target level
+                        # (e.g. "4.2.1" matched against the L2 "4.x" pattern),
+                        # use the numbering depth so sub-sub-sections get their
+                        # own level instead of being flattened into the parent
+                        # level.  Capped at MAX_TOC_DEPTH.
+                        level = (min(bn_level, MAX_TOC_DEPTH)
+                                 if bn_level > target_level else target_level)
                         return dict(title=bn["title"], origin=bn["title"],
-                            level=target_level, page=bn["page"],
+                            level=level, page=bn["page"],
                             content_page=bn["page"],
                             block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
                             numbering=bn_numbering, numbering_type="supplement",
@@ -776,6 +811,28 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
     return None
 
 
+def _toc_sort_key(entry: dict):
+    """Sort key for TOC entries: document reading order within a page.
+
+    Numbered entries sort by their numeric numbering (so on one page
+    4.8 < 4.9 < 4.10 < 5), NOT by level (which would wrongly place the
+    level-1 "5" before the level-2 "4.8" when they share a page).  Unnumbered
+    entries (e.g. appendices) sort by level and come after the numbered
+    entries on the same page.  The page is always the primary key, so entries
+    on different pages are unaffected.
+    """
+    page = entry.get("page", 0)
+    numbering = _extract_numbering(entry.get("title", ""))
+    if numbering:
+        try:
+            parts = tuple(int(p) for p in numbering.split("."))
+        except ValueError:
+            parts = ()
+        if parts:
+            return (page, 0, parts)
+    return (page, 1, (entry.get("level", 0),))
+
+
 def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict = None) -> list[dict]:
     """Promote body nodes that have no TOC match into synthetic TOC entries.
 
@@ -787,6 +844,12 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     """
     layout_orientation = (toc_metadata or {}).get("layout_orientation", "horizontal")
     page_types = (toc_metadata or {}).get("page_types", {})
+    # First page of the back-matter section (e.g. 编制说明 / 条文说明).  Body
+    # nodes on/after this page belong to the back matter, whose own numbering
+    # (1, 2, 3...) conflicts with the main body's chapters and would leak into
+    # the main TOC as spurious entries.  None when the document has no
+    # back-matter section.
+    back_matter_start = (toc_metadata or {}).get("back_matter_start")
     # Pages that should never produce TOC entries (cover, copyright, etc.)
     _NON_CONTENT_PAGE_TYPES = {"cover", "copyright", "announcement"}
     body_nodes = _collect_body_titles(tree)
@@ -838,6 +901,12 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
             continue
         # Skip body nodes on non-content pages (cover, copyright)
         if str(bn["page"]) in page_types and page_types[str(bn["page"])] in _NON_CONTENT_PAGE_TYPES:
+            continue
+        # Skip body nodes in the back-matter region (e.g. 编制说明's own
+        # sections "1 编制背景", "2 编制主要原则", ...).  Their numbering
+        # restarts at 1 and would be promoted into the main TOC as spurious
+        # top-level/sub entries that collide with the real chapters.
+        if back_matter_start is not None and bn["page"] >= back_matter_start:
             continue
         # Exclude non-content titles using pure rules
         if _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
@@ -892,7 +961,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         })
 
     merged = list(toc_entries) + promoted
-    merged.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+    merged.sort(key=_toc_sort_key)
     return merged
 
 
@@ -1307,6 +1376,8 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
                 toc_metadata = {}
             if "page_types" not in toc_metadata:
                 toc_metadata["page_types"] = toc_data.get("page_types", {})
+            if toc_data.get("back_matter_start") is not None:
+                toc_metadata["back_matter_start"] = toc_data["back_matter_start"]
             toc_entries = promote_body_to_toc(tree, [], toc_metadata)
         else:
             return toc_data
@@ -1327,6 +1398,10 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         toc_metadata = {}
     if "page_types" not in toc_metadata:
         toc_metadata["page_types"] = toc_data.get("page_types", {})
+    # Pass the back-matter start page so promotion skips the back matter's own
+    # sections (their numbering restarts at 1 and would pollute the main TOC).
+    if toc_data.get("back_matter_start") is not None:
+        toc_metadata["back_matter_start"] = toc_data["back_matter_start"]
     
     enriched_entries = promote_body_to_toc(tree, linked_entries, toc_metadata)
 
@@ -1365,7 +1440,7 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
             ce["content_page"] = ce.get("page", 0) or 0  # 原始 PDF 页码
             # page 和 linked_body_page 保持为 PDF 页码（不再转换为印刷页码）
         final_entries = final_entries + clause_entries
-        final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+        final_entries.sort(key=_toc_sort_key)
         # Complete the traceability chain: link each clause to the tree node
         # containing its first block (node_ids / body_block_ids / page_range).
         _link_clause_entries_to_tree(tree, final_entries, page_offset)
@@ -1374,7 +1449,7 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         # first clause instead of the appendix.
         _correct_mislinked_chapters(final_entries, page_offset)
         # Re-sort after page corrections (mislinked chapters may have moved)
-        final_entries.sort(key=lambda e: (e.get("page", 0), e.get("level", 0)))
+        final_entries.sort(key=_toc_sort_key)
         # Recompute page_range after re-sort
         for i, entry in enumerate(final_entries):
             start = entry.get("page", 0)
@@ -1978,7 +2053,7 @@ def _merge_adjacent_titles(elements: list[dict]) -> list[dict]:
             # (it's a continuation fragment, not a new heading).
             second_has_numbering = bool(
                 re.match(
-                    r"^(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+|\d+[\.\)、．])",
+                    r"^(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+|\d+[\.、)．]|[1-9]\d?(?=[\s\u4e00-\u9fff]))",
                     next_el.get("content", ""),
                 )
             )
@@ -2087,6 +2162,25 @@ def build_tree_from_raw(raw_data):
         source_label = element.get('source_label')
         if element.get('type') == 'text' and source_label in supplement_source_label_map:
             element['type'] = supplement_source_label_map[source_label]
+
+    # ── Exclude the document's own title if it leaked into the body ──
+    # The full document title sometimes reappears as a running subtitle on the
+    # first body page and is misclassified as a heading by the VLM, creating a
+    # spurious top-level node.  Drop title blocks that closely match the
+    # resolved document title.  Done BEFORE _merge_adjacent_titles so we never
+    # delete a merged "doc-title + chapter" block (the chapter would be lost).
+    if isinstance(raw_data, dict):
+        doc_title = (raw_data.get("metadata") or {}).get("title", "")
+        norm_doc = _normalize_title(doc_title) if doc_title else ""
+        if len(norm_doc) >= 6:
+            elements = [
+                e for e in elements
+                if not (
+                    e.get("type") == "title"
+                    and _lcs_ratio(_normalize_title(e.get("content", "")), norm_doc) >= 0.85
+                )
+            ]
+
     elements = merge_cross_page_tables(elements)
     
     # ── Merge adjacent title fragments ────────────────────────
@@ -2116,6 +2210,12 @@ def build_tree_from_raw(raw_data):
                 continue
             # Skip copyright page blocks - they are handled separately by extract_copyright_metadata
             if element.get("page_type") == "copyright":
+                continue
+            # Skip cover / half-title front matter.  Their content (the standard
+            # number, the full document title) is metadata, not body text.
+            # Including it leaks the standard number as a spurious "Default
+            # Title" node and the full title as a fake top-level heading.
+            if element.get("page_type") in ("cover", "half_title"):
                 continue
             if element["type"] == "title" and element["level"] < 0:
                 element["type"] = "text"
@@ -2178,8 +2278,8 @@ def build_tree_from_raw(raw_data):
         # Track which footnote/caption block ids have been linked to a parent
         linked_block_ids = set()
         for element in elements:
-            # Skip TOC and copyright page blocks
-            if element.get("page_type") in ("toc", "copyright"):
+            # Skip TOC, copyright, and cover/half-title front-matter blocks
+            if element.get("page_type") in ("toc", "copyright", "cover", "half_title"):
                 continue
             if element['type'] in ['table', 'chart', 'image', 'seal', 'image_block']:
                 locations = element.get('merged_locations', [{'bbox':element['bbox'], 'page':element['page']}])

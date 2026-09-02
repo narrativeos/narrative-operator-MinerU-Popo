@@ -9,6 +9,8 @@ from get_json_tree import (
     _lcs_ratio,
     _collect_body_titles,
     link_toc_to_body,
+    correct_levels_by_toc,
+    rebalance_tree,
     _correct_mislinked_chapters,
 )
 
@@ -142,6 +144,92 @@ check("Mislinked ch node_ids cleared", corr_entries[2]["node_ids"] == [])
 check("Mislinked ch flagged", corr_entries[2].get("toc_link_corrected") is True)
 check("Correctly-linked ch untouched (57)",
       corr_entries[0]["linked_body_page"] == 57 and "toc_link_corrected" not in corr_entries[0])
+
+# ── Numbering-assisted matching (word-order differences) ──────
+# Source documents sometimes reorder words between the TOC and the body
+# heading (e.g. TOC "4 验收流程及要求" vs body "4 验收要求及流程").  The raw
+# LCS (0.625) is below the 0.70 threshold, so without numbering assistance the
+# link breaks and the chapter's VLM level is never corrected.  With the same
+# numeric numbering, the match must succeed and drive level correction.
+print("\nnumbering-assisted matching (word-order differences)")
+def _mk_text(title, level, page):
+    return {"type": "text", "title": title, "level": level, "content": title,
+            "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
+            "block_ids": [], "children": []}
+
+# ch3(L1) wrongly contains ch4(L2, VLM mislabel) — the Q/GDW 11651 failure mode
+_nw_tree = {"type": "root", "title": "Q/GDW 11651.1", "level": -1, "children": [
+    _mk_text("3 术语和定义", 1, 6),
+    _mk_text("5 验收工作记录", 1, 8),
+]}
+_nw_tree["children"][0]["children"] = [
+    _mk_text("3.1", 2, 6), _mk_text("3.2", 2, 6),
+    _mk_text("4 验收要求及流程", 2, 6),
+]
+_nw_tree["children"][0]["children"][2]["children"] = [
+    _mk_text("4.1 验收对象", 2, 6), _mk_text("4.2 验收方法", 2, 6),
+]
+_nw_toc = [
+    {"title": "3 术语和定义", "level": 1, "page": 6, "source": "original"},
+    {"title": "4 验收流程及要求", "level": 1, "page": 6, "source": "original"},
+    {"title": "4.1 验收对象", "level": 2, "page": 6, "source": "original"},
+    {"title": "5 验收工作记录", "level": 1, "page": 8, "source": "original"},
+]
+_nw_linked = link_toc_to_body(_nw_tree, _nw_toc)
+_nw_e4 = [e for e in _nw_linked if e["title"] == "4 验收流程及要求"][0]
+check("word-order: ch4 links to body", _nw_e4.get("linked_body_title") == "4 验收要求及流程",
+      _nw_e4.get("linked_body_title"))
+check("word-order: link score drives level correction (>=0.85)",
+      (_nw_e4.get("linked_score") or 0) >= 0.85, _nw_e4.get("linked_score"))
+correct_levels_by_toc(_nw_tree, _nw_linked)
+rebalance_tree(_nw_tree)
+def _find(n, t):
+    if (n.get("title") or "") == t: return n
+    for c in n.get("children", []):
+        r = _find(c, t)
+        if r: return r
+    return None
+_nw_ch4 = _find(_nw_tree, "4 验收要求及流程")
+check("word-order: ch4 level corrected to 1", _nw_ch4.get("level") == 1, _nw_ch4.get("level"))
+check("word-order: ch4 promoted to top level",
+      "4 验收要求及流程" in [c.get("title") for c in _nw_tree["children"]],
+      [c.get("title") for c in _nw_tree["children"]])
+# Negative: same numbering but very different text must NOT link
+_nw_neg = {"type": "root", "title": "r", "level": -1,
+           "children": [_mk_text("4 主要工作过程", 1, 52)]}
+_nw_neg_linked = link_toc_to_body(_nw_neg, [
+    {"title": "4 验收流程及要求", "level": 1, "page": 6, "source": "original"}])
+check("word-order: different text with same number not linked",
+      _nw_neg_linked[0].get("linked_body_title") is None,
+      _nw_neg_linked[0].get("linked_body_title"))
+
+# ── TOC sort key: document order within a page ──────────────────
+# Regression for Q/GDW 11651: same-page entries were sorted by (page, level),
+# which placed the level-1 "5 验收工作记录" before the level-2 "4.8/4.9/4.10"
+# even though they appear later in the document.  Numbered entries must sort
+# by their numeric numbering; unnumbered entries (appendices) follow.
+print("\ntoc sort key (document order within a page)")
+from get_json_tree import _toc_sort_key
+_p6 = [
+    {"title": "5 验收工作记录", "level": 1, "page": 8},
+    {"title": "4.8 验收记录", "level": 2, "page": 8},
+    {"title": "4.9 验收结论", "level": 2, "page": 8},
+    {"title": "4.10 验收资料", "level": 2, "page": 8},
+    {"title": "3 术语和定义", "level": 1, "page": 6},
+    {"title": "附录A 设备清单", "level": 1, "page": 8},
+]
+_p6.sort(key=_toc_sort_key)
+_p6_order = [e["title"] for e in _p6]
+check("same-page numbered entries in numeric order",
+      _p6_order == ["3 术语和定义", "4.8 验收记录", "4.9 验收结论",
+                    "4.10 验收资料", "5 验收工作记录", "附录A 设备清单"],
+      _p6_order)
+check("4.10 sorts after 4.9 (numeric, not lexicographic)",
+      _p6_order.index("4.10 验收资料") > _p6_order.index("4.9 验收结论"),
+      _p6_order)
+check("unnumbered appendix follows numbered on same page",
+      _p6_order.index("附录A 设备清单") > _p6_order.index("5 验收工作记录"),
+      _p6_order)
 
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")
