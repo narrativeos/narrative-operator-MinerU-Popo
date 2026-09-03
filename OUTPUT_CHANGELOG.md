@@ -117,7 +117,7 @@
 |------|------|------|
 | `tree` | `dict` | 原有文档树结构，不变 |
 | `toc.entries[].page` | `int` | 最终统一 PDF 页码（通过 offset/双页公式规范化） |
-| `toc.entries[].content_page` | `int` | 原始来源页码（TOC 印刷页码 / 提升条目 PDF 页码） |
+| `toc.entries[].content_page` | `int` | 印刷页码（原始条目=TOC 中显示的值；提升/条款条目=用 offset 反推的估计值） |
 | `toc.entries[].linked_body_title` | `str\|null` | 关联到的正文标题文本 |
 | `toc.entries[].linked_body_page` | `int\|null` | 关联到的正文标题所在 PDF 页码（桥梁） |
 | `toc.entries[].linked_score` | `float\|null` | 关联置信度（归一化 LCS 比例 + 页面 proximity bonus） |
@@ -150,7 +150,7 @@ interface TocEntry {
   title: string;              // 目录条目标题（已清理页码后缀和省略号）
   level: number;              // 层级：3=篇, 4=章, 5=节, 6=小节
   page: number;               // 最终统一页码（PDF 页码，0 表示未提取到）
-  content_page: number;       // 原始来源页码（TOC 条目=印刷页码；提升/条款条目=PDF 页码）
+  content_page: number;       // 印刷页码（TOC 条目=TOC 中显示的值；提升/条款条目=offset 反推估计值）
   block_id: number;           // 对应 content_list.json block ID
 
   // 以下字段在树输出中存在（推理输出中不存在）
@@ -164,8 +164,8 @@ interface TocEntry {
 
 | 字段 | 含义 | 原始 TOC 条目 | 提升/条款条目 |
 |------|------|-------------|-------------|
-| `content_page` | 原始来源页码 | TOC 中显示的印刷页码 | PDF 页码（无印刷页码） |
-| `page` | 最终统一 PDF 页码 | 通过 offset/双页公式从 `content_page` 转换 | 同 `content_page`（已是 PDF） |
+| `content_page` | 印刷页码（统一坐标系） | TOC 中显示的印刷页码 | 用 offset 从 PDF 页码反推的估计值 |
+| `page` | 最终统一 PDF 页码 | 通过 offset/双页公式从 `content_page` 转换 | 正文节点 PDF 页码（不变） |
 | `linked_body_page` | 桥梁（正文匹配 PDF 页码） | 正文标题节点的 PDF 页码 | 同 `page` |
 
 **规范化流程**（`_normalize_toc_pages`）：
@@ -174,6 +174,7 @@ interface TocEntry {
 3. 单页文档：`page = content_page + offset`
 4. 双页杂志：`page = (content_page - k) // 2`
 5. 已链接条目直接用 `linked_body_page` 作为 `page`（最准确）
+6. 统一 `content_page` 为印刷页码：提升/条款条目用 offset 反推（单页 `content_page = page - offset`，双页 `content_page = 2 * page + k`）
 
 ## 5. 无 TOC 文档的表现
 

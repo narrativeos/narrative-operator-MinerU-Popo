@@ -890,6 +890,60 @@ def _toc_sort_key(entry: dict):
     return (page, 1, (entry.get("level", 0),))
 
 
+def _max_body_page(tree: dict) -> int:
+    """Maximum PDF page among the tree's text nodes (0 when none)."""
+    best = 0
+
+    def walk(node):
+        nonlocal best
+        if node.get("type") == "text":
+            loc = node.get("location", [])
+            if loc:
+                best = max(best, loc[0].get("page", 0))
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(tree)
+    return best
+
+
+def _compute_page_ranges(entries: list[dict], last_page: int = 0) -> None:
+    """Compute page_range for each entry in document order.
+
+    A section spans from its own page to the last page any of its
+    descendants reaches: subsections may continue on later pages than the
+    section heading itself (e.g. "6 内容对象" starts on p5 but 6.8/6.9 are
+    on p6, so the section spans [5, 6]).  The old "next entry's page - 1"
+    rule truncated such cross-page sections at the next entry's start page.
+    Ranges may overlap when two sections share a page — that is honest, both
+    have content there.  The final entry extends to the document's last body
+    page.
+
+    Mutates *entries* in place.  Entries must already be sorted in document
+    order (by _toc_sort_key) with `page` normalized to PDF pages.
+    """
+    n = len(entries)
+    ends = [0] * n
+    for i in range(n - 1, -1, -1):
+        e = entries[i]
+        start = e.get("page", 0)
+        level = e.get("level", 0)
+        end = start
+        # Descendants: the following entries until the next one at the same
+        # or higher level.  ends[j] already includes j's own descendants, so
+        # the max over the window covers the whole subtree.
+        for j in range(i + 1, n):
+            if entries[j].get("level", 0) <= level:
+                break
+            end = max(end, ends[j])
+        if i == n - 1:
+            end = max(end, last_page)
+        if end < start:
+            end = start
+        ends[i] = end
+        e["page_range"] = [start, end]
+
+
 def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict = None) -> list[dict]:
     """Promote body nodes that have no TOC match into synthetic TOC entries.
 
@@ -1043,8 +1097,9 @@ def _normalize_toc_pages(entries: list[dict]) -> tuple[int, bool]:
        - 已链接条目 (linked_score >= 0.7): page = linked_body_page
        - 未链接原始条目: page = content_page + offset (或双页公式)
        - 提升/条款条目: page = content_page (已是 PDF 页码)
-
-    保留 content_page 不变（原始来源页码）。
+    3. 统一 content_page 语义为印刷页码：
+       - 原始条目: 保持 TOC 中显示的印刷页码
+       - 提升条目: 用 offset 从 PDF 页码反推印刷页码估计值
 
     Args:
         entries: TOC 条目列表（已包含 linked_body_page 和 content_page）。
@@ -1109,6 +1164,24 @@ def _normalize_toc_pages(entries: list[dict]) -> tuple[int, bool]:
         else:
             e["page"] = 0
 
+    # ── Phase 3: 统一 content_page 语义为印刷页码 ──
+    # 原始条目: content_page 已是印刷页码（TOC 中显示的值），保持不变。
+    # 提升/补充/扩展条目: content_page 初始为正文节点 PDF 页码（它们不在
+    # TOC 中，没有真实印刷页码），用 offset 反推印刷页码估计值，使所有条目
+    # 的 content_page 处于同一坐标系（消费者可统一按"文档印刷页"使用）。
+    for e in entries:
+        if not is_promoted_source(e.get("source", "")):
+            continue
+        pg = e.get("page", 0)
+        if pg <= 0:
+            continue
+        if is_double_page:
+            # 双页公式: toc_page = 2 * pdf_page + k
+            e["content_page"] = max(1, 2 * pg + page_offset)
+        else:
+            # 单页: pdf_page = toc_page + offset
+            e["content_page"] = max(1, pg - page_offset)
+
     return page_offset, is_double_page
 
 
@@ -1171,21 +1244,10 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
     # the same key the promote/clause stages use, so all stages agree.
     sorted_entries = sorted(toc_entries, key=_toc_sort_key)
 
-    # Compute page_range using PDF pages (already normalized)
-    for i, entry in enumerate(sorted_entries):
-        start = entry.get("page", 0)
-        if i + 1 < len(sorted_entries):
-            end = sorted_entries[i + 1].get("page", 0) - 1
-        else:
-            end = start
-        # Ensure end >= start (handles multiple entries on same page)
-        if end < start:
-            end = start
-        entry["page_range"] = [start, end]
-
-    last_page = max((n["page"] for n in meaningful), default=0)
-    if sorted_entries:
-        sorted_entries[-1]["page_range"][1] = last_page
+    # Compute page_range using PDF pages (already normalized): each section
+    # spans to the last page its descendants reach (cross-page sections like
+    # "6 内容对象" p5 → 6.8/6.9 p6 must span [5, 6], not [5, 5]).
+    _compute_page_ranges(sorted_entries, _max_body_page(tree))
 
     assigned_node_ids: set[str] = set()
     orphan_nodes: list[dict] = []
@@ -1509,8 +1571,17 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     clause_entries = toc_data.pop("clause_entries", [])
     if clause_entries:
         for ce in clause_entries:
-            ce["content_page"] = ce.get("page", 0) or 0  # 原始 PDF 页码
-            # page 和 linked_body_page 保持为 PDF 页码（不再转换为印刷页码）
+            # page / linked_body_page 保持为 PDF 页码；content_page 统一为
+            # 印刷页码（与 _normalize_toc_pages 对提升条目一致：用 offset
+            # 从 PDF 页码反推估计值）。
+            pg = ce.get("page", 0) or 0
+            if pg > 0:
+                if is_double_page:
+                    ce["content_page"] = max(1, 2 * pg + page_offset)
+                else:
+                    ce["content_page"] = max(1, pg - page_offset)
+            else:
+                ce["content_page"] = 0
         final_entries = final_entries + clause_entries
         final_entries.sort(key=_toc_sort_key)
         # Complete the traceability chain: link each clause to the tree node
@@ -1522,16 +1593,9 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         _correct_mislinked_chapters(final_entries, page_offset)
         # Re-sort after page corrections (mislinked chapters may have moved)
         final_entries.sort(key=_toc_sort_key)
-        # Recompute page_range after re-sort
-        for i, entry in enumerate(final_entries):
-            start = entry.get("page", 0)
-            if i + 1 < len(final_entries):
-                end = final_entries[i + 1].get("page", 0) - 1
-            else:
-                end = start
-            if end < start:
-                end = start
-            entry["page_range"] = [start, end]
+        # Recompute page_range after re-sort (subtree-span semantics, same as
+        # assign_nodes_to_entries).
+        _compute_page_ranges(final_entries, _max_body_page(tree))
         toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).

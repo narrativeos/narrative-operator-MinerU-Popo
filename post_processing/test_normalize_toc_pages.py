@@ -34,7 +34,11 @@ check("Unlinked ch3 page = 30+15=45", entries_single[2]["page"] == 45, f"got {en
 check("Promoted page = 50 (unchanged)", entries_single[3]["page"] == 50, f"got {entries_single[3]['page']}")
 check("content_page ch1 preserved", entries_single[0]["content_page"] == 10)
 check("content_page ch3 preserved", entries_single[2]["content_page"] == 30)
-check("content_page promoted preserved", entries_single[3]["content_page"] == 50)
+# Promoted entries: content_page unified to the printed page (PDF page 50
+# minus offset 15 = printed page 35 estimate).
+check("content_page promoted = printed estimate (50-15=35)",
+      entries_single[3]["content_page"] == 35,
+      f"got {entries_single[3]['content_page']}")
 
 
 # ── Double-page magazine: formula ─────────────────────────────
