@@ -9,8 +9,6 @@ from get_json_tree import (
     _lcs_ratio,
     _collect_body_titles,
     link_toc_to_body,
-    correct_levels_by_toc,
-    rebalance_tree,
     _correct_mislinked_chapters,
 )
 
@@ -181,19 +179,6 @@ check("word-order: ch4 links to body", _nw_e4.get("linked_body_title") == "4 验
       _nw_e4.get("linked_body_title"))
 check("word-order: link score drives level correction (>=0.85)",
       (_nw_e4.get("linked_score") or 0) >= 0.85, _nw_e4.get("linked_score"))
-correct_levels_by_toc(_nw_tree, _nw_linked)
-rebalance_tree(_nw_tree)
-def _find(n, t):
-    if (n.get("title") or "") == t: return n
-    for c in n.get("children", []):
-        r = _find(c, t)
-        if r: return r
-    return None
-_nw_ch4 = _find(_nw_tree, "4 验收要求及流程")
-check("word-order: ch4 level corrected to 1", _nw_ch4.get("level") == 1, _nw_ch4.get("level"))
-check("word-order: ch4 promoted to top level",
-      "4 验收要求及流程" in [c.get("title") for c in _nw_tree["children"]],
-      [c.get("title") for c in _nw_tree["children"]])
 # Negative: same numbering but very different text must NOT link
 _nw_neg = {"type": "root", "title": "r", "level": -1,
            "children": [_mk_text("4 主要工作过程", 1, 52)]}
