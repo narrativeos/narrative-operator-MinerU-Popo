@@ -18,6 +18,19 @@ import traceback
 from bs4 import BeautifulSoup
 from model_utils import *
 
+
+def _bbox_to_judge_coords(bbox: list) -> list[str]:
+    """Convert a normalized [x0, y0, x1, y1] bbox (0-1) to the VLM judge's
+    1000-scale string coords, swapping the axis order to [y0, x0, y1, x1]
+    (the PDF/printed-page convention the judge prompt expects).
+
+    Centralized so the axis swap is defined in one place instead of being
+    copy-pasted at every judge-block construction site.
+    """
+    return [str(int(bbox[1] * 1000)), str(int(bbox[0] * 1000)),
+            str(int(bbox[3] * 1000)), str(int(bbox[2] * 1000))]
+
+
 # Device-specific default chunk sizes for memory optimization
 # MPS (macOS) uses smaller chunks to reduce peak memory and provide finer progress updates
 # CUDA uses larger chunks for throughput
@@ -498,7 +511,7 @@ def filter_contd(blocks):
         tail = get_tail_sentence(text)
         text_short = head if head == tail else head + ' ... ' + tail
         text_short = text_short if len(text_short) <= 103 else text_short[:50] + '...' + text_short[-50:]
-        judge_blocks.append({'idx': i, 'content': text_short, 'page':blocks[i]['page'], 'bbox': [str(int(bbox[1]*1000)), str(int(bbox[0]*1000)), str(int(bbox[3]*1000)), str(int(bbox[2]*1000))]})
+        judge_blocks.append({'idx': i, 'content': text_short, 'page':blocks[i]['page'], 'bbox': _bbox_to_judge_coords(bbox)})
 
     return judge_blocks
 
@@ -510,7 +523,7 @@ def filter_title(blocks, tol = 0.05):
     for i, block in enumerate(blocks):
         bbox = blocks[i]['bbox']
         if block["type"] in ["title", "TOC-title", "section-title"]:
-            judge_blocks.append({'idx': i, 'content': blocks[i]['content'][:50], 'page':blocks[i]['page'], 'bbox': [str(int(bbox[1]*1000)), str(int(bbox[0]*1000)), str(int(bbox[3]*1000)), str(int(bbox[2]*1000))]})
+            judge_blocks.append({'idx': i, 'content': blocks[i]['content'][:50], 'page':blocks[i]['page'], 'bbox': _bbox_to_judge_coords(bbox)})
 
     return judge_blocks
 
@@ -537,7 +550,7 @@ def check_overlap(visual_blocks, large_blocks):
             elif typ in ['tab-title', 'tab-caption']:
                 typ = 'table_caption'
             content =  "None" if typ in ['image', 'table'] else block['content']
-            judge_blocks.append({'idx': i, 'type': typ, 'content': content[:50], 'page':block['page'], 'bbox': [str(int(bbox[1]*1000)), str(int(bbox[0]*1000)), str(int(bbox[3]*1000)), str(int(bbox[2]*1000))]})
+            judge_blocks.append({'idx': i, 'type': typ, 'content': content[:50], 'page':block['page'], 'bbox': _bbox_to_judge_coords(bbox)})
     return judge_blocks, large_block_linking
 
 def filter_image(blocks, tol = 0.05):
