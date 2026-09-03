@@ -1888,6 +1888,138 @@ def rebalance_tree(tree: dict) -> dict:
     return tree
 
 
+def _node_first_page(node: dict):
+    loc = node.get("location", [])
+    return loc[0].get("page", 0) if loc else 0
+
+
+def _node_last_page(node: dict):
+    loc = node.get("location", [])
+    return max((l.get("page", 0) for l in loc), default=0)
+
+
+def _node_y0(node: dict):
+    """Normalized top-edge (y0) of the node's first location, or None."""
+    loc = node.get("location", [])
+    if not loc:
+        return None
+    bbox = loc[0].get("bbox", [])
+    return bbox[1] if len(bbox) >= 4 else None
+
+
+def _merge_node_into(target: dict, source: dict) -> list:
+    """Fold *source* into *target*: append content/locations/block ids.
+    Returns *source*'s children so the caller can re-home them under
+    *target* (kept separate because in the parent-child case *target*'s
+    children list is the very list being filtered).  *source* itself is
+    dropped by the caller.  No body text is lost — only the duplicate heading."""
+    target["content"] = (target.get("content", "") or "") + (source.get("content", "") or "")
+    target.setdefault("location", []).extend(source.get("location", []))
+    target.setdefault("block_ids", []).extend(source.get("block_ids", []))
+    tgt_sids = target.setdefault("source_block_ids", [])
+    for sid in source.get("source_block_ids", []):
+        if sid not in tgt_sids:
+            tgt_sids.append(sid)
+    return source.get("children", [])
+
+
+def _is_running_header_dup(earlier: dict, later: dict) -> bool:
+    """True when *later* is a running-header repeat of *earlier*: same
+    normalized title, on the page right after earlier's last page, and
+    positioned at the top of its page (y0 < 0.15).  Legitimate same-title
+    sections (e.g. per-chapter 参考文献, per-machine 1.概述 in a multi-topic
+    book) are spaced by several pages and/or mid-page, so they never match."""
+    if earlier.get("type") != "text" or later.get("type") != "text":
+        return False
+    if earlier.get("title", "").strip() == "Default Title":
+        return False
+    norm = _normalize_title(earlier.get("title", ""))
+    if not norm:
+        return False
+    if _normalize_title(later.get("title", "")) != norm:
+        return False
+    if _node_first_page(later) != _node_last_page(earlier) + 1:
+        return False
+    y0 = _node_y0(later)
+    return y0 is not None and y0 < 0.15
+
+
+def _clean_tree_noise(tree: dict) -> dict:
+    """Remove tree noise: placeholder 'Default Title' nodes and running-header
+    duplicate headings.  Two conservative rules (never drop real content):
+
+    1. 'Default Title' nodes — text that appeared before the first heading
+       (a standard-number line, a repeated document title).  Dropped when the
+       content is empty or short (< 20 normalized chars); children are
+       re-parented in place.  Long content is kept (it may be a real preface
+       or an entire title-less document).
+
+    2. Running-header duplicates — the same heading repeated at the top of
+       the following page (a running header misclassified as a heading).
+       Detected via _is_running_header_dup for (a) an immediate sibling and
+       (b) a child of the same-titled parent (mis-leveled header).  The later
+       node is merged into the earlier one, so its body text is preserved.
+
+    Mutates and returns *tree*.
+    """
+    # ── Pass 1: drop 'Default Title' nodes with empty/short content ──
+    def _drop_default_titles(children: list) -> None:
+        kept = []
+        for node in children:
+            if (node.get("type") == "text"
+                    and node.get("title", "").strip() == "Default Title"
+                    and len(_normalize_title(node.get("content", ""))) < 20):
+                kept.extend(node.get("children", []))  # re-parent children
+            else:
+                kept.append(node)
+        children[:] = kept
+
+    def _walk_drop(node: dict) -> None:
+        children = node.get("children", [])
+        if children:
+            _drop_default_titles(children)
+            for child in children:
+                _walk_drop(child)
+
+    _walk_drop(tree)
+
+    # ── Pass 2: merge running-header duplicates ──
+    def _walk_merge(node: dict) -> None:
+        children = node.get("children", [])
+        if not children:
+            return
+        # (a) child repeating the parent's title (mis-leveled running header).
+        #     The re-homed grandchildren are appended AFTER the kept children
+        #     so they stay under the parent (not lost to the list reset).
+        if node.get("type") == "text":
+            to_merge_ids = {id(c) for c in children if _is_running_header_dup(node, c)}
+            if to_merge_ids:
+                kept = []
+                rehom = []
+                for c in children:
+                    if id(c) in to_merge_ids:
+                        rehom.extend(_merge_node_into(node, c))
+                    else:
+                        kept.append(c)
+                children[:] = kept + rehom
+        # (b) immediate-sibling repeats: fold the later sibling into the
+        #     earlier one and re-home its children under the earlier sibling.
+        i = 0
+        while i + 1 < len(children):
+            if _is_running_header_dup(children[i], children[i + 1]):
+                rehom = _merge_node_into(children[i], children[i + 1])
+                children[i].setdefault("children", []).extend(rehom)
+                children.pop(i + 1)
+                # do not advance i: the earlier node may merge with the next
+            else:
+                i += 1
+        for child in children:
+            _walk_merge(child)
+
+    _walk_merge(tree)
+    return tree
+
+
 def _find_parent_node(root: dict, target: dict):
     """Return the parent of *target* within *root*, or None if not found."""
     def _walk(node: dict):
@@ -2409,6 +2541,13 @@ def build_tree_from_raw(raw_data):
         return root
 
     text_tree = construct_by_level(get_text_components(elements))
+
+    # ── Clean tree noise (placeholder titles, running-header duplicates) ──
+    # Runs right after the text tree is built, BEFORE special elements are
+    # attached: merged nodes keep all their block_ids, so table/image/footnote
+    # attachment (get_node_by_id) still resolves to the correct (merged) node.
+    text_tree = _clean_tree_noise(text_tree)
+
     def add_special_elements(text_tree, elements):
         visual_components = []
         # Track which footnote/caption block ids have been linked to a parent
