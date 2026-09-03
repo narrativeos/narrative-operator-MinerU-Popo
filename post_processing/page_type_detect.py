@@ -1238,6 +1238,7 @@ def extract_toc_entries_from_blocks(
                     "origin": line,  # raw TOC line (pre-cleaning) for text retrieval
                     "level": level,
                     "page": target_page or 0,
+                    "page_system": _page_system_of(line),
                     "block_id": block_id,
                     "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
                     "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
@@ -1268,6 +1269,7 @@ def extract_toc_entries_from_blocks(
             "level": level,
             "page": target_page or 0,
             "content_page": target_page or 0,  # 印刷页码（TOC 中显示的原始页码）
+            "page_system": _page_system_of(line),
             "block_id": block_id,
             "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
             "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
@@ -2205,6 +2207,13 @@ def _sanitize_page_numbers(entries: list[dict]) -> list[dict]:
         if pg <= 0:
             continue
 
+        # Page-system boundary (roman front matter ↔ arabic body): the two
+        # sequences are independent, so a drop across the boundary (前言 II=2
+        # → 1 范围 1) is expected, not an OCR outlier.
+        if (i > 0
+                and entries[i].get("page_system") != entries[i - 1].get("page_system")):
+            continue
+
         # Preceding-window pages (already-seen entries only), excluding self.
         start = max(0, i - _PAGE_MONOTONIC_WINDOW)
         window = [pages[k] for k in range(start, i) if pages[k] > 0]
@@ -2439,6 +2448,22 @@ def _extract_target_page(text: str) -> int | None:
             except ValueError:
                 pass
     return None
+
+
+def _page_system_of(text: str) -> str:
+    """Return the page-number system of a TOC line's trailing page number.
+
+    'roman' when the dot-leader page number is a Roman numeral (front matter
+    "前言 .... II"), 'arabic' otherwise.  Downstream uses the marker to skip
+    page-monotonicity checks across a system boundary (roman front matter →
+    arabic body), where a page "reversal" is expected, not an OCR outlier.
+    """
+    m = TOC_PAGE_NUM_PATTERN.search(text)
+    if m:
+        num_str = m.group(1)
+        if not num_str.isdigit() and _roman_to_int(num_str) is not None:
+            return "roman"
+    return "arabic"
 
 
 def _roman_to_int(s: str) -> int | None:
@@ -3269,12 +3294,14 @@ def _score_toc_entries(entries: list[dict]) -> None:
                 score += 0.3  # transition (numbered↔unnumbered) — normal
             n_signals += 1
 
-        # 3. Page monotonicity
+        # 3. Page monotonicity (skipped across a roman/arabic page-system
+        # boundary, where the two sequences are independent)
         if i > 0:
             prev_page = entries[i - 1].get("page", 0)
             cur_page = e.get("page", 0)
             page_reliable = e.get("page_reliable", True)
-            if cur_page > 0 and prev_page > 0 and page_reliable:
+            same_system = (e.get("page_system") == entries[i - 1].get("page_system"))
+            if cur_page > 0 and prev_page > 0 and page_reliable and same_system:
                 score += 1.0 if cur_page >= prev_page else 0.0
                 n_signals += 1
 

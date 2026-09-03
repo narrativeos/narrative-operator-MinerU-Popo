@@ -188,6 +188,18 @@ _GARBAGE_KEYWORDS = [
     '集团', '有限公司', '股份有限公司', '出版社',
 ]
 
+# Canonical front/back-matter headings: short but unambiguous.  They are
+# allowed to link by exact match below the 4-char floor (link_toc_to_body)
+# and are exempt from the garbage cleaner's short-title rule.  Without this,
+# "前言" (2 normalized chars) is never linked and then deleted as garbage.
+# Compared against _normalize_title(...).lower().
+_STRUCTURAL_HEADINGS = {
+    "概述", "前言", "序言", "foreword", "preface", "后记", "跋",
+    "索引", "index", "附录", "appendix", "参考文献", "references",
+    "致谢", "acknowledgments", "术语", "缩略语", "符号",
+    "编制说明", "条文说明", "修订说明",
+}
+
 
 def _is_garbage_toc_entry(entry: dict) -> bool:
     """Check if a TOC entry is garbage (header/footer/metadata incorrectly extracted).
@@ -219,6 +231,11 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     # Garbage header/footer lines (e.g. "责任编辑：xxx", "出版：某某出版社",
     # "主管：xxx") never start with these structural numbering patterns.
     if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+)', title):
+        return False
+
+    # Canonical front/back-matter headings (前言/参考文献/附录...) are real TOC
+    # entries even when short and unlinked — never garbage.
+    if _normalize_title(title).lower() in _STRUCTURAL_HEADINGS:
         return False
 
     # Rule 1: Title is too long (>25 chars) and unlinked - likely merged garbage
@@ -521,11 +538,16 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         entry_numbering, _ = _parse_numbering(entry_title)
 
         # Skip entries that are too short (likely garbage).
-        # Exception: short entries with a numeric prefix (e.g. "1 总则" →
+        # Exception 1: short entries with a numeric prefix (e.g. "1 总则" →
         # "1总则", 3 chars) are real top-level chapter titles — linking them
         # lets the garbage cleaner keep them via linked_score.
+        # Exception 2: canonical front/back-matter headings (前言/参考文献/
+        # 附录...) are short but unambiguous — an exact match against a body
+        # node is safe.  Without this, "前言" (2 chars) is never linked and
+        # the garbage cleaner then deletes it.
         has_numbering = bool(re.match(r"\d", entry_title.strip()))
-        if len(norm_entry) < 4 and not has_numbering:
+        is_structural = norm_entry.lower() in _STRUCTURAL_HEADINGS
+        if len(norm_entry) < 4 and not has_numbering and not is_structural:
             result.append(dict(entry, linked_body_title=None, linked_body_page=None, linked_score=None))
             continue
 
@@ -543,7 +565,10 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
             norm_body = _normalize_title(bt["title"])
             # Short body titles with a numeric prefix (e.g. "1总则", 3 chars)
             # are real chapter headings — keep them as match candidates.
-            if len(norm_body) < 4 and not re.match(r"\d", bt["title"].strip()):
+            # Canonical structural headings (前言/参考文献...) are kept too,
+            # so the short TOC entries above can exact-match them.
+            if (len(norm_body) < 4 and not re.match(r"\d", bt["title"].strip())
+                    and norm_body.lower() not in _STRUCTURAL_HEADINGS):
                 continue
 
             # Fast path: exact match after normalization
@@ -740,10 +765,42 @@ MAX_TOC_DEPTH = 5  # Maximum total depth for TOC
 
 
 
-def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes):
+def _is_bare_numbered_heading(bn: dict, toc_entries: list, promoted: list) -> bool:
+    """Whether a body node is a bare numbered heading ("3.2") whose numbering
+    is contiguous with already-known siblings ("3.1" / "3.3").
+
+    MinerU sometimes loses the term name of a two-column term-definition
+    heading, leaving only the number in the node title.  A bare number with a
+    known adjacent sibling is a real heading, not garbage — the length rule
+    in _is_excluded_title would otherwise drop it from promotion.
+    """
+    numbering, level = _parse_numbering(bn["title"])
+    if not numbering or level < 2:
+        return False
+    # Title must be (almost) just the number: no CJK/alpha descriptor left.
+    remainder = re.sub(r"^\d+(?:\.\d+)*\s*[\.、．)）]?\s*", "", bn["title"].strip())
+    if re.search(r"[\u4e00-\u9fffA-Za-z]", remainder):
+        return False
+    # Contiguity: an adjacent sibling must be covered by the TOC or already
+    # promoted (e.g. "3.1" or "3.3" for "3.2").
+    parts = numbering.split(".")
+    if int(parts[-1]) <= 1:
+        return False
+    prev_numbering = ".".join(parts[:-1] + [str(int(parts[-1]) - 1)])
+    next_numbering = ".".join(parts[:-1] + [str(int(parts[-1]) + 1)])
+    known = set()
+    for e in list(toc_entries) + list(promoted):
+        kn, _ = _parse_numbering(e.get("title", ""))
+        if kn:
+            known.add(kn)
+    return prev_numbering in known or next_numbering in known
+
+
+def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes, skip_exclusion: bool = False):
     """Try to supplement at existing level or extend as child."""
-    # Exclude non-content titles
-    if _is_excluded_title(bn["title"], bbox=bn.get("bbox")):
+    # Exclude non-content titles (skipped for bare numbered headings with
+    # contiguous siblings — see _is_bare_numbered_heading).
+    if not skip_exclusion and _is_excluded_title(bn["title"], bbox=bn.get("bbox")):
         return None
     
     for target_level in sorted(existing_levels, reverse=True):
@@ -908,11 +965,20 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         # top-level/sub entries that collide with the real chapters.
         if back_matter_start is not None and bn["page"] >= back_matter_start:
             continue
-        # Exclude non-content titles using pure rules
-        if _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
+        # Exclude non-content titles using pure rules.  Bare numbered headings
+        # with contiguous siblings ("3.2" between "3.1" and "3.3") are real
+        # headings whose term name was lost in extraction — exempt them.
+        bare_numbered = _is_bare_numbered_heading(bn, toc_entries, promoted)
+        if not bare_numbered and _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
             continue
-        # Page density limit: skip if too many entries already on this page
-        if _count_entries_on_page(bn["page"], promoted) >= MAX_TOC_ENTRIES_PER_PAGE:
+        # Page density limit: skip if too many entries already on this page.
+        # Numbered candidates (dotted "N.N[.N]") are legitimate subsections —
+        # a dense page of real subsections (8.2.1–8.2.4) must not be cut off
+        # at the limit; the limit exists to cap unnumbered (heuristic)
+        # promotions, which are the garbage-prone kind.
+        bn_numbering, _ = _parse_numbering(bn["title"])
+        if (not bn_numbering
+                and _count_entries_on_page(bn["page"], promoted) >= MAX_TOC_ENTRIES_PER_PAGE):
             continue
         # Check fuzzy match against covered norms to avoid duplicates
         fuzzy_covered = False
@@ -930,7 +996,8 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         if fuzzy_covered:
             continue
         if has_original_toc and existing_levels:
-            result = _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes)
+            result = _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_existing_level, body_nodes,
+                                               skip_exclusion=bare_numbered)
             if result:
                 promoted.append(result)
                 continue
