@@ -45,7 +45,7 @@ from typing import Optional
 # convention).  get_json_tree imports THIS module only at function level
 # (inside build_tree_from_raw), so there is no circular import: by the time
 # vlm_validation is imported, get_json_tree is already fully initialised.
-from get_json_tree import _normalize_title, _parse_numbering
+from get_json_tree import _normalize_title, _parse_numbering, _BACK_MATTER_PAGE_TOLERANCE
 from page_type_detect import resolve_toc_level
 
 # ── Confidence weights ─────────────────────────────────────────
@@ -58,10 +58,8 @@ CONF_PATTERN = 0.85
 CONF_CONSISTENCY = 0.70
 CONF_VLM = 0.60
 
-# A node whose page is farther than this from a TOC entry's canonical body
-# page is treated as a back-matter duplicate and NOT overridden by the TOC
-# level.  Mirrors get_json_tree._BACK_MATTER_PAGE_TOLERANCE.
-_BACK_MATTER_PAGE_TOLERANCE = 10
+# Note: _BACK_MATTER_PAGE_TOLERANCE is imported from get_json_tree (single
+# source of truth) so the back-matter exclusion threshold cannot drift.
 
 # ── Dataclasses ────────────────────────────────────────────────
 
