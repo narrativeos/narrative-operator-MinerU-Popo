@@ -1013,12 +1013,27 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     # When has original TOC, only promote truly unmatched body nodes
     promoted: list[dict] = []
 
+    # The document's own main title sometimes reappears as a heading on the
+    # first body page (a running subtitle).  It is the document title, not a
+    # section, and must not be promoted into the TOC.  The element-level filter
+    # in build_tree_from_raw only catches blocks already typed "title"; the
+    # body re-statement is often typed "text" there, so we also guard here.
+    doc_title_norm = _normalize_title(
+        (tree.get("doc_metadata") or {}).get("title", "")
+    ) if isinstance(tree, dict) else ""
+
     for bn in body_nodes:
         norm = _normalize_title(bn["title"])
         if norm in covered_norms or len(norm) < 2:
             continue
         if bn["title"].strip() == "Default Title":
             continue
+        # Skip the document's own main title (running subtitle on the first
+        # body page) — it is not a section and would become a spurious TOC
+        # entry wedged between chapters.
+        if doc_title_norm and len(doc_title_norm) >= 6 and _lcs_ratio(norm, doc_title_norm) >= 0.85:
+            continue
+
         # Skip body nodes on non-content pages (cover, copyright)
         if str(bn["page"]) in page_types and page_types[str(bn["page"])] in _NON_CONTENT_PAGE_TYPES:
             continue

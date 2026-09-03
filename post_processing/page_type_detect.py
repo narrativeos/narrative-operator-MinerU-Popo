@@ -1289,6 +1289,15 @@ def extract_toc_entries_from_blocks(
     # would add spurious L1 nodes and distort level validation.
     entries = [e for e in entries if not _is_toc_heading_title(e["title"])]
 
+    # Filter out table/figure captions ("表 1 ...", "图 2 ...") — they
+    # reference specific tables/figures, not document sections.  Keeping them
+    # pollutes the TOC and their leading numbers dilute the flat-numbered
+    # chapter run, breaking the top-level level guard (real chapters get
+    # demoted to L2).  Detected via the raw origin line, since the "表"/"图"
+    # prefix is stripped from the cleaned title.
+    entries = [e for e in entries if not _is_toc_table_figure_caption(e.get("origin", ""))]
+
+
     # Tag each entry with its dominant language (bilingual TOC support).
     # A bilingual document (e.g. 中文「目次」+ 英文 "Contents") produces two
     # language groups; downstream uses this to keep the primary language as the
@@ -2372,6 +2381,21 @@ _TOC_HEADING_TITLE_RE = re.compile(
 def _is_toc_heading_title(title: str) -> bool:
     """Check if a title is the TOC page's own heading (目次/目录/Contents)."""
     return bool(_TOC_HEADING_TITLE_RE.match(title.strip()))
+
+
+def _is_toc_table_figure_caption(origin: str) -> bool:
+    """Whether a TOC line is a table/figure caption (表 1 ..., 图 2 ...).
+
+    TOC pages sometimes list individual tables/figures with their page
+    numbers ("表 1 6 kV ... 2", "图 3 结构示意 ... 5").  These reference
+    specific tables/figures, not document sections, and must not become TOC
+    entries: they pollute the TOC and, worse, their leading number ("1",
+    "2", ...) dilutes the flat-numbered chapter run and breaks the top-level
+    level guard, demoting the real chapters.  The "表"/"图" prefix is stripped
+    from the cleaned title, so the raw ``origin`` line is the reliable signal.
+    """
+    return bool(re.match(r"^[表图]\s*\d", (origin or "").strip()))
+
 
 
 def _is_toc_title_line(text: str) -> bool:
