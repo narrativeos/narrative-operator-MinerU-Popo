@@ -165,6 +165,15 @@ def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 
     if layout_orientation == 'horizontal' and bbox and _is_vertical_block(bbox):
         return True
 
+    # Rule 7: Title ends with sentence-ending punctuation (。；：！？.!?;).
+    # A real section heading is a short noun phrase; a "heading" that ends with
+    # sentence punctuation is a body paragraph misclassified as a title by the
+    # layout model (e.g. "7.3 随变压器装箱的文件应包括：" / "7.4 变压器在运输和
+    # 贮存期间应防止受潮。").  Such nodes must not be promoted into the TOC.
+    # (stripped is guaranteed non-empty by Rule 1 above.)
+    if stripped[-1] in '。；：！？.!?;':
+        return True
+
     return False
 
 
