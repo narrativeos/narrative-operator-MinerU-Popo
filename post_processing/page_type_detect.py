@@ -1472,7 +1472,17 @@ def _is_magazine_section_header(title: str, entry: dict, entries: list, index: i
     title = title.strip()
     if not title:
         return False
-    
+
+    # Hard guard: multi-level dotted numbering ("6.9 AR 内容", "7.2 公式")
+    # marks a standard-style subsection, never a magazine section header.
+    # Without this, a short bilingual title like "6.9 AR 内容" (Chinese +
+    # "AR") scores high on the feature rules below and is forced to L1,
+    # overriding the numbering-derived level (d:2 → L2).  The lookahead
+    # requires a space/CJK boundary after the number so technical terms like
+    # "2.4GHz 天线" are not treated as section numbering.
+    if re.match(r"\d+(?:\.\d+)+(?=[\s\u3000\u4e00-\u9fff]|$)", title):
+        return False
+
     # Feature 1: Bilingual pattern (Chinese + English word, not LaTeX artifacts)
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
     # Match English words (2+ letters) but exclude LaTeX patterns like $...$

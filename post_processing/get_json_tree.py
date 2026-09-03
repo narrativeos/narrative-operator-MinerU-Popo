@@ -1092,12 +1092,17 @@ def assign_nodes_to_entries(tree: dict, toc_entries: list[dict]) -> tuple[list[d
             return True
         return _lcs_ratio(norm_body, norm_linked) >= 0.85
 
-    # Sort: original entries first (by PDF page), then promoted (by PDF page)
-    def entry_sort_key(e):
-        is_promoted = 1 if is_promoted_source(e.get("source", "")) else 0
-        return (is_promoted, e.get("page", 0), e.get("level", 0))
-
-    sorted_entries = sorted(toc_entries, key=entry_sort_key)
+    # Sort in document order: PDF page first, then numeric numbering within a
+    # page.  The old (is_promoted, page, level) key broke the TOC order in two
+    # ways: (1) `level` as the within-page key placed a level-1 entry before
+    # the level-2 subsections that precede it in the document (e.g. "6.9"
+    # before "6.8" when both share a page); (2) `is_promoted` as the primary
+    # key dumped every synthetic entry at the end of the list, which also
+    # corrupted their page_range (they spanned to unrelated trailing entries).
+    # _toc_sort_key interleaves promoted entries at their logical position
+    # (3.1–3.4 between "3" and "4", 8.2.1–8.2.4 between "8.2" and "9") and is
+    # the same key the promote/clause stages use, so all stages agree.
+    sorted_entries = sorted(toc_entries, key=_toc_sort_key)
 
     # Compute page_range using PDF pages (already normalized)
     for i, entry in enumerate(sorted_entries):
