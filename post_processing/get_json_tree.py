@@ -2714,8 +2714,12 @@ def build_tree_from_raw(raw_data):
         # id for the linking above; it is meaningless as a hierarchy level in
         # the output (e.g. a table showing level=98).  Now that linking is done,
         # reset every non-text node's level to -1 so the output is clean.
+        # EXCEPTION: table sub-tables (table_data / table_key_value) carry a
+        # meaningful level (parent + 1 + (depth - min_depth)) assigned by the
+        # table-decompose step above, so they must NOT be reset.
+        _SUBTABLE_TYPES = ("table_data", "table_key_value")
         def _reset_visual_levels(node):
-            if node.get("type") != "text":
+            if node.get("type") != "text" and node.get("type") not in _SUBTABLE_TYPES:
                 node["level"] = -1
             for child in node.get("children", []):
                 _reset_visual_levels(child)

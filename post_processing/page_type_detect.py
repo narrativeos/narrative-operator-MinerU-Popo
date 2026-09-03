@@ -2294,8 +2294,10 @@ def _is_valid_toc_entry(title: str) -> bool:
     # Contains at least some Chinese characters or a meaningful word
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', title))
     has_alpha = bool(re.search(r'[a-zA-Z]{2,}', title))
-    # Magazine-style: allow entries with page number prefix (e.g. "010京沪高铁")
-    has_page_prefix = bool(re.match(r'^\d{2,3}', title))
+    # Magazine-style: allow entries with page number prefix (e.g. "010京沪高铁").
+    # The prefix must be followed by actual title content (CJK/letter), not more
+    # digits/whitespace — otherwise number-only fragments like "393 8" leak in.
+    has_page_prefix = bool(re.match(r'^\d{2,3}\s*[^\d\s]', title))
     if not has_chinese and not has_alpha and not has_page_prefix:
         return False
     # Filter out footer/credit lines (e.g. "责任校对：苗丹", "责任编辑：xxx")
@@ -2403,8 +2405,11 @@ def _is_toc_title_line(text: str) -> bool:
     # Magazine-style: bilingual "中文English" without space (e.g. "寻味Cuisine")
     if re.match(r"^[^\d]{1,8}[A-Za-z]+[A-Za-z]+$", text):
         return True
-    # Magazine-style: short Chinese title (2-8 chars) as standalone entry
-    if re.match(r'^[^\d]{2,8}$', text) and re.search(r'[\u4e00-\u9fff]', text):
+    # Magazine-style: short Chinese 栏目 title (2-3 chars) as standalone entry.
+    # Capped at 3 chars: magazine section headers (印象/专题/畅游) are very short,
+    # while a 4+ char unnumbered phrase (e.g. "液压理论") is a body fragment, not
+    # a TOC title — accepting it would inject false entries into standard TOCs.
+    if re.match(r'^[^\d]{2,3}$', text) and re.search(r'[\u4e00-\u9fff]', text):
         return True
     # Magazine-style: page number prefix followed by title (e.g. "010京沪高铁...")
     if re.match(r'^\d{2,3}[^\d]', text):
@@ -2412,9 +2417,10 @@ def _is_toc_title_line(text: str) -> bool:
     # Magazine-style: city name + page number + title (e.g. "曲阜025中华文脉...")
     if re.match(r'^[\u4e00-\u9fff]{2,4}\d{2,3}', text):
         return True
-    # Magazine-style: city name as standalone line (e.g. "北京")
-    # Only if it's a very short Chinese text (2-4 chars) - likely a city name
-    if re.match(r'^[\u4e00-\u9fff]{2,4}\s*$', text):
+    # Magazine-style: city name as standalone line (e.g. "北京").
+    # Capped at 3 chars: real city names are 2-3 chars (北京/曲阜/哈尔滨); a 4+
+    # char unnumbered phrase (e.g. "液压理论") is a body fragment, not a city.
+    if re.match(r'^[\u4e00-\u9fff]{2,3}\s*$', text):
         return True
     # Magazine-style: title with decorative prefix (e.g. "… 多远都要在一起")
     if re.match(r'^[…○●◆■▪•]+\s*', text) and len(text.strip()) >= 4:
