@@ -85,6 +85,11 @@ class NormalizedBlock:
         img_path = self.meta.get("img_path")
         if img_path:
             block["img_path"] = img_path
+        # Preserve the deterministic parent link for captions/footnotes that
+        # were embedded in the parent table/image item (see _read_content_list).
+        parent_sbid = self.meta.get("parent_source_block_id")
+        if parent_sbid:
+            block["parent_source_block_id"] = parent_sbid
         # Preserve MinerU page_type for downstream consumption
         if self.mineru_page_type:
             block["mineru_page_type"] = self.mineru_page_type
@@ -799,6 +804,50 @@ class MineruReader(BaseReader):
                 )
             )
             order += 1
+            # MinerU content_list stores table/image captions and footnotes
+            # INSIDE the table/image item ("table_caption" / "image_caption" /
+            # "table_footnote" / "image_footnote" fields) instead of as
+            # separate entries.  Emit them as separate caption/footnote blocks
+            # so the tree can title the table/image node and attach the
+            # caption as a child.  ``parent_source_block_id`` records the
+            # deterministic parent link (the VLM image task may still refine
+            # it); without it the table node is left untitled.
+            if canonical in {"table", "image", "chart"}:
+                cap_popo = "table_caption" if canonical in {"table", "chart"} else "image_caption"
+                foot_popo = "table_footnote" if canonical in {"table", "chart"} else "image_footnote"
+                for field, popo in ((item.get("table_caption"), cap_popo),
+                                    (item.get("image_caption"), cap_popo),
+                                    (item.get("table_footnote"), foot_popo),
+                                    (item.get("image_footnote"), foot_popo)):
+                    if not field:
+                        continue
+                    if isinstance(field, str):
+                        field = [field]
+                    for cap in field:
+                        cap_text = str(cap).strip()
+                        if not cap_text:
+                            continue
+                        blocks.append(
+                            self.make_block(
+                                doc_id,
+                                order,
+                                int(item.get("page_idx", 0)) + 1,
+                                normalize_bbox_to_unit(item.get("bbox", [0, 0, 0, 0]), assumed_scale=1000),
+                                "caption",
+                                cap_text,
+                                popo_type=popo,
+                                source_label=popo,
+                                source_block_id=str(source_block_id) if source_block_id else None,
+                                source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
+                                mineru_page_type=mineru_pt if mineru_pt else None,
+                                mineru_page_type_secondary=mineru_pt_sec if mineru_pt_sec else None,
+                                meta={
+                                    "source": "content_list",
+                                    "parent_source_block_id": str(source_block_id) if source_block_id else None,
+                                },
+                            )
+                        )
+                        order += 1
         return finalize_reader_result(self.model_name, doc_id, blocks)
 
 

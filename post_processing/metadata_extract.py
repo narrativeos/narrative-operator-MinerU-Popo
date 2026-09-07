@@ -276,6 +276,29 @@ _VOLUME_SUFFIX_PATTERN = re.compile(
 # Book name suffix: "手册", "指南", "教程" etc. — keep these
 _BOOK_TITLE_CLEAN_PATTERN = re.compile(r"[《》〈〉「」『』\s]+")
 
+# Standard/classification number: "GB/T 10228—2023", "GB 191", "ISO 9001",
+# "JB/T 501", "ICS 29.180".  On GB-standard pages this is the running header
+# and the cover identifier — it is the document's NUMBER, not its title.
+_STANDARD_NUMBER_PATTERN = re.compile(r"^[A-Z]{1,6}(?:/[A-Z])?\s*\d")
+
+# Cover-page boilerplate that is NOT the document title.  GB-standard covers
+# carry the issuing body, the standard number, the replaced standard and the
+# publication dates around the real title; book covers carry publisher lines.
+_COVER_BOILERPLATE_PATTERNS = [
+    re.compile(r"^[A-Z]{1,6}(?:/[A-Z])?\s*\d"),  # GB/T 10228—2023, ICS 29.180
+    re.compile(r"^中华人民共和国(?:国家|行业|地方|军用)?标准"),
+    re.compile(r"^(?:代替|采用|修改|等同)\s*"),
+    re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}"),  # 2023-05-23 发布
+    re.compile(r"^(?:发布|实施|提出|归口|起草|出版|印刷|发行)"),
+    re.compile(r"^(?:国家市场监督管理总局|国家标准化管理委员会)"),
+]
+
+
+def _is_cover_boilerplate(text: str) -> bool:
+    """Whether a cover-page line is boilerplate rather than the document title."""
+    t = text.strip()
+    return any(p.search(t) for p in _COVER_BOILERPLATE_PATTERNS)
+
 
 def _strip_volume_suffix(title: str) -> str:
     """Remove volume suffix like ' 第1卷' from title."""
@@ -311,6 +334,12 @@ def extract_cover_title(cover_blocks: list[dict[str, Any]]) -> str | None:
             continue
         content = str(block.get("content", "")).strip()
         if not content or len(content) < 2:
+            continue
+        # Drop boilerplate (issuing body, standard number, dates, ...).  On a
+        # GB-standard cover the topmost CJK line is "中华人民共和国国家标准",
+        # not the title — without this filter the old topmost-CJK strategy
+        # returned the boilerplate.
+        if _is_cover_boilerplate(content):
             continue
         level = block.get("level", -1)
         bbox = block.get("bbox", [0, 0, 0, 0])
@@ -407,6 +436,13 @@ def resolve_document_title(
             if normed and normed not in seen:
                 aliases.append(t)
                 seen.add(normed)
+
+    # A running header that is a standard number ("GB/T 10228—2023") is the
+    # document's identifier, not its title.  Keep it in the aliases (it is a
+    # useful identifier) but demote it so the cover title wins the resolution.
+    if toc_header_title and _STANDARD_NUMBER_PATTERN.match(toc_header_title.strip()):
+        toc_header_title = None
+        norm_toc = ""
 
     # Priority 1: CIP title
     if cip_title:

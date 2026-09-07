@@ -2551,6 +2551,16 @@ def build_tree_from_raw(raw_data):
                         child_cp['children'] = []
                         visual_component['children'].append(child_cp)
 
+                # Title the table/image node from its linked caption when the
+                # node has no title of its own.  MinerU stores the caption in
+                # a separate field (table_caption), leaving the body block
+                # untitled — without this the table node shows an empty title.
+                if not visual_component.get('title'):
+                    for child in visual_component['children']:
+                        if 'caption' in child.get('type', '') and child.get('content'):
+                            visual_component['title'] = child['content']
+                            break
+
                 # Decompose filled-form tables into typed sub-tables
                 # (table_data / table_key_value children).  Purely additive:
                 # the parent node's content (layout-faithful HTML) is untouched.

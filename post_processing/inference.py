@@ -942,6 +942,25 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         block["level"] = -1
         block["image"] = -1
 
+    # ── Deterministic caption/footnote pre-linking ──────────────
+    # MinerU content_list stores table/image captions inside the table/image
+    # item; the reader emits them as separate blocks carrying
+    # ``parent_source_block_id``.  Link them to their parent here so the tree
+    # can title the table/image node even if the VLM image task misses the
+    # pair.  The VLM task may still override the link afterwards.
+    _parent_id_by_sbid: dict[str, int] = {}
+    for block in doc_blocks:
+        if block.get("type") in ("table", "image", "chart") and block.get("source_block_id"):
+            _parent_id_by_sbid.setdefault(str(block["source_block_id"]), block["id"])
+    for block in doc_blocks:
+        psbid = block.get("parent_source_block_id")
+        if (psbid
+                and block.get("type") in ("table_caption", "image_caption",
+                                          "table_footnote", "image_footnote")):
+            parent_id = _parent_id_by_sbid.get(str(psbid))
+            if parent_id is not None:
+                block["image"] = parent_id
+
     # ── Page Type Detection (from MinerU page_type annotations) ──
     _report("page_type", "Reading MinerU page_type annotations...")
     
