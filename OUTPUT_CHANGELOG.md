@@ -519,3 +519,26 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
 **兼容性**：已自洽的 TOC 完全不受影响（no-op，不加任何标记）；新字段
 `numbering_invalid` / `page_estimated` 为可选，仅在修正时出现。
 回归测试：`post_processing/test_toc_order_alignment.py`（34 项）。
+
+---
+
+## 正文标题编号回填（MinerU 页码误判丢编号）
+
+**位置**：`get_json_tree._backfill_body_heading_numbers`，在 `align_toc_and_body`
+中 `link_toc_to_body` 之后运行。
+
+**问题**：MinerU 布局分析会把页边的章节号误判为 `page_number` 丢弃——如
+Q/GDW 11447 第 30 页左上角的 "10"（与标题"绝缘管型母线"同一行）被当作页码，
+正文标题节点只剩"绝缘管型母线"，而从正文树渲染的目录就缺了编号（TOC 页
+单独抽取，条目仍是完整的"10 绝缘管型母线"）。
+
+**修复**：当 TOC 条目可靠链接到正文标题（子串匹配 `linked_score >= 0.95`）
+且 TOC 标题恰好等于"编号 + 正文标题"（正文标题自身无编号）时，把 TOC 标题
+写回正文节点，并同步更新条目的 `linked_body_title`（保证
+`_build_toc_level_map` 的"归一化正文标题 → 层级"查表与修复后的节点一致）。
+同名重复标题（后附 条文说明 副本）按 `linked_body_page` 定位，只修真实章节。
+编号不一致（TOC 10 vs 正文 11）、TOC 无编号、余部不等于正文标题、
+低置信链接均不触碰。
+
+回归测试：`post_processing/test_body_heading_number_backfill.py`（18 项，
+含 `align_toc_and_body` 端到端与层级映射一致性）。

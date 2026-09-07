@@ -630,6 +630,79 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
 
     return result
 
+
+def _backfill_body_heading_numbers(tree: dict, toc_entries: list[dict]) -> int:
+    """Write chapter numbering back into body headings that lost it in extraction.
+
+    MinerU's layout analysis sometimes misclassifies a chapter number sitting
+    at the page edge (e.g. the "10" of "10 绝缘管型母线" at the top-left of a
+    page) as a page number and discards it, so the body heading node ends up
+    unnumbered while the separately extracted TOC page keeps the full
+    "10 绝缘管型母线".  Tree-rendered outlines then show the chapter without
+    its number.
+
+    When a TOC entry is reliably linked to a body heading (substring match,
+    linked_score >= 0.95) and the TOC title is exactly "numbering + body
+    title" (the body title carries no numbering of its own), the TOC title is
+    written back into the body node and the entry's linked_body_title is
+    updated so the level-correction lookup (normalized body title → depth)
+    stays consistent with the repaired node.
+
+    Returns the number of repaired body nodes.
+    """
+    repaired = 0
+    for entry in toc_entries:
+        if (entry.get("linked_score") or 0) < 0.95:
+            continue
+        body_title = entry.get("linked_body_title")
+        entry_title = entry.get("title", "")
+        if not body_title or not entry_title:
+            continue
+        # The TOC title must carry a numbering the body title lacks.  If the
+        # body title has its OWN numbering, the difference is a number
+        # MISMATCH, not a lost number — leave it alone.
+        if not _parse_numbering(entry_title)[0]:
+            continue
+        if _parse_numbering(body_title)[0]:
+            continue
+        # The TOC title must be exactly "numbering + body title": strip the
+        # numbering prefix and compare the remainder against the body title.
+        m = re.match(r'\s*\d+(?:\s*\.\s*\d+)*\s*\.?\s*', entry_title)
+        if not m:
+            continue
+        if _normalize_title(entry_title[m.end():]) != _normalize_title(body_title):
+            continue
+        # Find the linked body node in reading order; prefer the linked page
+        # so a back-matter duplicate is never repaired instead of the real
+        # chapter.
+        target_norm = _normalize_title(body_title)
+        target_page = entry.get("linked_body_page")
+        matches: list[tuple[int, dict]] = []
+
+        def walk(node):
+            if node.get("type") == "text" and node.get("title"):
+                if _normalize_title(node["title"]) == target_norm:
+                    loc = node.get("location", [])
+                    page = loc[0].get("page", 0) if loc else 0
+                    matches.append((page, node))
+            for child in node.get("children", []):
+                walk(child)
+
+        walk(tree)
+        if not matches:
+            continue
+        node = matches[0][1]
+        if target_page:
+            for page, cand in matches:
+                if page == target_page:
+                    node = cand
+                    break
+        node["title"] = entry_title
+        entry["linked_body_title"] = entry_title
+        repaired += 1
+    return repaired
+
+
 def _extract_numbering(title: str) -> str:
     """Extract numbering prefix from title.
     
@@ -1804,7 +1877,14 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
 
     # Run full alignment pipeline (primary language only)
     linked_entries = link_toc_to_body(tree, toc_entries)
-    
+
+    # Repair body headings that lost their numbering in extraction (MinerU
+    # misclassifies the page-edge chapter number as a page number and drops
+    # it): the TOC page kept "10 绝缘管型母线" while the body heading node
+    # only has "绝缘管型母线".  Writing the number back keeps tree-rendered
+    # outlines consistent with the TOC.
+    _backfill_body_heading_numbers(tree, linked_entries)
+
     # Clean garbage entries (header/footer/metadata incorrectly extracted)
     linked_entries = _clean_garbage_toc_entries(linked_entries)
     
