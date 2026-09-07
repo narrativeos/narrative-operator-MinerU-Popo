@@ -886,8 +886,14 @@ def _toc_sort_key(entry: dict):
     entries (e.g. appendices) sort by level and come after the numbered
     entries on the same page.  The page is always the primary key, so entries
     on different pages are unaffected.
+
+    Entries flagged ``numbering_invalid`` by ``_align_toc_order`` (a leading
+    digit that is title content, not a section number, e.g. "35 kV...") sort
+    as unnumbered so the bogus number cannot distort the within-page order.
     """
     page = entry.get("page", 0)
+    if entry.get("numbering_invalid"):
+        return (page, 1, (entry.get("level", 0),))
     numbering = _extract_numbering(entry.get("title", ""))
     if numbering:
         try:
@@ -1498,6 +1504,257 @@ def _link_clause_entries_to_tree(
         ce["page_range"] = [start, end]
 
 
+# An anchor entry whose page deviates from its canonical-order neighbors by
+# more than this margin is treated as mislinked (points at a later duplicate)
+# and demoted to an estimated page.
+_ALIGN_PAGE_OUTLIER_MARGIN = 5
+
+
+def _align_page_anchor(entry: dict) -> bool:
+    """Whether an entry's page is a trusted anchor.
+
+    Promoted/clause entries carry the body node's own PDF page; original
+    entries reliably linked to the body (linked_score >= 0.7) carry the
+    linked node's page.  Both are ground truth.  Unlinked original entries
+    carry an offset estimate (printed page + global offset) and yield to
+    anchors when they conflict with the surrounding sequence.
+    """
+    src = entry.get("source", "")
+    if is_promoted_source(src) or src == "clause":
+        return True
+    return (entry.get("linked_score") or 0) >= 0.7
+
+
+def _align_num_tuple(entry: dict):
+    """Numbering as a comparable tuple, or None when unnumbered."""
+    s = (entry.get("numbering") or "").strip()
+    if not s:
+        return None
+    try:
+        return tuple(int(p) for p in s.split("."))
+    except ValueError:
+        return None
+
+
+def _align_toc_order(entries: list[dict]) -> list[dict]:
+    """Final consistency pass: align numbering and page numbers.
+
+    Enforces the invariant that the emitted TOC is self-consistent: in the
+    final order, numbering is in logical sequence AND pages are
+    non-decreasing, and the two agree (an entry's position is consistent
+    with both its numbering and its page).  Both signals use preceding/
+    following context:
+
+    1. Numbering context — the numbering field is re-synced from the title
+       (single source of truth), then validated against the numbered
+       neighbors: a number that goes backward in the sequence and fits
+       nowhere (e.g. "1.5" between "2.2" and "2.3"), or a top-level number
+       that breaks a dense chapter sequence with a digit-leading title
+       (e.g. "35 kV..." read as chapter "35" after chapter 20), is a
+       misrecognized content digit → cleared (``numbering_invalid``).
+
+    2. Page context — entries are ordered canonically (numbered entries by
+       numbering tuple, unnumbered entries positioned by page with their
+       relative order preserved), then pages are made non-decreasing in that
+       order: trusted anchors (body-linked / promoted / clause pages) are
+       kept; an anchor whose page is an outlier vs both neighbors is demoted
+       (mislinked to a later duplicate); unanchored pages are clamped into
+       [prev, next] and marked ``page_estimated``.  Entries with no page
+       inherit the nearest neighbor's.
+
+    Entries whose page changes lose their node_ids (stale after the move).
+    Returns the entries in canonical order; the caller re-sorts with
+    ``_toc_sort_key`` (now consistent with both signals) and recomputes
+    page_range.
+    """
+    n = len(entries)
+    if n < 2:
+        return entries
+
+    # ── 0. Re-sync the numbering field from the title ──
+    for e in entries:
+        e["numbering"] = _extract_numbering(e.get("title", "")) or None
+
+    nums = [_align_num_tuple(e) for e in entries]
+    invalid = [False] * n
+
+    # ── 1a. Numbering sequence validation (backward violations) ──
+    # In document order the numbering tuple is non-decreasing.  A number that
+    # goes backward vs its nearest numbered predecessor either fits the value
+    # sequence of the other numbered entries (an order problem the canonical
+    # sort below fixes) or fits nowhere (a misrecognized number → clear it,
+    # unless its page says the entry itself is misplaced).
+    for i in range(n):
+        if nums[i] is None:
+            continue
+        pi = None
+        for j in range(i - 1, -1, -1):
+            if nums[j] is not None and not invalid[j]:
+                pi = j
+                break
+        if pi is None or nums[i] >= nums[pi]:
+            continue
+        # Does nums[i] fit the value sequence of the other numbered entries
+        # (between two consecutive values, or a duplicate)?
+        others = sorted(nums[j] for j in range(n)
+                        if j != i and nums[j] is not None and not invalid[j])
+        fits = any(nums[i] == o for o in others) or \
+            any(a < nums[i] < b for a, b in zip(others, others[1:]))
+        if fits:
+            continue  # legitimate number, misplaced in the list → sort fixes it
+        # Doesn't fit the value sequence.  A page outlier vs the current
+        # neighbors means the entry is misplaced (its page says it belongs
+        # elsewhere) → keep the numbering; otherwise the number itself is a
+        # misrecognized content digit → clear it.
+        pg = entries[i].get("page", 0) or 0
+        left = entries[pi].get("page", 0) or 0
+        right = 0
+        for j in range(i + 1, n):
+            right = entries[j].get("page", 0) or 0
+            if right > 0:
+                break
+        if pg > 0 and left > 0 and right > 0:
+            lo, hi = min(left, right), max(left, right)
+            if pg > hi + _ALIGN_PAGE_OUTLIER_MARGIN or \
+                    pg < lo - _ALIGN_PAGE_OUTLIER_MARGIN:
+                continue  # misplaced entry, not a bad number
+        invalid[i] = True
+
+    # ── 1b. Top-level gap outliers (digit-leading titles, e.g. "35 kV") ──
+    # A top-level number far ahead of the preceding chapter (gap >= 5), with
+    # no dense continuation after it, a digit-leading title, and a
+    # non-"numbering" level source is title content, not a chapter number.
+    for i in range(n):
+        if invalid[i] or nums[i] is None or len(nums[i]) != 1:
+            continue
+        x = nums[i][0]
+        p = None
+        for j in range(i - 1, -1, -1):
+            if nums[j] is not None and not invalid[j] and len(nums[j]) == 1:
+                p = nums[j][0]
+                break
+        if p is None or x - p < 5:
+            continue
+        nxt = None
+        for j in range(i + 1, n):
+            if nums[j] is not None and not invalid[j] and len(nums[j]) == 1:
+                nxt = nums[j][0]
+                break
+        if nxt is not None and nxt - x <= 1:
+            continue  # dense continuation → a legitimate chapter
+        if entries[i].get("level_source") == "numbering":
+            continue  # confidently recognized chapter pattern
+        if re.match(r"^\s*" + re.escape(str(x)), entries[i].get("title", "")):
+            invalid[i] = True
+
+    for i in range(n):
+        if invalid[i]:
+            entries[i]["numbering"] = None
+            entries[i]["numbering_invalid"] = True
+            nums[i] = None
+
+    # ── 2. Canonical order: numbered entries by numbering tuple, unnumbered
+    #      entries positioned by page (relative order preserved) ──
+    numbered_idx = sorted((i for i in range(n) if nums[i] is not None),
+                          key=lambda i: nums[i])
+    unnumbered_idx = [i for i in range(n) if nums[i] is None]
+    canonical: list[int] = []
+    pending = list(unnumbered_idx)
+    for i in numbered_idx:
+        pg = entries[i].get("page", 0) or 0
+        still = []
+        for u in pending:
+            if (entries[u].get("page", 0) or 0) <= pg:
+                canonical.append(u)
+            else:
+                still.append(u)
+        pending = still
+        canonical.append(i)
+    canonical.extend(pending)
+
+    # ── 3. Page monotonicity in canonical order (context: prev/next) ──
+    anchors = [_align_page_anchor(entries[i]) for i in canonical]
+    pages = [entries[i].get("page", 0) or 0 for i in canonical]
+
+    def _set_page(k: int, pg: int) -> None:
+        e = entries[canonical[k]]
+        if e.get("page", 0) == pg:
+            return
+        e["page"] = pg
+        e["page_estimated"] = True
+        e["node_ids"] = []          # old ids were assigned for the old page
+        e["orphan_node_ids"] = []
+        pages[k] = pg
+
+    # 3a. Demote anchors whose page is an outlier vs both neighbors
+    # (mislinked to a later duplicate), iterating to a fixed point (demoting
+    # one anchor changes its neighbors' windows).
+    for _ in range(3):
+        changed = False
+        for k in range(n):
+            if not anchors[k] or pages[k] <= 0:
+                continue
+            left = pages[k - 1] if k > 0 and pages[k - 1] > 0 else None
+            right = pages[k + 1] if k + 1 < n and pages[k + 1] > 0 else None
+            if left is None and right is None:
+                continue
+            lo = min(v for v in (left, right) if v is not None)
+            hi = max(v for v in (left, right) if v is not None)
+            if pages[k] > hi + _ALIGN_PAGE_OUTLIER_MARGIN or \
+                    pages[k] < lo - _ALIGN_PAGE_OUTLIER_MARGIN:
+                anchors[k] = False
+                changed = True
+        if not changed:
+            break
+
+    # 3b. Clamp non-anchors into [prev, next]; inherit for missing pages.
+    for k in range(n):
+        if anchors[k]:
+            continue
+        pg = pages[k]
+        prev_pg = max((pages[j] for j in range(k) if pages[j] > 0), default=0)
+        next_pg = min((pages[j] for j in range(k + 1, n) if pages[j] > 0), default=0)
+        if pg <= 0:
+            new_pg = prev_pg or next_pg
+        elif prev_pg and next_pg:
+            new_pg = min(max(pg, prev_pg), next_pg)
+        elif prev_pg:
+            new_pg = max(pg, prev_pg)
+        elif next_pg:
+            new_pg = min(pg, next_pg)
+        else:
+            new_pg = pg
+        if new_pg != pg and new_pg > 0:
+            _set_page(k, new_pg)
+
+    # 3c. Final monotonicity sweeps: remaining reversals/overshoots are
+    # resolved by the non-anchor (or the later entry) yielding.
+    for _ in range(2):
+        changed = False
+        for k in range(1, n):
+            if pages[k] > 0 and pages[k - 1] > 0 and pages[k] < pages[k - 1]:
+                if anchors[k] and not anchors[k - 1]:
+                    _set_page(k - 1, pages[k])
+                else:
+                    if anchors[k]:
+                        anchors[k] = False
+                    _set_page(k, pages[k - 1])
+                changed = True
+        for k in range(n - 2, -1, -1):
+            if pages[k] > 0 and pages[k + 1] > 0 and pages[k] > pages[k + 1]:
+                if anchors[k] and not anchors[k + 1]:
+                    _set_page(k + 1, pages[k])
+                else:
+                    if anchors[k]:
+                        anchors[k] = False
+                    _set_page(k, pages[k + 1])
+                changed = True
+        if not changed:
+            break
+
+    return [entries[i] for i in canonical]
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -1584,7 +1841,6 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     toc_data["layout_orientation"] = layout_orientation
     toc_data["layout_vertical_ratio"] = layout_vertical_ratio
 
-    toc_data["entries"] = final_entries
     toc_data["orphan_nodes"] = orphan_nodes
 
     # ── Merge clause-level entries (X.0.Y) extracted from body text ──
@@ -1615,12 +1871,18 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         # duplicate (e.g. "15 套管" -> 修订说明 copy) so it points at its real
         # first clause instead of the appendix.
         _correct_mislinked_chapters(final_entries, page_offset)
-        # Re-sort after page corrections (mislinked chapters may have moved)
-        final_entries.sort(key=_toc_sort_key)
-        # Recompute page_range after re-sort (subtree-span semantics, same as
-        # assign_nodes_to_entries).
-        _compute_page_ranges(final_entries, _max_body_page(tree))
-        toc_data["entries"] = final_entries
+
+    # ── Final order alignment: numbering and page numbers must be mutually
+    # consistent.  Uses preceding/following context to clear misrecognized
+    # numbering and clamp out-of-sequence pages, so the emitted TOC is
+    # ordered by both numbering and page (no out-of-order results). ──
+    final_entries = _align_toc_order(final_entries)
+    # Re-sort after alignment (page corrections may have moved entries).
+    final_entries.sort(key=_toc_sort_key)
+    # Recompute page_range after alignment (subtree-span semantics, same as
+    # assign_nodes_to_entries).
+    _compute_page_ranges(final_entries, _max_body_page(tree))
+    toc_data["entries"] = final_entries
 
     # Store the secondary-language TOC separately (bilingual support).
     # These entries are kept as a parallel reference (title/level/page/language)

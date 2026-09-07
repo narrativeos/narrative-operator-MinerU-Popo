@@ -121,6 +121,8 @@
 | `toc.entries[].linked_body_title` | `str\|null` | 关联到的正文标题文本 |
 | `toc.entries[].linked_body_page` | `int\|null` | 关联到的正文标题所在 PDF 页码（桥梁） |
 | `toc.entries[].linked_score` | `float\|null` | 关联置信度（归一化 LCS 比例 + 页面 proximity bonus） |
+| `toc.entries[].numbering_invalid` | `bool` | （可选）标题开头的数字被上下文判定为正文内容而非章节号（如 "35 kV…" 误读为第 35 章）时为 `true`，此时 `numbering` 置空、排序按无编号条目处理 |
+| `toc.entries[].page_estimated` | `bool` | （可选）该条目的 `page` 被顺序对齐通道按前后序上下文修正（钳制/继承）时为 `true`，此时 `node_ids` 清空 |
 
 ### 兼容性
 
@@ -482,3 +484,38 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
 - 回归测试：`post_processing/test_back_matter_toc.py`（21 项：单独存储、主 TOC 不污染、
   页码按主目录 offset 规范化、无后附目录时不输出、条目溯源链接、子章节层级修正、
   后附附录折入章节、无后附目录时 no-op）。
+
+---
+
+## TOC 顺序对齐通道（编号 ↔ 页码一致性）
+
+**位置**：`get_json_tree._align_toc_order`，在 `align_toc_and_body` 末尾（条款条目
+合并、`_correct_mislinked_chapters` 之后）对**完整条目列表**运行，随后按
+`_toc_sort_key` 重排并重算 `page_range`。
+
+**不变式**：最终 TOC 自洽——最终顺序下**编号按逻辑序列**、**页码单调不减**，
+且两者一致（条目的位置同时与其编号和页码相符），不出现编号/页码不按顺序落定。
+
+两个信号都取**前后序上下文**：
+
+1. **编号上下文**：`numbering` 字段先从标题重新同步（标题为唯一事实来源），
+   再对照编号邻居校验：
+   - 编号相对前序回退、且在全体编号的值序列中"无处可放"（如 2.2/2.3 之间出现
+     1.5）→ 判定为误识别数字，清除并标记 `numbering_invalid`；
+   - 顶层编号打破密集章节序列（间隔 ≥ 5）、标题以该数字开头、且
+     `level_source != "numbering"`（如第 20 章后出现 "35 kV…"）→ 同上清除；
+   - 编号在值序列中合法但列表位置错乱（如 11 列在 12 之后）→ 保留编号，
+     由规范序排序修正位置。
+2. **页码上下文**：按编号建立规范序（有编号条目按编号元组、无编号条目按页码
+   定位且保持相对顺序），再在该顺序下使页码单调不减：
+   - 可信锚点（正文可靠链接 `linked_score >= 0.7` / 提升 / 条款条目，页码来自
+     正文节点）保留；
+   - 锚点页码相对前后邻居为离群值（误链到后附重复标题）→ 降级为估计页码；
+   - 非锚点页码钳制到 `[前序页, 后序页]` 区间并标记 `page_estimated`；
+   - 无页码（0）条目继承最近邻居页码。
+
+被修正页码的条目清空 `node_ids`（旧 id 对应旧页码，避免错误溯源）。
+
+**兼容性**：已自洽的 TOC 完全不受影响（no-op，不加任何标记）；新字段
+`numbering_invalid` / `page_estimated` 为可选，仅在修正时出现。
+回归测试：`post_processing/test_toc_order_alignment.py`（34 项）。
