@@ -56,8 +56,15 @@ class TocRange:
 # to avoid matching decimal points inside titles (e.g. "4.0" is NOT a leader).
 # Page number may be bare ("…… 25") or parenthesized ("…… (25)") — the latter is
 # standard in GB/JB national-standard TOCs (e.g. "1 总 则 …… (1)").
+#
+# 附录/Appendix prefixes MUST be listed before the bare-digit alternative:
+# an appendix title that starts with a digit (e.g. "附录 D（资料性） 35 kV 及以下
+# 电压等级交联聚乙烯电缆附件中金属层的接地方法 …… 46" or
+# "附录 E（资料性） GB 2536《电工流体…》的标准要求 …… 47") would
+# otherwise match from the embedded digit and silently drop the "附录 X" prefix
+# from the extracted title (Q/GDW 11447—2024, Appendix D/E).
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|附\s*录\s*[A-Z0-9]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
 )
 
 # English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
@@ -65,6 +72,12 @@ TOC_LINE_PATTERN_EN = re.compile(
     r"(?:Chapter|Part|Section|Appendix)\s+\d+.*?\.{2,}\s*\d+",
     re.IGNORECASE,
 )
+
+# Appendix heading prefix ("附录 D", "附 录 A", "Appendix B").  Used to rejoin
+# appendix TOC lines that OCR split across lines when the title part starts
+# with a digit (e.g. "附录 D（资料性）" + "35 kV 及以下… …… 46"): the digit-
+# leading second line would otherwise be treated as a brand-new numbered entry.
+_APPENDIX_PREFIX_RE = re.compile(r"^(?:附\s*录|Appendix)\s*[A-Z0-9]", re.IGNORECASE)
 
 # Body heading detection (fallback when TOC not found)
 _BODY_HEADING_PATTERN = re.compile(
@@ -1199,6 +1212,26 @@ def extract_toc_entries_from_blocks(
             # Absorb into the unfinished previous line (keep its block_id/level/bbox/multi)
             prev_txt, prev_bid, prev_lvl, prev_bbox, prev_multi = merged_lines[-1]
             merged_lines[-1] = (prev_txt + _ln, prev_bid, prev_lvl, prev_bbox, prev_multi)
+        elif (
+            merged_lines
+            and _prev_no_page
+            and _APPENDIX_PREFIX_RE.match(prev_txt)
+            and re.match(r"^\d", _ln)
+        ):
+            # Appendix heading split across lines: the title part starts
+            # with a digit ("35 kV 及以下…"), which _is_new_toc_line would
+            # otherwise treat as a brand-new numbered entry and drop the
+            # "附录 X" prefix from the TOC title.  Only digit-leading
+            # continuations are absorbed — an unnumbered back-matter line
+            # ("编制说明 …… 51") after a page-less appendix line is a
+            # separate entry, not a continuation.  A space is inserted so
+            # the rejoined title matches the single-line form
+            # ("附录 D（资料性） 35 kV ……").
+            prev_txt, prev_bid, prev_lvl, prev_bbox, prev_multi = merged_lines[-1]
+            merged_lines[-1] = (
+                prev_txt + (" " if not prev_txt.endswith(" ") else "") + _ln,
+                prev_bid, prev_lvl, prev_bbox, prev_multi,
+            )
         elif (
             merged_lines
             and _is_city_name

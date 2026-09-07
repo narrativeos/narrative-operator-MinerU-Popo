@@ -323,6 +323,102 @@ cross_validate_toc_pages(sparse_blocks, pt5)
 check("S5 never demote to zero toc pages",
       pt5.get(10) == PAGE_TYPE_TOC, repr(pt5.get(10)))
 
+# ── 8. Appendix lines whose title starts with a digit ───────────
+# Defect (Q/GDW 11447—2024, Appendix D/E): TOC_LINE_PATTERN had no 附录
+# alternative, so "附录 D（资料性） 35 kV 及以下…接地方法 …… 46" matched from
+# the embedded digit "35" and the extracted title lost its "附录 D（资料性）"
+# prefix (and "附录 E（资料性） GB 2536《电工流体…》… 47" was truncated at
+# "2536").  The 附录 prefix must win over the bare-digit alternative.
+print("\nAppendix lines with digit-leading titles")
+from page_type_detect import TOC_LINE_PATTERN
+
+_app_d_line = "附录 D（资料性） 35 kV 及以下电压等级交联聚乙烯电缆附件中金属层的接地方法 …… 46"
+_app_e_line = "附录 E（资料性） GB 2536《电工流体 变压器和开关用的未使用过的矿物绝缘油》的标准要求 …… 47"
+_m = TOC_LINE_PATTERN.search(_app_d_line)
+check("Pattern matches 附录 D line from the 附录 prefix",
+      _m is not None and _m.group().startswith("附录"),
+      repr(_m.group() if _m else None))
+_m = TOC_LINE_PATTERN.search(_app_e_line)
+check("Pattern matches 附录 E line from the 附录 prefix",
+      _m is not None and _m.group().startswith("附录"),
+      repr(_m.group() if _m else None))
+
+# End-to-end: the full appendix titles survive extraction.
+_app_blocks = [
+    {"id": 0, "type": "text", "content": "目 次",
+     "page": 2, "bbox": [0.455, 0.150, 0.566, 0.175]},
+    {"id": 1, "type": "text",
+     "content": "20 接地电阻器 …… 40\n"
+                "附录 A（规范性） 断路器操动机构的试验 …… 41\n"
+                + _app_d_line + "\n"
+                + _app_e_line + "\n"
+                "编制说明 …… 51",
+     "page": 2, "bbox": [0.085, 0.200, 0.915, 0.850]},
+]
+annotate_blocks_with_page_type(_app_blocks, {2: "toc"})
+_app_entries = extract_toc_entries_from_blocks(_app_blocks)
+_app_titles = {e["title"] for e in _app_entries}
+check("附录 D full title kept",
+      "附录 D（资料性） 35 kV 及以下电压等级交联聚乙烯电缆附件中金属层的接地方法"
+      in _app_titles, repr(_app_titles))
+check("附录 E full title kept",
+      "附录 E（资料性） GB 2536《电工流体 变压器和开关用的未使用过的矿物绝缘油》的标准要求"
+      in _app_titles, repr(_app_titles))
+check("No digit-truncated 附录 D entry",
+      not any(t.startswith("35 kV") for t in _app_titles), repr(_app_titles))
+check("No GB-number-truncated 附录 E entry",
+      not any(t.startswith("2536") for t in _app_titles), repr(_app_titles))
+check("附录 D level 1",
+      any(e["title"].startswith("附录 D") and e["level"] == 1 for e in _app_entries),
+      repr([e for e in _app_entries if e["title"].startswith("附录 D")]))
+check("附录 E level 1",
+      any(e["title"].startswith("附录 E") and e["level"] == 1 for e in _app_entries),
+      repr([e for e in _app_entries if e["title"].startswith("附录 E")]))
+
+# OCR split the appendix line across two lines: the digit-leading title part
+# must be absorbed into the page-less "附录 X" line, not become a new entry.
+_split_blocks = [
+    {"id": 0, "type": "text", "content": "目 次",
+     "page": 2, "bbox": [0.455, 0.150, 0.566, 0.175]},
+    {"id": 1, "type": "text",
+     "content": "20 接地电阻器 …… 40\n"
+                "附录 D（资料性）\n"
+                "35 kV 及以下电压等级交联聚乙烯电缆附件中金属层的接地方法 …… 46\n"
+                "编制说明 …… 51",
+     "page": 2, "bbox": [0.085, 0.200, 0.915, 0.850]},
+]
+annotate_blocks_with_page_type(_split_blocks, {2: "toc"})
+_split_entries = extract_toc_entries_from_blocks(_split_blocks)
+_split_titles = {e["title"]: e for e in _split_entries}
+check("Split 附录 D line rejoined",
+      "附录 D（资料性） 35 kV 及以下电压等级交联聚乙烯电缆附件中金属层的接地方法"
+      in _split_titles, repr(list(_split_titles)))
+check("Split 附录 D page = 46",
+      _split_titles.get("附录 D（资料性） 35 kV 及以下电压等级交联聚乙烯电缆附件中金属层的接地方法", {})
+      .get("page") == 46, repr(_split_titles))
+check("编制说明 stays a separate entry",
+      "编制说明" in _split_titles, repr(list(_split_titles)))
+
+# Safety: the digit-continuation rule must NOT absorb a following appendix
+# line — "附录 E …" after a page-less "附录 D（资料性）" is a separate entry.
+_safe_blocks = [
+    {"id": 0, "type": "text", "content": "目 次",
+     "page": 2, "bbox": [0.455, 0.150, 0.566, 0.175]},
+    {"id": 1, "type": "text",
+     "content": "20 接地电阻器 …… 40\n"
+                "附录 D（资料性）\n"
+                + _app_e_line,
+     "page": 2, "bbox": [0.085, 0.200, 0.915, 0.850]},
+]
+annotate_blocks_with_page_type(_safe_blocks, {2: "toc"})
+_safe_entries = extract_toc_entries_from_blocks(_safe_blocks)
+_safe_titles = {e["title"] for e in _safe_entries}
+check("Following 附录 E line not absorbed into 附录 D",
+      "附录 E（资料性） GB 2536《电工流体 变压器和开关用的未使用过的矿物绝缘油》的标准要求"
+      in _safe_titles
+      and not any(t.startswith("附录 D") and "附录 E" in t for t in _safe_titles),
+      repr(_safe_titles))
+
 # ── Summary ──────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {passed} passed, {failed} failed, {passed + failed} total")
