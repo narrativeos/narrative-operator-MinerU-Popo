@@ -137,15 +137,23 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
     # Auto-detect doc_id from top-level directory inside the extracted ZIP
     # (prefer actual directory name over ZIP filename when they differ)
     if not doc_id:
-        top_dirs = [
-            entry.name.rstrip("/")
-            for entry in extract_dir.iterdir()
-            if entry.is_dir()
-        ]
-        if len(top_dirs) == 1:
-            doc_id = top_dirs[0]
-        else:
+        if (extract_dir / "middle_json.json").exists():
+            # MinerU 4.0 self-contained ZIP: flat layout with middle_json.json,
+            # markdown.md and images/ at the top level. The doc root is
+            # extract_dir itself, so the doc id comes from the ZIP filename.
             doc_id = Path(file.filename).stem
+        else:
+            # Legacy 3.x ZIP: a single top-level <doc_id>/ directory.
+            # Ignore asset-only directories that are not document roots.
+            top_dirs = [
+                entry.name.rstrip("/")
+                for entry in extract_dir.iterdir()
+                if entry.is_dir() and entry.name not in {"images", "uploads"}
+            ]
+            if len(top_dirs) == 1:
+                doc_id = top_dirs[0]
+            else:
+                doc_id = Path(file.filename).stem
 
     return task_id, work_dir, extract_dir, doc_id
 

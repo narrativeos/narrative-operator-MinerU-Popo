@@ -535,9 +535,16 @@ class MineruReader(BaseReader):
     # Candidate subdirectories for MinerU output, tried in order.
     # Newer MinerU uses "hybrid_auto", older versions use "vlm".
     _INNER_DIR_CANDIDATES = ["hybrid_auto", "vlm", ""]
+    # MinerU 4.0 self-contained ZIP marker: middle_json.json (docvortex
+    # MiddleJson) sits at the top level next to images/ and markdown.md.
+    _NEW_MIDDLE_NAME = "middle_json.json"
 
     def _find_doc_root(self, doc_id: str) -> Path | None:
         """Find the first existing doc root among candidate inner directories."""
+        # MinerU 4.0 flat layout: the doc root is the input dir itself and
+        # carries middle_json.json at its top level (no <doc_id>/ wrapper).
+        if (self.model_root / self._NEW_MIDDLE_NAME).exists():
+            return self.model_root
         doc_base = self.model_root / doc_id
         for candidate in self._INNER_DIR_CANDIDATES:
             candidate_root = doc_base / candidate if candidate else doc_base
@@ -545,6 +552,7 @@ class MineruReader(BaseReader):
                 (candidate_root / f"{doc_id}_model.json").exists()
                 or (candidate_root / f"{doc_id}_middle.json").exists()
                 or (candidate_root / f"{doc_id}_content_list.json").exists()
+                or (candidate_root / self._NEW_MIDDLE_NAME).exists()
             ):
                 return candidate_root
         return None
@@ -556,6 +564,12 @@ class MineruReader(BaseReader):
                 self.model_name, doc_id, "missing",
                 message=f"Missing model files under {self.model_root / doc_id}",
             )
+
+        # MinerU 4.0 self-contained middle_json.json (docvortex MiddleJson)
+        # takes priority: it is the only file with full text in the new layout.
+        new_middle_path = doc_root / self._NEW_MIDDLE_NAME
+        if new_middle_path.exists():
+            return self._read_new_middle(doc_id, new_middle_path)
 
         model_path = doc_root / f"{doc_id}_model.json"
         middle_path = doc_root / f"{doc_id}_middle.json"
@@ -648,6 +662,222 @@ class MineruReader(BaseReader):
                     break
 
         return result
+
+    # MinerU 4.0 (docvortex MiddleJson) visual parent blocks:
+    # parent type -> (accepted body types, caption popo_type, footnote popo_type).
+    # Chart captions/footnotes reuse the table_* popo types so the deterministic
+    # caption pre-linking in inference.py (which recognizes table_caption /
+    # image_caption / table_footnote / image_footnote) can attach them.
+    _NEW_VISUAL_PARENTS: dict[str, tuple[tuple[str, ...], str | None, str | None]] = {
+        "image": (("image_body",), "image_caption", "image_footnote"),
+        "table": (("table_body",), "table_caption", "table_footnote"),
+        "chart": (("chart_body",), "table_caption", "table_footnote"),
+        "code": (("code_body", "algorithm_body"), None, None),
+    }
+
+    @staticmethod
+    def _new_inline_text(content: Any) -> str:
+        """Extract plain text from a docvortex inline span list.
+
+        Spans are contiguous fragments of the same line, so they are joined
+        without separators. Hyperlink spans recurse into their children.
+        """
+        if isinstance(content, str):
+            return content
+        if not isinstance(content, list):
+            return ""
+        parts: list[str] = []
+        for span in content:
+            if not isinstance(span, dict):
+                continue
+            if span.get("type") == "hyperlink":
+                parts.append(MineruReader._new_inline_text(span.get("content")))
+            else:
+                text = span.get("content")
+                if isinstance(text, str):
+                    parts.append(text)
+        return "".join(parts)
+
+    def _new_block_text(self, item: dict[str, Any]) -> str:
+        """Extract plain text from a docvortex block (recurses into list/index)."""
+        btype = str(item.get("type", ""))
+        if btype in {"list", "index"}:
+            children = [c for c in (item.get("content") or []) if isinstance(c, dict)]
+            return " ".join(
+                text for text in (self._new_block_text(child) for child in children) if text
+            )
+        return self._new_inline_text(item.get("content"))
+
+    @staticmethod
+    def _new_source_block_id(page_index: int, item: dict[str, Any]) -> str | None:
+        """Deterministic block id for the new format (no UUIDs, only per-page index)."""
+        index = item.get("index")
+        if index is None:
+            return None
+        return f"{page_index - 1}:{index}"
+
+    def _read_new_middle(self, doc_id: str, middle_path: Path) -> ReaderResult:
+        """Read MinerU 4.0 self-contained middle_json.json (docvortex MiddleJson).
+
+        Differences from the legacy MinerU middle.json:
+        - top-level ``pages[]`` with 0-based ``page_idx`` and ``blocks[]``
+        - bbox values are already normalized to 0..1
+        - text content is a list of inline spans (``{type, content}``)
+        - visual objects (image/table/chart/code) are parent blocks whose
+          ``content`` holds one body child plus caption/footnote children
+        """
+        data = safe_json_load(middle_path)
+        blocks: list[NormalizedBlock] = []
+        order = 0
+        for page in data.get("pages", []):
+            if not isinstance(page, dict):
+                continue
+            page_index = int(page.get("page_idx", 0)) + 1
+            for item in page.get("blocks", []):
+                if not isinstance(item, dict):
+                    continue
+                order += self._read_new_block(doc_id, order, page_index, item, blocks)
+        return finalize_reader_result(self.model_name, doc_id, blocks)
+
+    def _read_new_block(
+        self,
+        doc_id: str,
+        order: int,
+        page_index: int,
+        item: dict[str, Any],
+        blocks: list[NormalizedBlock],
+    ) -> int:
+        """Emit popo blocks for one docvortex block; returns how many were added."""
+        btype = str(item.get("type", "text"))
+        bbox = normalize_bbox_to_unit(item.get("bbox") or [0, 0, 0, 0])
+        source_block_id = self._new_source_block_id(page_index, item)
+
+        # ── Visual parent blocks (image/table/chart/code) ─────────────
+        if btype in self._NEW_VISUAL_PARENTS:
+            body_types, cap_popo, foot_popo = self._NEW_VISUAL_PARENTS[btype]
+            children = [c for c in (item.get("content") or []) if isinstance(c, dict)]
+            body = next((c for c in children if c.get("type") in body_types), None)
+            body_content = ""
+            img_path = ""
+            if body is not None:
+                raw = body.get("content")
+                if isinstance(raw, str):
+                    body_content = raw
+                elif isinstance(raw, list):
+                    body_content = self._new_inline_text(raw)
+                img_path = str(body.get("image_path") or "")
+            if img_path and not img_path.startswith("images/"):
+                img_path = f"images/{img_path}"
+
+            if btype == "image":
+                canonical, popo_type, content = "image", "image", ""
+            elif btype == "table" or (btype == "chart" and body_content.strip()):
+                # Table and chart bodies carry HTML content like legacy tables.
+                canonical, popo_type, content = "table", "table", body_content
+            elif btype == "chart":
+                canonical, popo_type, content = "image", "image", ""
+            else:  # code
+                canonical, popo_type, content = "text", "text", body_content
+
+            meta: dict[str, Any] = {"source": "middle_json_v2"}
+            if img_path:
+                meta["img_path"] = img_path
+            blocks.append(
+                self.make_block(
+                    doc_id,
+                    order,
+                    page_index,
+                    bbox,
+                    canonical,
+                    content,
+                    popo_type=popo_type,
+                    source_label=btype,
+                    source_block_id=source_block_id,
+                    meta=meta,
+                )
+            )
+            emitted = 1
+            order += 1
+
+            # Caption / footnote children (linked to the parent for the
+            # deterministic pre-linking in inference.py).
+            for child in children:
+                if child is body:
+                    continue
+                ctype = str(child.get("type", ""))
+                if cap_popo and ctype == f"{btype}_caption":
+                    child_canonical, child_popo = "caption", cap_popo
+                elif foot_popo and ctype == f"{btype}_footnote":
+                    child_canonical, child_popo = "caption", foot_popo
+                else:
+                    # code_caption / code_footnote stay plain text, matching
+                    # the legacy map_mineru_label behavior.
+                    child_canonical, child_popo = "text", "text"
+                cap_text = self._new_block_text(child)
+                if not cap_text.strip():
+                    continue
+                child_meta: dict[str, Any] = {"source": "middle_json_v2"}
+                if child_canonical == "caption" and source_block_id:
+                    child_meta["parent_source_block_id"] = source_block_id
+                blocks.append(
+                    self.make_block(
+                        doc_id,
+                        order,
+                        page_index,
+                        normalize_bbox_to_unit(child.get("bbox") or bbox),
+                        child_canonical,
+                        cap_text,
+                        popo_type=child_popo,
+                        source_label=ctype,
+                        source_block_id=self._new_source_block_id(page_index, child),
+                        meta=child_meta,
+                    )
+                )
+                emitted += 1
+                order += 1
+            return emitted
+
+        # ── Text-like blocks ───────────────────────────────────────────
+        title_level: int | None = None
+        if btype == "doc_title":
+            canonical, popo_type, title_level = "title", "title", 1
+        elif btype == "paragraph_title":
+            canonical, popo_type = "title", "title"
+            try:
+                title_level = int(item.get("level") or 2)
+            except (TypeError, ValueError):
+                title_level = 2
+        elif btype == "equation":
+            canonical, popo_type = "text", "equation"
+        elif btype == "list":
+            canonical, popo_type = "text", "list_item"
+        elif btype == "ref_text":
+            canonical, popo_type = "text", "ref_text"
+        elif btype in SUPPLEMENT_LABEL_MAP:
+            # header / footer / page_number / aside_text / page_footnote
+            canonical, popo_type = "text", SUPPLEMENT_LABEL_MAP[btype]
+        else:  # text, index and anything unknown
+            canonical, popo_type = "text", "text"
+
+        content = self._new_block_text(item)
+        if not content and canonical in {"text", "title", "caption"}:
+            return 0
+        blocks.append(
+            self.make_block(
+                doc_id,
+                order,
+                page_index,
+                bbox,
+                canonical,
+                content,
+                popo_type=popo_type,
+                title_level=title_level,
+                source_label=btype,
+                source_block_id=source_block_id,
+                meta={"source": "middle_json_v2"},
+            )
+        )
+        return 1
 
     def _read_model(self, doc_id: str, model_path: Path) -> ReaderResult:
         data = safe_json_load(model_path)
