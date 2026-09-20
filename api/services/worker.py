@@ -1,5 +1,6 @@
 """Background worker for processing MinerU-Popo tasks from SQLite queue."""
 
+import math
 import os
 import shutil
 import sys
@@ -82,7 +83,43 @@ def process_task(task_id: str, worker_id: str) -> None:
         _phase_chunk_total = {}
         _phase_chunk_current = {}
 
+        # Token-count scale for the saturating within-chunk progress curve.
+        # A chunk generating ~256 tokens fills ~63% of its sub-range, ~512
+        # ~86%, ~1024 ~98%. Chunks that finish early (few tokens) fill less
+        # before the next chunk's start report snaps forward.
+        _TOKEN_PROGRESS_SCALE = 256.0
+
         def _on_infer_progress(phase: str, message: str) -> None:
+            # Handle within-chunk token progress
+            # (e.g. "image_chunk_token" with message "1/2:128")
+            if phase.endswith("_chunk_token"):
+                task_name = phase.replace("_chunk_token", "")
+                if task_name in _phase_ranges:
+                    start_pct, end_pct = _phase_ranges[task_name]
+                    chunk_part, _, count_part = message.partition(":")
+                    try:
+                        current, total = chunk_part.split("/")
+                        current, total = int(current), int(total)
+                        count = int(count_part)
+                    except (ValueError, AttributeError):
+                        current, total, count = 1, 1, 0
+                    if total <= 0:
+                        total = 1
+                    _phase_chunk_current[task_name] = current
+                    _phase_chunk_total[task_name] = total
+                    # Chunk i occupies phase-progress [(i-1)/total, i/total).
+                    # Fill that sub-range with a saturating curve over tokens.
+                    chunk_start = (current - 1) / total
+                    chunk_span = 1.0 / total
+                    within = 1.0 - math.exp(-count / _TOKEN_PROGRESS_SCALE)
+                    phase_progress = max(0.0, min(1.0, chunk_start + within * chunk_span))
+                    pct = int(start_pct + phase_progress * (end_pct - start_pct))
+                    update_task_status(
+                        task_id, "processing",
+                        f"[{pct}%] {task_name}: chunk {current}/{total} ({count} tok)"
+                    )
+                return
+
             # Handle chunk-level progress (e.g., "contd_chunk", "title_chunk", "image_chunk")
             if phase.endswith("_chunk"):
                 task_name = phase.replace("_chunk", "")
@@ -94,8 +131,9 @@ def process_task(task_id: str, worker_id: str) -> None:
                         current, total = int(current), int(total)
                         _phase_chunk_current[task_name] = current
                         _phase_chunk_total[task_name] = total
-                        # Calculate progress within phase range
-                        progress = current / total if total > 0 else 1.0
+                        # Report the chunk's START position so within-chunk
+                        # token progress can fill the rest of its sub-range.
+                        progress = (current - 1) / total if total > 0 else 1.0
                         pct = int(start_pct + progress * (end_pct - start_pct))
                     except (ValueError, AttributeError):
                         pct = start_pct

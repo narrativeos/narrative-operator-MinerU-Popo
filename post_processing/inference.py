@@ -1096,7 +1096,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         text = '\n'.join(texts)
         text = '<image>\nTruncation Detection: ' + text
 
-        raw_response = popo_generate(text, base64_image)
+        def _token_cb(count):
+            _report("contd_chunk_token", f"{chunk_index+1}/{total}:{count}")
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
         id_pairs = extract_label1(raw_response.replace('<|from|>','<|src_id|>').replace('<|to|>','<|tgt_id|>'))
         write_raw_record(raw_doc_dir, "contd", chunk_index, rng, pages, text, raw_response, id_pairs)
         for pair in id_pairs:
@@ -1138,8 +1140,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
         text = '\n'.join(texts)
         text = '<image>\nTitle Level Analysis: ' + text
-        
-        raw_response = popo_generate(text, base64_image)
+
+        def _token_cb(count):
+            _report("title_chunk_token", f"{chunk_index+1}/{total}:{count}")
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
         id_pairs = extract_label2(raw_response)
         write_raw_record(raw_doc_dir, "title", chunk_index, rng, pages, text, raw_response, id_pairs)
         order_res[rng[0]+rng[1]] = id_pairs
@@ -1209,8 +1213,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             texts.append(f"<|id|>{block['id']}<|type|>{block['type']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
         text = '\n'.join(texts)
         text = '<image>\nImage-Text Correlation Analysis: ' + text
-        
-        raw_response = popo_generate(text, base64_image)
+
+        def _token_cb(count):
+            _report("image_chunk_token", f"{chunk_index+1}/{total}:{count}")
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
         id_pairs = extract_label1(raw_response)
         write_raw_record(raw_doc_dir, "image", chunk_index, rng, pages, text, raw_response, id_pairs)
         for pair in id_pairs:

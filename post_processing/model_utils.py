@@ -17,6 +17,50 @@ _TRANSFORMERS_PROCESSOR = None
 _CURRENT_DEVICE = None
 
 
+class _TokenProgressStreamer:
+    """Minimal generation streamer that reports how many tokens have been
+    generated so far, throttled to avoid excessive progress callbacks.
+
+    transformers' ``generate()`` calls ``put()`` once with the full prompt
+    before the sampling loop, then once per generated token, then ``end()``.
+    We skip the initial prompt ``put()`` and count only generated tokens.
+
+    This is duck-typed (no BaseStreamer import needed): ``generate()`` only
+    calls ``.put(value)`` and ``.end()`` on the streamer.
+    """
+
+    def __init__(self, on_token_count, throttle_tokens=32):
+        self._on_token_count = on_token_count
+        self._throttle = max(1, int(throttle_tokens))
+        self._count = 0
+        self._last_reported = 0
+        self._prompt_skipped = False
+
+    def put(self, value):
+        if not self._prompt_skipped:
+            # First put() carries the full prompt, not generated tokens.
+            self._prompt_skipped = True
+            return
+        try:
+            n = int(value.numel()) if hasattr(value, "numel") else len(value)
+        except Exception:
+            n = 1
+        self._count += n
+        if self._count - self._last_reported >= self._throttle:
+            self._last_reported = self._count
+            try:
+                self._on_token_count(self._count)
+            except Exception:
+                pass
+
+    def end(self):
+        try:
+            if self._count != self._last_reported:
+                self._on_token_count(self._count)
+        except Exception:
+            pass
+
+
 def _get_quantization():
     """Get quantization level from environment variable.
 
@@ -80,7 +124,7 @@ def _get_device():
     return _CURRENT_DEVICE
 
 
-def _transformers_generate(prompt, base64_image):
+def _transformers_generate(prompt, base64_image, token_progress_callback=None):
     global _TRANSFORMERS_MODEL, _TRANSFORMERS_PROCESSOR
     import torch
     from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
@@ -171,6 +215,31 @@ def _transformers_generate(prompt, base64_image):
         if hasattr(_TRANSFORMERS_PROCESSOR, "tokenizer") and hasattr(_TRANSFORMERS_PROCESSOR.tokenizer, "padding_side"):
             _TRANSFORMERS_PROCESSOR.tokenizer.padding_side = "left"
 
+        # Device-adaptive image resolution cap. On MPS (Mac, dev/debug) the
+        # per-image pixel budget is limited so each generation step's attention
+        # stays cheap -- a 1728x2184 figure otherwise yields ~3700 image tokens
+        # and drives generation down to ~0.5-1 tok/s. CUDA (production) keeps
+        # the processor default for full quality. Tunable via env vars.
+        if device == "mps":
+            mps_max_px = int(os.environ.get("POPO_MPS_MAX_PIXELS", "1003520"))
+            mps_min_px = int(os.environ.get("POPO_MPS_MIN_PIXELS", "3136"))
+            _ip = getattr(_TRANSFORMERS_PROCESSOR, "image_processor", None)
+            if _ip is not None:
+                try:
+                    _size = getattr(_ip, "size", None)
+                    if _size is not None:
+                        _size["longest_edge"] = mps_max_px
+                        _size["shortest_edge"] = mps_min_px
+                    # Some transformers versions expose max_pixels/min_pixels
+                    # directly instead of the size dict; set those too if present.
+                    if hasattr(_ip, "max_pixels"):
+                        _ip.max_pixels = mps_max_px
+                    if hasattr(_ip, "min_pixels"):
+                        _ip.min_pixels = mps_min_px
+                    print(f"[Popo] MPS image resolution capped: longest_edge={mps_max_px}, shortest_edge={mps_min_px}")
+                except Exception as _e:
+                    print(f"[Popo] Failed to cap MPS image resolution: {_e}")
+
     content = []
     if base64_image:
         content.append(
@@ -193,8 +262,12 @@ def _transformers_generate(prompt, base64_image):
     device = _TRANSFORMERS_MODEL.device
     inputs = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in inputs.items()}
     
+    generate_kwargs = dict(inputs)
+    generate_kwargs["max_new_tokens"] = max_new_tokens
+    if token_progress_callback is not None:
+        generate_kwargs["streamer"] = _TokenProgressStreamer(token_progress_callback)
     with torch.no_grad():
-        generated_ids = _TRANSFORMERS_MODEL.generate(**inputs, max_new_tokens=max_new_tokens)
+        generated_ids = _TRANSFORMERS_MODEL.generate(**generate_kwargs)
     generated_ids_trimmed = [
         out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs["input_ids"], generated_ids)
     ]
@@ -223,7 +296,7 @@ def _transformers_generate(prompt, base64_image):
 
     return result
 
-def popo_generate(prompt, base64_image):
+def popo_generate(prompt, base64_image, token_progress_callback=None):
     if INFERENCE_BACKEND != "transformers":
         raise RuntimeError(
             "POPO_INFERENCE_BACKEND must be set to 'transformers'. "
@@ -231,7 +304,7 @@ def popo_generate(prompt, base64_image):
             "via transformers, not a generic vLLM/LM Studio endpoint. "
             "Set: export POPO_INFERENCE_BACKEND=transformers"
         )
-    return _transformers_generate(prompt, base64_image)
+    return _transformers_generate(prompt, base64_image, token_progress_callback)
 
 def qwen_generate(prompt, base64_image):
     from openai import OpenAI
