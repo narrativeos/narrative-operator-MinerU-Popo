@@ -269,7 +269,7 @@ def _content_list_to_blocks(cl_data: list[dict]) -> list[dict]:
             'mineru_page_type': mineru_pt,
             'mineru_page_type_secondary': mineru_pt_sec,
             # Preserve MinerU block UUID(s) for full traceability:
-            # content_list block_id <-> middle.json block_id <-> tree source_block_ids
+            # content_list block_id <-> middle.json block_id <-> tree block_ids
             'source_block_id': item.get('block_id') or None,
             'source_block_ids': item.get('block_ids') or (
                 [item['block_id']] if item.get('block_id') else []

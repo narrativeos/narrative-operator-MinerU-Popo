@@ -542,3 +542,68 @@ Q/GDW 11447 第 30 页左上角的 "10"（与标题"绝缘管型母线"同一行
 
 回归测试：`post_processing/test_body_heading_number_backfill.py`（18 项，
 含 `align_toc_and_body` 端到端与层级映射一致性）。
+
+---
+
+## 节点 ID 统一：`block_ids` 语义变更 + `node_id` 改为确定性 uuid5
+
+**变更类型**：**破坏性**（树节点字段改名 + `node_id` 取值规则变更）
+
+**文件路径**：`outputs/trees/<doc_id>.json`（树输出）、API `TreeNode`
+
+### 背景
+
+MinerU 为每个 block 分配了全局唯一的 `block_id`（UUID），而树节点此前同时
+携带两套 ID：`block_ids`（popo 内部 int 序号）与 `source_block_ids`
+（MinerU UUID），命名上 `block_ids` 与 MinerU 的 `block_id` 冲突；
+`node_id` 则是随机 `uuid4()`，同一文档两次推理结果不可对齐。
+
+### 变更内容
+
+1. **字段改名**（树节点层）：
+   - `source_block_ids` → `block_ids`：节点所包含的 **MinerU block UUID**
+     列表（与 MinerU content_list 的 `block_id` 对齐）。
+   - 原 int 序号字段 `block_ids` → `popo_block_ids`：popo 推理阶段分配的
+     内部 block 序号，保留用于内部挂接 / VLM 校验 / TOC `body_block_ids`。
+   - 跨页合并表元素字段同步：`merged_block_ids` → `merged_popo_block_ids`，
+     `merged_source_block_ids` → `merged_block_ids`。
+   - block 层（inference 输出的 `source_block_id(s)`）与 TOC 条目的
+     `source_block_id`（单数）**不变**。
+2. **`node_id` 改为确定性 uuid5**：
+   `node_id = uuid5(NODE_ID_NAMESPACE, f"{type}:{','.join(block_ids)}")`，
+   其中 `NODE_ID_NAMESPACE = uuid5(NAMESPACE_URL,
+   "https://narrativeos.dev/popo/node")`（定义于 `get_json_tree.py`）。
+   - `type` 前缀避免父表与继承同一 `block_ids` 的子表
+     （`table_data` / `table_key_value`）碰撞。
+   - 无 `block_ids` 的节点（root、合成节点）回退为
+     `uuid5(NODE_ID_NAMESPACE, f"{type}:|{title}:|{page}")`。
+   - 树构建完成后由 `finalize_node_ids` 统一重算（text 节点在创建后还会
+     累积 block）；残余碰撞按文档顺序以 `#k` 重哈希消歧，保证全树唯一。
+   - 同一输入两次推理，`node_id` 完全一致（可跨运行对齐）。
+
+### 新格式示例
+
+```json
+{
+  "type": "table_data",
+  "title": "3.绕组连同套管的直流电阻",
+  "popo_block_ids": [8, 10],
+  "block_ids": ["mineru-8", "mineru-10"],
+  "node_id": "<uuid5>"
+}
+```
+
+### 兼容性
+
+- **旧产物不兼容**：已持久化的 `popo_result.json` 仍是旧字段名与随机
+  `node_id`。下游若按 `node_id` 做跨版本关联会断；TOC 条目内的
+  `node_ids` 引用只在同一产物内部自洽。
+- `scripts/backfill_toc_trace.py` 已内置旧产物字段迁移
+  （`source_block_ids` → `block_ids`、`block_ids` → `popo_block_ids`），
+  对旧产物 backfill 时自动升级节点字段（`node_id` 保持原值不动）。
+- API `TreeNode`（`api/models.py`）同步更新：`block_ids: List[str]`、
+  新增 `popo_block_ids: List[int]`、移除 `source_block_ids`。
+
+回归测试：`post_processing/test_get_json_tree.py`、
+`post_processing/test_table_decompose.py`、
+`post_processing/test_clause_traceability.py` 等全部回归脚本。

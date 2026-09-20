@@ -29,7 +29,7 @@ def _tnode(nid, title, level, page, block_id):
     return {
         "type": "text", "title": title, "level": level,
         "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-        "node_id": nid, "block_ids": [block_id], "children": [],
+        "node_id": nid, "popo_block_ids": [block_id], "children": [],
     }
 
 

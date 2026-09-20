@@ -13,7 +13,7 @@ artifacts (content_list.json + middle.json) and backfills:
 
 The MinerU UUID (content_list ``block_id``) is the only reliable bridge
 between the three ID spaces: content_list items, middle.json para_blocks
-and tree ``source_block_ids``.
+and tree ``block_ids``.
 
 Usage:
     python3 scripts/backfill_toc_trace.py <project_dir> [--dry-run] [--output PATH]
@@ -236,6 +236,20 @@ def main() -> int:
 
     tree = result["result"]["tree"]
     entries = result["result"]["toc"]["entries"]
+
+    # Old artifacts predate the node field rename: their nodes carry the
+    # MinerU UUIDs under ``source_block_ids`` and int ids under
+    # ``block_ids``.  Migrate in memory so _link_clause_entries_to_tree
+    # can resolve UUIDs (node_ids are left untouched — TOC entries still
+    # reference the original random ids).
+    def _migrate_node_fields(node):
+        if "source_block_ids" in node:
+            node["popo_block_ids"] = node.get("block_ids", [])
+            node["block_ids"] = node.pop("source_block_ids")
+        for child in node.get("children", []):
+            _migrate_node_fields(child)
+    _migrate_node_fields(tree)
+
     blocks, back_matter_start = build_extraction_blocks(cl_data)
     print(f"extraction blocks: {len(blocks)}, back_matter_start: {back_matter_start}")
 
@@ -323,7 +337,9 @@ def main() -> int:
     node = next((n for n in _iter_nodes(tree) if n.get("node_id") in ce.get("node_ids", [])), None)
     if node:
         print(f"tree node      : {node.get('node_id')} title={node.get('title')!r} "
-              f"block_ids={node.get('block_ids')} page={ (node.get('location') or [{}])[0].get('page') }")
+              f"block_ids={node.get('block_ids')} "
+              f"popo_block_ids={node.get('popo_block_ids')} "
+              f"page={ (node.get('location') or [{}])[0].get('page') }")
     else:
         print("tree node      : NOT FOUND")
     return 0

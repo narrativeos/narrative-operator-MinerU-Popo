@@ -301,7 +301,7 @@ def test_caption_as_child_of_parent_image():
 
     When an image_caption has image=<parent_id>, it is created as an independent
     child node under the parent visual component, preserving its full block structure
-    (type, content, title, location, block_ids, source_block_ids, children).
+    (type, content, title, location, popo_block_ids, block_ids, children).
     """
     elements = [
         {
@@ -373,7 +373,7 @@ def test_caption_as_child_of_parent_image():
         assert child_caption is not None, "Expected image_caption as direct child of image"
         assert child_caption["content"] == "Caption for the image above"
         assert child_caption["title"] == "Caption for the image above"
-        assert child_caption["block_ids"] == [2]
+        assert child_caption["popo_block_ids"] == [2]
         assert child_caption["children"] == []
         print("  PASS: caption is independent child node of parent image")
 
@@ -409,8 +409,8 @@ def test_split_clauses_into_nodes():
                 ),
                 "level": 1,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 15}],
-                "block_ids": [1, 2, 3, 4, 5],
-                "source_block_ids": ["s1", "s2", "s3", "s4", "s5"],
+                "popo_block_ids": [1, 2, 3, 4, 5],
+                "block_ids": ["s1", "s2", "s3", "s4", "s5"],
                 "node_id": chapter_node_id,
                 "children": [],
             }
@@ -469,8 +469,8 @@ def test_split_clauses_into_nodes():
     # Clause 3.0.1 keeps its ordered-list sub-item in the content.
     assert "1 交流耐压试验持续时间应为1min" in clause_children[0]["content"]
     # Traceability comes from the TOC entry.
-    assert clause_children[0]["block_ids"] == [2]
-    assert clause_children[0]["source_block_ids"] == ["s2"]
+    assert clause_children[0]["popo_block_ids"] == [2]
+    assert clause_children[0]["block_ids"] == ["s2"]
     assert clause_children[0]["location"] == [{"bbox": [0.1, 0.2, 0.9, 0.3], "page": 15}]
     assert clause_children[0]["level"] == 2
 
@@ -499,8 +499,8 @@ def test_split_clauses_single_clause_untouched():
                 "content": "1 0 1 为适应电气装置安装工程的需要制定本标准",
                 "level": 1,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 12}],
-                "block_ids": [1, 2],
-                "source_block_ids": ["s1", "s2"],
+                "popo_block_ids": [1, 2],
+                "block_ids": ["s1", "s2"],
                 "node_id": chapter_node_id,
                 "children": [],
             }
@@ -557,8 +557,8 @@ def test_split_clauses_without_toc_entries():
                 ),
                 "level": 2,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 60}],
-                "block_ids": [1, 2],
-                "source_block_ids": ["s1", "s2"],
+                "popo_block_ids": [1, 2],
+                "block_ids": ["s1", "s2"],
                 "node_id": node_id,
                 "children": [],
             }
@@ -577,7 +577,7 @@ def test_split_clauses_without_toc_entries():
     assert clause_children[0]["title"].startswith("3.0.1")
     assert clause_children[1]["title"].startswith("3.0.3")
     # No TOC entry -> no traceability.
-    assert clause_children[0]["block_ids"] == []
+    assert clause_children[0]["popo_block_ids"] == []
     assert clause_children[0]["location"] == []
     assert clause_children[0]["level"] == 3  # parent level 2 + 1
     print("  PASS: clause split without TOC entries (content-generated titles)")

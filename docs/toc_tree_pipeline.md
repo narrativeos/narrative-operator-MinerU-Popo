@@ -50,7 +50,8 @@ MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
 - 阶段 2 输出 `toc` 字典：`{ ranges, entries, page_types, back_matter_toc_entries, ... }`。
 - 阶段 3 输入该字典，输出 `toc` 字典被**就地增强**（补 `node_ids`、`page_range`、
   `metadata`、`secondary_toc`、`back_matter_toc`）。
-- 所有节点/条目都带 `source_block_ids`，可回溯到 MinerU 原始块。
+- 所有节点都带 `block_ids`（MinerU block UUID），可回溯到 MinerU 原始块；
+  `node_id` 为确定性 uuid5（由 `type` + `block_ids` 派生），同一输入可复现。
 
 ---
 
@@ -182,7 +183,8 @@ MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
    （补漏 + 降级 + 零目录安全网），降低对上游标注的依赖。
 2. **纯增量（additive）**：表格分解、条文拆分、有序列表提取都不改父节点
    `content`（布局保真 HTML），无法分类的内容永远可从 `content` 找回。
-3. **可追溯**：节点与 TOC 条目都带 `source_block_ids`，可回溯 MinerU 原始块。
+3. **可追溯**：节点带 `block_ids`（MinerU block UUID）、TOC 条目带
+   `source_block_id`，可回溯 MinerU 原始块。
 4. **页码统一为 PDF 页**：`_normalize_toc_pages` 把印刷页码（含双页版式）
    统一换算成 PDF 页码，`content_page` 保留原始印刷页码。
 5. **主目录不被污染**：次语言目录、back-matter 目录都存到旁路字段

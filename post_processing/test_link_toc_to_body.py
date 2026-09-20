@@ -38,11 +38,11 @@ check("Chinese partial", _lcs_ratio("液压技术基础", "液压理论") > 0.3)
 print("\n_collect_body_titles")
 tree = {
     "type": "root", "level": 0, "children": [
-        {"type": "text", "title": "第1章 概述", "level": 4, "location": [{"page": 25, "bbox": [0,0,1,1]}], "block_ids": [1], "children": []},
-        {"type": "text", "title": "", "level": -1, "location": [], "block_ids": [], "children": [
-            {"type": "text", "title": "1.1 流体力学", "level": 5, "location": [{"page": 28, "bbox": [0,0,1,1]}], "block_ids": [2], "children": []},
+        {"type": "text", "title": "第1章 概述", "level": 4, "location": [{"page": 25, "bbox": [0,0,1,1]}], "popo_block_ids": [1], "children": []},
+        {"type": "text", "title": "", "level": -1, "location": [], "popo_block_ids": [], "children": [
+            {"type": "text", "title": "1.1 流体力学", "level": 5, "location": [{"page": 28, "bbox": [0,0,1,1]}], "popo_block_ids": [2], "children": []},
         ]},
-        {"type": "image", "title": "", "level": -1, "location": [{"page": 30}], "block_ids": [3], "children": []},
+        {"type": "image", "title": "", "level": -1, "location": [{"page": 30}], "popo_block_ids": [3], "children": []},
     ]
 }
 titles = _collect_body_titles(tree)
@@ -70,7 +70,7 @@ check("Short skipped", result[3]["linked_body_title"] is None)  # too short
 tree2 = {
     "type": "root", "level": 0, "children": [
         {"type": "text", "title": "第 1章 液压理论与工作介质基础", "level": 1,
-         "location": [{"page": 25}], "block_ids": [1], "children": []},
+         "location": [{"page": 25}], "popo_block_ids": [1], "children": []},
     ]
 }
 toc2 = [{"title": "第1章 液压理论与工作介质", "level": 4, "page": 25}]
@@ -95,14 +95,14 @@ dup_tree = {
     "type": "root", "level": 0, "children": [
         # Real chapter: VLM labelled it level 0, early in the document
         {"type": "text", "title": "5 直流电机", "level": 0,
-         "location": [{"page": 27}], "block_ids": [1], "children": []},
+         "location": [{"page": 27}], "popo_block_ids": [1], "children": []},
         {"type": "text", "title": "5.0.1 试验项目", "level": 3,
-         "location": [{"page": 27}], "block_ids": [2], "children": []},
+         "location": [{"page": 27}], "popo_block_ids": [2], "children": []},
         # Back-matter duplicate chapter list (修订说明), later in the document
         {"type": "text", "title": "修 订 说 明", "level": 1,
-         "location": [{"page": 104}], "block_ids": [3], "children": [
+         "location": [{"page": 104}], "popo_block_ids": [3], "children": [
              {"type": "text", "title": "5 直流电机", "level": 2,
-              "location": [{"page": 118}], "block_ids": [4], "children": []},
+              "location": [{"page": 118}], "popo_block_ids": [4], "children": []},
          ]},
     ]
 }
@@ -153,7 +153,7 @@ print("\nnumbering-assisted matching (word-order differences)")
 def _mk_text(title, level, page):
     return {"type": "text", "title": title, "level": level, "content": title,
             "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-            "block_ids": [], "children": []}
+            "popo_block_ids": [], "children": []}
 
 # ch3(L1) wrongly contains ch4(L2, VLM mislabel) — the Q/GDW 11651 failure mode
 _nw_tree = {"type": "root", "title": "Q/GDW 11651.1", "level": -1, "children": [

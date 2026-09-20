@@ -213,7 +213,7 @@ def make_tree(chapters):
         children.append({
             "type": "text", "title": title, "level": 1,
             "location": [{"page": pdf, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-            "block_ids": [100 + i], "node_id": f"n{i}", "children": [],
+            "popo_block_ids": [100 + i], "node_id": f"n{i}", "children": [],
         })
     return {
         "type": "root", "title": "测试文档", "level": -1,

@@ -283,8 +283,8 @@ base = result[0]
 offsets = base.get("merged_row_offsets")
 merged_rows = len(BeautifulSoup(base["content"], "html.parser").find_all("tr"))
 check("merged element has merged_row_offsets", offsets is not None)
-check("offsets aligned with merged_block_ids",
-      offsets is not None and len(offsets) == len(base["merged_block_ids"]))
+check("offsets aligned with merged_popo_block_ids",
+      offsets is not None and len(offsets) == len(base["merged_popo_block_ids"]))
 check("offsets[0] == 0", offsets is not None and offsets[0] == 0)
 check("offsets strictly increasing",
       offsets is not None and offsets == sorted(set(offsets)))
@@ -311,9 +311,9 @@ elements = [
      "contd": -1,
      "merged_locations": [{"bbox": [0, 0, 100, 50], "page": 2},
                           {"bbox": [0, 0, 100, 50], "page": 3}],
-     "merged_block_ids": [8, 10],
+     "merged_popo_block_ids": [8, 10],
      "merged_row_offsets": [0, 30],
-     "merged_source_block_ids": ["mineru-8", "mineru-10"]},
+     "merged_block_ids": ["mineru-8", "mineru-10"]},
 ]
 tree = build_tree_from_raw({"blocks": elements, "toc": {}})["tree"]
 
@@ -335,9 +335,9 @@ child_types = [c["type"] for c in tnode["children"]]
 check("table_data child present", "table_data" in child_types)
 check("table_key_value child present", "table_key_value" in child_types)
 dnode = find_node(tnode, "table_data")
-check("child inherits block_ids", dnode["block_ids"] == [8, 10])
-check("child inherits source_block_ids",
-      dnode["source_block_ids"] == ["mineru-8", "mineru-10"])
+check("child inherits popo_block_ids", dnode["popo_block_ids"] == [8, 10])
+check("child inherits block_ids",
+      dnode["block_ids"] == ["mineru-8", "mineru-10"])
 check("child has 54 rows", len(dnode["rows"]) == 54)
 row_pages = {r["row_index"]: r["page"] for r in dnode["rows"]}
 check("child row 2 on page 2", row_pages[2] == 2)

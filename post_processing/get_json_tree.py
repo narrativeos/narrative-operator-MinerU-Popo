@@ -39,19 +39,68 @@ supplement_source_label_map = {
     'footnote': 'page_footnote',
 }
 
-def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,block_ids=None,source_block_ids=None):
+# Deterministic node-id namespace: node_id = uuid5(NODE_ID_NAMESPACE, ...) so
+# the same set of MinerU blocks always yields the same node id.
+NODE_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://narrativeos.dev/popo/node")
+
+
+def compute_node_id(node_type: str, block_ids, title: str = "", page: int = 0) -> str:
+    """Deterministic node id: uuid5 over the node's MinerU block ids.
+
+    The type prefix keeps nodes that share one block set (a table and its
+    decomposed sub-tables inherit the parent's block ids) from colliding.
+    Nodes without any block id (root, synthetic nodes) fall back to a
+    type|title|page hash so they stay deterministic as well.
+    """
+    ids = [str(b) for b in (block_ids or [])]
+    if ids:
+        return str(uuid.uuid5(NODE_ID_NAMESPACE, f"{node_type}:{','.join(ids)}"))
+    return str(uuid.uuid5(NODE_ID_NAMESPACE, f"{node_type}:|{title}:|{page}"))
+
+
+def finalize_node_ids(tree: dict) -> None:
+    """Recompute every node's node_id from its final block_ids, in place.
+
+    Text nodes accumulate blocks after cp_init, so the id computed at
+    creation time can be stale.  Runs once the tree is fully assembled
+    (before TOC alignment, which references node_ids).  Colliding ids
+    (e.g. several sub-tables inheriting the same parent block ids) are
+    disambiguated with a deterministic ``#k`` re-hash in document order.
+    """
+    used: dict[str, int] = {}
+
+    def _walk(node: dict) -> None:
+        loc = node.get("location") or []
+        page = loc[0].get("page", 0) if loc else 0
+        base = compute_node_id(node.get("type", ""), node.get("block_ids", []),
+                               node.get("title", ""), page)
+        if base in used:
+            used[base] += 1
+            node["node_id"] = str(uuid.uuid5(NODE_ID_NAMESPACE, f"{base}#{used[base]}"))
+        else:
+            used[base] = 0
+            node["node_id"] = base
+        for child in node.get("children", []):
+            _walk(child)
+
+    _walk(tree)
+
+
+def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,popo_block_ids=None,block_ids=None):
     # Create a component
+    location = [] if not location else location
     cp = {
         'type': cp_type,
         'title': title,
         'metadata': metadata,
         'content': content,
         'level': level,
-        'location': [] if not location else location,
+        'location': location,
+        'popo_block_ids': [] if not popo_block_ids else popo_block_ids,
         'block_ids': [] if not block_ids else block_ids,
-        'source_block_ids': [] if source_block_ids is None else source_block_ids,
-        'node_id': str(uuid.uuid4()),
     }
+    page = location[0].get('page', 0) if location else 0
+    cp['node_id'] = compute_node_id(cp_type, cp['block_ids'], title, page)
     return cp
 
 
@@ -492,7 +541,7 @@ def _collect_body_titles(tree: dict) -> list[dict]:
                     "title": node["title"],
                     "level": level,
                     "page": page,
-                    "block_ids": node.get("block_ids", []),
+                    "popo_block_ids": node.get("popo_block_ids", []),
                     "bbox": bbox,
                 })
         for child in node.get("children", []):
@@ -908,7 +957,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                         return dict(title=bn["title"], origin=bn["title"],
                             level=level, page=bn["page"],
                             content_page=bn["page"],
-                            block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                            block_id=bn["popo_block_ids"][0] if bn["popo_block_ids"] else 0,
                             numbering=bn_numbering, numbering_type="supplement",
                             page_reliable=True, level_source="toc_supplement",
                             confidence=0.8, reliable=True, source="toc_supplement",
@@ -921,7 +970,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                     return dict(title=bn["title"], origin=bn["title"],
                         level=target_level, page=bn["page"],
                         content_page=bn["page"],
-                        block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                        block_id=bn["popo_block_ids"][0] if bn["popo_block_ids"] else 0,
                         numbering=None, numbering_type=None, page_reliable=True,
                         level_source="toc_supplement", confidence=min(1.0, score/5.0),
                         reliable=score >= 3, source="toc_supplement",
@@ -941,7 +990,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                 return dict(title=bn["title"], origin=bn["title"],
                     level=child_level, page=bn["page"],
                     content_page=bn["page"],
-                    block_id=bn["block_ids"][0] if bn["block_ids"] else 0,
+                    block_id=bn["popo_block_ids"][0] if bn["popo_block_ids"] else 0,
                     numbering=_extract_numbering(bn["title"]), numbering_type=None,
                     page_reliable=True, level_source="toc_extension", confidence=0.7,
                     reliable=True, source="toc_extension", linked_body_title=bn["title"],
@@ -1171,7 +1220,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
             "level": level,
             "page": bn["page"],
             "content_page": bn["page"],  # PDF 页码（提升条目无印刷页码）
-            "block_id": bn["block_ids"][0] if bn["block_ids"] else 0,
+            "block_id": bn["popo_block_ids"][0] if bn["popo_block_ids"] else 0,
             "numbering": None,
             "numbering_type": None,
             "page_reliable": True,
@@ -1491,7 +1540,7 @@ def _link_clause_entries_to_tree(
     (toc entry -> block -> tree node -> source blocks):
 
     1. Primary: match the clause's ``source_block_id`` (MinerU UUID) against
-       tree nodes' ``source_block_ids``.
+       tree nodes' ``block_ids``.
     2. Fallback: match by (PDF page, clause number) against the leading
        clause number of node content segments (handles UUID mismatches
        between content_list and middle.json).
@@ -1509,8 +1558,8 @@ def _link_clause_entries_to_tree(
         page = loc[0].get("page", 0) if loc else 0
         nodes.append({
             "node_id": node.get("node_id", ""),
+            "popo_block_ids": node.get("popo_block_ids", []),
             "block_ids": node.get("block_ids", []),
-            "source_block_ids": node.get("source_block_ids", []),
             "page": page,
             "content": str(node.get("content", "")),
         })
@@ -1522,7 +1571,7 @@ def _link_clause_entries_to_tree(
     # MinerU UUID -> tree node (first node claiming the UUID wins).
     uuid_map: dict[str, dict] = {}
     for n in nodes:
-        for sid in n["source_block_ids"]:
+        for sid in n["block_ids"]:
             uuid_map.setdefault(sid, n)
 
     # Fallback index: (pdf_page, (chapter, clause)) -> node, built from the
@@ -1553,7 +1602,7 @@ def _link_clause_entries_to_tree(
                 )
         if node is not None:
             ce["node_ids"] = [node["node_id"]]
-            ce["body_block_ids"] = list(node["block_ids"])
+            ce["body_block_ids"] = list(node["popo_block_ids"])
         else:
             ce["node_ids"] = []
             ce["body_block_ids"] = []
@@ -2213,11 +2262,11 @@ def _merge_node_into(target: dict, source: dict) -> list:
     dropped by the caller.  No body text is lost — only the duplicate heading."""
     target["content"] = (target.get("content", "") or "") + (source.get("content", "") or "")
     target.setdefault("location", []).extend(source.get("location", []))
-    target.setdefault("block_ids", []).extend(source.get("block_ids", []))
-    tgt_sids = target.setdefault("source_block_ids", [])
-    for sid in source.get("source_block_ids", []):
-        if sid not in tgt_sids:
-            tgt_sids.append(sid)
+    target.setdefault("popo_block_ids", []).extend(source.get("popo_block_ids", []))
+    tgt_bids = target.setdefault("block_ids", [])
+    for bid in source.get("block_ids", []):
+        if bid not in tgt_bids:
+            tgt_bids.append(bid)
     return source.get("children", [])
 
 
@@ -2522,8 +2571,8 @@ def _split_node_clauses(node: dict, clauses: list[dict]) -> int:
             content=clause_content,
             level=parent_level + 1,
             location=[{"bbox": loc, "page": page}] if loc else [],
-            block_ids=[block_id] if block_id is not None else [],
-            source_block_ids=[src_id] if src_id else [],
+            popo_block_ids=[block_id] if block_id is not None else [],
+            block_ids=[src_id] if src_id else [],
         )
         child["children"] = []
         new_children.append(child)
@@ -2794,8 +2843,8 @@ def build_tree_from_raw(raw_data):
                 src_block_ids_list = [src_block_id] if src_block_id else []
                 cur_text_cp = cp_init(cp_type="text", title = cur_text_title, level = element['level'],
                     location = [{'bbox':element['bbox'], 'page':element['page']}],
-                    block_ids = [element['id']],
-                    source_block_ids = src_block_ids_list)
+                    popo_block_ids = [element['id']],
+                    block_ids = src_block_ids_list)
 
             elif element["type"] not in special_types + large_block_types + supplement_types:
                 if element['contd'] >= 0:
@@ -2803,11 +2852,11 @@ def build_tree_from_raw(raw_data):
                 contd_label = '<|txt_contd|>' if element['id'] in contd_list else '<|txt_split|>'
                 cur_text_cp['content'] = cur_text_cp['content'] + contd_label + element['content'] if cur_text_cp['content'] else element['content']
                 cur_text_cp['location'].append({'bbox':element['bbox'], 'page':element['page']})
-                cur_text_cp['block_ids'].append(element['id'])
-                # Collect source_block_id for traceability
+                cur_text_cp['popo_block_ids'].append(element['id'])
+                # Collect the MinerU block id for traceability
                 src_id = element.get('source_block_id')
-                if src_id and src_id not in cur_text_cp['source_block_ids']:
-                    cur_text_cp['source_block_ids'].append(src_id)
+                if src_id and src_id not in cur_text_cp['block_ids']:
+                    cur_text_cp['block_ids'].append(src_id)
 
         text_components.append(cur_text_cp)
 
@@ -2842,8 +2891,9 @@ def build_tree_from_raw(raw_data):
 
     # ── Clean tree noise (placeholder titles, running-header duplicates) ──
     # Runs right after the text tree is built, BEFORE special elements are
-    # attached: merged nodes keep all their block_ids, so table/image/footnote
-    # attachment (get_node_by_id) still resolves to the correct (merged) node.
+    # attached: merged nodes keep all their popo_block_ids, so table/image/
+    # footnote attachment (get_node_by_id) still resolves to the correct
+    # (merged) node.
     text_tree = _clean_tree_noise(text_tree)
 
     def add_special_elements(text_tree, elements):
@@ -2856,15 +2906,15 @@ def build_tree_from_raw(raw_data):
                 continue
             if element['type'] in ['table', 'chart', 'image', 'seal', 'image_block']:
                 locations = element.get('merged_locations', [{'bbox':element['bbox'], 'page':element['page']}])
-                block_ids = element.get('merged_block_ids', [element['id']])
-                # Collect source_block_ids for traceability (support both single and merged blocks)
-                src_ids = element.get('merged_source_block_ids', [])
-                if not src_ids:
+                popo_block_ids = element.get('merged_popo_block_ids', [element['id']])
+                # Collect MinerU block ids for traceability (support both single and merged blocks)
+                block_ids = element.get('merged_block_ids', [])
+                if not block_ids:
                     src_id = element.get('source_block_id')
                     if src_id:
-                        src_ids = [src_id]
+                        block_ids = [src_id]
                 visual_component = cp_init(cp_type=element['type'], content = element['content'], level = element['image'],
-                    location = locations, block_ids = block_ids, source_block_ids = src_ids)
+                    location = locations, popo_block_ids = popo_block_ids, block_ids = block_ids)
                 visual_component['children'] = []
                 # Preserve image file path when available
                 if element.get('img_path'):
@@ -2881,8 +2931,8 @@ def build_tree_from_raw(raw_data):
                             content=elem['content'],
                             level=elem.get('level', -1),
                             location=[{'bbox': elem['bbox'], 'page': elem['page']}],
-                            block_ids=[elem['id']],
-                            source_block_ids=elem_src_ids,
+                            popo_block_ids=[elem['id']],
+                            block_ids=elem_src_ids,
                         )
                         if 'caption' in elem['type']:
                             child_cp['title'] = elem['content']
@@ -2937,8 +2987,8 @@ def build_tree_from_raw(raw_data):
                             title=sub['title'],
                             level=sub_level,
                             location=_subtable_locations(element, sub['row_range']),
+                            popo_block_ids=popo_block_ids,
                             block_ids=block_ids,
-                            source_block_ids=src_ids,
                         )
                         sub_cp['children'] = []
                         if sub['kind'] == 'data':
@@ -2963,8 +3013,8 @@ def build_tree_from_raw(raw_data):
                     content=element['content'],
                     level=element.get('image', -1),
                     location=[{'bbox': element['bbox'], 'page': element['page']}],
-                    block_ids=[element['id']],
-                    source_block_ids=src_ids,
+                    popo_block_ids=[element['id']],
+                    block_ids=src_ids,
                 )
                 if 'caption' in element['type']:
                     orphan_component['title'] = element['content']
@@ -2982,7 +3032,7 @@ def build_tree_from_raw(raw_data):
             for v_cp in visual_components:
                 if visual_component is v_cp:
                     continue
-                if visual_component['level'] in v_cp['block_ids']:
+                if visual_component['level'] in v_cp['popo_block_ids']:
                     v_cp['children'].append(visual_component)
                     to_remove_ids.add(id(visual_component))
                     break  # Each component can only have one parent
@@ -2991,7 +3041,7 @@ def build_tree_from_raw(raw_data):
         visual_components = [vc for vc in visual_components if id(vc) not in to_remove_ids]
         
         def get_node_by_id(root, idx):
-            if idx in root['block_ids']:
+            if idx in root['popo_block_ids']:
                 return root
             for children in root['children']:
                 check_child = get_node_by_id(children, idx)
@@ -3009,7 +3059,7 @@ def build_tree_from_raw(raw_data):
 
         for visual_component in visual_components:
             
-            idx = visual_component['level'] if visual_component['level'] >= 0 else find_former_title(elements, min(visual_component['block_ids']))
+            idx = visual_component['level'] if visual_component['level'] >= 0 else find_former_title(elements, min(visual_component['popo_block_ids']))
             tree_node = get_node_by_id(text_tree, idx)
             # If no parent found (e.g., no titles in document or before this component),
             # attach to root as a fallback
@@ -3052,8 +3102,8 @@ def build_tree_from_raw(raw_data):
                 src_block_ids_list = [src_block_id] if src_block_id else []
                 supp_component = cp_init(cp_type=element['type'], title = title, metadata = element['content'], content = element['content'],
                     location = [{'bbox':element['bbox'], 'page':element['page']}],
-                    block_ids = [element['id']],
-                    source_block_ids = src_block_ids_list)
+                    popo_block_ids = [element['id']],
+                    block_ids = src_block_ids_list)
                 text_tree['children'].append(supp_component)
 
     add_supplement(text_tree, elements)
@@ -3066,6 +3116,11 @@ def build_tree_from_raw(raw_data):
             text_tree["title"] = resolved_title
         # Attach full metadata to root (in addition to the title field)
         text_tree["doc_metadata"] = doc_metadata
+
+    # ── Finalize deterministic node ids ─────────────────────────
+    # Text nodes accumulated blocks after cp_init, so recompute every
+    # node_id from its final block_ids before TOC alignment references them.
+    finalize_node_ids(text_tree)
 
     # ── TOC-Body Alignment (3-stage: link → promote → assign) ──
     toc_entries = toc_data.get("entries", [])

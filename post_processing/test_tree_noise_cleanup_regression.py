@@ -31,7 +31,7 @@ def node(title, page, y0=0.3, content="", level=1, children=None, ntype="text"):
     return {
         "type": ntype, "title": title, "content": content, "level": level,
         "location": [{"bbox": [0.1, y0, 0.9, y0 + 0.05], "page": page}],
-        "block_ids": [page], "source_block_ids": [], "children": children or [],
+        "popo_block_ids": [page], "block_ids": [], "children": children or [],
     }
 
 

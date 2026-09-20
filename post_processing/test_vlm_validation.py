@@ -40,7 +40,7 @@ def _mk(title, level, page=None, block_id=None):
     if page is not None:
         node["location"] = [{"bbox": [0, 0, 1, 1], "page": page}]
     if block_id is not None:
-        node["block_ids"] = [block_id]
+        node["popo_block_ids"] = [block_id]
     return node
 
 

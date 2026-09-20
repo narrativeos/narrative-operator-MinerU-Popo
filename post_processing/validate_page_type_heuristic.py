@@ -77,7 +77,7 @@ def load_blocks_from_tree(json_path: str) -> list[dict]:
         content = node.get("content", "")
         level = node.get("level", -1)
         location = node.get("location", [])
-        block_ids = node.get("block_ids", [])
+        block_ids = node.get("popo_block_ids", [])
 
         page = 0
         bbox = [0, 0, 0, 0]
