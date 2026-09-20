@@ -153,7 +153,7 @@ check("chain collapses to 1 element", len(result) == 1, f"got {len(result)}")
 if result:
     base = result[0]
     check("survivor is the first block", base["id"] == 1)
-    check("merged_popo_block_ids == [1, 2, 3]", base.get("merged_popo_block_ids") == [1, 2, 3])
+    check("merged_block_index == [1, 2, 3]", base.get("merged_block_index") == [1, 2, 3])
     check("3 merged locations", len(base.get("merged_locations", [])) == 3)
     rows = rows_of(base["content"])
     # A(2) + B(3-1 header) + C(2-1 header) = 5 rows

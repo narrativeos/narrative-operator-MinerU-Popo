@@ -53,8 +53,8 @@
     {"page": 2, "bbox": [x0, y0, x1, y1], "row_range": [2, 30]},
     {"page": 3, "bbox": [x0, y0, x1, y1], "row_range": [0, 26]}
   ],
-  "popo_block_ids": [8, 10],
-  "block_ids": ["mineru-8", "mineru-10"],
+  "block_index": [8, 10],
+  "mineru_block_ids": ["mineru-8", "mineru-10"],
   "node_id": "uuid5"
 }
 ```
@@ -62,11 +62,11 @@
 - `title`：章节标题行文本；无标题行的段为空字符串。
 - `location[].row_range`：`[start, end)`，**相对该页片段自己的表格 HTML**
   （跨页合并表按 `merged_row_offsets` 裁剪到各片段）。
-- `popo_block_ids` / `block_ids`：继承父表节点（合并表为全部源块）。
-  `block_ids` 为 MinerU block UUID；`popo_block_ids` 为 popo 内部 block 序号。
-- `node_id`：确定性 uuid5，由 `type` + `block_ids` 派生
-  （`uuid5(NODE_ID_NAMESPACE, f"{type}:{','.join(block_ids)}")`），
-  同一输入可复现；子表与父表 `block_ids` 相同但 `type` 不同，不碰撞。
+- `block_index` / `mineru_block_ids`：继承父表节点（合并表为全部源块）。
+  `mineru_block_ids` 为 MinerU block UUID；`block_index` 为 popo 内部 block 序号。
+- `node_id`：确定性 uuid5，由 `type` + `mineru_block_ids` 派生
+  （`uuid5(NODE_ID_NAMESPACE, f"{type}:{','.join(mineru_block_ids)}")`），
+  同一输入可复现；子表与父表 `mineru_block_ids` 相同但 `type` 不同，不碰撞。
 
 ### 3.2 table_data
 
@@ -325,7 +325,7 @@ min_depth = min(toc 各条目 level)                # 表内最浅层级
 ## 5. 跨页合并表的行级页码追踪
 
 `merge_cross_page_tables` 在合并链上记录 `merged_row_offsets`：
-片段 i 的内容在合并后 HTML 中的**起始行号**（与 `merged_block_ids` /
+片段 i 的内容在合并后 HTML 中的**起始行号**（与 `merged_mineru_block_ids` /
 `merged_locations` 对齐）。当 `other` 的首数据行被并入 `base` 尾行
 （cell_list 文本拼接，尾行文本变化）时，片段起点 = 尾行行号；否则 =
 尾行行号 + 1。

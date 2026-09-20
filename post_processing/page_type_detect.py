@@ -3673,7 +3673,7 @@ def extract_reference_entries_from_blocks(
     Returns:
         List of reference entries, each with id, raw_text, authors,
         title, ref_type, journal_or_publisher, year, volume, issue,
-        pages, doi, url, page, block_ids.
+        pages, doi, url, page, block_index.
     """
     # Pass 1: collect all text lines from reference pages
     raw_lines: list[tuple[str, int, int, list[float]]] = []
@@ -3714,12 +3714,12 @@ def extract_reference_entries_from_blocks(
 
     # Pass 3: parse each merged line
     entries = []
-    for text, block_ids, page, bbox in merged:
+    for text, block_index, page, bbox in merged:
         if len(text) < 4:
             continue
         entry = _parse_reference_entry(text)
         entry["page"] = page
-        entry["block_ids"] = block_ids
+        entry["block_index"] = block_index
         entries.append(entry)
 
     # ── Post-validation ──────────────────────────────────────

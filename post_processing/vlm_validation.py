@@ -239,8 +239,8 @@ def validate_title_levels(
                 signals.append(s)
 
             decision = fuse_signals(signals, vlm_level)
-            popo_block_ids = node.get("popo_block_ids") or []
-            decision.block_id = popo_block_ids[0] if popo_block_ids else -1
+            block_index = node.get("block_index") or []
+            decision.block_id = block_index[0] if block_index else -1
             decision.title = node["title"]
 
             # S4 — no deterministic signal: preserve the VLM's relative offset

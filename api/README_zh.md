@@ -131,8 +131,8 @@ curl -X POST http://localhost:8440/process \
         "level": 1,
         "content": "...<|txt_split|>...",
         "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-        "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
-        "popo_block_ids": [1, 2, 3]
+        "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+        "block_index": [1, 2, 3]
       },
       {
         "type": "page_number",
@@ -289,8 +289,8 @@ curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.too
           "content": "京沪高铁 ↑ 股票代码 601816<|txt_split|>秋意漫卷...",
           "level": 1,
           "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-          "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
-          "popo_block_ids": [1, 2, 3]
+          "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+          "block_index": [1, 2, 3]
         }
       ]
     }
@@ -357,9 +357,9 @@ curl -X POST http://localhost:8440/process/json \
 | `content` | string | 正文内容，段落间以 `<\|txt_split\|>` 或 `<\|txt_contd\|>` 分隔 |
 | `level` | int | 标题层级（1=一级标题, 2=二级标题…），-1 表示非标题元素 |
 | `location` | array | `[{bbox: [x1,y1,x2,y2], page: N}]` — 归一化坐标（0-1） |
-| `block_ids` | array | MinerU block UUID，可追溯到原始 OCR 输出 |
-| `popo_block_ids` | array | Popo 内部 block 序号（推理阶段分配） |
-| `node_id` | string | 确定性节点 ID（由 `type` + `block_ids` 派生的 uuid5） |
+| `mineru_block_ids` | array | MinerU block UUID，可追溯到原始 OCR 输出 |
+| `block_index` | array | Popo 内部 block 序号（推理阶段分配） |
+| `node_id` | string | 确定性节点 ID（由 `type` + `mineru_block_ids` 派生的 uuid5） |
 | `children` | array | 子节点（递归同构） |
 
 ## ZIP 文件结构

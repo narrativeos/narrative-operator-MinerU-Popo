@@ -14,7 +14,7 @@ def split_subnode(json_file, pdf_path, output_file):
         content = node.get('content', '')
         children = node.get('children', [])
         location = node.get('location', [])
-        ids = node.get('popo_block_ids', [])
+        ids = node.get('block_index', [])
 
         if typ in ['table', 'chart', 'image', 'seal', 'image_block'] and len(children)>0:
             node['subnode'] = children
@@ -76,7 +76,7 @@ def split_subnode(json_file, pdf_path, output_file):
                             "content": sub_content,
                             "level": 1,
                             "location": [location[x] for x in sub_index],
-                            "popo_block_ids": [ids[x] for x in sub_index],
+                            "block_index": [ids[x] for x in sub_index],
                             "children": []
                         })
                     except Exception as e:

@@ -110,7 +110,7 @@ print("\n=== 4. align_toc_and_body primary/secondary split ===")
 tree = {
     "children": [
         {"title": "1 总 则", "level": 1, "children": [],
-         "location": [{"page": 11, "bbox": [0, 0, 100, 50]}], "popo_block_ids": [100]},
+         "location": [{"page": 11, "bbox": [0, 0, 100, 50]}], "block_index": [100]},
     ]
 }
 toc_data = {

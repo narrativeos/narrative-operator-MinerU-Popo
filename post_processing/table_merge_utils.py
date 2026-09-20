@@ -338,7 +338,7 @@ def merge_cross_page_tables(elements):
         component.sort(key=lambda e: (e.get("page", 0), index_of[id(e)]))
         base = component[0]
         base["merged_locations"] = [{"bbox": base["bbox"], "page": base["page"]}]
-        base["merged_popo_block_ids"] = [base["id"]]
+        base["merged_block_index"] = [base["id"]]
         # Row offset of each fragment in the merged content: fragment i's
         # rows start at merged_row_offsets[i].  Used for row-level page
         # tracing (e.g. table sub-table decomposition).
@@ -359,7 +359,7 @@ def merge_cross_page_tables(elements):
             )
             tail = other
             base["merged_locations"].append({"bbox": other["bbox"], "page": other["page"]})
-            base["merged_popo_block_ids"].append(other["id"])
+            base["merged_block_index"].append(other["id"])
             # Fragment start row: when other's first data row was merged
             # into the previous tail row (its text changed), the fragment's
             # content begins at that tail row; otherwise its rows start
@@ -379,6 +379,6 @@ def merge_cross_page_tables(elements):
         # Merge MinerU block ids for full traceability
         merged_src_ids = _collect_source_block_ids(*src_id_elements)
         if merged_src_ids:
-            base["merged_block_ids"] = merged_src_ids
+            base["merged_mineru_block_ids"] = merged_src_ids
 
     return [element for element in elements if element.get("id") not in consumed_ids]

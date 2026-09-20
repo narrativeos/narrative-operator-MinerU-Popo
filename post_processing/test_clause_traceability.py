@@ -129,7 +129,7 @@ tree_promo = {
         {"type": "text", "title": "第4章 同步发电机及调相机", "level": 2,
          "content": "4 0 1 容量6000kW 及以上的同步发电机",
          "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 21}],
-         "popo_block_ids": [200], "block_ids": ["u-401"],
+         "block_index": [200], "mineru_block_ids": ["u-401"],
          "node_id": "node-ch4", "children": []},
     ],
 }
@@ -148,8 +148,8 @@ tree_link = {
          "content": ("3 0 1 电气设备应按本标准进行交流耐压试验"
                      "<|txt_split|>3 0 2 进行绝缘试验时 除制造厂装配的成套设备外"),
          "location": [{"bbox": [0.1, 0.1, 0.9, 0.9], "page": 15}],
-         "popo_block_ids": [98, 99],
-         "block_ids": ["uuid-301", "uuid-302"],
+         "block_index": [98, 99],
+         "mineru_block_ids": ["uuid-301", "uuid-302"],
          "node_id": "node-ch3", "children": []},
     ],
 }

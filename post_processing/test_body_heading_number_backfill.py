@@ -37,7 +37,7 @@ def make_node(title, page, node_id="n0"):
     return {
         "type": "text", "title": title, "level": 1,
         "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-        "block_ids": [1], "node_id": node_id, "children": [],
+        "mineru_block_ids": [1], "node_id": node_id, "children": [],
     }
 
 

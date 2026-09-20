@@ -77,7 +77,7 @@ def load_blocks_from_tree(json_path: str) -> list[dict]:
         content = node.get("content", "")
         level = node.get("level", -1)
         location = node.get("location", [])
-        block_ids = node.get("popo_block_ids", [])
+        mineru_block_ids = node.get("block_index", [])
 
         page = 0
         bbox = [0, 0, 0, 0]
@@ -88,7 +88,7 @@ def load_blocks_from_tree(json_path: str) -> list[dict]:
 
         if title:
             blocks.append({
-                "id": block_ids[0] if block_ids else -1,
+                "id": mineru_block_ids[0] if mineru_block_ids else -1,
                 "type": "title",
                 "content": title,
                 "page": page,
@@ -98,7 +98,7 @@ def load_blocks_from_tree(json_path: str) -> list[dict]:
 
         if content and t == "text":
             blocks.append({
-                "id": block_ids[0] if block_ids else -1,
+                "id": mineru_block_ids[0] if mineru_block_ids else -1,
                 "type": "text",
                 "content": content[:200],
                 "page": page,

@@ -36,11 +36,11 @@ print("\n=== 1. back-matter TOC stored separately ===")
 tree = {
     "children": [
         {"type": "text", "title": "1 总则", "level": 1, "children": [],
-         "location": [{"page": 12, "bbox": [0, 0, 100, 50]}], "popo_block_ids": [100]},
+         "location": [{"page": 12, "bbox": [0, 0, 100, 50]}], "block_index": [100]},
         {"type": "text", "title": "2 术语", "level": 1, "children": [],
-         "location": [{"page": 13, "bbox": [0, 0, 100, 50]}], "popo_block_ids": [101]},
+         "location": [{"page": 13, "bbox": [0, 0, 100, 50]}], "block_index": [101]},
         {"type": "text", "title": "修订说明", "level": 1, "children": [],
-         "location": [{"page": 104, "bbox": [0, 0, 100, 50]}], "popo_block_ids": [200]},
+         "location": [{"page": 104, "bbox": [0, 0, 100, 50]}], "block_index": [200]},
     ]
 }
 toc_data = {
@@ -231,7 +231,7 @@ from get_json_tree import promote_body_to_toc
 def _bn(title, page):
     return {"type": "text", "title": title, "level": 1, "content": title,
             "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-            "popo_block_ids": [page], "children": []}
+            "block_index": [page], "children": []}
 
 
 _bm_tree = {"type": "root", "title": "r", "level": -1, "children": [
@@ -273,7 +273,7 @@ print("\n=== 7. sub-sub-sections nest under deepest ancestor ===")
 def _bn7(title, page):
     return {"type": "text", "title": title, "level": 1, "content": title,
             "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-            "popo_block_ids": [page], "children": []}
+            "block_index": [page], "children": []}
 
 
 _p4_tree = {"type": "root", "title": "r", "level": -1, "children": [

@@ -131,8 +131,8 @@ curl -X POST http://localhost:8440/process \
         "level": 1,
         "content": "...<|txt_split|>...",
         "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-        "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
-        "popo_block_ids": [1, 2, 3]
+        "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+        "block_index": [1, 2, 3]
       },
       {
         "type": "page_number",
@@ -289,8 +289,8 @@ curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.too
           "content": "京沪高铁 ↑ 股票代码 601816<|txt_split|>秋意漫卷...",
           "level": 1,
           "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-          "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
-          "popo_block_ids": [1, 2, 3]
+          "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+          "block_index": [1, 2, 3]
         }
       ]
     }
@@ -357,9 +357,9 @@ Each node in the `tree` has 8 fields:
 | `content` | string | Body text, segments separated by `<\|txt_split\|>` or `<\|txt_contd\|>` |
 | `level` | int | Heading level (1=H1, 2=H2, ...), -1 for non-headings |
 | `location` | array | `[{bbox: [x1,y1,x2,y2], page: N}]` — normalized coordinates (0-1) |
-| `block_ids` | array | MinerU block UUIDs — traceable back to the original OCR output |
-| `popo_block_ids` | array | Popo internal block sequence numbers (assigned during inference) |
-| `node_id` | string | Deterministic node ID (uuid5 derived from `type` + `block_ids`) |
+| `mineru_block_ids` | array | MinerU block UUIDs — traceable back to the original OCR output |
+| `block_index` | array | Popo internal block sequence numbers (assigned during inference) |
+| `node_id` | string | Deterministic node ID (uuid5 derived from `type` + `mineru_block_ids`) |
 | `children` | array | Recursive child nodes of the same structure |
 
 ## ZIP File Structure

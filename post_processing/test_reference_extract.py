@@ -184,7 +184,7 @@ check("Entry 3 raw contains full text", "期刊C" in entries[2]["raw_text"])
 check("Entry 4 id", entries[3]["id"] == 4, f"got {entries[3]['id']}")
 check("No '参考文献' header", all("参考文献" not in (e.get("raw_text", "") or "").strip() for e in entries))
 check("Entry pages", all("page" in e for e in entries))
-check("Entry block_ids", all("block_ids" in e for e in entries))
+check("Entry mineru_block_ids", all("block_index" in e for e in entries))
 
 # Edge: empty blocks
 check("Empty input", extract_reference_entries_from_blocks([]) == [])

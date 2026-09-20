@@ -97,11 +97,11 @@ for i, t in enumerate(TABLES):
     vrows = _visual_rows_with_span(soup)
     total_cols = max(sum(c["colspan"] for c in r) for r in vrows)
     segs = _split_segments(vrows, total_cols)
-    has_title = t["block_ids"] != [5]  # only [5] lacks a section-title row
-    check(f"block {t['block_ids']} single segment", len(segs) == 1,
+    has_title = t["block_index"] != [5]  # only [5] lacks a section-title row
+    check(f"block {t['block_index']} single segment", len(segs) == 1,
           f"got {len(segs)}")
     if has_title:
-        check(f"block {t['block_ids']} title extracted",
+        check(f"block {t['block_index']} title extracted",
               segs[0]["title"][0].isdigit()
               and len(segs[0]["rows"]) == len(vrows) - 1,
               f"title={segs[0]['title']!r} rows={len(segs[0]['rows'])}")
@@ -133,15 +133,15 @@ for idx, exp_rows, exp_cols, exp_kv in EXPECTED:
     d = data_sub(idx)
     kvs = kv_subs(idx)
     if exp_rows is None:
-        check(f"block {t['block_ids']} no data sub-table", d is None)
+        check(f"block {t['block_index']} no data sub-table", d is None)
     else:
-        check(f"block {t['block_ids']} data rows == {exp_rows}",
+        check(f"block {t['block_index']} data rows == {exp_rows}",
               d is not None and len(d["rows"]) == exp_rows,
               f"got {len(d['rows']) if d else None}")
-        check(f"block {t['block_ids']} data cols == {exp_cols}",
+        check(f"block {t['block_index']} data cols == {exp_cols}",
               d is not None and len(d["headers"]) == exp_cols,
               f"got {len(d['headers']) if d else None}")
-    check(f"block {t['block_ids']} kv pairs == {exp_kv}",
+    check(f"block {t['block_index']} kv pairs == {exp_kv}",
           sum(len(k["pairs"]) for k in kvs) == exp_kv,
           f"got {sum(len(k['pairs']) for k in kvs)}")
 
@@ -283,8 +283,8 @@ base = result[0]
 offsets = base.get("merged_row_offsets")
 merged_rows = len(BeautifulSoup(base["content"], "html.parser").find_all("tr"))
 check("merged element has merged_row_offsets", offsets is not None)
-check("offsets aligned with merged_popo_block_ids",
-      offsets is not None and len(offsets) == len(base["merged_popo_block_ids"]))
+check("offsets aligned with merged_block_index",
+      offsets is not None and len(offsets) == len(base["merged_block_index"]))
 check("offsets[0] == 0", offsets is not None and offsets[0] == 0)
 check("offsets strictly increasing",
       offsets is not None and offsets == sorted(set(offsets)))
@@ -311,9 +311,9 @@ elements = [
      "contd": -1,
      "merged_locations": [{"bbox": [0, 0, 100, 50], "page": 2},
                           {"bbox": [0, 0, 100, 50], "page": 3}],
-     "merged_popo_block_ids": [8, 10],
+     "merged_block_index": [8, 10],
      "merged_row_offsets": [0, 30],
-     "merged_block_ids": ["mineru-8", "mineru-10"]},
+     "merged_mineru_block_ids": ["mineru-8", "mineru-10"]},
 ]
 tree = build_tree_from_raw({"blocks": elements, "toc": {}})["tree"]
 
@@ -335,9 +335,9 @@ child_types = [c["type"] for c in tnode["children"]]
 check("table_data child present", "table_data" in child_types)
 check("table_key_value child present", "table_key_value" in child_types)
 dnode = find_node(tnode, "table_data")
-check("child inherits popo_block_ids", dnode["popo_block_ids"] == [8, 10])
-check("child inherits block_ids",
-      dnode["block_ids"] == ["mineru-8", "mineru-10"])
+check("child inherits block_index", dnode["block_index"] == [8, 10])
+check("child inherits mineru_block_ids",
+      dnode["mineru_block_ids"] == ["mineru-8", "mineru-10"])
 check("child has 54 rows", len(dnode["rows"]) == 54)
 row_pages = {r["row_index"]: r["page"] for r in dnode["rows"]}
 check("child row 2 on page 2", row_pages[2] == 2)
@@ -458,12 +458,12 @@ check("false positive: single untitled segment",
 for i, t in enumerate(TABLES):
     toc_i = extract_table_toc(t["content"])
     subs_i = decompose_table_html(t["content"])
-    if t["block_ids"] != [5]:
-        check(f"luokou {t['block_ids']}: 1 toc entry level 1",
+    if t["block_index"] != [5]:
+        check(f"luokou {t['block_index']}: 1 toc entry level 1",
               len(toc_i) == 1 and toc_i[0]["level"] == 1, f"got {toc_i}")
     else:
-        check(f"luokou {t['block_ids']}: no toc entry", toc_i == [])
-    check(f"luokou {t['block_ids']}: sub-table depths unchanged",
+        check(f"luokou {t['block_index']}: no toc entry", toc_i == [])
+    check(f"luokou {t['block_index']}: sub-table depths unchanged",
           all(s["depth"] in (0, 1) for s in subs_i),
           f"got {[s['depth'] for s in subs_i]}")
 
@@ -693,21 +693,21 @@ check("kv grid value typed",
 for idx, t in enumerate(TABLES):
     g = extract_table_grid(t["content"])
     n_tr = len(BeautifulSoup(t["content"], "html.parser").find_all("tr"))
-    check(f"block {t['block_ids']} grid rows == tr count ({n_tr})",
+    check(f"block {t['block_index']} grid rows == tr count ({n_tr})",
           len(g["rows"]) == n_tr, f"got {len(g['rows'])}")
     d = data_sub(idx)
     gdata = [r for r in g["rows"] if r["kind"] == "data"]
     if d is None:
-        check(f"block {t['block_ids']} grid has no data rows", not gdata)
+        check(f"block {t['block_index']} grid has no data rows", not gdata)
     else:
-        check(f"block {t['block_ids']} grid data rows == sub-table rows",
+        check(f"block {t['block_index']} grid data rows == sub-table rows",
               [r["row_index"] for r in gdata]
               == [r["row_index"] for r in d["rows"]]
               and all(a["cells"] == b["cells"]
                       for a, b in zip(gdata, d["rows"])))
     n_title = sum(1 for r in g["rows"] if r["kind"] == "title")
-    exp_title = 0 if t["block_ids"] == [5] else 1
-    check(f"block {t['block_ids']} grid title rows == {exp_title}",
+    exp_title = 0 if t["block_index"] == [5] else 1
+    check(f"block {t['block_index']} grid title rows == {exp_title}",
           n_title == exp_title, f"got {n_title}")
 
 # ── Edge cases ──────────────────────────────────────────────────

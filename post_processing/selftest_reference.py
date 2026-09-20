@@ -203,7 +203,7 @@ raw_data = {
              "authors": "Author", "title": "Title", "ref_type": "J",
              "journal_or_publisher": "Journal", "year": "2020",
              "volume": None, "issue": None, "pages": None,
-             "doi": None, "url": None, "page": 100, "block_ids": [1]},
+             "doi": None, "url": None, "page": 100, "block_index": [1]},
         ]
     },
 }

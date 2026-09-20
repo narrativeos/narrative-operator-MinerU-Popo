@@ -232,7 +232,7 @@ interface TocEntry {
         {"page": 2, "bbox": [...], "row_range": [2, 30]},
         {"page": 3, "bbox": [...], "row_range": [0, 26]}
       ],
-      "block_ids": [8, 10],
+      "mineru_block_ids": [8, 10],
       "source_block_ids": ["mineru-8", "mineru-10"],
       "headers": [
         {"index": 0, "name": "绕组", "group": null, "unit": null},
@@ -253,7 +253,7 @@ interface TocEntry {
       "type": "table_key_value",
       "title": "1.设备参数",
       "location": [{"page": 1, "bbox": [...], "row_range": [1, 7]}],
-      "block_ids": [6],
+      "mineru_block_ids": [6],
       "source_block_ids": ["mineru-6"],
       "pairs": [
         {
@@ -308,7 +308,7 @@ interface TocEntry {
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `merged_row_offsets` | `list[int]` | 每个片段在合并后内容中的起始行号，与 `merged_block_ids` / `merged_locations` 对齐；用于行级页码追踪 |
+| `merged_row_offsets` | `list[int]` | 每个片段在合并后内容中的起始行号，与 `merged_mineru_block_ids` / `merged_locations` 对齐；用于行级页码追踪 |
 
 ---
 
@@ -545,11 +545,15 @@ Q/GDW 11447 第 30 页左上角的 "10"（与标题"绝缘管型母线"同一行
 
 ---
 
-## 节点 ID 统一：`block_ids` 语义变更 + `node_id` 改为确定性 uuid5
+## 节点 ID 统一：`block_ids` 语义对齐 MinerU UUID + `node_id` 改为确定性 uuid5
 
 **变更类型**：**破坏性**（树节点字段改名 + `node_id` 取值规则变更）
 
 **文件路径**：`outputs/trees/<doc_id>.json`（树输出）、API `TreeNode`
+
+> ⚠️ 本条目的字段命名已被下一节「节点 ID 命名修正」取代：
+> `block_ids` → `mineru_block_ids`、`popo_block_ids` → `block_index`。
+> 此处保留原始记录（commit `5bdb8ee`）。
 
 ### 背景
 
@@ -603,6 +607,66 @@ MinerU 为每个 block 分配了全局唯一的 `block_id`（UUID），而树节
   对旧产物 backfill 时自动升级节点字段（`node_id` 保持原值不动）。
 - API `TreeNode`（`api/models.py`）同步更新：`block_ids: List[str]`、
   新增 `popo_block_ids: List[int]`、移除 `source_block_ids`。
+
+回归测试：`post_processing/test_get_json_tree.py`、
+`post_processing/test_table_decompose.py`、
+`post_processing/test_clause_traceability.py` 等全部回归脚本。
+
+---
+
+## 节点 ID 命名修正：`block_ids` → `mineru_block_ids`、`popo_block_ids` → `block_index`
+
+**变更类型**：**破坏性**（树节点字段再次改名，取值不变）
+
+**文件路径**：`outputs/trees/<doc_id>.json`（树输出）、API `TreeNode`
+
+### 背景
+
+上一条改名把 MinerU UUID 列表命名为 `block_ids`，与 MinerU content_list 的
+`block_id` 字段名直接冲突，容易误读为「MinerU 的 block_id 原值」；而
+`popo_block_ids` 冗长且与 `block_ids` 仅前缀之差。校验真实产物
+（`舆情服务项目`）后发现命名与实际数据语义仍有偏差，故按「来源前缀」原则
+再次修正。
+
+### 变更内容
+
+1. **字段改名**（树节点层，取值不变）：
+   - `block_ids` → `mineru_block_ids`：节点所包含的 **MinerU block UUID**
+     列表（与 MinerU content_list 的 `block_id` 对齐，`mineru_` 前缀标明来源）。
+   - `popo_block_ids` → `block_index`：popo 推理阶段分配的内部 block 序号，
+     用于内部挂接 / VLM 校验 / TOC `body_block_ids`。
+   - 跨页合并表元素字段同步：`merged_popo_block_ids` → `merged_block_index`，
+     `merged_block_ids` → `merged_mineru_block_ids`。
+   - `node_id` 派生规则不变，仍由 `type` + `mineru_block_ids` 计算，
+     因此**同一输入下 `node_id` 与上一条改名后完全一致**。
+   - 参考文献条目（`extract_reference_entries_from_blocks` 输出）的
+     `block_ids`（popo int 序号）同步改名为 `block_index`。
+   - block 层（inference 输出的 `source_block_id(s)`）与 TOC 条目的
+     `source_block_id`（单数）、`body_block_ids` **不变**。
+   - MinerU **输入**数据（content_list.json 的 `block_id` / `block_ids`
+     字段）是上游格式，**不改动**；pipeline 读取处保持原名。
+
+### 新格式示例
+
+```json
+{
+  "type": "table_data",
+  "title": "3.绕组连同套管的直流电阻",
+  "block_index": [8, 10],
+  "mineru_block_ids": ["mineru-8", "mineru-10"],
+  "node_id": "<uuid5>"
+}
+```
+
+### 兼容性
+
+- 对上一条改名（commit `5bdb8ee`）产出的中间产物同样是破坏性的：
+  `scripts/backfill_toc_trace.py` 的迁移逻辑同时兼容**旧产物**
+  （`source_block_ids` + `block_ids`）与**中间产物**
+  （`block_ids` + `popo_block_ids`），统一迁移到
+  `mineru_block_ids` + `block_index`（`node_id` 保持原值不动）。
+- API `TreeNode`（`api/models.py`）同步更新：`mineru_block_ids: List[str]`、
+  `block_index: List[int]`。
 
 回归测试：`post_processing/test_get_json_tree.py`、
 `post_processing/test_table_decompose.py`、

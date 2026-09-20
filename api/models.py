@@ -33,10 +33,10 @@ class TreeNode(BaseModel):
     location: List[Location] = []
     # MinerU block UUIDs this node was built from (traceability to the
     # original OCR output).
-    block_ids: List[str] = []
+    mineru_block_ids: List[str] = []
     # Popo internal block sequence numbers (int ids assigned during
     # inference).
-    popo_block_ids: List[int] = []
+    block_index: List[int] = []
     children: List["TreeNode"] = []
     img_path: str = ""
     node_id: str = ""
