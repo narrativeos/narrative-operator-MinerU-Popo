@@ -304,16 +304,16 @@ print("\nbuild_tree_from_raw integration")
 
 elements = [
     {"type": "text", "content": "测试文本", "page": 1, "id": 0,
-     "bbox": [0, 0, 50, 50], "image": 0, "source_block_id": "mineru-0",
+     "bbox": [0, 0, 50, 50], "image": 0, "block_id": "mineru-0",
      "contd": -1},
     {"type": "table", "content": t3["content"], "page": 2, "id": 8,
-     "bbox": [0, 0, 100, 100], "image": 2, "source_block_id": "mineru-8",
+     "bbox": [0, 0, 100, 100], "image": 2, "block_id": "mineru-8",
      "contd": -1,
      "merged_locations": [{"bbox": [0, 0, 100, 50], "page": 2},
                           {"bbox": [0, 0, 100, 50], "page": 3}],
      "merged_block_index": [8, 10],
      "merged_row_offsets": [0, 30],
-     "merged_mineru_block_ids": ["mineru-8", "mineru-10"]},
+     "merged_block_ids": ["mineru-8", "mineru-10"]},
 ]
 tree = build_tree_from_raw({"blocks": elements, "toc": {}})["tree"]
 
@@ -336,8 +336,8 @@ check("table_data child present", "table_data" in child_types)
 check("table_key_value child present", "table_key_value" in child_types)
 dnode = find_node(tnode, "table_data")
 check("child inherits block_index", dnode["block_index"] == [8, 10])
-check("child inherits mineru_block_ids",
-      dnode["mineru_block_ids"] == ["mineru-8", "mineru-10"])
+check("child inherits block_ids",
+      dnode["block_ids"] == ["mineru-8", "mineru-10"])
 check("child has 54 rows", len(dnode["rows"]) == 54)
 row_pages = {r["row_index"]: r["page"] for r in dnode["rows"]}
 check("child row 2 on page 2", row_pages[2] == 2)
@@ -470,10 +470,10 @@ for i, t in enumerate(TABLES):
 # end-to-end: table node carries toc; sub-table levels follow depth
 elements = [
     {"type": "text", "content": "测试文本", "page": 1, "id": 0,
-     "bbox": [0, 0, 50, 50], "image": 0, "source_block_id": "mineru-0",
+     "bbox": [0, 0, 50, 50], "image": 0, "block_id": "mineru-0",
      "contd": -1},
     {"type": "table", "content": MULTI_HTML, "page": 2, "id": 8,
-     "bbox": [0, 0, 100, 100], "image": 2, "source_block_id": "mineru-8",
+     "bbox": [0, 0, 100, 100], "image": 2, "block_id": "mineru-8",
      "contd": -1},
 ]
 tree = build_tree_from_raw({"blocks": elements, "toc": {}})["tree"]
@@ -503,10 +503,10 @@ check("e2e: sub-table levels parent+1 / parent+2",
 # level-2-only table: sub-table level stays parent+1
 elements2 = [
     {"type": "text", "content": "测试文本", "page": 1, "id": 0,
-     "bbox": [0, 0, 50, 50], "image": 0, "source_block_id": "mineru-0",
+     "bbox": [0, 0, 50, 50], "image": 0, "block_id": "mineru-0",
      "contd": -1},
     {"type": "table", "content": L2_HTML, "page": 2, "id": 8,
-     "bbox": [0, 0, 100, 100], "image": 2, "source_block_id": "mineru-8",
+     "bbox": [0, 0, 100, 100], "image": 2, "block_id": "mineru-8",
      "contd": -1},
 ]
 tree2 = build_tree_from_raw({"blocks": elements2, "toc": {}})["tree"]

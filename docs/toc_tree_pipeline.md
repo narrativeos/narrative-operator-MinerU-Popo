@@ -24,7 +24,7 @@
 分三个阶段，各自独立、可单独重跑：
 
 ```
-MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
+MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
         │
         ▼
 [1] normalize  api/services/normalize.py
@@ -50,8 +50,10 @@ MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
 - 阶段 2 输出 `toc` 字典：`{ ranges, entries, page_types, back_matter_toc_entries, ... }`。
 - 阶段 3 输入该字典，输出 `toc` 字典被**就地增强**（补 `node_ids`、`page_range`、
   `metadata`、`secondary_toc`、`back_matter_toc`）。
-- 所有节点都带 `mineru_block_ids`（MinerU block UUID），可回溯到 MinerU 原始块；
-  `node_id` 为确定性 uuid5（由 `type` + `mineru_block_ids` 派生），同一输入可复现。
+- 所有节点都带 `block_ids`（MinerU 原生 block UUID，直读自
+  `middle_json.json`），可回溯到 MinerU 原始块；
+  `node_id` 为确定性 uuid5（由 `type` + 排序去重后的 `block_ids` 集派生），
+  同一输入可复现。ID 体系详见 `docs/node_block_id_spec.md`。
 
 ---
 
@@ -77,9 +79,8 @@ MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
 3. `annotate_blocks_with_page_type` 把类型写回块。
 4. `_build_toc_ranges_from_page_types` 把连续 toc 页聚成区间
    （`toc` 主目录 / `brief_toc` 短目录）。
-5. **优先用 `content_list.json` 做条目提取**：`middle.json` 会把目录行并进段落，
-   `content_list.json` 保留逐行结构，故 `_content_list_to_blocks` 转换后对
-   content_list 块**再跑一次** `cross_validate_toc_pages` 并重建区间。
+5. **条目提取跑在归一化块上**：MinerU 4.x 只产出 `middle_json.json`
+   （无 content_list.json），TOC 条目提取直接对 `doc_blocks` 进行。
 6. **拆分 back-matter 子目录**：主目录之后（>10 页）出现的短 `brief_toc` 区间
    属于「条文说明/附录」章节的自带目录，单独抽出 `back_matter_toc_blocks`，
    避免污染主目录。
@@ -183,8 +184,8 @@ MinerU OCR 产物 (middle.json / content_list.json / 页面 page_type)
    （补漏 + 降级 + 零目录安全网），降低对上游标注的依赖。
 2. **纯增量（additive）**：表格分解、条文拆分、有序列表提取都不改父节点
    `content`（布局保真 HTML），无法分类的内容永远可从 `content` 找回。
-3. **可追溯**：节点带 `mineru_block_ids`（MinerU block UUID）、TOC 条目带
-   `source_block_id`，可回溯 MinerU 原始块。
+3. **可追溯**：节点带 `block_ids`（MinerU block UUID）、TOC 条目带
+   `block_id`，可回溯 MinerU 原始块。
 4. **页码统一为 PDF 页**：`_normalize_toc_pages` 把印刷页码（含双页版式）
    统一换算成 PDF 页码，`content_page` 保留原始印刷页码。
 5. **主目录不被污染**：次语言目录、back-matter 目录都存到旁路字段

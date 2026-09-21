@@ -5,7 +5,6 @@ import sys
 import json
 import re
 import ast
-import glob
 from tqdm import tqdm
 from PIL import Image, ImageDraw, ImageFont
 import fitz
@@ -206,76 +205,6 @@ def _build_toc_ranges_from_page_types(page_types: dict[int, str]) -> list[tuple[
     label = "full_toc" if (prev - start) >= 3 else "brief_toc"
     ranges.append((start, prev, label))
     return ranges
-
-
-def _find_content_list(input_label: str) -> str | None:
-    """Try to find content_list.json for TOC extraction.
-
-    Strategies (tried in order):
-    1. If input_label is a file path, search sibling/ancestor directories.
-    2. If input_label is a directory, search within and parent.
-    3. Fall back to cwd-based search (input_label may be a doc_id string).
-
-    Returns None gracefully — callers must handle the fallback.
-    """
-
-    search_roots = []
-    if os.path.isfile(input_label):
-        search_roots.append(os.path.dirname(input_label))
-        parent = os.path.dirname(os.path.dirname(input_label))
-        if os.path.isdir(parent):
-            search_roots.append(parent)
-    elif os.path.isdir(input_label):
-        search_roots.append(input_label)
-        parent = os.path.dirname(input_label)
-        if os.path.isdir(parent):
-            search_roots.append(parent)
-    else:
-        search_roots.append(os.getcwd())
-
-    for root in search_roots:
-        if not os.path.isdir(root):
-            continue
-        for pattern in ['**/hybrid_auto/*_content_list.json',
-                        '**/vlm/*_content_list.json',
-                        '**/*_content_list.json']:
-            candidates = glob.glob(os.path.join(root, pattern), recursive=True)
-            if candidates:
-                candidates.sort(key=lambda p: (0 if 'hybrid_auto' in p else 1, len(p)))
-                return candidates[0]
-    return None
-
-
-def _content_list_to_blocks(cl_data: list[dict]) -> list[dict]:
-    """Convert content_list.json entries to block dicts compatible with page_type_detect."""
-    blocks = []
-    for i, item in enumerate(cl_data):
-        if not isinstance(item, dict):
-            continue
-        page = item.get('page_idx', 0) + 1
-        bbox_raw = item.get('bbox', [0, 0, 0, 0])
-        bbox = [v / 1000 for v in bbox_raw] if bbox_raw else [0, 0, 0, 0]
-        mineru_pt = item.get('page_type', '') or ''
-        mineru_pt_sec = item.get('page_type_secondary', '') or ''
-        blocks.append({
-            'id': i,
-            'type': str(item.get('type', 'text')),
-            'content': str(item.get('text', item.get('content', ''))),
-            'page': page,
-            'bbox': bbox,
-            'contd': -1,
-            'level': item.get('text_level') or -1,
-            'image': -1,
-            'mineru_page_type': mineru_pt,
-            'mineru_page_type_secondary': mineru_pt_sec,
-            # Preserve MinerU block UUID(s) for full traceability:
-            # content_list block_id <-> middle.json block_id <-> tree mineru_block_ids
-            'source_block_id': item.get('block_id') or None,
-            'source_block_ids': item.get('block_ids') or (
-                [item['block_id']] if item.get('block_id') else []
-            ),
-        })
-    return blocks
 
 
 def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_color='black'):
@@ -945,15 +874,15 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # ── Deterministic caption/footnote pre-linking ──────────────
     # MinerU content_list stores table/image captions inside the table/image
     # item; the reader emits them as separate blocks carrying
-    # ``parent_source_block_id``.  Link them to their parent here so the tree
+    # ``parent_block_id``.  Link them to their parent here so the tree
     # can title the table/image node even if the VLM image task misses the
     # pair.  The VLM task may still override the link afterwards.
     _parent_id_by_sbid: dict[str, int] = {}
     for block in doc_blocks:
-        if block.get("type") in ("table", "image", "chart") and block.get("source_block_id"):
-            _parent_id_by_sbid.setdefault(str(block["source_block_id"]), block["id"])
+        if block.get("type") in ("table", "image", "chart") and block.get("block_id"):
+            _parent_id_by_sbid.setdefault(str(block["block_id"]), block["id"])
     for block in doc_blocks:
-        psbid = block.get("parent_source_block_id")
+        psbid = block.get("parent_block_id")
         if (psbid
                 and block.get("type") in ("table_caption", "image_caption",
                                           "table_footnote", "image_footnote")):
@@ -997,38 +926,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Group consecutive toc pages into ranges (preserving dual-TOC logic).
     toc_ranges = _build_toc_ranges_from_page_types(page_types)
 
-    # For TOC entry extraction, try to load content_list.json directly
-    # (middle.json merges TOC lines into paragraphs, content_list preserves them)
+    # TOC entry extraction runs on the normalized blocks (MinerU 4.x
+    # middle_json.json is the only input; there is no content_list.json).
     toc_blocks_for_extraction = doc_blocks
-    content_list_path = _find_content_list(input_label)
-    if content_list_path:
-        try:
-            with open(content_list_path, encoding='utf-8') as f:
-                cl_data = json.load(f)
-            if isinstance(cl_data, list):
-                cl_blocks = _content_list_to_blocks(cl_data)
-                # Build page_types for content_list blocks from their mineru_page_type
-                # Also considers page_type_secondary for mixed pages (e.g. toc+copyright)
-                cl_page_types: dict[int, str] = {}
-                for blk in cl_blocks:
-                    pg = blk.get("page", 0)
-                    if pg in cl_page_types:
-                        continue
-                    mineru_pt = blk.get("mineru_page_type", "")
-                    mineru_pt_sec = blk.get("mineru_page_type_secondary", "")
-                    if mineru_pt or mineru_pt_sec:
-                        cl_page_types[pg] = _resolve_page_type(mineru_pt, mineru_pt_sec)
-                if cross_validate_toc_pages(cl_blocks, cl_page_types):
-                    _report("page_type", "TOC page cross-validation applied to content_list blocks")
-                annotate_blocks_with_page_type(cl_blocks, cl_page_types)
-                # Re-derive TOC ranges from content_list (may be more granular)
-                cl_toc_ranges = _build_toc_ranges_from_page_types(cl_page_types)
-                if cl_toc_ranges:
-                    toc_ranges = cl_toc_ranges
-                toc_blocks_for_extraction = cl_blocks
-                _report("page_type", f"Using content_list.json for TOC extraction ({len(cl_blocks)} blocks)")
-        except Exception as e:
-            _report("page_type", f"Could not load content_list.json: {e}")
     # ── Split off sub-TOC ranges (e.g. 条文说明 section TOC) ─────────
     # A short TOC range appearing well after the main TOC belongs to a
     # back-matter section (条文说明/附录), not the document's main TOC.
@@ -1459,6 +1359,14 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             "start_page": min(_pages) if _pages else None,
             "end_page": max(_pages) if _pages else None,
         }
+
+    # Strip internal working fields (underscore-prefixed: TOC-block bbox
+    # coords, line-split flags).  They are consumed only by the extraction
+    # stage in page_type_detect and must not leak into the output contract.
+    for _entry_list in (toc_entries, clause_entries, back_matter_toc_entries, ref_entries):
+        for _entry in _entry_list or []:
+            for _key in [k for k in _entry if k.startswith("_")]:
+                _entry.pop(_key, None)
 
     # ── Write output ────────────────────────────────────────────
     output_data = {

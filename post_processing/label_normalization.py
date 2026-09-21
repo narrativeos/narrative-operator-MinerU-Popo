@@ -46,7 +46,7 @@ SUPPLEMENT_LABEL_MAP = {
 
 @dataclass
 class NormalizedBlock:
-    block_id: str
+    block_index: str
     page: int
     bbox: list[float]
     type: str
@@ -55,8 +55,8 @@ class NormalizedBlock:
     popo_type: str
     title_level: int | None = None
     source_label: str | None = None
-    source_block_id: str | None = None
-    source_block_ids: list[str] = field(default_factory=list)
+    block_id: str | None = None
+    block_ids: list[str] = field(default_factory=list)
     mineru_page_type: str | None = None
     mineru_page_type_secondary: str | None = None
     meta: dict[str, Any] = field(default_factory=dict)
@@ -75,21 +75,21 @@ class NormalizedBlock:
             block["title_level"] = self.title_level
         if self.source_label is not None:
             block["source_label"] = self.source_label
-        block["id"] = self.block_id
-        # Preserve source_block_id (original MinerU UUID) for full traceability
-        if self.source_block_id:
-            block["source_block_id"] = self.source_block_id
-        if self.source_block_ids:
-            block["source_block_ids"] = self.source_block_ids
+        block["id"] = self.block_index
+        # Preserve block_id (original MinerU UUID) for full traceability
+        if self.block_id:
+            block["block_id"] = self.block_id
+        if self.block_ids:
+            block["block_ids"] = self.block_ids
         # Preserve image path when available (from MinerU content_list)
         img_path = self.meta.get("img_path")
         if img_path:
             block["img_path"] = img_path
         # Preserve the deterministic parent link for captions/footnotes that
-        # were embedded in the parent table/image item (see _read_content_list).
-        parent_sbid = self.meta.get("parent_source_block_id")
+        # were embedded in the parent table/image block (see _read_new_block).
+        parent_sbid = self.meta.get("parent_block_id")
         if parent_sbid:
-            block["parent_source_block_id"] = parent_sbid
+            block["parent_block_id"] = parent_sbid
         # Preserve MinerU page_type for downstream consumption
         if self.mineru_page_type:
             block["mineru_page_type"] = self.mineru_page_type
@@ -138,8 +138,8 @@ class BaseReader:
         popo_type: str | None = None,
         title_level: int | None = None,
         source_label: str | None = None,
-        source_block_id: str | None = None,
-        source_block_ids: list[str] | None = None,
+        block_id: str | None = None,
+        block_ids: list[str] | None = None,
         page_width: float | int | None = None,
         page_height: float | int | None = None,
         mineru_page_type: str | None = None,
@@ -149,7 +149,7 @@ class BaseReader:
         if canonical_type not in CANONICAL_TYPES:
             canonical_type = "text"
         return NormalizedBlock(
-            block_id=f"{doc_id}:{order}",
+            block_index=f"{doc_id}:{order}",
             page=int(page),
             bbox=convert_bbox(bbox, page_width, page_height, self.bbox_scale),
             type=canonical_type,
@@ -158,8 +158,8 @@ class BaseReader:
             popo_type=popo_type or canonical_type,
             title_level=title_level,
             source_label=source_label,
-            source_block_id=source_block_id,
-            source_block_ids=source_block_ids or [],
+            block_id=block_id,
+            block_ids=block_ids or [],
             mineru_page_type=mineru_page_type,
             mineru_page_type_secondary=mineru_page_type_secondary,
             meta=meta or {},
@@ -273,10 +273,10 @@ def sort_blocks(blocks: Iterable[NormalizedBlock]) -> list[NormalizedBlock]:
     return sorted(blocks, key=lambda block: (block.page, block.order, block.bbox[1], block.bbox[0]))
 
 
-def reassign_block_ids(blocks: Iterable[NormalizedBlock], doc_id: str) -> list[NormalizedBlock]:
+def reassign_block_indexes(blocks: Iterable[NormalizedBlock], doc_id: str) -> list[NormalizedBlock]:
     reassigned = []
     for order, block in enumerate(sort_blocks(blocks)):
-        block.block_id = f"{doc_id}:{order}"
+        block.block_index = f"{doc_id}:{order}"
         block.order = order
         reassigned.append(block)
     return reassigned
@@ -532,136 +532,35 @@ def map_paddle_label(label: str) -> tuple[str, str]:
 
 class MineruReader(BaseReader):
     model_name = "mineru"
-    # Candidate subdirectories for MinerU output, tried in order.
-    # Newer MinerU uses "hybrid_auto", older versions use "vlm".
-    _INNER_DIR_CANDIDATES = ["hybrid_auto", "vlm", ""]
-    # MinerU 4.0 self-contained ZIP marker: middle_json.json (docvortex
-    # MiddleJson) sits at the top level next to images/ and markdown.md.
-    _NEW_MIDDLE_NAME = "middle_json.json"
+    # MinerU 4.x self-contained output: middle_json.json (docvortex
+    # MiddleJson v2.0) is the only supported input.  Flat layout: it sits
+    # at the top level next to images/ and markdown.md; zipped exports may
+    # wrap it under <doc_id>/ or <doc_id>/hybrid_auto/.
+    _MIDDLE_NAME = "middle_json.json"
 
-    def _find_doc_root(self, doc_id: str) -> Path | None:
-        """Find the first existing doc root among candidate inner directories."""
-        # MinerU 4.0 flat layout: the doc root is the input dir itself and
-        # carries middle_json.json at its top level (no <doc_id>/ wrapper).
-        if (self.model_root / self._NEW_MIDDLE_NAME).exists():
-            return self.model_root
-        doc_base = self.model_root / doc_id
-        for candidate in self._INNER_DIR_CANDIDATES:
-            candidate_root = doc_base / candidate if candidate else doc_base
-            if (
-                (candidate_root / f"{doc_id}_model.json").exists()
-                or (candidate_root / f"{doc_id}_middle.json").exists()
-                or (candidate_root / f"{doc_id}_content_list.json").exists()
-                or (candidate_root / self._NEW_MIDDLE_NAME).exists()
-            ):
-                return candidate_root
+    def _find_middle(self, doc_id: str) -> Path | None:
+        """Locate middle_json.json among the supported MinerU 4.x layouts."""
+        for path in (
+            self.model_root / self._MIDDLE_NAME,
+            self.model_root / doc_id / self._MIDDLE_NAME,
+            self.model_root / doc_id / "hybrid_auto" / self._MIDDLE_NAME,
+        ):
+            if path.exists():
+                return path
         return None
 
     def read_doc(self, doc_id: str) -> ReaderResult:
-        doc_root = self._find_doc_root(doc_id)
-        if doc_root is None:
+        middle_path = self._find_middle(doc_id)
+        if middle_path is None:
             return ReaderResult(
                 self.model_name, doc_id, "missing",
-                message=f"Missing model files under {self.model_root / doc_id}",
+                message=(
+                    "MinerU 4.x output not found: expected "
+                    f"{self.model_root / self._MIDDLE_NAME} (or under "
+                    f"{self.model_root / doc_id}/)"
+                ),
             )
-
-        # MinerU 4.0 self-contained middle_json.json (docvortex MiddleJson)
-        # takes priority: it is the only file with full text in the new layout.
-        new_middle_path = doc_root / self._NEW_MIDDLE_NAME
-        if new_middle_path.exists():
-            return self._read_new_middle(doc_id, new_middle_path)
-
-        model_path = doc_root / f"{doc_id}_model.json"
-        middle_path = doc_root / f"{doc_id}_middle.json"
-        content_list_path = doc_root / f"{doc_id}_content_list.json"
-
-        # Priority: middle.json (has text in lines[].spans[].content + levels)
-        #           > content_list.json (flat text + text_level)
-        #           > model.json (bbox-only layout, no text — last resort)
-        # In non-OCR mode, model.json contains only layout coordinates without text.
-        # The actual text resides in middle.json (via lines/spans) and content_list.json.
-        result = None
-        if middle_path.exists():
-            result = self._read_middle(doc_id, middle_path)
-        elif content_list_path.exists():
-            content_items = []
-            loaded = safe_json_load(content_list_path)
-            if isinstance(loaded, list):
-                content_items = loaded
-            result = self._read_content_list(doc_id, content_items)
-        elif model_path.exists():
-            result = self._read_model(doc_id, model_path)
-        else:
-            return ReaderResult(
-                self.model_name, doc_id, "missing",
-                message=f"Missing model files under {self.model_root / doc_id}",
-            )
-
-        # Enrich image blocks with img_path from middle.json or content_list.json
-        # (model.json lacks img_path, so we supplement from whichever is available)
-        result = self._enrich_img_paths(result, doc_root, doc_id)
-        return result
-
-    def _enrich_img_paths(
-        self, result: ReaderResult, doc_root: Path, doc_id: str
-    ) -> ReaderResult:
-        """Supplement image blocks with img_path from middle.json.
-
-        New MinerU formats may use preproc_blocks instead of para_blocks,
-        and img_path may be a bare filename (without images/ prefix).
-        """
-        middle_path = doc_root / f"{doc_id}_middle.json"
-        if not middle_path.exists():
-            return result
-
-        data = safe_json_load(middle_path)
-        img_path_map: dict[tuple[int, tuple[float, ...]], str] = {}
-        for page in data.get("pdf_info", []):
-            page_index = int(page.get("page_idx", 0)) + 1
-            page_size = page.get("page_size") or [None, None]
-            page_width = page_size[0] if len(page_size) > 0 else None
-            page_height = page_size[1] if len(page_size) > 1 else None
-
-            def _collect_img_paths(block_list: list[dict[str, Any]]) -> None:
-                for item in block_list:
-                    if item.get("type") != "image":
-                        continue
-                    img_path = item.get("img_path", "")
-                    if not img_path:
-                        continue
-                    # Normalize: ensure img_path has images/ prefix for consistency
-                    if not img_path.startswith("images/"):
-                        img_path = f"images/{img_path}"
-                    norm_bbox = tuple(
-                        normalize_bbox_to_unit(
-                            item.get("bbox", [0, 0, 0, 0]),
-                            page_width,
-                            page_height,
-                        )
-                    )
-                    # Don't overwrite an existing entry from a higher-priority source
-                    img_path_map.setdefault((page_index, norm_bbox), img_path)
-
-            # Prioritize para_blocks, then fall back to preproc_blocks
-            _collect_img_paths(page.get("para_blocks", []))
-            _collect_img_paths(page.get("preproc_blocks", []))
-
-        if not img_path_map:
-            return result
-
-        # Match blocks to img_path by fuzzy bbox comparison
-        for block in result.blocks:
-            if block.type != "image" or block.meta.get("img_path"):
-                continue
-            for (page, ref_bbox), img_path in img_path_map.items():
-                if page != block.page:
-                    continue
-                diff = sum(abs(a - b) for a, b in zip(ref_bbox, block.bbox))
-                if diff < 0.05:
-                    block.meta["img_path"] = img_path
-                    break
-
-        return result
+        return self._read_new_middle(doc_id, middle_path)
 
     # MinerU 4.0 (docvortex MiddleJson) visual parent blocks:
     # parent type -> (accepted body types, caption popo_type, footnote popo_type).
@@ -709,34 +608,53 @@ class MineruReader(BaseReader):
         return self._new_inline_text(item.get("content"))
 
     @staticmethod
-    def _new_source_block_id(page_index: int, item: dict[str, Any]) -> str | None:
-        """Deterministic block id for the new format (no UUIDs, only per-page index)."""
-        index = item.get("index")
-        if index is None:
-            return None
-        return f"{page_index - 1}:{index}"
+    def _new_block_id(item: dict[str, Any], fallback: str | None = None) -> str | None:
+        """MinerU 4.x blocks carry a native deterministic ``block_id`` (v5 UUID).
+
+        Read it directly (traceability to the MinerU artifact).  Child
+        elements of visual parent blocks that lack their own id fall back
+        to ``<parent_block_id>#c<child_idx>`` so they stay traceable to the
+        parent block.
+        """
+        bid = item.get("block_id")
+        if bid:
+            return str(bid)
+        return fallback
 
     def _read_new_middle(self, doc_id: str, middle_path: Path) -> ReaderResult:
-        """Read MinerU 4.0 self-contained middle_json.json (docvortex MiddleJson).
+        """Read MinerU 4.x middle_json.json (docvortex MiddleJson v2.0).
 
-        Differences from the legacy MinerU middle.json:
         - top-level ``pages[]`` with 0-based ``page_idx`` and ``blocks[]``
+        - each block carries a native deterministic ``block_id`` (v5 UUID)
         - bbox values are already normalized to 0..1
         - text content is a list of inline spans (``{type, content}``)
         - visual objects (image/table/chart/code) are parent blocks whose
           ``content`` holds one body child plus caption/footnote children
+        - ``extensions.mineru_page_types`` maps 0-based page_idx -> page_type
         """
         data = safe_json_load(middle_path)
+        # Per-page MinerU page types (keys are 0-based page_idx strings).
+        page_types: dict[int, str] = {}
+        ext = data.get("extensions") or {}
+        for page_key, info in (ext.get("mineru_page_types") or {}).items():
+            try:
+                page_types[int(page_key)] = str((info or {}).get("page_type") or "")
+            except (TypeError, ValueError):
+                continue
         blocks: list[NormalizedBlock] = []
         order = 0
         for page in data.get("pages", []):
             if not isinstance(page, dict):
                 continue
             page_index = int(page.get("page_idx", 0)) + 1
+            mineru_pt = page_types.get(page_index - 1) or None
             for item in page.get("blocks", []):
                 if not isinstance(item, dict):
                     continue
-                order += self._read_new_block(doc_id, order, page_index, item, blocks)
+                order += self._read_new_block(
+                    doc_id, order, page_index, item, blocks,
+                    mineru_page_type=mineru_pt,
+                )
         return finalize_reader_result(self.model_name, doc_id, blocks)
 
     def _read_new_block(
@@ -746,11 +664,12 @@ class MineruReader(BaseReader):
         page_index: int,
         item: dict[str, Any],
         blocks: list[NormalizedBlock],
+        mineru_page_type: str | None = None,
     ) -> int:
         """Emit popo blocks for one docvortex block; returns how many were added."""
         btype = str(item.get("type", "text"))
         bbox = normalize_bbox_to_unit(item.get("bbox") or [0, 0, 0, 0])
-        source_block_id = self._new_source_block_id(page_index, item)
+        block_id = self._new_block_id(item)
 
         # ── Visual parent blocks (image/table/chart/code) ─────────────
         if btype in self._NEW_VISUAL_PARENTS:
@@ -792,7 +711,8 @@ class MineruReader(BaseReader):
                     content,
                     popo_type=popo_type,
                     source_label=btype,
-                    source_block_id=source_block_id,
+                    block_id=block_id,
+                    mineru_page_type=mineru_page_type,
                     meta=meta,
                 )
             )
@@ -801,7 +721,7 @@ class MineruReader(BaseReader):
 
             # Caption / footnote children (linked to the parent for the
             # deterministic pre-linking in inference.py).
-            for child in children:
+            for child_idx, child in enumerate(children):
                 if child is body:
                     continue
                 ctype = str(child.get("type", ""))
@@ -817,8 +737,8 @@ class MineruReader(BaseReader):
                 if not cap_text.strip():
                     continue
                 child_meta: dict[str, Any] = {"source": "middle_json_v2"}
-                if child_canonical == "caption" and source_block_id:
-                    child_meta["parent_source_block_id"] = source_block_id
+                if child_canonical == "caption" and block_id:
+                    child_meta["parent_block_id"] = block_id
                 blocks.append(
                     self.make_block(
                         doc_id,
@@ -829,7 +749,11 @@ class MineruReader(BaseReader):
                         cap_text,
                         popo_type=child_popo,
                         source_label=ctype,
-                        source_block_id=self._new_source_block_id(page_index, child),
+                        block_id=self._new_block_id(
+                            child,
+                            f"{block_id}#c{child_idx}" if block_id else None,
+                        ),
+                        mineru_page_type=mineru_page_type,
                         meta=child_meta,
                     )
                 )
@@ -873,63 +797,12 @@ class MineruReader(BaseReader):
                 popo_type=popo_type,
                 title_level=title_level,
                 source_label=btype,
-                source_block_id=source_block_id,
+                block_id=block_id,
+                mineru_page_type=mineru_page_type,
                 meta={"source": "middle_json_v2"},
             )
         )
         return 1
-
-    def _read_model(self, doc_id: str, model_path: Path) -> ReaderResult:
-        data = safe_json_load(model_path)
-        blocks: list[NormalizedBlock] = []
-        order = 0
-        for page_index, items in iter_model_pages(data):
-            for item in items:
-                canonical, popo_type = map_mineru_label(str(item.get("type", "text")))
-                if popo_type == SKIP_TYPE:
-                    continue
-                content = extract_block_content(item)
-                if not content and canonical in {"text", "title", "caption"}:
-                    continue
-                # Preserve original MinerU block_id for traceability
-                source_block_id = item.get("block_id")
-                source_block_ids = item.get("block_ids")
-                # New MinerU model.json uses relative (0-1) bbox coordinates directly.
-                # Old format used absolute pixel coordinates (assumed_scale=1000).
-                # Detect format: if max bbox value <= 1.0, treat as already-normalized.
-                bbox_raw = list(item.get("bbox", [0, 0, 0, 0]))
-                max_bbox = max(abs(v) for v in bbox_raw) if bbox_raw else 0
-                if max_bbox <= 1.0:
-                    # New format: relative coordinates, pass directly
-                    bbox = normalize_bbox_to_unit(bbox_raw)
-                else:
-                    # Old format: absolute pixel coordinates
-                    bbox = normalize_bbox_to_unit(bbox_raw, assumed_scale=1000)
-                # Capture img_path from model.json when present (new format includes it)
-                meta: dict[str, Any] = {"source": "model_json"}
-                item_img_path = item.get("img_path", "")
-                if item_img_path:
-                    # Normalize: ensure img_path has images/ prefix for consistency
-                    if not item_img_path.startswith("images/"):
-                        item_img_path = f"images/{item_img_path}"
-                    meta["img_path"] = item_img_path
-                blocks.append(
-                    self.make_block(
-                        doc_id,
-                        order,
-                        page_index,
-                        bbox,
-                        canonical,
-                        content,
-                        popo_type=popo_type,
-                        source_label=str(item.get("type", "")),
-                        source_block_id=str(source_block_id) if source_block_id else None,
-                        source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
-                        meta=meta,
-                    )
-                )
-                order += 1
-        return finalize_reader_result(self.model_name, doc_id, blocks)
 
     def _read_middle(self, doc_id: str, middle_path: Path) -> ReaderResult:
         data = safe_json_load(middle_path)
@@ -967,8 +840,8 @@ class MineruReader(BaseReader):
                 if img_path:
                     meta["img_path"] = img_path
                 # Preserve original MinerU block_id for traceability
-                source_block_id = item.get("block_id")
-                source_block_ids = item.get("block_ids")
+                block_id = item.get("block_id")
+                block_ids = item.get("block_ids")
                 blocks.append(
                     self.make_block(
                         doc_id,
@@ -980,8 +853,8 @@ class MineruReader(BaseReader):
                         popo_type=popo_type,
                         title_level=title_level,
                         source_label=str(item.get("type", "")),
-                        source_block_id=str(source_block_id) if source_block_id else None,
-                        source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
+                        block_id=str(block_id) if block_id else None,
+                        block_ids=[str(sid) for sid in block_ids] if block_ids else None,
                         page_width=page_width,
                         page_height=page_height,
                         mineru_page_type=mineru_pt if mineru_pt else None,
@@ -991,95 +864,6 @@ class MineruReader(BaseReader):
                 )
                 order += 1
         return finalize_reader_result(self.model_name, doc_id, blocks)
-
-    def _read_content_list(self, doc_id: str, content_items: list[dict[str, Any]]) -> ReaderResult:
-        blocks: list[NormalizedBlock] = []
-        order = 0
-        for item in content_items:
-            if not isinstance(item, dict) or item.get("bbox") is None:
-                continue
-            canonical, popo_type = map_mineru_label(str(item.get("type", "text")))
-            if popo_type == SKIP_TYPE:
-                continue
-            level = None
-            if item.get("text_level") is not None:
-                canonical, popo_type = "title", "title"
-                level = int(item["text_level"])
-            content = extract_block_content(item)
-            if not content and canonical in {"text", "title", "caption"}:
-                continue
-            # Capture MinerU page_type from content_list (per-block, same value per page)
-            mineru_pt = item.get("page_type", "") or ""
-            # Capture page_type_secondary for mixed-page detection (e.g. toc+copyright)
-            mineru_pt_sec = item.get("page_type_secondary", "") or ""
-            # Preserve original MinerU block_id for traceability
-            source_block_id = item.get("block_id")
-            source_block_ids = item.get("block_ids")
-            blocks.append(
-                self.make_block(
-                    doc_id,
-                    order,
-                    int(item.get("page_idx", 0)) + 1,
-                    normalize_bbox_to_unit(item.get("bbox", [0, 0, 0, 0]), assumed_scale=1000),
-                    canonical,
-                    content,
-                    popo_type=popo_type,
-                    title_level=level,
-                    source_label=str(item.get("type", "")),
-                    source_block_id=str(source_block_id) if source_block_id else None,
-                    source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
-                    mineru_page_type=mineru_pt if mineru_pt else None,
-                    mineru_page_type_secondary=mineru_pt_sec if mineru_pt_sec else None,
-                    meta={"source": "content_list"},
-                )
-            )
-            order += 1
-            # MinerU content_list stores table/image captions and footnotes
-            # INSIDE the table/image item ("table_caption" / "image_caption" /
-            # "table_footnote" / "image_footnote" fields) instead of as
-            # separate entries.  Emit them as separate caption/footnote blocks
-            # so the tree can title the table/image node and attach the
-            # caption as a child.  ``parent_source_block_id`` records the
-            # deterministic parent link (the VLM image task may still refine
-            # it); without it the table node is left untitled.
-            if canonical in {"table", "image", "chart"}:
-                cap_popo = "table_caption" if canonical in {"table", "chart"} else "image_caption"
-                foot_popo = "table_footnote" if canonical in {"table", "chart"} else "image_footnote"
-                for field, popo in ((item.get("table_caption"), cap_popo),
-                                    (item.get("image_caption"), cap_popo),
-                                    (item.get("table_footnote"), foot_popo),
-                                    (item.get("image_footnote"), foot_popo)):
-                    if not field:
-                        continue
-                    if isinstance(field, str):
-                        field = [field]
-                    for cap in field:
-                        cap_text = str(cap).strip()
-                        if not cap_text:
-                            continue
-                        blocks.append(
-                            self.make_block(
-                                doc_id,
-                                order,
-                                int(item.get("page_idx", 0)) + 1,
-                                normalize_bbox_to_unit(item.get("bbox", [0, 0, 0, 0]), assumed_scale=1000),
-                                "caption",
-                                cap_text,
-                                popo_type=popo,
-                                source_label=popo,
-                                source_block_id=str(source_block_id) if source_block_id else None,
-                                source_block_ids=[str(sid) for sid in source_block_ids] if source_block_ids else None,
-                                mineru_page_type=mineru_pt if mineru_pt else None,
-                                mineru_page_type_secondary=mineru_pt_sec if mineru_pt_sec else None,
-                                meta={
-                                    "source": "content_list",
-                                    "parent_source_block_id": str(source_block_id) if source_block_id else None,
-                                },
-                            )
-                        )
-                        order += 1
-        return finalize_reader_result(self.model_name, doc_id, blocks)
-
 
 class MonkeyOCRReader(MineruReader):
     model_name = "monkeyocr"
@@ -1431,7 +1215,7 @@ def split_polluted_table_blocks(blocks: list[NormalizedBlock]) -> list[Normalize
         for seg_html, r0, r1 in segments:
             result.append(
                 NormalizedBlock(
-                    block_id=block.block_id,  # reassigned by finalize_reader_result
+                    block_index=block.block_index,  # reassigned by finalize_reader_result
                     page=block.page,
                     bbox=[x0, y0 + height * r0 / total_rows, x1, y0 + height * (r1 + 1) / total_rows],
                     type=block.type,
@@ -1440,8 +1224,11 @@ def split_polluted_table_blocks(blocks: list[NormalizedBlock]) -> list[Normalize
                     popo_type=block.popo_type,
                     title_level=block.title_level,
                     source_label=block.source_label,
-                    source_block_id=block.source_block_id,
-                    source_block_ids=[block.block_id],
+                    block_id=block.block_id,
+                    # Trace the segment to the original block's native MinerU
+                    # UUID (falls back to the internal id when the source
+                    # format carries no native block_id, e.g. MonkeyOCR).
+                    block_ids=[block.block_id or block.block_index],
                     mineru_page_type=block.mineru_page_type,
                     mineru_page_type_secondary=block.mineru_page_type_secondary,
                     meta=dict(block.meta),
@@ -1452,7 +1239,7 @@ def split_polluted_table_blocks(blocks: list[NormalizedBlock]) -> list[Normalize
 
 def finalize_reader_result(model_name: str, doc_id: str, blocks: list[NormalizedBlock]) -> ReaderResult:
     blocks = split_polluted_table_blocks(blocks)
-    blocks = reassign_block_ids(blocks, doc_id)
+    blocks = reassign_block_indexes(blocks, doc_id)
     return ReaderResult(model_name=model_name, doc_id=doc_id, status="ok", blocks=blocks)
 
 

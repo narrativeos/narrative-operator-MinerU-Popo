@@ -108,7 +108,7 @@ print("\nentry ordering (T/CADPA standard, pages span sections)")
 def _entry(title, level, page, source="original"):
     return {
         "title": title, "origin": title, "level": level, "page": page,
-        "content_page": page, "block_id": 13, "source": source,
+        "content_page": page, "block_index": 13, "source": source,
         "linked_body_title": title, "linked_body_page": page,
         "linked_score": 1.0, "page_reliable": True,
     }

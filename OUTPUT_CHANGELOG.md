@@ -620,6 +620,9 @@ MinerU 为每个 block 分配了全局唯一的 `block_id`（UUID），而树节
 
 **文件路径**：`outputs/trees/<doc_id>.json`（树输出）、API `TreeNode`
 
+> ⚠️ 本条目的字段命名已被下一节「MinerU 4.x 切换 + ID 体系定稿」取代：
+> `mineru_block_ids` → `block_ids`（`block_index` 保留）。此处保留原始记录。
+
 ### 背景
 
 上一条改名把 MinerU UUID 列表命名为 `block_ids`，与 MinerU content_list 的
@@ -671,3 +674,156 @@ MinerU 为每个 block 分配了全局唯一的 `block_id`（UUID），而树节
 回归测试：`post_processing/test_get_json_tree.py`、
 `post_processing/test_table_decompose.py`、
 `post_processing/test_clause_traceability.py` 等全部回归脚本。
+
+---
+
+## MinerU 4.x 切换 + ID 体系定稿：`mineru_block_ids` → `block_ids`、TOC 条目 `block_id` → `block_index`
+
+**变更类型**：**破坏性**（输入格式切换 + 树/TOC 字段改名 + `node_id` 哈希输入微调）
+
+**文件路径**：`outputs/trees/<doc_id>.json`（树输出）、`toc.entries[]`、API `TreeNode`
+
+> 完整规范见 `docs/node_block_id_spec.md`（ID 分层、派生公式、改名对照表、验证清单）。
+
+### 背景
+
+1. **MinerU 4.x（docvortex MiddleJson v2.0）** 只产出 `middle_json.json`
+   （无 `content_list.json` / `model.json`），且每个 block 自带**原生确定性
+   `block_id`（v5 UUID）**。旧管线依赖的 `page:index` 合成伪 ID 与
+   content_list 逐行 TOC 路径全部失效。
+2. 命名上 `mineru_block_ids` 的 `mineru_` 前缀在直读原生 UUID 后不再必要
+   （值就是 MinerU 的 `block_id` 原值）；而 TOC 条目的 int 字段仍叫
+   `block_id`，与 MinerU UUID 语义冲突。
+
+### 变更内容
+
+1. **输入切换（MinerU 4.x only，不兼容旧格式）**：
+   - `MineruReader` 只认 `middle_json.json`；删除 `_read_model` /
+     `_read_content_list` / `_enrich_img_paths` 旧路径
+     （`_read_middle` 保留：MonkeyOCR 模型复用）。
+   - `source_block_id` 直读原生 `block_id`（v5 UUID）；视觉父块子元素
+     无 UUID 时派生 `<parent_block_id>#c<child_idx>`。
+   - 读取 `extensions.mineru_page_types` 挂到 block 的 `mineru_page_type`，
+     恢复页面类型双源交叉验证的 MinerU 一侧。
+   - `inference.py` 删除 `_find_content_list` / `_content_list_to_blocks`
+     及 content_list 分支；TOC 条目提取直接跑在归一化块上。
+2. **字段改名**：
+   - 树节点 `mineru_block_ids` → **`block_ids`**（MinerU block UUID 列表）。
+   - 树节点 `block_index`（popo int 序号）**不变**。
+   - 合并表桥接字段 `merged_mineru_block_ids` → **`merged_block_ids`**。
+   - TOC 条目 int 字段 `block_id` → **`block_index`**；
+     提升条目 `parent_id` → **`parent_block_index`**。
+   - `LevelDecision`（VLM 层级校正日志）int 字段 `block_id` →
+     **`block_index`**。
+   - block 层 `source_block_id(s)`、TOC 条目 `source_block_id`（MinerU
+     UUID，单数）**不变**。
+3. **`node_id` 派生规则微调**（公式不变，哈希输入规范化）：
+   哈希输入改为**排序去重**后的 `block_ids` 集，与节点组装顺序解耦：
+   `node_id = uuid5(NODE_ID_NAMESPACE, f"{type}:{','.join(sorted(set(block_ids)))}")`。
+   注意：与上一版（未排序）相比，**多块节点的 node_id 取值会变化**；
+   单块节点不变。
+
+### 新格式示例
+
+```json
+{
+  "type": "table_data",
+  "title": "3.绕组连同套管的直流电阻",
+  "block_index": [8, 10],
+  "block_ids": ["<mineru-uuid-8>", "<mineru-uuid-10>"],
+  "node_id": "<uuid5>"
+}
+```
+
+TOC 条目：
+
+```json
+{
+  "title": "4 性能参数",
+  "level": 1,
+  "page": 12,
+  "block_index": 8,
+  "source_block_id": "<mineru-uuid-8>",
+  "node_ids": ["<uuid5>"]
+}
+```
+
+### 兼容性
+
+- **旧产物不兼容**：4.x 之前产出的 `popo_result.json` 仍是
+  `mineru_block_ids` 字段名与旧 `node_id`；`scripts/backfill_toc_trace.py`
+  等旧格式 backfill 脚本已标记 deprecated（仅用于旧产物）。
+- API `TreeNode`（`api/models.py`）同步更新：`block_ids: List[str]`。
+- `selftest_toc.py` 依赖旧格式数据，已标记 deprecated。
+
+回归测试：`post_processing/` 下全部 30 个回归脚本通过；
+MinerU 4.x 真实产物（出版业"十五五"规划，18 页 93 块）端到端验证：
+93 个 `source_block_id` 全部为原生 v5 UUID 且可反查 `middle_json.json`，
+`mineru_page_type` 正确挂接，`node_id` 确定性/排序无关性/命名空间隔离
+全部核对通过。
+
+---
+
+## `source_block_id` → `block_id` 全局统一（MinerU 原生命名回归）
+
+**变更类型**：**破坏性**（block 层 / TOC 条目字段改名）
+
+**文件路径**：`outputs/inference/<model>/<doc_id>.json`（block 层 + TOC 条目）、
+`outputs/trees/<doc_id>.json`（TOC 条目透传）
+
+> 完整规范见 `docs/node_block_id_spec.md`（ID 分层铁律 + 改动清单 #15）。
+
+### 背景
+
+上一轮命名修正把 popo 内部 int 序号改名为 `block_index` 后，`block_id`
+这个名字已不再与内部 ID 冲突。此前归一化块 / TOC 条目用 `source_block_id`
+承载 MinerU 原生 UUID，`source_` 前缀的历史使命（与旧 int `block_id` 消歧）
+已完成。统一回 MinerU 原生命名后，**`block_id` 在 popo 全链路中恒等于
+`middle_json.json` 的 `block.block_id`（v5 UUID），追溯零映射**。
+
+### 变更内容
+
+1. **block 层**（inference 输出 `blocks[]`）：
+   - `source_block_id` → `block_id`（MinerU 原生 v5 UUID，直读透传）
+   - `source_block_ids` → `block_ids`（多源块列表，如污染表格切分段）
+   - `parent_source_block_id` → `parent_block_id`（caption/footnote 预链接）
+2. **TOC 条目**（`toc.entries[]` / `clause_entries[]` /
+   `back_matter_toc_entries[]`）：`source_block_id` → `block_id`；
+   主 TOC 条目**补齐**该字段产出（此前仅 clause 条目有）。
+3. **内部载体**（`label_normalization.py::NormalizedBlock`）：
+   - 内部临时 ID 字段 `block_id` → `block_index`（`{doc_id}:{order}`，
+     `reassign_block_ids` → `reassign_block_indexes`）
+   - `source_block_id(s)` → `block_id(s)`（与原生同名）
+   - `_new_source_block_id` → `_new_block_id`、
+     `_collect_source_block_ids` → `_collect_block_ids`
+4. **污染表格切分**（`split_polluted_table_blocks`）：段块追溯改为优先
+   原块原生 UUID（无 UUID 的旧格式源回退内部 id）。
+
+### 新格式示例
+
+```json
+// block 层
+{"type": "text", "id": 8, "block_id": "<mineru-uuid-8>", ...}
+
+// TOC 条目
+{
+  "title": "4 性能参数",
+  "level": 1,
+  "block_index": 8,
+  "block_id": "<mineru-uuid-8>",
+  "node_ids": ["<uuid5>"]
+}
+```
+
+### 兼容性
+
+- **旧产物不兼容**：4.x 迁移后产出的 `popo_result.json` 仍是
+  `source_block_id` 字段名；读取旧产物需按旧名解析。
+- 树节点字段（`block_ids` / `block_index` / `node_id`）**不变**。
+- `NormalizedBlock` 为内部数据类，无外部 API 影响。
+
+回归测试：`post_processing/` 下全部 30 个回归脚本通过；
+MinerU 4.x 真实产物端到端复验：93/93 块 `block_id` 为原生 v5 UUID
+且可反查 `middle_json.json`，旧字段零残留，确定性建树契约（D1–D5）
+全部通过。
+

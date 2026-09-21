@@ -37,7 +37,7 @@ def make_node(title, page, node_id="n0"):
     return {
         "type": "text", "title": title, "level": 1,
         "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-        "mineru_block_ids": [1], "node_id": node_id, "children": [],
+        "block_ids": [1], "node_id": node_id, "children": [],
     }
 
 
@@ -150,7 +150,7 @@ for i, (title, pp) in enumerate([("9 套管", 28), ("10 绝缘管型母线", 30)
     toc_data["entries"].append({
         "title": title, "origin": f"{title} …… {pp}",
         "level": 1, "page": pp, "content_page": pp,
-        "block_id": 100 + i, "numbering": None, "numbering_type": None,
+        "block_index": 100 + i, "numbering": None, "numbering_type": None,
         "language": "zh", "page_reliable": True,
         "level_source": "numbering", "confidence": 0.95, "reliable": True,
         "source": "original",

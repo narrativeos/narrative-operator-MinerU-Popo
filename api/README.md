@@ -131,7 +131,7 @@ curl -X POST http://localhost:8440/process \
         "level": 1,
         "content": "...<|txt_split|>...",
         "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-        "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+        "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
         "block_index": [1, 2, 3]
       },
       {
@@ -289,7 +289,7 @@ curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.too
           "content": "京沪高铁 ↑ 股票代码 601816<|txt_split|>秋意漫卷...",
           "level": 1,
           "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-          "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+          "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
           "block_index": [1, 2, 3]
         }
       ]
@@ -357,9 +357,9 @@ Each node in the `tree` has 8 fields:
 | `content` | string | Body text, segments separated by `<\|txt_split\|>` or `<\|txt_contd\|>` |
 | `level` | int | Heading level (1=H1, 2=H2, ...), -1 for non-headings |
 | `location` | array | `[{bbox: [x1,y1,x2,y2], page: N}]` — normalized coordinates (0-1) |
-| `mineru_block_ids` | array | MinerU block UUIDs — traceable back to the original OCR output |
+| `block_ids` | array | MinerU block UUIDs — traceable back to the original OCR output |
 | `block_index` | array | Popo internal block sequence numbers (assigned during inference) |
-| `node_id` | string | Deterministic node ID (uuid5 derived from `type` + `mineru_block_ids`) |
+| `node_id` | string | Deterministic node ID (uuid5 derived from `type` + `block_ids`) |
 | `children` | array | Recursive child nodes of the same structure |
 
 ## ZIP File Structure
@@ -368,33 +368,30 @@ The ZIP should contain OCR output in the format expected by each model. The `doc
 
 ### mineru
 
-Newer MinerU uses `hybrid_auto/`, older versions use `vlm/`. Both are auto-detected.
+MinerU 4.x produces a self-contained `middle_json.json` (docvortex
+MiddleJson v2.0) — the only required file. It may sit at the ZIP root
+(flat layout) or under a `{doc_id}/` (or `{doc_id}/hybrid_auto/`) wrapper;
+all are auto-detected.
+
+```
+{zip_root}/
+└── middle_json.json          ← required (docvortex MiddleJson v2.0)
+    ├── images/
+    │   └── *.jpg
+    └── markdown.md           ← optional
+```
+
+or wrapped:
 
 ```
 {zip_root}/
 └── {doc_id}/
-    └── hybrid_auto/          ← or vlm/ (auto-detected)
-        ├── {doc_id}_model.json     ← preferred
-        ├── {doc_id}_middle.json    ← fallback
-        ├── {doc_id}_content_list.json
-        ├── {doc_id}_origin.pdf     ← VLM page rendering (optional)
-        ├── {doc_id}_layout.pdf
-        └── images/
-            └── *.jpg
+    └── middle_json.json
 ```
 
-**Example** (what we tested):
-```
-page_2_mineru.zip
-└── page_2/
-    └── hybrid_auto/
-        ├── page_2_model.json
-        ├── page_2_middle.json
-        ├── page_2_content_list.json
-        ├── page_2_origin.pdf
-        ├── page_2_layout.pdf
-        └── images/ (27 jpg files)
-```
+Each block in `middle_json.json` carries a native deterministic
+`block_id` (v5 UUID); the pipeline reads it directly as the traceability
+key (see `docs/node_block_id_spec.md`).
 
 ### Other Models
 

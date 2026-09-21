@@ -884,7 +884,7 @@ def _clause_entry(
 
     ``block`` is the body block the clause was extracted from; it provides the
     traceability fields (``block_id`` = extraction-block int id,
-    ``source_block_id`` = MinerU UUID bridging to middle.json / tree nodes,
+    ``block_id`` = MinerU UUID bridging to middle.json / tree nodes,
     ``bbox``).  ``origin`` always keeps the block's raw OCR text so downstream
     consumers can locate and split the original text.
     """
@@ -904,8 +904,8 @@ def _clause_entry(
         "linked_score": 1.0,
         "linked_body_title": None,
         "linked_body_page": page,
-        "block_id": block.get("id", -1) if block else -1,
-        "source_block_id": (block or {}).get("source_block_id"),
+        "block_index": block.get("id", -1) if block else -1,
+        "block_id": (block or {}).get("block_id"),
         "bbox": (block or {}).get("bbox"),
         "origin": content,
     }
@@ -1102,8 +1102,8 @@ def _infer_clauses_from_subitems(
                 "linked_score": 1.0,
                 "linked_body_title": None,
                 "linked_body_page": first_page,
-                "block_id": first_block.get("id", -1),
-                "source_block_id": first_block.get("source_block_id"),
+                "block_index": first_block.get("id", -1),
+                "block_id": first_block.get("block_id"),
                 "bbox": first_block.get("bbox"),
                 "origin": content,
                 "clause_supplemented": True,
@@ -1165,6 +1165,10 @@ def extract_toc_entries_from_blocks(
     Returns:
         List of TOC entries: [{"title": str, "level": int, "page": int, ...}, ...]
     """
+    # Native MinerU UUID per block, so TOC entries stay traceable to
+    # middle_json.json (mirrors the clause entries' block_id).
+    src_id_by_block = {b.get("id", -1): b.get("block_id") for b in blocks}
+
     # Pass 1: collect all TOC content lines across blocks, in reading order.
     # Each entry is (text, block_id, level, bbox).
     raw_lines: list[tuple[str, int, int, list[float], bool]] = []
@@ -1273,7 +1277,8 @@ def extract_toc_entries_from_blocks(
                     "page": target_page or 0,
                     "content_page": target_page or 0,  # 印刷页码（TOC 中显示的原始页码）
                     "page_system": _page_system_of(line),
-                    "block_id": block_id,
+                    "block_index": block_id,
+                    "block_id": src_id_by_block.get(block_id),
                     "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
                     "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
                     "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,
@@ -1304,7 +1309,8 @@ def extract_toc_entries_from_blocks(
             "page": target_page or 0,
             "content_page": target_page or 0,  # 印刷页码（TOC 中显示的原始页码）
             "page_system": _page_system_of(line),
-            "block_id": block_id,
+            "block_index": block_id,
+            "block_id": src_id_by_block.get(block_id),
             "_x0": block_bbox[0] if len(block_bbox) >= 1 else 0,
             "_y0": block_bbox[1] if len(block_bbox) >= 2 else 0,
             "_y1": block_bbox[3] if len(block_bbox) >= 4 else 0,

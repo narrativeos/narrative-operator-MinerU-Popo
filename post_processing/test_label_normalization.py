@@ -136,21 +136,31 @@ check("partial-width numbered row not a boundary",
 
 print("\nsplit_polluted_table_blocks - block level")
 
-def make_table_block(content, block_id="doc:0", page=6, bbox=[50, 100, 550, 400]):
-    return NormalizedBlock(block_id=block_id, page=page, bbox=bbox,
-                           type="table", content=content, order=0, popo_type="table")
+def make_table_block(content, block_index="doc:0", page=6, bbox=[50, 100, 550, 400],
+                     block_id=None):
+    return NormalizedBlock(block_index=block_index, page=page, bbox=bbox,
+                           type="table", content=content, order=0, popo_type="table",
+                           block_id=block_id)
 
 split = split_polluted_table_blocks([make_table_block(POLLUTED_TABLE)])
 check("polluted block -> 2 blocks", len(split) == 2, f"got {len(split)}")
 if len(split) == 2:
     check("segment 1 bbox slice", split[0].bbox == [50, 100, 550, 250], f"got {split[0].bbox}")
     check("segment 2 bbox slice", split[1].bbox == [50, 250, 550, 400], f"got {split[1].bbox}")
-    check("source_block_ids trace original", split[0].source_block_ids == ["doc:0"])
+    check("block_ids trace original (internal id fallback)", split[0].block_ids == ["doc:0"])
+
+# Segments must trace to the original block's native MinerU UUID when present.
+UUID_BLK = "a1b2c3d4-0000-5000-8000-000000000001"
+uuid_split = split_polluted_table_blocks(
+    [make_table_block(POLLUTED_TABLE, block_index="doc:9", block_id=UUID_BLK)])
+check("block_ids trace native UUID", 
+      len(uuid_split) == 2 and uuid_split[0].block_ids == [UUID_BLK],
+      f"got {uuid_split[0].block_ids if len(uuid_split) == 2 else 'n/a'}")
 
 clean_split = split_polluted_table_blocks([make_table_block(CLEAN_TABLE)])
 check("clean block unchanged", len(clean_split) == 1 and clean_split[0].content == CLEAN_TABLE)
 
-text_block = NormalizedBlock(block_id="doc:1", page=6, bbox=[50, 10, 550, 50],
+text_block = NormalizedBlock(block_index="doc:1", page=6, bbox=[50, 10, 550, 50],
                              type="text", content="正文", order=1, popo_type="text")
 check("non-table block passes through", split_polluted_table_blocks([text_block]) == [text_block])
 

@@ -36,7 +36,7 @@ def _tnode(nid, title, level, page, block_id):
 def _tentry(title, level, page, block_id):
     return {
         "title": title, "origin": title, "level": level, "page": page,
-        "content_page": page, "block_id": block_id, "source": "original",
+        "content_page": page, "block_index": block_id, "source": "original",
         "linked_body_title": title, "linked_body_page": page,
         "linked_score": 1.0, "page_reliable": True, "numbering": None,
     }

@@ -44,13 +44,13 @@ def _tnode(nid, title, level, page, block_id):
     return {
         "type": "text", "title": title, "level": level,
         "location": [{"page": page, "bbox": [0.1, 0.1, 0.9, 0.2]}],
-        "node_id": nid, "mineru_block_ids": [block_id], "children": [],
+        "node_id": nid, "block_ids": [block_id], "children": [],
     }
 
 def _tentry(title, level, page, block_id):
     return {
         "title": title, "origin": title, "level": level, "page": page,
-        "content_page": page, "block_id": block_id, "source": "original",
+        "content_page": page, "block_index": block_id, "source": "original",
         "linked_body_title": title, "linked_body_page": page,
         "linked_score": 1.0, "page_reliable": True, "numbering": None,
     }
@@ -130,7 +130,7 @@ check("same-system page drop still penalized",
 # ── 2. Bare numbered heading ("3.2") ─────────────────────────
 print("\nbare numbered heading promotion (3.2)")
 
-_bn32 = {"title": "3.2", "level": 2, "page": 4, "mineru_block_ids": [16], "bbox": None}
+_bn32 = {"title": "3.2", "level": 2, "page": 4, "block_ids": [16], "bbox": None}
 _toc3 = [{"title": "3.1 科技图书 science book", "level": 2, "page": 4, "source": "toc_supplement"}]
 
 check("3.2 with known sibling 3.1 is a bare numbered heading",
@@ -139,15 +139,15 @@ check("3.2 with no known siblings is NOT",
       _is_bare_numbered_heading(_bn32, [], []) is False)
 check("3.2 术语 (has descriptor) is NOT bare",
       _is_bare_numbered_heading(
-          {"title": "3.2 术语", "level": 2, "page": 4, "mineru_block_ids": [16], "bbox": None},
+          {"title": "3.2 术语", "level": 2, "page": 4, "block_ids": [16], "bbox": None},
           _toc3, []) is False)
 check("bare single-level 10 is NOT (too risky)",
       _is_bare_numbered_heading(
-          {"title": "10", "level": 1, "page": 9, "mineru_block_ids": [30], "bbox": None},
+          {"title": "10", "level": 1, "page": 9, "block_ids": [30], "bbox": None},
           [{"title": "9 封装与命名", "level": 1, "page": 8}], []) is False)
 check("8.2.4 with known sibling 8.2.3 is a bare numbered heading",
       _is_bare_numbered_heading(
-          {"title": "8.2.4", "level": 3, "page": 8, "mineru_block_ids": [40], "bbox": None},
+          {"title": "8.2.4", "level": 3, "page": 8, "block_ids": [40], "bbox": None},
           [], [{"title": "8.2.3 图像数据", "level": 3, "page": 8, "source": "toc_extension"}]) is True)
 
 

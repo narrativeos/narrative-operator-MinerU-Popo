@@ -34,13 +34,13 @@ from vlm_validation import (
 
 # ── Helpers ────────────────────────────────────────────────────
 
-def _mk(title, level, page=None, block_id=None):
+def _mk(title, level, page=None, block_index=None):
     """Build a minimal text-title node for tree tests."""
     node = {"type": "text", "title": title, "level": level, "children": []}
     if page is not None:
         node["location"] = [{"bbox": [0, 0, 1, 1], "page": page}]
-    if block_id is not None:
-        node["block_index"] = [block_id]
+    if block_index is not None:
+        node["block_index"] = [block_index]
     return node
 
 
@@ -224,7 +224,7 @@ def test_fuse_vlm_level_matches_best():
 def test_validate_corrects_dotted_level():
     """A node with VLM level 1 but title '4.2.1 X' should be corrected to 3."""
     tree = _mk_root(
-        _mk("4.2.1 设备验收", level=1, page=5, block_id=100),
+        _mk("4.2.1 设备验收", level=1, page=5, block_index=100),
     )
     tree, decisions = validate_title_levels(tree, {}, {}, None)
     assert len(decisions) == 1
@@ -232,7 +232,7 @@ def test_validate_corrects_dotted_level():
     assert d.vlm_level == 1
     assert d.final_level == 3, f"expected 3, got {d.final_level}"
     assert d.corrected is True
-    assert d.block_id == 100
+    assert d.block_index == 100
     assert d.title == "4.2.1 设备验收"
     assert tree["children"][0]["level"] == 3
 
@@ -240,7 +240,7 @@ def test_validate_corrects_dotted_level():
 def test_validate_keeps_correct_vlm():
     """A node with VLM level 3 and title '4.2.1 X' → no correction."""
     tree = _mk_root(
-        _mk("4.2.1 设备验收", level=3, page=5, block_id=100),
+        _mk("4.2.1 设备验收", level=3, page=5, block_index=100),
     )
     tree, decisions = validate_title_levels(tree, {}, {}, None)
     assert len(decisions) == 1
@@ -251,7 +251,7 @@ def test_validate_keeps_correct_vlm():
 def test_validate_appendix_pattern():
     """'附录 A' with VLM level 2 → corrected to 1 by pattern signal."""
     tree = _mk_root(
-        _mk("附录 A", level=2, page=20, block_id=200),
+        _mk("附录 A", level=2, page=20, block_index=200),
     )
     tree, decisions = validate_title_levels(tree, {}, {}, None)
     assert len(decisions) == 1
@@ -263,7 +263,7 @@ def test_validate_appendix_pattern():
 def test_validate_toc_signal_overrides():
     """TOC signal (0.95) overrides numbering when they conflict."""
     tree = _mk_root(
-        _mk("1 总则", level=2, page=5, block_id=100),
+        _mk("1 总则", level=2, page=5, block_index=100),
     )
     toc_map = {"1总则": 1}
     canonical = {"1总则": 5}
@@ -276,15 +276,15 @@ def test_validate_toc_signal_overrides():
 
 def test_validate_nested_tree():
     """Nested tree: parent and child both get validated."""
-    child = _mk("4.2.1 设备验收", level=1, page=5, block_id=101)
-    parent = _mk("4 设备", level=1, page=4, block_id=100)
+    child = _mk("4.2.1 设备验收", level=1, page=5, block_index=101)
+    parent = _mk("4 设备", level=1, page=4, block_index=100)
     parent["children"] = [child]
     tree = _mk_root(parent)
     tree, decisions = validate_title_levels(tree, {}, {}, None)
     assert len(decisions) == 2
-    parent_d = [d for d in decisions if d.block_id == 100][0]
+    parent_d = [d for d in decisions if d.block_index == 100][0]
     assert parent_d.final_level == 2, f"parent expected 2, got {parent_d.final_level}"
-    child_d = [d for d in decisions if d.block_id == 101][0]
+    child_d = [d for d in decisions if d.block_index == 101][0]
     assert child_d.final_level == 3, f"child expected 3, got {child_d.final_level}"
 
 
@@ -303,13 +303,13 @@ def test_write_correction_log_dicts_valid_json():
     """Output is valid JSON with expected structure."""
     decisions = [
         {
-            "block_id": 1, "title": "4.2.1 设备验收",
+            "block_index": 1, "title": "4.2.1 设备验收",
             "vlm_level": 1, "final_level": 3,
             "signals": [{"source": "numbering", "level": 3, "confidence": 0.9, "detail": "depth=3"}],
             "corrected": True, "reason": "numbering (confidence 0.90) [depth=3]",
         },
         {
-            "block_id": 2, "title": "概述",
+            "block_index": 2, "title": "概述",
             "vlm_level": 2, "final_level": 2,
             "signals": [], "corrected": False, "reason": "no signals (kept VLM level)",
         },
@@ -350,7 +350,7 @@ def test_write_correction_log_dataclass():
     """write_correction_log with LevelDecision dataclasses produces valid JSON."""
     decisions = [
         LevelDecision(
-            block_id=1, title="4.2.1 设备验收",
+            block_index=1, title="4.2.1 设备验收",
             vlm_level=1, final_level=3,
             signals=[LevelSignal("numbering", 3, 0.9, "depth=3")],
             corrected=True, reason="numbering",

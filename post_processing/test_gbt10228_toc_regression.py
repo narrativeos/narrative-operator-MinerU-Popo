@@ -15,14 +15,13 @@ Two defects found while validating the GBT+10228-2023 result:
    standard numbers, dates, ...), and ``resolve_document_title`` demotes a
    running header that is a standard number so the cover title wins.
 
-2. Table nodes had empty titles.  MinerU content_list stores the table
-   caption in the table item's ``table_caption`` field, not as a separate
-   block; the reader dropped it, so the table node was left untitled.
-
-   Fix: ``MineruReader._read_content_list`` emits the embedded captions as
-   separate caption blocks carrying ``parent_source_block_id``;
+2. Table nodes had empty titles.  The reader emits embedded table/image
+   captions as separate caption blocks carrying ``parent_block_id``;
    ``inference.main`` pre-links them to their parent deterministically;
    ``add_special_elements`` titles the table node from its linked caption.
+   (The legacy content_list reader path this fix originally targeted was
+   removed with the MinerU 4.x switch — captions now come from
+   middle_json.json visual parent blocks.)
 
 Run:  python3 test_gbt10228_toc_regression.py
 """
@@ -36,7 +35,6 @@ from metadata_extract import (
     resolve_document_title,
     _is_cover_boilerplate,
 )
-from label_normalization import MineruReader
 import get_json_tree as gjt
 
 passed = 0
@@ -123,60 +121,30 @@ resolved_cip = resolve_document_title(
 check("CIP title still wins", resolved_cip["title"] == "干式电力变压器", repr(resolved_cip))
 
 
-# ── 4. Reader emits embedded table captions as separate blocks ──
-print("\nMineruReader._read_content_list (embedded table_caption)")
-
-reader = MineruReader(model_root="/tmp/nonexistent", bbox_scale="source")
-cl_items = [
-    {"type": "text", "text": "4 性能参数", "page_idx": 3, "text_level": 2,
-     "bbox": [60, 100, 940, 130], "block_id": "blk-title-4"},
-    {"type": "table", "table_body": "<table><tr><td>30</td></tr></table>",
-     "table_caption": ["表 1 6 kV、10 kV 级 30 kVA～2 500 kVA 无励磁调压配电变压器"],
-     "table_footnote": [], "page_idx": 4,
-     "bbox": [61, 129, 525, 746], "block_id": "blk-table-1"},
-    {"type": "image", "img_path": "images/x.jpg",
-     "image_caption": ["图 1 结构示意图"], "image_footnote": [],
-     "page_idx": 4, "bbox": [100, 100, 400, 400], "block_id": "blk-image-1"},
-]
-result = reader._read_content_list("GBT+10228-2023", cl_items)
-popo = [b.to_popo_block() for b in result.blocks]
-types = [b["type"] for b in popo]
-check("table block present", "table" in types, repr(types))
-check("table_caption block emitted", "table_caption" in types, repr(types))
-check("image_caption block emitted", "image_caption" in types, repr(types))
-
-cap = next(b for b in popo if b["type"] == "table_caption")
-check("caption content preserved",
-      cap["content"] == "表 1 6 kV、10 kV 级 30 kVA～2 500 kVA 无励磁调压配电变压器",
-      repr(cap["content"]))
-check("caption carries parent_source_block_id",
-      cap.get("parent_source_block_id") == "blk-table-1", repr(cap))
-img_cap = next(b for b in popo if b["type"] == "image_caption")
-check("image caption carries parent_source_block_id",
-      img_cap.get("parent_source_block_id") == "blk-image-1", repr(img_cap))
-tbl = next(b for b in popo if b["type"] == "table")
-check("table block has no parent link", "parent_source_block_id" not in tbl, repr(tbl))
+# NOTE: the former section 4 (MineruReader._read_content_list embedded
+# table_caption) was removed with the legacy content_list reader path —
+# MinerU 4.x middle_json.json is the only supported input.
 
 
 # ── 5. Tree: table node is titled from its linked caption ───────
 print("\nbuild_tree_from_raw (table node titled from caption)")
 
 def _block(bid, btype, content, page, level=-1, image=-1, page_type="body",
-           source_block_id=None):
+           block_id=None):
     b = {"type": btype, "content": content, "page": page, "level": level,
          "bbox": [0.1, 0.1, 0.9, 0.5], "id": bid, "contd": -1, "image": image,
          "page_type": page_type}
-    if source_block_id:
-        b["source_block_id"] = source_block_id
+    if block_id:
+        b["block_id"] = block_id
     return b
 
 tree_blocks = [
     _block(1, "title", "4 性能参数", 4, level=1),
     _block(2, "text", "4.1 应符合表 1～表 3 的规定。", 4),
     _block(3, "table", "<table><tr><td>30</td></tr></table>", 5,
-           source_block_id="blk-table-1"),
+           block_id="blk-table-1"),
     _block(4, "table_caption", "表 1 6 kV、10 kV 级 30 kVA～2 500 kVA 无励磁调压配电变压器",
-           5, image=3, source_block_id="blk-table-1"),
+           5, image=3, block_id="blk-table-1"),
 ]
 out = gjt.build_tree_from_raw({
     "blocks": tree_blocks,
@@ -233,7 +201,7 @@ e2e_blocks = [
 
 def _tentry(title, level, page):
     return {"title": title, "origin": title, "level": level, "page": page,
-            "content_page": page, "block_id": 0, "numbering": None,
+            "content_page": page, "block_index": 0, "numbering": None,
             "numbering_type": None, "language": "zh", "page_reliable": True,
             "level_source": "numbering", "confidence": 0.95, "reliable": True,
             "source": "original"}

@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Offline backfill of TOC traceability fields for existing popo_result.json artifacts.
 
+.. deprecated::
+    Operates on legacy-format artifacts (``*_content_list.json`` +
+    ``*_middle.json``) and legacy tree field names (``mineru_block_ids``,
+    int ``block_id`` in TOC entries).  MinerU 4.x outputs use
+    ``middle_json.json`` and the new field names (``block_ids``,
+    ``block_index``), so this script does NOT apply to them.  Kept for
+    backfilling pre-4.x artifacts only.
+
 The pipeline (before the traceability fix) dropped the MinerU block UUID when
 building extraction blocks, so clause (X.0.Y) TOC entries carry no
 block_id / source_block_id / node_ids and no entries carry origin.  This

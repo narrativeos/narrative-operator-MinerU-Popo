@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Integration test: full pipeline from label_normalization through TOC linking.
 
+.. deprecated::
+    This selftest targets legacy MinerU artifacts (``*_content_list.json``
+    / ``*_middle.json``) and ``inference._find_content_list``, all removed
+    with the MinerU 4.x (docvortex middle_json.json) switch.  It will fail
+    on MinerU 4.x outputs.  Kept for reference only — do not run.
+
 Usage:
     .venv/bin/python3 post_processing/selftest_toc.py
 """

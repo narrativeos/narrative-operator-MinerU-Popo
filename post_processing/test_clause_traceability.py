@@ -2,7 +2,7 @@
 """Unit tests for TOC traceability chain + origin text retention.
 
 Covers:
-- clause (X.0.Y) entries carry block_id / source_block_id / bbox / origin
+- clause (X.0.Y) entries carry block_id / block_id / bbox / origin
   (all three extraction passes: rule, continuity, sub-item inference)
 - level-1 TOC entries carry origin (raw TOC line)
 - promoted / supplemented entries carry origin (raw body heading)
@@ -36,7 +36,7 @@ def _blk(i, page, content, uuid=None, bbox=None):
         "content": content, "bbox": bbox or [0.1, 0.1, 0.9, 0.2],
     }
     if uuid:
-        b["source_block_id"] = uuid
+        b["block_id"] = uuid
     return b
 
 
@@ -45,13 +45,13 @@ print("\n_clause_entry")
 b = _blk(42, 15, "3 0 1 电气设备应按本标准进行交流耐压试验", uuid="uuid-301",
          bbox=[0.1, 0.2, 0.9, 0.3])
 e = _clause_entry(b["content"], 3, 1, 15, 3, block=b)
-check("block_id from block", e["block_id"] == 42, f"got {e['block_id']}")
-check("source_block_id from block", e["source_block_id"] == "uuid-301")
+check("block_id from block", e["block_index"] == 42, f"got {e['block_index']}")
+check("block_id from block", e["block_id"] == "uuid-301")
 check("bbox from block", e["bbox"] == [0.1, 0.2, 0.9, 0.3])
 check("origin is raw content", e["origin"] == b["content"])
 e2 = _clause_entry("5 0 2 直流电机", 5, 2, 6, 3)
-check("no block -> block_id -1", e2["block_id"] == -1)
-check("no block -> source_block_id None", e2["source_block_id"] is None)
+check("no block -> block_id -1", e2["block_index"] == -1)
+check("no block -> block_id None", e2["block_id"] is None)
 check("no block -> origin kept", e2["origin"] == "5 0 2 直流电机")
 
 # ── Pass 1 (rule): entries carry block fields ────────────────
@@ -64,10 +64,10 @@ blocks_p1 = [
 entries_p1 = extract_clause_entries_from_blocks(blocks_p1)
 check("two clauses found", len(entries_p1) == 2, f"got {len(entries_p1)}")
 by_num = {e["numbering"]: e for e in entries_p1}
-check("3.0.1 block_id", by_num.get("3.0.1", {}).get("block_id") == 10)
-check("3.0.1 source_block_id", by_num.get("3.0.1", {}).get("source_block_id") == "u-301")
+check("3.0.1 block_id", by_num.get("3.0.1", {}).get("block_index") == 10)
+check("3.0.1 block_id", by_num.get("3.0.1", {}).get("block_id") == "u-301")
 check("3.0.1 origin", by_num.get("3.0.1", {}).get("origin", "").startswith("3 0 1 电气设备"))
-check("3.0.2 block_id", by_num.get("3.0.2", {}).get("block_id") == 12)
+check("3.0.2 block_id", by_num.get("3.0.2", {}).get("block_index") == 12)
 
 # ── Pass 2 (continuity): supplemented entry carries block fields ──
 print("\nextract_clause_entries_from_blocks (pass 2, continuity)")
@@ -82,8 +82,8 @@ check("5.0.2 supplemented", len(sup) == 1, f"got {len(sup)}")
 if sup:
     s = sup[0]
     check("supplemented clause_supplemented flag", s.get("clause_supplemented") is True)
-    check("supplemented block_id", s.get("block_id") == 2, f"got {s.get('block_id')}")
-    check("supplemented source_block_id", s.get("source_block_id") == "u-502")
+    check("supplemented block_id", s.get("block_index") == 2, f"got {s.get('block_index')}")
+    check("supplemented block_id", s.get("block_id") == "u-502")
     check("supplemented origin", s.get("origin", "").startswith("5 0 2直流电机"))
 
 # ── Pass 3 (sub-item inference): inferred entry carries block fields ──
@@ -101,8 +101,8 @@ check("5.0.2 inferred", len(inf) == 1, f"got {len(inf)}")
 if inf:
     s = inf[0]
     check("inferred clause_inferred flag", s.get("clause_inferred") is True)
-    check("inferred block_id", s.get("block_id") == 3, f"got {s.get('block_id')}")
-    check("inferred source_block_id", s.get("source_block_id") == "u-502a")
+    check("inferred block_id", s.get("block_index") == 3, f"got {s.get('block_index')}")
+    check("inferred block_id", s.get("block_id") == "u-502a")
     check("inferred origin", s.get("origin", "").startswith("1 绕组直流电阻测量"))
 
 # ── Level-1 TOC entries carry origin ─────────────────────────
@@ -129,7 +129,7 @@ tree_promo = {
         {"type": "text", "title": "第4章 同步发电机及调相机", "level": 2,
          "content": "4 0 1 容量6000kW 及以上的同步发电机",
          "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 21}],
-         "block_index": [200], "mineru_block_ids": ["u-401"],
+         "block_index": [200], "block_ids": ["u-401"],
          "node_id": "node-ch4", "children": []},
     ],
 }
@@ -149,7 +149,7 @@ tree_link = {
                      "<|txt_split|>3 0 2 进行绝缘试验时 除制造厂装配的成套设备外"),
          "location": [{"bbox": [0.1, 0.1, 0.9, 0.9], "page": 15}],
          "block_index": [98, 99],
-         "mineru_block_ids": ["uuid-301", "uuid-302"],
+         "block_ids": ["uuid-301", "uuid-302"],
          "node_id": "node-ch3", "children": []},
     ],
 }
@@ -158,13 +158,13 @@ entries_link = [
     {"title": "3 基本规定", "level": 1, "page": 15, "source": "original",
      "numbering": "3", "linked_body_page": 15, "linked_score": 1.0},
     {"title": "3.0.1 电气设备应按本标准进行交流耐压试验", "level": 2, "page": 15,
-     "source": "clause", "numbering": "3.0.1", "source_block_id": "uuid-301"},
+     "source": "clause", "numbering": "3.0.1", "block_id": "uuid-301"},
     # UUID not present in the tree -> must resolve via (page, clause) fallback
     {"title": "3.0.2 进行绝缘试验时", "level": 2, "page": 15,
-     "source": "clause", "numbering": "3.0.2", "source_block_id": "uuid-missing"},
+     "source": "clause", "numbering": "3.0.2", "block_id": "uuid-missing"},
     # No UUID and no content match -> empty links
     {"title": "9.0.1 不存在的条款", "level": 2, "page": 51,
-     "source": "clause", "numbering": "9.0.1", "source_block_id": None},
+     "source": "clause", "numbering": "9.0.1", "block_id": None},
 ]
 _link_clause_entries_to_tree(tree_link, entries_link, page_offset=11)
 c301, c302, c901 = entries_link[1], entries_link[2], entries_link[3]
@@ -187,7 +187,7 @@ entries_link2 = [
     {"title": "3 基本规定", "level": 1, "page": 15, "source": "original",
      "numbering": "3"},
     {"title": "3.0.14 技术难度大", "level": 2, "page": 17, "source": "clause",
-     "numbering": "3.0.14", "source_block_id": None},
+     "numbering": "3.0.14", "block_id": None},
     {"title": "4 同步发电机及调相机", "level": 1, "page": 21, "source": "original",
      "numbering": "4"},
 ]

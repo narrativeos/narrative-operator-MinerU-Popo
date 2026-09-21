@@ -2,6 +2,12 @@
 """Offline backfill of the back-matter section TOC (e.g. 条文说明) for existing
 popo_result.json artifacts.
 
+.. deprecated::
+    Re-extracts the back-matter TOC from legacy MinerU ``content_list.json``.
+    MinerU 4.x outputs have no content_list.json (middle_json.json only), so
+    this script does NOT apply to 4.x artifacts.  Kept for backfilling
+    pre-4.x artifacts only.
+
 Documents produced before the back-matter TOC extraction was added to the
 pipeline dropped the sub-TOC that a back-matter section (条文说明/附录) carries
 (e.g. GB50150's PDF pages 106-107, listing chapters 1-26 + appendices B/D/F).

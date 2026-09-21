@@ -131,7 +131,7 @@ curl -X POST http://localhost:8440/process \
         "level": 1,
         "content": "...<|txt_split|>...",
         "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-        "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+        "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
         "block_index": [1, 2, 3]
       },
       {
@@ -289,7 +289,7 @@ curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.too
           "content": "京沪高铁 ↑ 股票代码 601816<|txt_split|>秋意漫卷...",
           "level": 1,
           "location": [{"bbox": [0.196, 0.866, 0.298, 0.91], "page": 1}],
-          "mineru_block_ids": ["mineru-1", "mineru-2", "mineru-3"],
+          "block_ids": ["mineru-1", "mineru-2", "mineru-3"],
           "block_index": [1, 2, 3]
         }
       ]
@@ -357,9 +357,9 @@ curl -X POST http://localhost:8440/process/json \
 | `content` | string | 正文内容，段落间以 `<\|txt_split\|>` 或 `<\|txt_contd\|>` 分隔 |
 | `level` | int | 标题层级（1=一级标题, 2=二级标题…），-1 表示非标题元素 |
 | `location` | array | `[{bbox: [x1,y1,x2,y2], page: N}]` — 归一化坐标（0-1） |
-| `mineru_block_ids` | array | MinerU block UUID，可追溯到原始 OCR 输出 |
+| `block_ids` | array | MinerU block UUID，可追溯到原始 OCR 输出 |
 | `block_index` | array | Popo 内部 block 序号（推理阶段分配） |
-| `node_id` | string | 确定性节点 ID（由 `type` + `mineru_block_ids` 派生的 uuid5） |
+| `node_id` | string | 确定性节点 ID（由 `type` + `block_ids` 派生的 uuid5） |
 | `children` | array | 子节点（递归同构） |
 
 ## ZIP 文件结构
@@ -368,33 +368,28 @@ ZIP 应包含各模型对应格式的 OCR 输出。`doc_id` 从 ZIP 内顶层目
 
 ### mineru
 
-新版 MinerU 使用 `hybrid_auto/`，旧版使用 `vlm/`，两者均自动探测。
+MinerU 4.x 产出自包含的 `middle_json.json`（docvortex MiddleJson v2.0），
+是唯一必需文件。可位于 ZIP 根目录（扁平布局），或包在 `{doc_id}/`
+（或 `{doc_id}/hybrid_auto/`）下，均自动探测。
+
+```
+{zip_root}/
+└── middle_json.json          ← 必需（docvortex MiddleJson v2.0）
+    ├── images/
+    │   └── *.jpg
+    └── markdown.md           ← 可选
+```
+
+或带包装目录：
 
 ```
 {zip_root}/
 └── {doc_id}/
-    └── hybrid_auto/          ← 或 vlm/（自动探测）
-        ├── {doc_id}_model.json     ← 优先使用
-        ├── {doc_id}_middle.json    ← 回退
-        ├── {doc_id}_content_list.json
-        ├── {doc_id}_origin.pdf     ← VLM 页面渲染（可选）
-        ├── {doc_id}_layout.pdf
-        └── images/
-            └── *.jpg
+    └── middle_json.json
 ```
 
-**实测示例：**
-```
-page_2_mineru.zip
-└── page_2/
-    └── hybrid_auto/
-        ├── page_2_model.json
-        ├── page_2_middle.json
-        ├── page_2_content_list.json
-        ├── page_2_origin.pdf
-        ├── page_2_layout.pdf
-        └── images/（27 个 jpg 文件）
-```
+`middle_json.json` 中每个 block 自带原生确定性 `block_id`（v5 UUID），
+管线直读作为溯源键（详见 `docs/node_block_id_spec.md`）。
 
 ### 其他模型
 

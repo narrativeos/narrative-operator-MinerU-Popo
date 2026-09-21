@@ -262,6 +262,63 @@ check("C1a fallback merge has no text concatenation",
       rows_fb[5].find_all(["td", "th"])[0].get_text(strip=True) == "09-10",
       f"got {rows_fb[5].find_all(['td', 'th'])[0].get_text(strip=True)!r}")
 
+# ── Defensive image-anchor cleanup (upstream PR #10 backport) ────
+# A table whose ``image`` anchor points at itself or at a table
+# caption/footnote must have the anchor reset to -1, otherwise the
+# tree builder nests the table under its own caption (cycle → both
+# components dropped from the output).
+def _anchor_block(id, type, page=1, image=-1, **kw):
+    b = {"id": id, "type": type, "page": page, "image": image,
+         "bbox": [0, 0, 1, 1], "content": "", "table_merge": -1}
+    b.update(kw)
+    return b
+
+# 1) self-referencing anchor
+els = [_anchor_block(1, "table", image=1)]
+out = merge_cross_page_tables(els)
+check("self-referencing table image anchor reset to -1",
+      out[0]["image"] == -1, f"got {out[0]['image']}")
+
+# 2) anchor pointing at its own caption
+els = [_anchor_block(1, "table", image=2),
+       _anchor_block(2, "table_caption", image=1, content="表 1 示例")]
+out = merge_cross_page_tables(els)
+by_id = {e["id"]: e for e in out}
+check("table anchored to its caption reset to -1",
+      by_id[1]["image"] == -1, f"got {by_id[1]['image']}")
+check("caption still points at the table (kept)",
+      by_id[2]["image"] == 1, f"got {by_id[2]['image']}")
+
+# 3) anchor pointing at a footnote
+els = [_anchor_block(1, "table", image=2),
+       _anchor_block(2, "table_footnote", image=1, content="注：…")]
+out = merge_cross_page_tables(els)
+by_id = {e["id"]: e for e in out}
+check("table anchored to its footnote reset to -1",
+      by_id[1]["image"] == -1, f"got {by_id[1]['image']}")
+
+# 4) legitimate anchor (heading) untouched
+els = [_anchor_block(1, "title", content="第三章"),
+       _anchor_block(2, "table", image=1)]
+out = merge_cross_page_tables(els)
+by_id = {e["id"]: e for e in out}
+check("legitimate table anchor (heading) preserved",
+      by_id[2]["image"] == 1, f"got {by_id[2]['image']}")
+
+# 5) merged chain: survivor's caption anchor also cleaned
+els = [_anchor_block(1, "table", page=1, image=4,
+                     content="<table><tr><td>a</td></tr></table>"),
+       _anchor_block(2, "table", page=2, image=4, table_merge=1,
+                     content="<table><tr><td>b</td></tr></table>"),
+       _anchor_block(3, "table_caption", page=1, image=1, content="表 1"),
+       _anchor_block(4, "table_footnote", page=1, image=1, content="注")]
+out = merge_cross_page_tables(els)
+by_id = {e["id"]: e for e in out}
+check("merged table anchored to footnote reset to -1",
+      by_id[1]["image"] == -1, f"got {by_id[1]['image']}")
+check("caption link redirected to survivor",
+      by_id[3]["image"] == 1, f"got {by_id[3]['image']}")
+
 # ── Summary ─────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {PASS} passed, {FAIL} failed, {PASS + FAIL} total")

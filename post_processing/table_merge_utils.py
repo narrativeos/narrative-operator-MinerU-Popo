@@ -270,11 +270,11 @@ def merge_table_html(previous_html, current_html, cell_list):
     return merged_html
 
 
-def _collect_source_block_ids(*elements):
-    """Collect source_block_id(s) from elements, deduplicated, order preserved."""
+def _collect_block_ids(*elements):
+    """Collect block_id(s) from elements, deduplicated, order preserved."""
     merged_src_ids = []
     for element in elements:
-        for src_field in ("source_block_id", "source_block_ids"):
+        for src_field in ("block_id", "block_ids"):
             val = element.get(src_field)
             if isinstance(val, list):
                 merged_src_ids.extend(val)
@@ -377,8 +377,24 @@ def merge_cross_page_tables(elements):
                     element["image"] = base["id"]
 
         # Merge MinerU block ids for full traceability
-        merged_src_ids = _collect_source_block_ids(*src_id_elements)
+        merged_src_ids = _collect_block_ids(*src_id_elements)
         if merged_src_ids:
-            base["merged_mineru_block_ids"] = merged_src_ids
+            base["merged_block_ids"] = merged_src_ids
+
+    # Defensive anchor cleanup (backported from upstream PR #10): a table's
+    # ``image`` anchor must never point at itself or at a table
+    # caption/footnote.  Such anchors (VLM mis-assignment) would make the
+    # tree builder nest the table under its own caption — a cycle that
+    # drops both components from the output.
+    for element in elements:
+        if element.get("type") != "table" or element.get("id") in consumed_ids:
+            continue
+        anchor_id = element.get("image", -1)
+        if anchor_id == element["id"]:
+            element["image"] = -1
+            continue
+        anchor = id_to_element.get(anchor_id)
+        if anchor is not None and anchor.get("type") in ("table_caption", "table_footnote"):
+            element["image"] = -1
 
     return [element for element in elements if element.get("id") not in consumed_ids]

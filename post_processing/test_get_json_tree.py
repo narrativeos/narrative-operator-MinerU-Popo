@@ -301,7 +301,7 @@ def test_caption_as_child_of_parent_image():
 
     When an image_caption has image=<parent_id>, it is created as an independent
     child node under the parent visual component, preserving its full block structure
-    (type, content, title, location, block_index, mineru_block_ids, children).
+    (type, content, title, location, block_index, block_ids, children).
     """
     elements = [
         {
@@ -410,7 +410,7 @@ def test_split_clauses_into_nodes():
                 "level": 1,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 15}],
                 "block_index": [1, 2, 3, 4, 5],
-                "mineru_block_ids": ["s1", "s2", "s3", "s4", "s5"],
+                "block_ids": ["s1", "s2", "s3", "s4", "s5"],
                 "node_id": chapter_node_id,
                 "children": [],
             }
@@ -423,8 +423,8 @@ def test_split_clauses_into_nodes():
                 "numbering": "3.0.1",
                 "title": "3.0.1 电气设备应按本标准进行交流耐压试验",
                 "page": 15,
-                "block_id": 2,
-                "source_block_id": "s2",
+                "block_index": 2,
+                "block_id": "s2",
                 "bbox": [0.1, 0.2, 0.9, 0.3],
                 "node_ids": [chapter_node_id],
             },
@@ -433,8 +433,8 @@ def test_split_clauses_into_nodes():
                 "numbering": "3.0.2",
                 "title": "3.0.2 进行绝缘试验时",
                 "page": 15,
-                "block_id": 4,
-                "source_block_id": "s4",
+                "block_index": 4,
+                "block_id": "s4",
                 "bbox": [0.1, 0.4, 0.9, 0.5],
                 "node_ids": [chapter_node_id],
             },
@@ -443,8 +443,8 @@ def test_split_clauses_into_nodes():
                 "numbering": "3.0.3",
                 "title": "3.0.3 油浸式变压器的绝缘试验",
                 "page": 15,
-                "block_id": 5,
-                "source_block_id": "s5",
+                "block_index": 5,
+                "block_id": "s5",
                 "bbox": [0.1, 0.6, 0.9, 0.7],
                 "node_ids": [chapter_node_id],
             },
@@ -470,7 +470,7 @@ def test_split_clauses_into_nodes():
     assert "1 交流耐压试验持续时间应为1min" in clause_children[0]["content"]
     # Traceability comes from the TOC entry.
     assert clause_children[0]["block_index"] == [2]
-    assert clause_children[0]["mineru_block_ids"] == ["s2"]
+    assert clause_children[0]["block_ids"] == ["s2"]
     assert clause_children[0]["location"] == [{"bbox": [0.1, 0.2, 0.9, 0.3], "page": 15}]
     assert clause_children[0]["level"] == 2
 
@@ -500,7 +500,7 @@ def test_split_clauses_single_clause_untouched():
                 "level": 1,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 12}],
                 "block_index": [1, 2],
-                "mineru_block_ids": ["s1", "s2"],
+                "block_ids": ["s1", "s2"],
                 "node_id": chapter_node_id,
                 "children": [],
             }
@@ -513,8 +513,8 @@ def test_split_clauses_single_clause_untouched():
                 "numbering": "1.0.1",
                 "title": "1.0.1 为适应电气装置安装工程",
                 "page": 12,
-                "block_id": 2,
-                "source_block_id": "s2",
+                "block_index": 2,
+                "block_id": "s2",
                 "bbox": [0.1, 0.2, 0.9, 0.3],
                 "node_ids": [chapter_node_id],
             }
@@ -535,7 +535,7 @@ def test_split_clauses_without_toc_entries():
 
     Back-matter such as the 修订说明 section references clauses (X.0.Y) that are
     not listed in the TOC.  The split must still happen, with titles synthesized
-    from the clause text and no traceability (empty mineru_block_ids/location).
+    from the clause text and no traceability (empty block_ids/location).
     """
     from get_json_tree import split_clauses_into_nodes
 
@@ -558,7 +558,7 @@ def test_split_clauses_without_toc_entries():
                 "level": 2,
                 "location": [{"bbox": [0.1, 0.1, 0.9, 0.2], "page": 60}],
                 "block_index": [1, 2],
-                "mineru_block_ids": ["s1", "s2"],
+                "block_ids": ["s1", "s2"],
                 "node_id": node_id,
                 "children": [],
             }
@@ -598,7 +598,7 @@ def test_front_matter_excluded_from_body_tree():
         return {"id": page * 100 + abs(hash(content)) % 100, "type": btype,
                 "content": content, "level": level, "page": page,
                 "page_type": page_type, "bbox": [0.1, 0.1, 0.9, 0.2],
-                "contd": -1, "image": -1, "source_block_id": 0}
+                "contd": -1, "image": -1, "block_id": 0}
 
     elements = [
         _blk("title", "变电站设备验收规范 第1部分：油浸式变压器（电抗器）", 1, "cover", level=1),
@@ -669,7 +669,7 @@ def test_document_title_not_leaked_as_body_node():
         return {"id": page * 100 + abs(hash(content)) % 100, "type": btype,
                 "content": content, "level": level, "page": page,
                 "page_type": page_type, "bbox": [0.1, 0.1, 0.9, 0.2],
-                "contd": -1, "image": -1, "source_block_id": 0}
+                "contd": -1, "image": -1, "block_id": 0}
 
     elements = [
         # Full doc title leaked onto the first body page (VLM mislabels it a title)

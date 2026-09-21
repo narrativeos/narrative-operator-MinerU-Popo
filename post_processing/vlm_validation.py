@@ -78,7 +78,7 @@ class LevelSignal:
 class LevelDecision:
     """The final level decision for one title node."""
 
-    block_id: int
+    block_index: int
     title: str
     vlm_level: int
     final_level: int
@@ -168,7 +168,7 @@ def fuse_signals(signals: list[LevelSignal], vlm_level: int) -> LevelDecision:
     """
     if not signals:
         return LevelDecision(
-            block_id=-1, title="", vlm_level=vlm_level,
+            block_index=-1, title="", vlm_level=vlm_level,
             final_level=vlm_level, signals=[], corrected=False,
             reason="no signals (kept VLM level)",
         )
@@ -184,7 +184,7 @@ def fuse_signals(signals: list[LevelSignal], vlm_level: int) -> LevelDecision:
         others = ", ".join(s.source for s in agreeing[1:])
         reason += f", confirmed by {others}"
     return LevelDecision(
-        block_id=-1, title="", vlm_level=vlm_level,
+        block_index=-1, title="", vlm_level=vlm_level,
         final_level=final_level, signals=ordered,
         corrected=corrected, reason=reason,
     )
@@ -240,7 +240,7 @@ def validate_title_levels(
 
             decision = fuse_signals(signals, vlm_level)
             block_index = node.get("block_index") or []
-            decision.block_id = block_index[0] if block_index else -1
+            decision.block_index = block_index[0] if block_index else -1
             decision.title = node["title"]
 
             # S4 — no deterministic signal: preserve the VLM's relative offset
@@ -250,7 +250,7 @@ def validate_title_levels(
                 corrected = inherited_depth + max(delta, 1)
                 final_level = max(corrected, inherited_depth + 1)
                 decision = LevelDecision(
-                    block_id=decision.block_id,
+                    block_index=decision.block_index,
                     title=node["title"],
                     vlm_level=vlm_level,
                     final_level=final_level,
