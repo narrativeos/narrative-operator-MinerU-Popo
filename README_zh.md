@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b>如果你喜欢我们的项目，请在 GitHub 上给我们一个星标 ⭐ 以获取最新更新。</b>
+  <b>如果你喜欢我们的项目，请在 <a href="https://gitea.jiulu.ltd/narrativeos/narrative-operator-MinerU-Popo">Gitea</a> 上给我们一个星标 ⭐ 以获取最新更新。</b>
 </p>
 
 <p align="center">
