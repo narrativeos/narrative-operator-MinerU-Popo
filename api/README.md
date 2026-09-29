@@ -62,6 +62,39 @@ On startup, the server automatically:
 
 ## API Endpoints
 
+### Output Formats
+
+All processing endpoints (`POST /process`, `POST /tasks`, `POST /process/json`) accept an
+`output_format` field controlling the response body:
+
+| Value | Response |
+|-------|----------|
+| `json` (default) | JSON document tree + TOC (the usual `ProcessResponse` / `TaskResultResponse`) |
+| `markdown` | Markdown document, `Content-Type: text/markdown; charset=utf-8` |
+| `both` | ZIP archive (`application/zip`, `Content-Disposition: attachment; filename="{doc_id}_result.zip"`) containing `{doc_id}.json` + `{doc_id}.md` |
+
+Markdown rendering rules: heading nodes (`1 <= level <= 6`) become ATX headings,
+`<\|txt_split\|>` splits paragraphs, `<\|txt_contd\|>` joins continuations, table
+content (HTML) is embedded verbatim, images render as `![caption](img_path)`, and
+`page_number` / `header` / `footer` / `page_footnote` nodes are skipped.
+
+For async tasks the format is **fixed at submission time** (`POST /tasks`) and the
+matching body is returned by `GET /tasks/{task_id}/result` once the task completes.
+Invalid values are rejected with HTTP 400.
+
+**Examples:**
+```bash
+# Markdown only
+curl -X POST http://localhost:8440/process \
+  -F "file=@page_2_mineru.zip" -F "model=mineru" \
+  -F "output_format=markdown" -o page_2.md
+
+# JSON + Markdown as a ZIP
+curl -X POST http://localhost:8440/process \
+  -F "file=@page_2_mineru.zip" -F "model=mineru" \
+  -F "output_format=both" -o page_2_result.zip
+```
+
 ### 1. Health Check
 
 ```
@@ -100,6 +133,7 @@ Content-Type: multipart/form-data
 | `file` | File | Yes | ZIP archive containing OCR output |
 | `model` | String | Yes | OCR model: `mineru`, `monkeyocr`, `PaddleOCR-VL-1.5`, `dolphin`, `glm-ocr` |
 | `doc_id` | String | No | Document ID, auto-detected from ZIP structure if omitted |
+| `output_format` | String | No | `json` (default), `markdown`, or `both` — see [Output Formats](#output-formats) |
 
 Uploads a ZIP, **blocks until the full pipeline completes**, then returns the document tree.
 
@@ -158,6 +192,7 @@ Content-Type: multipart/form-data
 | `file` | File | Yes | ZIP archive containing OCR output |
 | `model` | String | Yes | OCR model name |
 | `doc_id` | String | No | Document ID, auto-detected if omitted |
+| `output_format` | String | No | `json` (default), `markdown`, or `both` — fixed at submission, see [Output Formats](#output-formats) |
 
 Uploads a ZIP and **returns immediately** with a `task_id`. The task is queued in SQLite and processed by a background worker.
 
@@ -327,6 +362,7 @@ Content-Type: application/json
 ```
 
 Submit pre-normalized pages data directly (skip label normalization step).
+The JSON body also accepts `output_format` (`json` / `markdown` / `both`, default `json`).
 
 **Example:**
 ```bash
@@ -335,12 +371,13 @@ curl -X POST http://localhost:8440/process/json \
   -d '{
     "doc_id": "mydoc",
     "model": "mineru",
+    "output_format": "markdown",
     "pages": {
       "1": [
         {"type": "title", "content": "Chapter 1", "bbox": [0.1, 0.1, 0.5, 0.15]}
       ]
     }
-  }'
+  }' -o mydoc.md
 ```
 
 ---

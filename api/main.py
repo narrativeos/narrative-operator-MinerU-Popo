@@ -2,6 +2,7 @@
 
 import asyncio
 import concurrent.futures
+import io
 import json
 import os
 import shutil
@@ -11,10 +12,10 @@ import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from contextlib import asynccontextmanager
 
 # Add project root to path
@@ -22,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from api.config import (
+    OUTPUT_FORMATS,
     SUPPORTED_MODELS,
     get_temp_dir,
     HOST,
@@ -114,6 +116,67 @@ def _process_pipeline(doc_id: str, model_name: str, extract_dir: Path) -> Dict[s
     return result
 
 
+def _validate_output_format(output_format: Optional[str]) -> str:
+    """Validate an output_format value, defaulting to 'json'."""
+    fmt = (output_format or "json").strip().lower()
+    if fmt not in OUTPUT_FORMATS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported output_format: {output_format!r}. Supported: {OUTPUT_FORMATS}",
+        )
+    return fmt
+
+
+def _build_result_zip(doc_id: str, json_payload: Dict[str, Any], markdown: str) -> bytes:
+    """Build an in-memory ZIP containing {doc_id}.json and {doc_id}.md."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{doc_id}.json", json.dumps(json_payload, ensure_ascii=False, indent=4))
+        zf.writestr(f"{doc_id}.md", markdown)
+    return buf.getvalue()
+
+
+def _render_process_response(
+    result: Dict[str, Any], doc_id: str, output_format: str
+) -> Union[ProcessResponse, Response]:
+    """
+    Render a pipeline result dict according to the requested output format.
+
+    - ``json``:     the usual ProcessResponse (JSON document tree + TOC)
+    - ``markdown``: plain Markdown document (text/markdown)
+    - ``both``:     ZIP archive with {doc_id}.json + {doc_id}.md
+    """
+    from api.services.markdown_builder import tree_to_markdown
+
+    tree = result.get("tree")
+    if output_format == "json":
+        return ProcessResponse(
+            doc_id=doc_id,
+            status=result.get("status", "success"),
+            message=result.get("message", "Document processed successfully"),
+            tree=TreeNode.model_validate(tree) if tree else None,
+            toc=result.get("toc"),
+        )
+
+    markdown = tree_to_markdown(tree or {})
+    if output_format == "markdown":
+        return Response(content=markdown, media_type="text/markdown; charset=utf-8")
+
+    json_payload = {
+        "doc_id": doc_id,
+        "status": result.get("status", "success"),
+        "message": result.get("message", "Document processed successfully"),
+        "tree": tree,
+        "toc": result.get("toc") or {},
+    }
+    zip_bytes = _build_result_zip(doc_id, json_payload, markdown)
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{doc_id}_result.zip"'},
+    )
+
+
 def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tuple:
     """
     Upload file, extract zip, return (task_id, work_dir, extract_dir, final_doc_id).
@@ -186,18 +249,25 @@ async def process_ocr_zip(
     file: UploadFile = File(..., description="ZIP file containing OCR output files"),
     model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
     doc_id: str = Form(None, description="Optional document ID, inferred from filename if not provided"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
 ):
     """
     Synchronously parse uploaded files.
 
     Submit a ZIP with OCR output, wait for the full pipeline to finish,
-    and return the final document tree in the same response.
+    and return the result in the same response.
+
+    ``output_format`` controls the response body:
+    - ``json`` (default): JSON document tree + TOC
+    - ``markdown``: Markdown document (text/markdown)
+    - ``both``: ZIP archive containing {doc_id}.json + {doc_id}.md
     """
     if model not in SUPPORTED_MODELS:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported model: {model}. Supported: {SUPPORTED_MODELS}",
         )
+    output_format = _validate_output_format(output_format)
 
     task_id, work_dir, extract_dir, final_doc_id = _extract_and_prepare(file, doc_id)
 
@@ -210,12 +280,7 @@ async def process_ocr_zip(
             None, _process_pipeline, final_doc_id, model, extract_dir
         )
 
-        return ProcessResponse(
-            doc_id=final_doc_id,
-            status="success",
-            message="Document processed successfully",
-            tree=TreeNode.model_validate(result["tree"]),
-        )
+        return _render_process_response(result, final_doc_id, output_format)
     except Exception as e:
         return ProcessResponse(
             doc_id=final_doc_id,
@@ -235,18 +300,26 @@ async def submit_parse_task(
     file: UploadFile = File(..., description="ZIP file containing OCR output files"),
     model: str = Form(..., description="OCR model name"),
     doc_id: str = Form(None, description="Optional document ID"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
 ):
     """
     Submit an asynchronous parse task.
 
     Upload a ZIP with OCR output and receive a task ID immediately.
     Use the task status and result endpoints to check progress and retrieve results.
+
+    ``output_format`` is fixed at submission time and determines the body
+    of ``GET /tasks/{task_id}/result`` once the task completes:
+    - ``json`` (default): JSON document tree + TOC
+    - ``markdown``: Markdown document (text/markdown)
+    - ``both``: ZIP archive containing {doc_id}.json + {doc_id}.md
     """
     if model not in SUPPORTED_MODELS:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported model: {model}. Supported: {SUPPORTED_MODELS}",
         )
+    output_format = _validate_output_format(output_format)
 
     # Check DB connection
     if not is_db_available():
@@ -264,6 +337,7 @@ async def submit_parse_task(
         model=model,
         file_name=file.filename or "unknown",
         work_dir=str(work_dir),
+        output_format=output_format,
     )
 
     return TaskCreateResponse(
@@ -330,13 +404,34 @@ async def get_async_task_result(task_id: str):
         if not result_data:
             raise HTTPException(status_code=500, detail="Result data missing")
 
+        doc_id = result_data.get("doc_id", task.get("doc_id", ""))
         tree_data = result_data.get("tree", {})
+        if isinstance(tree_data, str):
+            # Handle legacy double-serialized tree (json.dumps'd inside result).
+            try:
+                tree_data = json.loads(tree_data)
+            except json.JSONDecodeError:
+                tree_data = {}
+
+        # Output format was fixed at submission time (defaults to 'json'
+        # for tasks created before output_format existed).
+        output_format = (task.get("output_format") or "json").strip().lower()
+
+        if output_format in ("markdown", "both"):
+            return _render_process_response(
+                {
+                    "tree": tree_data,
+                    "toc": result_data.get("toc"),
+                    "status": result_data.get("status", "success"),
+                    "message": result_data.get("message", "Document processed successfully"),
+                },
+                doc_id,
+                output_format,
+            )
+
         tree_node = None
         tree_error = None
         try:
-            if isinstance(tree_data, str):
-                # Handle legacy double-serialized tree (json.dumps'd inside result).
-                tree_data = json.loads(tree_data)
             tree_node = TreeNode.model_validate(tree_data)
         except Exception as e:
             tree_error = f"Tree serialization failed: {e}"
@@ -345,7 +440,7 @@ async def get_async_task_result(task_id: str):
             task_id=task_id,
             status="completed",
             result=ProcessResponse(
-                doc_id=result_data.get("doc_id", task.get("doc_id", "")),
+                doc_id=doc_id,
                 status=result_data.get("status", "success"),
                 message=result_data.get("message", "Document processed successfully"),
                 tree=tree_node,
@@ -367,12 +462,18 @@ async def process_json_data(request: ProcessRequest):
     Process OCR output from direct JSON input.
 
     Submit already-normalized pages data for inference and tree building.
+
+    ``output_format`` (in the JSON body) controls the response body:
+    - ``json`` (default): JSON document tree + TOC
+    - ``markdown``: Markdown document (text/markdown)
+    - ``both``: ZIP archive containing {doc_id}.json + {doc_id}.md
     """
     if request.model not in SUPPORTED_MODELS:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported model: {request.model}. Supported: {SUPPORTED_MODELS}",
         )
+    output_format = _validate_output_format(request.output_format)
 
     task_id = uuid.uuid4().hex[:16]
     work_dir = get_temp_dir() / task_id
@@ -400,13 +501,7 @@ async def process_json_data(request: ProcessRequest):
         txt_dir = work_dir / "txt"
         result = build_tree(elements, str(tree_dir), str(txt_dir), request.doc_id)
 
-        return ProcessResponse(
-            doc_id=request.doc_id,
-            status="success",
-            message="Document processed successfully",
-            tree=TreeNode.model_validate(result["tree"]),
-            toc=result.get("toc"),
-        )
+        return _render_process_response(result, request.doc_id, output_format)
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")

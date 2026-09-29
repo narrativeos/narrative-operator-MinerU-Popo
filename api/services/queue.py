@@ -37,12 +37,18 @@ def init_db() -> None:
                 work_dir TEXT DEFAULT '',
                 result TEXT DEFAULT '',
                 error TEXT DEFAULT '',
+                output_format TEXT DEFAULT 'json',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_updated ON tasks(updated_at)")
+        # Migrate databases created before output_format existed.
+        try:
+            conn.execute("ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'")
+        except sqlite3.OperationalError:
+            pass  # column already present
         conn.commit()
     finally:
         conn.close()
@@ -89,6 +95,7 @@ def create_task(
     model: str,
     file_name: str,
     work_dir: str,
+    output_format: str = "json",
 ) -> Dict[str, Any]:
     """Create a new task."""
     conn = _get_conn()
@@ -96,10 +103,10 @@ def create_task(
         now = datetime.utcnow().isoformat()
         conn.execute(
             """
-            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, created_at, updated_at)
-            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?)
+            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, created_at, updated_at)
+            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?, ?)
             """,
-            (task_id, doc_id, model, file_name, work_dir, now, now),
+            (task_id, doc_id, model, file_name, work_dir, output_format, now, now),
         )
         conn.commit()
         return {
@@ -110,6 +117,7 @@ def create_task(
             "progress": "Task queued",
             "file_name": file_name,
             "work_dir": work_dir,
+            "output_format": output_format,
             "created_at": now,
             "updated_at": now,
             "error": "",

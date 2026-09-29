@@ -11,6 +11,7 @@ class ProcessRequest(BaseModel):
     doc_id: str = Field(..., description="Document identifier")
     model: str = Field(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr")
     pages: Dict[str, List[Dict[str, Any]]] = Field(..., description="Pages with blocks keyed by page number")
+    output_format: str = Field("json", description="Output format: json (default), markdown, both (zip of json + markdown)")
 
 
 # --- Response Models ---

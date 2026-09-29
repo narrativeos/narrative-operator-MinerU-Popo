@@ -25,6 +25,12 @@ SQLITE_DB_PATH = os.environ.get(
 # Task TTL in seconds (for cleanup)
 TASK_TTL_SECONDS = int(os.environ.get("POPO_TASK_TTL", "86400"))  # 24 hours
 
+# Supported output formats for processing endpoints:
+#   json     -> JSON document tree (default)
+#   markdown -> Markdown document (text/markdown)
+#   both     -> ZIP archive containing {doc_id}.json + {doc_id}.md
+OUTPUT_FORMATS = ["json", "markdown", "both"]
+
 # Supported OCR models
 SUPPORTED_MODELS = [
     "mineru",

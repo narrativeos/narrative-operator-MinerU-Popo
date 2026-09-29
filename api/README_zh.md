@@ -62,6 +62,33 @@ python -c "from api.services.worker import run_worker; run_worker()"
 
 ## API 接口
 
+### 输出格式
+
+所有处理接口（`POST /process`、`POST /tasks`、`POST /process/json`）都支持 `output_format` 字段，控制响应体格式：
+
+| 取值 | 响应 |
+|-------|------|
+| `json`（默认） | JSON 文档树 + TOC（即原有的 `ProcessResponse` / `TaskResultResponse`） |
+| `markdown` | Markdown 文档，`Content-Type: text/markdown; charset=utf-8` |
+| `both` | ZIP 压缩包（`application/zip`，`Content-Disposition: attachment; filename="{doc_id}_result.zip"`），内含 `{doc_id}.json` + `{doc_id}.md` |
+
+Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`<\|txt_split\|>` 分段、`<\|txt_contd\|>` 拼接续段，表格内容（HTML）原样嵌入，图片渲染为 `![说明](img_path)`，`page_number` / `header` / `footer` / `page_footnote` 节点跳过。
+
+异步任务的格式在**提交时（`POST /tasks`）确定**，任务完成后 `GET /tasks/{task_id}/result` 按该格式返回。非法取值返回 HTTP 400。
+
+**示例：**
+```bash
+# 仅 Markdown
+curl -X POST http://localhost:8440/process \
+  -F "file=@page_2_mineru.zip" -F "model=mineru" \
+  -F "output_format=markdown" -o page_2.md
+
+# JSON + Markdown 打包 ZIP
+curl -X POST http://localhost:8440/process \
+  -F "file=@page_2_mineru.zip" -F "model=mineru" \
+  -F "output_format=both" -o page_2_result.zip
+```
+
 ### 1. 健康检查
 
 ```
@@ -100,6 +127,7 @@ Content-Type: multipart/form-data
 | `file` | File | 是 | 包含 OCR 输出的 ZIP 文件 |
 | `model` | String | 是 | OCR 模型：`mineru`、`monkeyocr`、`PaddleOCR-VL-1.5`、`dolphin`、`glm-ocr` |
 | `doc_id` | String | 否 | 文档 ID，不填则从 ZIP 结构自动推断 |
+| `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 见[输出格式](#输出格式) |
 
 上传 ZIP，**阻塞等待完整流水线执行完毕**，在同一响应中返回文档树。
 
@@ -158,6 +186,7 @@ Content-Type: multipart/form-data
 | `file` | File | 是 | 包含 OCR 输出的 ZIP 文件 |
 | `model` | String | 是 | OCR 模型名称 |
 | `doc_id` | String | 否 | 文档 ID，不填则自动推断 |
+| `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 提交时确定，见[输出格式](#输出格式) |
 
 上传 ZIP 后**立即返回** `task_id`。任务进入 SQLite 队列，由后台 Worker 异步处理。
 
@@ -326,7 +355,7 @@ POST /process/json
 Content-Type: application/json
 ```
 
-直接提交已归一化的页面数据（跳过标签归一化步骤）。
+直接提交已归一化的页面数据（跳过标签归一化步骤）。JSON 请求体同样支持 `output_format`（`json` / `markdown` / `both`，默认 `json`）。
 
 **示例：**
 ```bash
@@ -335,12 +364,13 @@ curl -X POST http://localhost:8440/process/json \
   -d '{
     "doc_id": "mydoc",
     "model": "mineru",
+    "output_format": "markdown",
     "pages": {
       "1": [
         {"type": "title", "content": "第一章", "bbox": [0.1, 0.1, 0.5, 0.15]}
       ]
     }
-  }'
+  }' -o mydoc.md
 ```
 
 ---
