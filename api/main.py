@@ -183,11 +183,14 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
     """
     task_id = uuid.uuid4().hex[:16]
 
+    # Normalize the uploaded filename (may be None); .name guards against path traversal
+    filename = Path(file.filename or "upload.zip").name
+
     work_dir = get_temp_dir() / task_id
     work_dir.mkdir(parents=True, exist_ok=True)
 
     # Save and extract ZIP
-    zip_path = work_dir / file.filename
+    zip_path = work_dir / filename
     content = file.file.read()
     zip_path.write_bytes(content)
 
@@ -204,7 +207,7 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
             # MinerU 4.0 self-contained ZIP: flat layout with middle_json.json,
             # markdown.md and images/ at the top level. The doc root is
             # extract_dir itself, so the doc id comes from the ZIP filename.
-            doc_id = Path(file.filename).stem
+            doc_id = Path(filename).stem
         else:
             # Legacy 3.x ZIP: a single top-level <doc_id>/ directory.
             # Ignore asset-only directories that are not document roots.
@@ -216,7 +219,7 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
             if len(top_dirs) == 1:
                 doc_id = top_dirs[0]
             else:
-                doc_id = Path(file.filename).stem
+                doc_id = Path(filename).stem
 
     return task_id, work_dir, extract_dir, doc_id
 

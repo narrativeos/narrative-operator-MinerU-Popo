@@ -232,7 +232,7 @@ def cleanup_old_tasks() -> int:
     try:
         cutoff = datetime.utcnow().isoformat()
         # Keep completed/failed tasks for TTL, delete old ones
-        conn.execute(
+        cursor = conn.execute(
             """
             DELETE FROM tasks
             WHERE status IN ('completed', 'failed')
@@ -240,7 +240,7 @@ def cleanup_old_tasks() -> int:
             """,
             (cutoff, TASK_TTL_SECONDS),
         )
-        count = conn.rowcount
+        count = cursor.rowcount
         conn.commit()
         return count
     finally:
