@@ -827,3 +827,62 @@ MinerU 4.x 真实产物端到端复验：93/93 块 `block_id` 为原生 v5 UUID
 且可反查 `middle_json.json`，旧字段零残留，确定性建树契约（D1–D5）
 全部通过。
 
+---
+
+## API 输出格式：`output_format` 三档（json / markdown / both）
+
+**接口**：`POST /process`、`POST /tasks`、`POST /process/json`（FastAPI 服务，
+详见 `api/README.md` / `api/README_zh.md`「输出格式」章节）
+
+### 背景
+
+API 此前只返回 JSON 文档树（`ProcessResponse` / `TaskResultResponse`）。
+下游常有直接要 Markdown 正文的场景，逐次手工从树渲染不便。本次给所有
+处理接口加 `output_format` 字段，服务端直接产出三种形态之一。
+
+### 变更内容
+
+新增请求字段 `output_format`（Form 字段 / JSON 体字段，默认 `json`，
+大小写不敏感，非法值返回 400）：
+
+| 取值 | 响应体 | Content-Type |
+|------|--------|--------------|
+| `json`（默认） | 原 JSON 文档树 + TOC，**与旧行为完全一致** | `application/json` |
+| `markdown` | Markdown 文档纯文本 | `text/markdown; charset=utf-8` |
+| `both` | ZIP 压缩包，内含 `{doc_id}.json` + `{doc_id}.md` | `application/zip`（`Content-Disposition: attachment; filename="{doc_id}_result.zip"`） |
+
+- ZIP 内 `{doc_id}.json` 即 `json` 模式的完整响应体
+  （`doc_id` / `status` / `message` / `tree` / `toc`）
+- 异步任务（`POST /tasks`）的格式**提交时确定并落库**
+  （`tasks` 表新增 `output_format` 列，旧库 `init_db` 时 `ALTER TABLE`
+  自动迁移），`GET /tasks/{task_id}/result` 按该格式返回；
+  取结果时不可改格式
+- Markdown 在响应侧从已存树**现场渲染**（`api/services/markdown_builder.py::tree_to_markdown`），
+  数据库不重复存储 md
+
+### Markdown 渲染规则
+
+| 树节点 | 渲染 |
+|--------|------|
+| `text` 且 `1 <= level <= 6` 且有真实标题 | ATX 标题（`#`×level + title），content 继续按段落渲染 |
+| `text` / `aside_text` 的 `content` | `<\|txt_split\|>` 拆段、`<\|txt_contd\|>` 拼接续段 |
+| `table` | 标题加粗（`**title**`）+ `content`（HTML 表格）原样嵌入 |
+| `image` | 有 `img_path` → `![title](img_path)`；无路径有标题 → 斜体标题；均无 → 跳过 |
+| `page_number` / `header` / `footer` / `page_footnote` | 跳过（布局噪声不进正文） |
+
+连续空行折叠为一行；空树返回空字符串；兼容 `level` 为数字字符串的旧树。
+
+### 兼容性
+
+- **完全向后兼容**：不传 `output_format` 时所有接口行为、响应结构不变；
+  旧客户端零感知。
+- 树 JSON 结构本身**不变**（本变更只影响 API 响应形态，不影响
+  `outputs/build_tree/` 等批处理产物）。
+- 旧 SQLite 库自动迁移 `output_format` 列（默认 `'json'`），
+  迁移前创建的任务取结果时按 `json` 处理。
+
+回归测试：`api/services/test_markdown_builder.py`（21 项全过，含
+`output_cases/trees/6.json` 真实样例树冒烟与 ZIP 内容校验）；
+旧库迁移、三模式响应类型、OpenAPI schema 实测验证通过。
+
+
