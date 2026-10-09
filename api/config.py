@@ -45,6 +45,21 @@ HOST = os.environ.get("POPO_API_HOST", "0.0.0.0")
 PORT = int(os.environ.get("POPO_API_PORT", "8440"))
 MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB
 
+# API version (reported by GET /health, displayed by web/desktop clients)
+API_VERSION = "1.1.0"
+
+# CORS settings for web/desktop clients.
+# POPO_API_CORS_ORIGINS: comma-separated explicit origins (e.g.
+# "http://localhost:1420,http://tauri.localhost"). Empty means rely on the
+# default regex below, which covers localhost/127.0.0.1 (any port) and the
+# Tauri webview origins. The service is a local processing API without auth,
+# so localhost-wide CORS is acceptable by default; tighten via the env var.
+CORS_ORIGINS = [o.strip() for o in os.environ.get("POPO_API_CORS_ORIGINS", "").split(",") if o.strip()]
+CORS_ORIGIN_REGEX = os.environ.get(
+    "POPO_API_CORS_ORIGIN_REGEX",
+    r"https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost",
+)
+
 # Worker settings
 WORKER_CONCURRENCY = int(os.environ.get("POPO_WORKER_CONCURRENCY", "4"))
 SYNC_TIMEOUT = int(os.environ.get("POPO_SYNC_TIMEOUT", "300"))  # 5 minutes

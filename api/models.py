@@ -98,6 +98,7 @@ class TaskResultResponse(BaseModel):
 class HealthResponse(BaseModel):
     """Health check response."""
     status: str = "ok"
+    version: str = ""
     db_connected: bool = False
     queue_length: int = 0
     workers_active: int = 0

@@ -5,6 +5,7 @@ import concurrent.futures
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -14,8 +15,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
 # Add project root to path
@@ -23,6 +26,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from api.config import (
+    API_VERSION,
+    CORS_ORIGINS,
+    CORS_ORIGIN_REGEX,
     OUTPUT_FORMATS,
     SUPPORTED_MODELS,
     get_temp_dir,
@@ -64,8 +70,18 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="MinerU-Popo API",
     description="Universal Post-Processing Model for Structured Document Parsing",
-    version="1.0.0",
+    version=API_VERSION,
     lifespan=lifespan,
+)
+
+# CORS for web/desktop clients (localhost origins + Tauri webview by default).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_origin_regex=CORS_ORIGIN_REGEX or None,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -173,8 +189,22 @@ def _render_process_response(
     return Response(
         content=zip_bytes,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{doc_id}_result.zip"'},
+        headers={"Content-Disposition": _zip_content_disposition(doc_id)},
     )
+
+
+def _zip_content_disposition(doc_id: str) -> str:
+    """Content-Disposition header for the result ZIP.
+
+    doc_id may contain non-ASCII characters (e.g. Chinese document names),
+    which cannot be encoded in HTTP header latin-1. Use an ASCII fallback
+    filename plus the RFC 5987 ``filename*`` extension for full fidelity.
+    """
+    from urllib.parse import quote
+
+    name = f"{doc_id}_result.zip"
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip("_") or "result.zip"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
 def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tuple:
@@ -237,6 +267,7 @@ async def health_check():
 
     return HealthResponse(
         status="ok" if db_ok else "degraded",
+        version=API_VERSION,
         db_connected=db_ok,
         queue_length=queue_len,
         workers_active=workers,
@@ -370,8 +401,20 @@ async def get_async_task_status(task_id: str):
 
 
 @app.get("/tasks/{task_id}/result")
-async def get_async_task_result(task_id: str):
-    """Get async task result."""
+async def get_async_task_result(
+    task_id: str,
+    format: Optional[str] = Query(
+        None,
+        description="Optional result format override: json, markdown, both "
+        "(defaults to the format fixed at submission time)",
+    ),
+):
+    """Get async task result.
+
+    ``format`` overrides the output format fixed at submission time, letting
+    clients preview markdown while also retrieving the JSON tree without
+    re-running the pipeline.
+    """
     task = get_task_status(task_id)
     if not task:
         raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
@@ -417,8 +460,12 @@ async def get_async_task_result(task_id: str):
                 tree_data = {}
 
         # Output format was fixed at submission time (defaults to 'json'
-        # for tasks created before output_format existed).
-        output_format = (task.get("output_format") or "json").strip().lower()
+        # for tasks created before output_format existed); the ``format``
+        # query parameter overrides it for this request.
+        if format:
+            output_format = _validate_output_format(format)
+        else:
+            output_format = (task.get("output_format") or "json").strip().lower()
 
         if output_format in ("markdown", "both"):
             return _render_process_response(
@@ -516,6 +563,14 @@ def run_server():
     """Run the FastAPI server with uvicorn."""
     import uvicorn
     uvicorn.run(app, host=HOST, port=PORT)
+
+
+# Optional web frontend: serve web/dist (built by `cd web && npm run build`)
+# at the site root when present. API routes are registered above and take
+# precedence; the mount is added last so it only handles unmatched paths.
+_WEB_DIST = PROJECT_ROOT / "web" / "dist"
+if _WEB_DIST.is_dir() and (_WEB_DIST / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=str(_WEB_DIST), html=True), name="web")
 
 
 if __name__ == "__main__":

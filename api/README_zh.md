@@ -41,6 +41,12 @@ export POPO_API_PORT=8440
 export POPO_WORKER_CONCURRENCY=4
 export POPO_SYNC_TIMEOUT=300
 export POPO_TASK_TTL=86400
+
+# Web/桌面端 CORS（可选）
+# 逗号分隔的显式 origin；留空则使用默认正则（允许任意 localhost/127.0.0.1 端口
+# 以及 Tauri webview origin）。本服务是无鉴权的本地处理 API，默认放行 localhost。
+export POPO_API_CORS_ORIGINS=""
+export POPO_API_CORS_ORIGIN_REGEX='https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost'
 ```
 
 ## 启动服务
@@ -76,6 +82,12 @@ Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`
 
 异步任务的格式在**提交时（`POST /tasks`）确定**，任务完成后 `GET /tasks/{task_id}/result` 按该格式返回。非法取值返回 HTTP 400。
 
+`GET /tasks/{task_id}/result` 还支持可选查询参数 `?format=json|markdown|both`，仅对本次请求覆盖提交时的格式（不会重跑流水线）：
+
+```bash
+curl -s "http://localhost:8440/tasks/$TASK_ID/result?format=markdown" -o result.md
+```
+
 **示例：**
 ```bash
 # 仅 Markdown
@@ -95,7 +107,7 @@ curl -X POST http://localhost:8440/process \
 GET /health
 ```
 
-返回服务状态、数据库连接、队列长度和活跃 Worker 数。
+返回服务状态、API 版本、数据库连接、队列长度和活跃 Worker 数。
 
 **示例：**
 ```bash
@@ -106,6 +118,7 @@ curl -s http://localhost:8440/health | python -m json.tool
 ```json
 {
   "status": "ok",
+  "version": "1.1.0",
   "db_connected": true,
   "queue_length": 0,
   "workers_active": 1,

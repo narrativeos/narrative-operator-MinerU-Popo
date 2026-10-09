@@ -41,6 +41,12 @@ export POPO_API_PORT=8000
 export POPO_WORKER_CONCURRENCY=4
 export POPO_SYNC_TIMEOUT=300
 export POPO_TASK_TTL=86400
+
+# CORS for web/desktop clients (optional)
+# Comma-separated explicit origins; empty means use the default origin regex
+# which allows any localhost/127.0.0.1 origin plus the Tauri webview origin.
+export POPO_API_CORS_ORIGINS=""
+export POPO_API_CORS_ORIGIN_REGEX='https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost'
 ```
 
 ## Running the Server
@@ -82,6 +88,14 @@ For async tasks the format is **fixed at submission time** (`POST /tasks`) and t
 matching body is returned by `GET /tasks/{task_id}/result` once the task completes.
 Invalid values are rejected with HTTP 400.
 
+`GET /tasks/{task_id}/result` also accepts an optional `?format=json|markdown|both`
+query parameter that overrides the submission-time format for that request only
+(the pipeline is not re-run), e.g. preview markdown while also fetching the JSON tree:
+
+```bash
+curl -s "http://localhost:8440/tasks/$TASK_ID/result?format=markdown" -o result.md
+```
+
 **Examples:**
 ```bash
 # Markdown only
@@ -101,7 +115,7 @@ curl -X POST http://localhost:8440/process \
 GET /health
 ```
 
-Returns service status, database connectivity, queue length, and active worker count.
+Returns service status, API version, database connectivity, queue length, and active worker count.
 
 **Example:**
 ```bash
@@ -112,6 +126,7 @@ curl -s http://localhost:8440/health | python -m json.tool
 ```json
 {
   "status": "ok",
+  "version": "1.1.0",
   "db_connected": true,
   "queue_length": 0,
   "workers_active": 1,
