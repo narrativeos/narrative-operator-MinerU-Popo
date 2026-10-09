@@ -63,6 +63,7 @@ export const serviceLogs = (): Promise<string[]> => invoke<string[]>("service_lo
 export const startServices = (): Promise<ServiceStatus> => invoke<ServiceStatus>("start_services");
 export const stopServices = (): Promise<void> => invoke<void>("stop_services");
 export const pickFiles = (): Promise<string[]> => invoke<string[]>("pick_files");
+export const pickFolder = (): Promise<string | null> => invoke<string | null>("pick_folder");
 export const saveArtifact = (filename: string, bytes: Uint8Array): Promise<string> =>
   invoke<string>("save_artifact", { filename, bytes: Array.from(bytes) });
 export const openPath = (path: string): Promise<void> => invoke<void>("open_path", { path });

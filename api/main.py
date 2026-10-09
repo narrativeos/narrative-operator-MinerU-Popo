@@ -254,6 +254,66 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
     return task_id, work_dir, extract_dir, doc_id
 
 
+def _prepare_folder_source(folder: str, doc_id: Optional[str] = None) -> tuple:
+    """
+    Validate a MinerU output folder and resolve the document root inside it.
+
+    Returns ``(extract_dir, final_doc_id)`` where ``extract_dir`` is the
+    directory the pipeline reads directly (no ZIP extraction involved).
+
+    Supported layouts:
+      * MinerU 4.0 self-contained folder: ``middle_json.json`` at the top
+        level (doc id defaults to the folder name).
+      * Legacy 3.x folder: a single ``<doc_id>/`` subdirectory containing
+        ``middle_json.json`` (doc id defaults to that subdirectory name).
+      * Explicit ``doc_id``: matched against a ``<doc_id>/`` subdirectory
+        first, then accepted as-is for the flat layout.
+    """
+    folder_path = Path(folder).expanduser()
+    if not folder_path.is_dir():
+        raise HTTPException(
+            status_code=400,
+            detail=f"Folder not found or not a directory: {folder}",
+        )
+
+    # Explicit doc_id: try a matching subdirectory first (legacy 3.x layout).
+    if doc_id:
+        candidate = folder_path / doc_id
+        if (candidate / "middle_json.json").is_file():
+            return candidate, doc_id
+        if (folder_path / "middle_json.json").is_file():
+            return folder_path, doc_id
+        raise HTTPException(
+            status_code=400,
+            detail=f"No MinerU output found for doc_id '{doc_id}' in {folder} "
+            "(expected <folder>/<doc_id>/middle_json.json or <folder>/middle_json.json)",
+        )
+
+    # MinerU 4.0 self-contained folder: flat layout at the top level.
+    if (folder_path / "middle_json.json").is_file():
+        return folder_path, folder_path.name
+
+    # Legacy 3.x layout: exactly one subdirectory holding middle_json.json.
+    sub_dirs = [
+        d for d in folder_path.iterdir()
+        if d.is_dir() and (d / "middle_json.json").is_file()
+    ]
+    if len(sub_dirs) == 1:
+        return sub_dirs[0], sub_dirs[0].name
+    if len(sub_dirs) > 1:
+        names = ", ".join(sorted(d.name for d in sub_dirs))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Folder {folder} contains multiple MinerU output subdirectories "
+            f"({names}); pass doc_id to select one",
+        )
+    raise HTTPException(
+        status_code=400,
+        detail=f"No MinerU output found in folder {folder} "
+        "(expected middle_json.json at the top level or in a subdirectory)",
+    )
+
+
 # ========================
 # Health Check
 # ========================
@@ -381,6 +441,65 @@ async def submit_parse_task(
     )
 
 
+@app.post("/tasks/folder", status_code=202)
+async def submit_folder_task(
+    folder: str = Form(..., description="Absolute path to a folder containing MinerU output (middle_json.json)"),
+    model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
+    doc_id: str = Form(None, description="Optional document ID, inferred from the folder layout if not provided"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+):
+    """
+    Submit an asynchronous parse task from a local MinerU output folder.
+
+    Instead of uploading a ZIP, point the service at a directory that
+    already contains MinerU output (e.g. a MinerU 4.0 self-contained folder
+    with ``middle_json.json`` at the top level, or a legacy 3.x folder with a
+    single ``<doc_id>/`` subdirectory). The pipeline reads that folder
+    directly — no copying or extraction is performed.
+
+    The folder must be accessible to the API server process (e.g. a local
+    path when the desktop app manages the service, or a shared mount when
+    the service runs elsewhere).
+
+    ``output_format`` is fixed at submission time, exactly like ``POST /tasks``.
+    """
+    if model not in SUPPORTED_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported model: {model}. Supported: {SUPPORTED_MODELS}",
+        )
+    output_format = _validate_output_format(output_format)
+
+    # Check DB connection
+    if not is_db_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed. Cannot submit async tasks.",
+        )
+
+    extract_dir, final_doc_id = _prepare_folder_source(folder, doc_id)
+
+    task_id = uuid.uuid4().hex[:16]
+    # Create task in database. work_dir is unused for folder-source tasks
+    # (the worker reads source_folder directly); the folder path is recorded
+    # in file_name for display purposes.
+    create_task(
+        task_id=task_id,
+        doc_id=final_doc_id,
+        model=model,
+        file_name=folder,
+        work_dir="",
+        output_format=output_format,
+        source_folder=str(extract_dir),
+    )
+
+    return TaskCreateResponse(
+        task_id=task_id,
+        status="pending",
+        message="Folder task submitted successfully",
+    )
+
+
 @app.get("/tasks/{task_id}")
 async def get_async_task_status(task_id: str):
     """Get async task status."""
@@ -397,6 +516,7 @@ async def get_async_task_status(task_id: str):
         doc_id=task.get("doc_id", ""),
         model=task.get("model", ""),
         error=task.get("error") or None,
+        source_folder=(task.get("source_folder") or None),
     )
 
 

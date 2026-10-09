@@ -68,6 +68,7 @@ pub fn run() {
             commands::get_connection,
             commands::set_connection,
             commands::pick_files,
+            commands::pick_folder,
             commands::save_artifact,
             commands::open_path
         ])

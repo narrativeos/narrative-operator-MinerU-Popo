@@ -313,6 +313,21 @@ pub fn pick_files(app: AppHandle) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// 选择 MinerU 成果文件夹（数据源模式「输出文件夹」）。
+/// 返回所选目录的绝对路径；用户取消时返回 Ok(None)。
+#[tauri::command]
+pub fn pick_folder(app: AppHandle) -> Result<Option<String>, String> {
+    let (tx, rx) = mpsc::channel();
+    app.dialog().file().pick_folder(move |path: Option<FilePath>| {
+        let _ = tx.send(path);
+    });
+    let chosen = rx.recv().ok().flatten();
+    Ok(chosen.and_then(|p| match p {
+        FilePath::Path(path) => Some(path.to_string_lossy().to_string()),
+        _ => None,
+    }))
+}
+
 #[tauri::command]
 pub fn save_artifact(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<Option<String>, String> {
     let (tx, rx) = mpsc::channel();

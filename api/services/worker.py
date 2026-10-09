@@ -50,7 +50,14 @@ def process_task(task_id: str, worker_id: str) -> None:
             if d not in sys.path:
                 sys.path.insert(0, d)
 
-        extract_dir = Path(work_dir) / "extracted"
+        # Folder-source tasks (POST /tasks/folder) read the MinerU output
+        # directly from the user-selected directory; ZIP tasks use the
+        # extracted copy under the temp work dir.
+        source_folder = (task.get("source_folder") or "").strip()
+        if source_folder:
+            extract_dir = Path(source_folder)
+        else:
+            extract_dir = Path(work_dir) / "extracted"
 
         # Step 1: Normalize labels (5% -> 15%)
         update_task_status(task_id, "processing", "[5%] Normalizing labels...")

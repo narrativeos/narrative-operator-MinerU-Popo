@@ -38,6 +38,7 @@ def init_db() -> None:
                 result TEXT DEFAULT '',
                 error TEXT DEFAULT '',
                 output_format TEXT DEFAULT 'json',
+                source_folder TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -47,6 +48,11 @@ def init_db() -> None:
         # Migrate databases created before output_format existed.
         try:
             conn.execute("ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'")
+        except sqlite3.OperationalError:
+            pass  # column already present
+        # Migrate databases created before source_folder existed.
+        try:
+            conn.execute("ALTER TABLE tasks ADD COLUMN source_folder TEXT DEFAULT ''")
         except sqlite3.OperationalError:
             pass  # column already present
         conn.commit()
@@ -96,6 +102,7 @@ def create_task(
     file_name: str,
     work_dir: str,
     output_format: str = "json",
+    source_folder: str = "",
 ) -> Dict[str, Any]:
     """Create a new task."""
     conn = _get_conn()
@@ -103,10 +110,10 @@ def create_task(
         now = datetime.utcnow().isoformat()
         conn.execute(
             """
-            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, created_at, updated_at)
-            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?, ?)
+            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, source_folder, created_at, updated_at)
+            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?, ?, ?)
             """,
-            (task_id, doc_id, model, file_name, work_dir, output_format, now, now),
+            (task_id, doc_id, model, file_name, work_dir, output_format, source_folder, now, now),
         )
         conn.commit()
         return {
@@ -118,6 +125,7 @@ def create_task(
             "file_name": file_name,
             "work_dir": work_dir,
             "output_format": output_format,
+            "source_folder": source_folder,
             "created_at": now,
             "updated_at": now,
             "error": "",

@@ -110,6 +110,16 @@ export class PopoClient {
     return this.request("/tasks", { method: "POST", body: form });
   }
 
+  /** 提交异步解析任务（数据源模式「输出文件夹」：直接读取本地 MinerU 成果文件夹，仅桌面端可用）。 */
+  submitFolderTask(folder: string, model: string, docId?: string, outputFormat: OutputFormat = "json"): Promise<TaskCreateResponse> {
+    const form = new FormData();
+    form.append("folder", folder);
+    form.append("model", model);
+    if (docId) form.append("doc_id", docId);
+    form.append("output_format", outputFormat);
+    return this.request("/tasks/folder", { method: "POST", body: form });
+  }
+
   getTask(taskId: string): Promise<TaskStatusResponse> {
     return this.request(`/tasks/${taskId}`);
   }

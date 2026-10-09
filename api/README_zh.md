@@ -222,6 +222,39 @@ curl -X POST http://localhost:8440/tasks \
 
 ---
 
+### 3.5 提交文件夹任务（POST /tasks/folder）
+
+```
+POST /tasks/folder
+Content-Type: multipart/form-data
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|-------|------|----------|-------------|
+| `folder` | String | 是 | MinerU 成果文件夹的**绝对路径**（须可被 API 服务进程访问） |
+| `model` | String | 是 | OCR 模型名称 |
+| `doc_id` | String | 否 | 文档 ID，不填则按文件夹布局自动推断 |
+| `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 提交时确定，见[输出格式](#输出格式) |
+
+与 `POST /tasks`（上传 ZIP）不同：该接口**不接收文件**，服务进程直接读取所选文件夹中的 MinerU 输出，无需打包、上传或解压。桌面端「输出文件夹」数据源模式即调用此接口。
+
+支持的文件夹布局：
+
+* **MinerU 4.0 自包含文件夹**：顶层直接含 `middle_json.json`（doc_id 默认为文件夹名）；
+* **旧版 3.x 文件夹**：含唯一 `<doc_id>/` 子目录，其内有 `middle_json.json`（doc_id 默认为该子目录名）；
+* 显式 `doc_id`：优先匹配 `<folder>/<doc_id>/middle_json.json`。
+
+**示例：**
+```bash
+curl -X POST http://localhost:8440/tasks/folder \
+  -F "folder=/path/to/mineru_output" \
+  -F "model=mineru"
+```
+
+**响应（202 Accepted）：** 同 `POST /tasks`。`GET /tasks/{task_id}` 的响应中额外返回 `source_folder` 字段（ZIP 任务为 `null`）。
+
+---
+
 ### 4. 查询任务状态与进度（GET /tasks/{task_id}）
 
 ```

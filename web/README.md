@@ -29,7 +29,10 @@ cd .. && python -m api.main   # 打开 http://127.0.0.1:8440
 
 ## 功能
 
-- 拖入/选择 OCR 输出 ZIP（MinerU / MonkeyOCR / PaddleOCR-VL / Dolphin / GLM-OCR）
+- 两种数据源模式：
+  - **ZIP 文件**：拖入/选择 OCR 输出 ZIP（MinerU / MonkeyOCR / PaddleOCR-VL / Dolphin / GLM-OCR）
+  - **输出文件夹**（仅桌面端）：选择 MinerU 成果文件夹（含 `middle_json.json`），
+    服务进程直接读取，无需打包上传（`POST /tasks/folder`）
 - 异步任务提交、状态轮询、失败展示
 - 结果预览：Markdown 渲染 + 文档树 JSON
 - 产物下载：`.md` / `.json` / `.zip`（桌面端走原生保存对话框）

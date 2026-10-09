@@ -85,6 +85,9 @@ class TaskStatusResponse(BaseModel):
     doc_id: str = ""
     model: str = ""
     error: Optional[str] = None
+    # Folder-source tasks (POST /tasks/folder): the MinerU output directory
+    # the pipeline reads directly. Absent/None for ZIP-upload tasks.
+    source_folder: Optional[str] = None
 
 
 class TaskResultResponse(BaseModel):

@@ -21,7 +21,7 @@ import {
   type SetupState,
 } from "./lib/tauri";
 import SetupWizard from "./components/SetupWizard";
-import UploadZone from "./components/UploadZone";
+import UploadZone, { type SourceMode } from "./components/UploadZone";
 import TaskForm from "./components/TaskForm";
 import TaskList from "./components/TaskList";
 import Preview from "./components/Preview";
@@ -53,6 +53,8 @@ export default function App() {
   const [tasks, setTasks] = useState<TaskEntry[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [sourceMode, setSourceMode] = useState<SourceMode>("zip");
+  const [folder, setFolder] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const clientRef = useRef<PopoClient | null>(null);
   const autoStarted = useRef(false);
@@ -184,30 +186,55 @@ export default function App() {
   // ── 提交任务 ───────────────────────────────────────────────────────
   const submit = useCallback(async (selectedModel: string) => {
     const c = clientRef.current;
-    if (!c || files.length === 0) return;
+    if (!c) return;
     const created: TaskEntry[] = [];
-    for (const file of files) {
+    if (sourceMode === "folder") {
+      // 数据源模式「输出文件夹」：服务进程直接读取所选的 MinerU 成果文件夹
+      if (!folder) return;
       try {
-        const resp = await c.submitTask(file, selectedModel);
+        const resp = await c.submitFolderTask(folder, selectedModel);
+        const name = folder.split(/[\\/]/).filter(Boolean).pop() || folder;
         created.push({
           taskId: resp.task_id,
-          name: file.name,
-          docId: docIdFromFileName(file.name),
+          name,
+          docId: name,
           model: selectedModel,
           status: "pending",
           progress: "",
           createdAt: new Date().toISOString(),
         });
       } catch (e) {
-        setBanner(`submit failed (${file.name}): ${e instanceof Error ? e.message : String(e)}`);
+        setBanner(`submit failed (folder): ${e instanceof Error ? e.message : String(e)}`);
+      }
+    } else {
+      if (files.length === 0) return;
+      for (const file of files) {
+        try {
+          const resp = await c.submitTask(file, selectedModel);
+          created.push({
+            taskId: resp.task_id,
+            name: file.name,
+            docId: docIdFromFileName(file.name),
+            model: selectedModel,
+            status: "pending",
+            progress: "",
+            createdAt: new Date().toISOString(),
+          });
+        } catch (e) {
+          setBanner(`submit failed (${file.name}): ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
     }
     if (created.length > 0) {
       setTasks((prev) => [...created, ...prev]);
       setSelectedTaskId(created[0].taskId);
-      setFiles([]);
+      if (sourceMode === "folder") {
+        setFolder(null);
+      } else {
+        setFiles([]);
+      }
     }
-  }, [files]);
+  }, [files, folder, sourceMode]);
 
   if (desktop && setup && setup.phase !== "ready") {
     return (
@@ -261,10 +288,20 @@ export default function App() {
       )}
       <div className="main">
         <div className="left">
-          <UploadZone files={files} onChange={setFiles} disabled={!health} />
+          <UploadZone
+            mode={sourceMode}
+            onModeChange={setSourceMode}
+            files={files}
+            onChange={setFiles}
+            folder={folder}
+            onFolderChange={setFolder}
+            disabled={!health}
+          />
           <TaskForm
             models={health?.supported_models ?? []}
             files={files}
+            folder={folder}
+            sourceMode={sourceMode}
             disabled={!health}
             onSubmit={(model) => void submit(model)}
           />

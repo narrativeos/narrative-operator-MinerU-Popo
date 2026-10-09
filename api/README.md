@@ -230,6 +230,39 @@ curl -X POST http://localhost:8440/tasks \
 
 ---
 
+### 3.5 Submit Folder Task (POST /tasks/folder)
+
+```
+POST /tasks/folder
+Content-Type: multipart/form-data
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `folder` | String | Yes | **Absolute path** to a MinerU output folder (must be accessible to the API server process) |
+| `model` | String | Yes | OCR model name |
+| `doc_id` | String | No | Document ID, auto-detected from the folder layout if omitted |
+| `output_format` | String | No | `json` (default), `markdown`, or `both` — fixed at submission, see [Output Formats](#output-formats) |
+
+Unlike `POST /tasks` (ZIP upload), this endpoint **takes no file**: the service reads the MinerU output directly from the selected folder — no packaging, upload, or extraction. The desktop app's "output folder" data-source mode calls this endpoint.
+
+Supported folder layouts:
+
+* **MinerU 4.0 self-contained folder**: `middle_json.json` at the top level (doc id defaults to the folder name);
+* **Legacy 3.x folder**: a single `<doc_id>/` subdirectory containing `middle_json.json` (doc id defaults to that subdirectory name);
+* Explicit `doc_id`: matched against `<folder>/<doc_id>/middle_json.json` first.
+
+**Example:**
+```bash
+curl -X POST http://localhost:8440/tasks/folder \
+  -F "folder=/path/to/mineru_output" \
+  -F "model=mineru"
+```
+
+**Response (202 Accepted):** same as `POST /tasks`. The `GET /tasks/{task_id}` response additionally returns a `source_folder` field (`null` for ZIP tasks).
+
+---
+
 ### 4. Query Task Status & Progress (GET /tasks/{task_id})
 
 ```

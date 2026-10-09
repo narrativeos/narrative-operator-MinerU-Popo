@@ -110,6 +110,45 @@ body {
 }
 
 /* ── Drop zone / files ─────────────────────────────────────────────── */
+.dropzone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.source-modes {
+  display: flex;
+  gap: 6px;
+}
+
+.source-mode-btn {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.source-mode-btn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.source-mode-btn.active {
+  background: var(--panel-2);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.source-mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .dropzone {
   background: var(--panel);
   border: 2px dashed var(--border);
