@@ -29,51 +29,6 @@
       "justMyCode": false
     },
     {
-      "name": "Python: Table Merge Filter",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/data_engine/table_merge_filter.py",
-      "console": "integratedTerminal",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "justMyCode": false
-    },
-    {
-      "name": "Python: Table Utils",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/data_engine/table_utils.py",
-      "console": "integratedTerminal",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "justMyCode": false
-    },
-    {
-      "name": "Python: API Utils",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/data_engine/api_utils.py",
-      "console": "integratedTerminal",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "justMyCode": false
-    },
-    {
-      "name": "Python: Model Utils",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/post_processing/model_utils.py",
-      "console": "integratedTerminal",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "justMyCode": false
-    },
-    {
-      "name": "Python: Table Merge Utils",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/post_processing/table_merge_utils.py",
-      "console": "integratedTerminal",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "justMyCode": false
-    },
-    {
       "name": "Python: Debug Current File",
       "type": "debugpy",
       "request": "launch",
@@ -164,13 +119,6 @@
       "console": "integratedTerminal",
       "python": "${workspaceFolder}/.venv/bin/python",
       "justMyCode": false
-    },
-    {
-      "name": "Tauri: Full Dev (Vite + Rust)",
-      "configurations": [
-        "Web: Vite Dev",
-        "Tauri: Rust (CodeLLDB)"
-      ]
     }
   ]
 }
