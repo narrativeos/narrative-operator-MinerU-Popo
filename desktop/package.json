@@ -1,0 +1,14 @@
+{
+  "name": "mineru-popo-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "web:dev": "npm --prefix ../web run dev",
+    "web:build": "npm --prefix ../web run build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

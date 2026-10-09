@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "tauri: cargo build",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["build"],
+      "options": {
+        "cwd": "${workspaceFolder}/desktop/src-tauri"
+      },
+      "problemMatcher": ["$rustc"],
+      "detail": "编译 Tauri debug 二进制（供 CodeLLDB 调试使用）"
+    }
+  ]
+}

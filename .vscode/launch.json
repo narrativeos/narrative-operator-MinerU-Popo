@@ -120,6 +120,57 @@
       "python": "${workspaceFolder}/.venv/bin/python",
       "args": [],
       "justMyCode": false
+    },
+    {
+      "name": "Tauri: Dev (npm run tauri dev)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "tauri", "dev"],
+      "cwd": "${workspaceFolder}/desktop",
+      "console": "integratedTerminal",
+      "env": {
+        "POPO_DESKTOP_PYTHON": "${workspaceFolder}/.venv/bin/python"
+      }
+    },
+    {
+      "name": "Web: Vite Dev",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "${workspaceFolder}/web",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tauri: Rust (CodeLLDB)",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/desktop/src-tauri/target/debug/mineru-popo-desktop",
+      "cwd": "${workspaceFolder}/desktop/src-tauri",
+      "env": {
+        "TAURI_ENV_DEVURL": "http://localhost:1420",
+        "POPO_DESKTOP_PYTHON": "${workspaceFolder}/.venv/bin/python"
+      },
+      "initArgs": ["--", "-i", "y"],
+      "preLaunchTask": "tauri: cargo build"
+    },
+    {
+      "name": "Python: API Server (api.main)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "api.main",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "justMyCode": false
+    },
+    {
+      "name": "Tauri: Full Dev (Vite + Rust)",
+      "configurations": [
+        "Web: Vite Dev",
+        "Tauri: Rust (CodeLLDB)"
+      ]
     }
   ]
 }
