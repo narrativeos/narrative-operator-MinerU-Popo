@@ -415,10 +415,21 @@ impl ServiceManager {
         //   when usage drops below 30%, preventing unbounded growth in long-running
         //   services
         // - ENABLE_MPS_FALLBACK=1: CPU fallback for unimplemented MPS kernels
+        //
+        // These are pushed only when the variable is NOT already set in this
+        // process's environment, so a user who launches the app from a terminal
+        // with e.g. PYTORCH_MPS_HIGH_WATERMARK_RATIO=1.0 (more headroom for
+        // very large documents) gets their value passed through to the service.
         if platform.backend() == crate::platform::Backend::Mps {
-            env.push(("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9"));
-            env.push(("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.3"));
-            env.push(("PYTORCH_ENABLE_MPS_FALLBACK", "1"));
+            for (key, default_value) in [
+                ("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9"),
+                ("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.3"),
+                ("PYTORCH_ENABLE_MPS_FALLBACK", "1"),
+            ] {
+                if std::env::var(key).is_err() {
+                    env.push((key, default_value));
+                }
+            }
         }
 
         append_log(&self.logs, &self.sink, format!("[api] spawning python -m api.main on port {port} ({quantization})"));

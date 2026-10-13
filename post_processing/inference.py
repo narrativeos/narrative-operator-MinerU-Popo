@@ -56,6 +56,29 @@ def _get_default_overlap():
     """Get default overlap. Always 1 to handle page breaks between chunks."""
     return 1
 
+
+def _maybe_recycle_worker_process() -> None:
+    """Let the API worker check the MPS pool between chunks.
+
+    When inference runs inside the worker process (api/services/worker.py),
+    the unreclaimable MPS allocator pool can grow past the machine's cap
+    *inside* a single large document; the worker then recycles its own
+    process (os.execv) so the document restarts from a clean pool — or fails
+    it with an actionable error if a restart already proved the document is
+    too big for this machine. See worker.maybe_recycle_mid_document().
+
+    No-op (and cheap) when inference runs outside the worker: standalone
+    scripts, the desktop app's bundled code copy, test harnesses.
+    """
+    try:
+        from api.services.worker import maybe_recycle_mid_document
+    except Exception:
+        return
+    try:
+        maybe_recycle_mid_document()
+    except Exception:
+        pass
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'data_engine'))
 from table_merge_filter import filter_table_merge_candidates, _get_caption_for_table
 from table_utils import (
@@ -1016,6 +1039,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _report("contd_chunk", f"{idx+1}/{total}")
         print(f"  [contd] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
         _process_chunk_contd(idx, rng, chunk, input_label, results)
+        _maybe_recycle_worker_process()
 
     texts = []
     for pair in results:
@@ -1059,6 +1083,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _report("title_chunk", f"{idx+1}/{total}")
         print(f"  [title] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
         _process_chunk_title(idx, rng, chunk, input_label, order_res)
+        _maybe_recycle_worker_process()
     
     # Chunk level Synchronization
     order_res = dict(sorted(order_res.items()))
@@ -1134,6 +1159,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _report("image_chunk", f"{idx+1}/{total}")
         print(f"  [image] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
         _process_chunk_image(idx, rng, chunk, input_label, results)
+        _maybe_recycle_worker_process()
 
     texts = []
     for pair in results:

@@ -46,6 +46,7 @@ def process_task(task_id: str, worker_id: str) -> None:
         task_id: The task identifier
         worker_id: The worker identifier
     """
+    global _current_task_id, _current_work_dir
     task = get_task_status(task_id)
     if not task:
         return
@@ -53,6 +54,12 @@ def process_task(task_id: str, worker_id: str) -> None:
     doc_id = task.get("doc_id", "")
     model = task.get("model", "")
     work_dir = task.get("work_dir", "")
+
+    # Expose the in-flight task to maybe_recycle_mid_document() (called from
+    # the inference chunk loop): if the MPS pool grows past the machine's
+    # headroom mid-document, it re-queues (or fails) THIS task.
+    _current_task_id = task_id
+    _current_work_dir = work_dir or ""
 
     try:
         # Ensure project paths are available
@@ -275,6 +282,11 @@ def process_task(task_id: str, worker_id: str) -> None:
             "tree": "",
         })
         update_task_status(task_id, "failed", f"Processing failed: {error_msg}", error=error_msg)
+    finally:
+        # Clear the in-flight task so a later mid-document check (from
+        # another code path) can never act on a finished task.
+        _current_task_id = None
+        _current_work_dir = ""
 
 
 # Counter for tracking processed documents (for periodic restart)
@@ -283,6 +295,13 @@ _processed_count = 0
 # Throttle for the recycle check (the worker loop spins every second while
 # idle; reading the pool is cheap, but we still avoid doing it every tick).
 _last_recycle_check = 0.0
+
+# The task currently being processed, so the mid-document pool check
+# (maybe_recycle_mid_document, called from the inference chunk loop) can
+# re-queue or fail it. Cleared when process_task finishes.
+_current_task_id: Optional[str] = None
+_current_work_dir: str = ""
+_worker_id: str = ""
 
 
 def _is_mps() -> bool:
@@ -473,6 +492,110 @@ def maybe_recycle_process(worker_id: str) -> None:
         _recycle_process(worker_id, reason)
 
 
+# How close the MPS driver may get to the machine's cap before a
+# mid-document recycle is triggered (GiB). When the driver is within this
+# margin of the cap, the next chunk's transient allocation is likely to
+# OOM (the allocator refuses new allocations once
+# driver + requested > cap), so we recycle now — a clean re-queue — instead
+# of dying mid-inference. 4 GiB covers typical per-chunk transient
+# allocations while still leaving large documents a chance to finish.
+_MID_DOC_SAFETY_GIB = 4.0
+
+
+def maybe_recycle_mid_document() -> None:
+    """Recycle the process when the MPS pool grows too large *inside* a document.
+
+    The between-document check (maybe_recycle_process) only runs between
+    documents, but a single large document can grow the unreclaimable MPS
+    pool from under the limit all the way past the machine's cap
+    (pytorch/pytorch#145374) — the observed failure mode was a 329-page
+    document whose pool reached ~64 GiB mid-flight and then OOMed on a tiny
+    allocation. This function is called from the inference chunk loop after
+    every chunk.
+
+    When the driver is within _MID_DOC_SAFETY_GIB of the cap:
+      * first time for this task (no marker file in its work dir): the task
+        is re-queued and the process recycles; the fresh process restarts
+        the document from a clean pool;
+      * second time (marker present): the document's memory peak exceeds
+        what this machine can provide, so retrying cannot help — the task
+        is failed with an actionable error and the process recycles to
+        release the pool for the next task.
+
+    No-op when not on MPS, when recycling is disabled, or when no task is
+    in flight. When it triggers, this function never returns (os.execv).
+    """
+    global _last_recycle_check
+    if DISABLE_PROCESS_RECYCLE or not _is_mps():
+        return
+    if _current_task_id is None:
+        return
+    now = time.time()
+    if now - _last_recycle_check < 5.0:
+        return
+    _last_recycle_check = now
+
+    try:
+        import torch
+        max_allowed = _to_gib(torch.mps.recommended_max_memory())
+        driver = _to_gib(torch.mps.driver_allocated_memory())
+    except Exception:
+        return
+    if max_allowed <= 0:
+        return
+    if driver < max_allowed - _MID_DOC_SAFETY_GIB:
+        return
+
+    reason = (f"MPS driver at {driver:.1f} GiB is within "
+              f"{_MID_DOC_SAFETY_GIB:.0f} GiB of the {max_allowed:.1f} GiB cap "
+              f"mid-document")
+    task_id = _current_task_id
+    work_dir = _current_work_dir
+    marker = Path(work_dir) / ".popo_recycled" if work_dir else None
+
+    if marker is not None and marker.exists():
+        # This document already survived one mid-document recycle and hit
+        # the same wall again: its peak exceeds the machine's MPS capacity,
+        # so retrying cannot help. Fail it with an actionable error, then
+        # recycle to release the pool for the next task.
+        error_msg = (
+            f"Document memory peak exceeds this machine's MPS capacity "
+            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
+            f"out of memory again after a process recycle restarted it. To "
+            f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
+            f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+            f"per-chunk peaks, or use a machine with more memory."
+        )
+        try:
+            task = get_task_status(task_id)
+            save_task_result(task_id, {
+                "doc_id": task.get("doc_id", "") if task else "",
+                "status": "error",
+                "message": error_msg,
+                "tree": "",
+            })
+            update_task_status(task_id, "failed",
+                                f"Processing failed: {error_msg}", error=error_msg)
+        except Exception as e:
+            print(f"[{_worker_id}] Warning: could not mark task {task_id} failed: {e}")
+        print(f"[{_worker_id}] Task {task_id} failed: {error_msg}")
+        print(f"[{_worker_id}] Recycling process to release MPS memory: {reason}")
+        _recycle_process(_worker_id, reason)
+
+    if marker is not None:
+        try:
+            marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"), encoding="utf-8")
+        except Exception:
+            pass
+    try:
+        update_task_status(task_id, "pending",
+                            "Re-queued: MPS pool too large mid-document, restarting document")
+    except Exception as e:
+        print(f"[{_worker_id}] Warning: could not re-queue task {task_id}: {e}")
+    print(f"[{_worker_id}] {reason}; re-queued task {task_id} and recycling process")
+    _recycle_process(_worker_id, reason)
+
+
 def cleanup_old_work_dirs(max_age_seconds: Optional[int] = None) -> int:
     """Remove work directories that are no longer needed.
 
@@ -533,9 +656,10 @@ def run_worker(worker_id: Optional[str] = None) -> None:
     Args:
         worker_id: Optional worker identifier, generated if not provided
     """
-    global _processed_count
+    global _processed_count, _worker_id
     if not worker_id:
         worker_id = f"worker-{uuid.uuid4().hex[:8]}"
+    _worker_id = worker_id
 
     # Ensure database is initialized (important when running standalone)
     init_db()
@@ -579,7 +703,12 @@ def run_worker(worker_id: Optional[str] = None) -> None:
             if task_id:
                 print(f"[{worker_id}] Processing task: {task_id}")
                 process_task(task_id, worker_id)
-                print(f"[{worker_id}] Task {task_id} completed")
+                # process_task catches its own exceptions and records the
+                # final status in the queue; report it honestly (a document
+                # that OOMed is "failed", not "completed").
+                _final = get_task_status(task_id)
+                _status = _final.get("status", "unknown") if _final else "unknown"
+                print(f"[{worker_id}] Task {task_id} finished (status: {_status})")
                 _processed_count += 1
 
                 # Periodically reclaim temp space from finished/failed tasks.
