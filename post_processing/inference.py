@@ -38,7 +38,9 @@ def _bbox_to_judge_coords(bbox: list) -> list[str]:
 def _get_default_chunk_size():
     """Get default chunk size based on detected device.
     
-    MPS (macOS): 8 pages per chunk (small for memory efficiency)
+    MPS (macOS): 4 pages per chunk (small for memory efficiency; with 8
+    pages a single chunk grew the unreclaimable MPS pool by 7+ GiB on a
+    329-page document and OOMed mid-chunk)
     CPU: 5 pages per chunk (smallest, CPU is slowest)
     CUDA: 50 pages per chunk (large for throughput)
     """
@@ -47,7 +49,7 @@ def _get_default_chunk_size():
     if env_value is not None:
         return int(env_value)
     if device == "mps":
-        return 8
+        return 4
     elif device == "cpu":
         return 5
     else:  # cuda
