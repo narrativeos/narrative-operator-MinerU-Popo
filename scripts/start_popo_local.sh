@@ -176,9 +176,33 @@ export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
 export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
 export HF_HUB_DISABLE_SYMLINKS_WARNING="1"
 
-# macOS MPS memory optimization - use expandable segments for better memory management
+# macOS MPS memory optimization
 if [[ "$(detect_platform)" == "macos" ]]; then
+  # PYTORCH_MPS_HIGH_WATERMARK_RATIO: caps how much unified memory MPS will request.
+  #   0.0 = disable upper limit entirely (risky, may starve the OS)
+  #   0.9 = allow up to 90% of unified memory (recommended for 128GB+ machines)
+  #   Default 0.75 in PyTorch assumes isolated GPU memory and is too conservative
+  #   for Apple Silicon's unified memory architecture.
+  export PYTORCH_MPS_HIGH_WATERMARK_RATIO="${PYTORCH_MPS_HIGH_WATERMARK_RATIO:-0.9}"
+
+  # PYTORCH_MPS_LOW_WATERMARK_RATIO: when the allocator's usage drops below this
+  #   fraction, it releases cached blocks back to the OS. This is the key setting
+  #   that prevents the "other allocations" from growing unboundedly in long-running
+  #   services. Without it, freed tensor memory stays in the allocator's internal
+  #   pool forever.
+  #   0.3 = release memory when usage drops below 30% of peak (aggressive cleanup)
+  #   0.5 = release when below 50% (more conservative, less OS interaction)
+  export PYTORCH_MPS_LOW_WATERMARK_RATIO="${PYTORCH_MPS_LOW_WATERMARK_RATIO:-0.3}"
+
+  # PYTORCH_ENABLE_MPS_FALLBACK: allow ops not yet implemented on MPS to run on
+  #   CPU instead of hard-failing. Prevents a single missing kernel from crashing
+  #   the entire inference pipeline.
+  export PYTORCH_ENABLE_MPS_FALLBACK="${PYTORCH_ENABLE_MPS_FALLBACK:-1}"
+
+  # PYTORCH_MPS_ALLOC_CONF: use expandable segments for better memory management
   export PYTORCH_MPS_ALLOC_CONF="${PYTORCH_MPS_ALLOC_CONF:-expandable_segments:True}"
+
+  echo "[info] MPS memory: high=${PYTORCH_MPS_HIGH_WATERMARK_RATIO}, low=${PYTORCH_MPS_LOW_WATERMARK_RATIO}, fallback=${PYTORCH_ENABLE_MPS_FALLBACK}"
 fi
 
 # Port configuration
@@ -250,9 +274,9 @@ print_usage() {
   echo "Usage: bash scripts/start_popo_local.sh [api|worker|all]"
   echo ""
   echo "Modes:"
-  echo "  api     - Start FastAPI server (with background worker, default)"
-  echo "  worker  - Start background worker only (separate process)"
-  echo "  all     - Start API + independent worker in background"
+  echo "  api     - Start FastAPI server (spawns the inference worker as a child process, default)"
+  echo "  worker  - Start a standalone inference worker (pair with an API started with POPO_API_SPAWN_WORKER=0)"
+  echo "  all     - Start API + independent worker in the foreground (the API does not spawn its own)"
   echo ""
   echo "Environment Variables:"
   echo "  POPO_MODEL_PATH         - Model path (default: ./models/Mineru-Popo)"
@@ -262,12 +286,18 @@ print_usage() {
   echo "  POPO_WORKER_CONCURRENCY - Worker concurrency (default: 4)"
   echo "  POPO_SYNC_TIMEOUT       - Sync timeout in seconds (default: 300)"
   echo "  POPO_TASK_TTL           - Task TTL in seconds (default: 86400)"
+  echo "  POPO_API_SPAWN_WORKER   - API spawns the worker child process (default: 1; set 0 for a standalone worker)"
   echo ""
   echo "Memory Optimization:"
   echo "  POPO_QUANTIZATION       - Model quantization: 8bit/4bit/none (default: 8bit)"
   echo "  POPO_JPEG_QUALITY       - JPEG quality 1-100 (default: 85)"
   echo "  POPO_IMAGE_MAX_DIM      - Max image dimension in px (default: 2048)"
   echo "  POPO_CHUNK_SIZE         - Pages per chunk (MPS:8, CPU:5, CUDA:50)"
+  echo ""
+  echo "  Process recycling (MPS only; the MPS allocator pool never shrinks in-process):"
+  echo "  POPO_WORKER_RESTART_INTERVAL - Recycle the process after N documents (default: 5)"
+  echo "  POPO_MPS_POOL_LIMIT_GB       - Recycle when the MPS pool exceeds N GiB (default: 40)"
+  echo "  POPO_DISABLE_RECYCLE         - Set to 1 to disable process recycling"
 }
 
 if [[ "$MODE" == "--help" || "$MODE" == "-h" ]]; then
@@ -319,7 +349,9 @@ case "$MODE" in
     pids+=("$!")
 
     echo "[start] api on :${selected_port}"
-    python -m api.main &
+    # This mode manages its own worker process, so the API must not spawn
+    # a second one (two workers would load the model twice).
+    POPO_API_SPAWN_WORKER=0 python -m api.main &
     pids+=("$!")
 
     echo "[ok] started all services in foreground-managed mode"

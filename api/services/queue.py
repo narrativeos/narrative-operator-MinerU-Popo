@@ -234,6 +234,28 @@ def pop_task() -> Optional[str]:
         conn.close()
 
 
+def reset_stale_processing_tasks() -> int:
+    """
+    Re-queue tasks stuck in 'processing' (e.g. the worker crashed or was
+    killed mid-document). Called by a worker at startup, so a fresh worker
+    always picks the orphaned document back up. Returns the number reset.
+    """
+    conn = _get_conn()
+    try:
+        now = datetime.utcnow().isoformat()
+        cursor = conn.execute(
+            """
+            UPDATE tasks SET status = 'pending', progress = '', updated_at = ?
+            WHERE status = 'processing'
+            """,
+            (now,),
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        conn.close()
+
+
 def cleanup_old_tasks() -> int:
     """Delete tasks older than TTL. Returns count of deleted tasks."""
     conn = _get_conn()

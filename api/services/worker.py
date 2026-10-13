@@ -1,5 +1,13 @@
-"""Background worker for processing MinerU-Popo tasks from SQLite queue."""
+"""Background worker for processing MinerU-Popo tasks from SQLite queue.
 
+The worker is designed to run in its own process: the API process spawns it
+(``python -m api.services.worker``, see api/services/worker_supervisor.py)
+so it can recycle its own process image (os.execv, same PID) to release the
+unreclaimable PyTorch MPS allocator pool while the API process — and any
+client polling it — keeps running.
+"""
+
+import json
 import math
 import os
 import shutil
@@ -11,6 +19,10 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from api.config import (
+    DISABLE_PROCESS_RECYCLE,
+    MPS_POOL_LIMIT_GB,
+    MPS_POOL_LIMIT_RATIO,
+    WORKER_RESTART_INTERVAL,
     get_model_path,
     get_temp_dir,
     SYNC_TIMEOUT,
@@ -19,6 +31,7 @@ from api.config import (
 from api.services.queue import (
     init_db,
     pop_task,
+    reset_stale_processing_tasks,
     update_task_status,
     get_task_status,
     save_task_result,
@@ -50,20 +63,35 @@ def process_task(task_id: str, worker_id: str) -> None:
             if d not in sys.path:
                 sys.path.insert(0, d)
 
-        # Folder-source tasks (POST /tasks/folder) read the MinerU output
-        # directly from the user-selected directory; ZIP tasks use the
-        # extracted copy under the temp work dir.
+        # Three input shapes:
+        #   * JSON-source tasks (POST /process/json): pre-normalized pages
+        #     saved at work_dir/input_pages.json by the API process.
+        #   * Folder-source tasks (POST /tasks/folder): read the MinerU
+        #     output directly from the user-selected directory.
+        #   * ZIP tasks (POST /tasks): the extracted copy under the temp
+        #     work dir.
+        json_input_path = None
+        if work_dir:
+            candidate = Path(work_dir) / "input_pages.json"
+            if candidate.is_file():
+                json_input_path = candidate
         source_folder = (task.get("source_folder") or "").strip()
-        if source_folder:
+        if json_input_path is None and source_folder:
             extract_dir = Path(source_folder)
-        else:
+        elif json_input_path is None:
             extract_dir = Path(work_dir) / "extracted"
 
         # Step 1: Normalize labels (5% -> 15%)
         update_task_status(task_id, "processing", "[5%] Normalizing labels...")
-        from api.services.normalize import normalize_ocr_output
-        normalize_dir = extract_dir / "normalized"
-        pages = normalize_ocr_output(model, str(extract_dir), str(normalize_dir), doc_id)
+        if json_input_path is not None:
+            from api.services.normalize import normalize_from_json
+            pages = json.loads(json_input_path.read_text(encoding="utf-8"))
+            normalize_dir = Path(work_dir) / "normalized"
+            pages = normalize_from_json(model, pages, str(normalize_dir), doc_id)
+        else:
+            from api.services.normalize import normalize_ocr_output
+            normalize_dir = extract_dir / "normalized"
+            pages = normalize_ocr_output(model, str(extract_dir), str(normalize_dir), doc_id)
 
         total_pages = len(pages)
         update_task_status(
@@ -73,11 +101,13 @@ def process_task(task_id: str, worker_id: str) -> None:
 
         # Step 2: Run inference (15% -> 85%) — the heavy step
         from api.services.infer import run_inference
-        pdf_files = sorted(extract_dir.rglob("*.pdf"))
         pdf_path = None
-        if pdf_files:
-            origin = [p for p in pdf_files if "_origin" in p.stem]
-            pdf_path = str(origin[0]) if origin else str(pdf_files[0])
+        if json_input_path is None:
+            # JSON-source tasks carry no PDF; VLM page rendering is skipped.
+            pdf_files = sorted(extract_dir.rglob("*.pdf"))
+            if pdf_files:
+                origin = [p for p in pdf_files if "_origin" in p.stem]
+                pdf_path = str(origin[0]) if origin else str(pdf_files[0])
 
         # Phase ranges for progress calculation (15%–85% for inference)
         # Each phase has a start/end percentage range
@@ -226,6 +256,16 @@ def process_task(task_id: str, worker_id: str) -> None:
 
         update_task_status(task_id, "completed", f"[100%] Processing completed ({total_pages} pages)")
 
+        # Release MPS memory back to the OS between documents.
+        # Without this, the PyTorch MPS allocator's internal pool grows to the
+        # peak allocation of the heaviest document and never shrinks, causing
+        # "other allocations" to accumulate until the next document OOMs.
+        try:
+            from model_utils import clean_memory
+            clean_memory()
+        except Exception:
+            pass
+
     except Exception as e:
         error_msg = str(e)
         save_task_result(task_id, {
@@ -239,6 +279,198 @@ def process_task(task_id: str, worker_id: str) -> None:
 
 # Counter for tracking processed documents (for periodic restart)
 _processed_count = 0
+
+# Throttle for the recycle check (the worker loop spins every second while
+# idle; reading the pool is cheap, but we still avoid doing it every tick).
+_last_recycle_check = 0.0
+
+
+def _is_mps() -> bool:
+    """True when this process runs on the Apple Silicon MPS backend."""
+    try:
+        import torch
+        return torch.backends.mps.is_available()
+    except Exception:
+        return False
+
+
+def _stat_to_bytes(value, counterpart=None) -> float:
+    """Normalize an MPS memory stat to bytes.
+
+    torch.mps memory stats are byte counts, but other PyTorch releases may
+    report GiB floats. Resolve the unit from magnitude: values >= 1024 are
+    bytes (a GiB-denominated value would never be this large); a small value
+    is bytes when its counterpart stat is in bytes, otherwise it is treated
+    as GiB.
+    """
+    try:
+        if isinstance(value, (tuple, list)):
+            value = value[0]
+        import torch as _torch
+        tensor_cls = getattr(_torch, "Tensor", None)
+        if tensor_cls is not None and isinstance(value, tensor_cls):
+            value = value.item()
+        value = float(value)
+    except (TypeError, ValueError, AttributeError, ImportError):
+        return 0.0
+    if value >= 1024:
+        return value
+    if counterpart is not None:
+        try:
+            c = counterpart[0] if isinstance(counterpart, (tuple, list)) else counterpart
+            c = float(c)
+        except (TypeError, ValueError):
+            c = 0.0
+        if c >= 1024:
+            return value  # counterpart is in bytes, so this one is too
+    return value * (1024 ** 3)  # small with no byte counterpart: assume GiB
+
+
+def _to_gib(value) -> float:
+    """Convert a standalone memory stat (bytes or GiB) to GiB."""
+    return _stat_to_bytes(value, None) / (1024 ** 3)
+
+
+def _mps_pool_gib() -> float:
+    """Return the PyTorch MPS allocator's *pool* size in GiB.
+
+    The pool is the memory the driver holds on our behalf beyond what the
+    allocator currently has live tensors in:
+        pool = driver_allocated_memory() - current_allocated_memory()
+    This is the quantity that accumulates over documents and is never
+    returned to the OS by any in-process call (pytorch/pytorch#145374).
+    Returns 0.0 when stats are unavailable.
+    """
+    try:
+        import torch
+        if not torch.backends.mps.is_available():
+            return 0.0
+        driver = getattr(torch.mps, "driver_allocated_memory", None)
+        current = getattr(torch.mps, "current_allocated_memory", None)
+        if driver is None or current is None:
+            return 0.0
+        d, c = driver(), current()
+        d_bytes = _stat_to_bytes(d, c)
+        c_bytes = _stat_to_bytes(c, d)
+        return max(0.0, (d_bytes - c_bytes) / (1024 ** 3))
+    except Exception:
+        return 0.0
+
+
+def _mps_pool_limit_gib() -> float:
+    """Effective pool-size trigger, in GiB.
+
+    The smaller of the fixed POPO_MPS_POOL_LIMIT_GB and a fraction
+    (POPO_MPS_POOL_LIMIT_RATIO) of torch.mps.recommended_max_memory(), so the
+    limit adapts to the machine. A fixed limit of 0 disables the pool trigger
+    (the document-count trigger still applies).
+    """
+    limit = MPS_POOL_LIMIT_GB
+    if limit <= 0:
+        return 0.0
+    try:
+        import torch
+        rec = getattr(torch.mps, "recommended_max_memory", None)
+        if rec is not None:
+            rec_gib = _to_gib(rec())
+            if rec_gib > 0:
+                limit = min(limit, rec_gib * MPS_POOL_LIMIT_RATIO)
+    except Exception:
+        pass
+    return limit
+
+
+def _recycle_reason() -> Optional[str]:
+    """Decide whether the process should be recycled; return why (or None).
+
+    Triggers (MPS backend only):
+      * the document-count interval (POPO_WORKER_RESTART_INTERVAL) reached, or
+      * the MPS pool grew past POPO_MPS_POOL_LIMIT_GB.
+    """
+    if not _is_mps():
+        return None
+    if WORKER_RESTART_INTERVAL > 0 and _processed_count >= WORKER_RESTART_INTERVAL:
+        return (f"processed {_processed_count} documents "
+                f"(interval: {WORKER_RESTART_INTERVAL})")
+    limit = _mps_pool_limit_gib()
+    if limit > 0:
+        pool_gib = _mps_pool_gib()
+        if pool_gib >= limit:
+            return f"MPS pool at {pool_gib:.1f} GiB (limit: {limit:.0f} GiB)"
+    return None
+
+
+def _recycle_process(worker_id: str, reason: str) -> None:
+    """Replace this process image via os.execv to release ALL MPS memory.
+
+    The PyTorch MPS allocator pool grows monotonically and is never returned
+    to the OS (pytorch/pytorch#145374: MPSStream::commit() reuses one
+    command buffer and never releases it; synchronize()/empty_cache() cannot
+    shrink the pool). Re-execing is the only way to hand the Metal
+    command-buffer memory back to the system.
+
+    Safety properties:
+      * The PID is preserved, so the supervisor that spawned us (the Tauri
+        desktop app or a shell script) keeps a valid handle; its process
+        group, log pipes and PID file all stay valid.
+      * The SQLite task queue lives on disk, so pending tasks survive and are
+        re-popped by the fresh process.
+      * Environment is inherited, so POPO_* and PYTORCH_MPS_* settings carry
+        over unchanged.
+    """
+    print(f"[{worker_id}] Recycling process to release MPS memory: {reason}", flush=True)
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:
+        pass
+    # No manual fd cleanup is needed: CPython marks the fds it creates
+    # (sockets, kqueue) CLOEXEC, so execv closes uvicorn's listening socket
+    # and the port is free for the new process image to rebind. (Closing
+    # them explicitly would instead yank the kqueue out from under the
+    # running event loop and crash the process before execv runs.)
+    # Re-exec with the same entry point we were started with.
+    if sys.argv and sys.argv[0].endswith("api/services/worker.py"):
+        # Started as `python -m api.services.worker` — the normal case: the
+        # API process spawns the worker this way (worker_supervisor.py).
+        argv = [sys.executable, "-m", "api.services.worker"]
+    elif sys.argv and sys.argv[0].endswith("api/main.py"):
+        # Started as `python -m api.main` (sys.argv[0] is main.py's path).
+        argv = [sys.executable] + list(sys.argv)
+    elif "uvicorn" in sys.modules:
+        # Started as `uvicorn api.main:app ...` — replay the original
+        # arguments (sys.argv[0] is the uvicorn program name).
+        argv = [sys.executable, "-m", "uvicorn"] + list(sys.argv[1:])
+    else:
+        # Standalone worker (e.g. `python -c "from api.services.worker
+        # import run_worker; run_worker()"`).
+        argv = [sys.executable, "-c",
+                "from api.services.worker import run_worker; run_worker()"]
+    os.execv(sys.executable, argv)
+
+
+def maybe_recycle_process(worker_id: str) -> None:
+    """Recycle the process when the MPS memory pool has grown too large.
+
+    Called from the worker loop between documents (and while idle). When a
+    recycle is triggered this function replaces the process image via
+    os.execv and never returns; otherwise it is a cheap no-op.
+
+    The worker is a dedicated process (the API process never loads the
+    model), and the recycle only ever runs at the top of the loop,
+    so there is never in-flight work to defer for.
+    """
+    global _last_recycle_check
+    if DISABLE_PROCESS_RECYCLE:
+        return
+    now = time.time()
+    if now - _last_recycle_check < 5.0:
+        return
+    _last_recycle_check = now
+
+    reason = _recycle_reason()
+    if reason:
+        _recycle_process(worker_id, reason)
 
 
 def cleanup_old_work_dirs(max_age_seconds: Optional[int] = None) -> int:
@@ -291,9 +523,12 @@ def run_worker(worker_id: Optional[str] = None) -> None:
     """
     Run the worker loop, continuously processing tasks from the queue.
 
-    Supports automatic restart after processing N documents to prevent
-    memory leaks from accumulating over time. Set POPO_WORKER_RESTART_INTERVAL
-    environment variable to enable (e.g., POPO_WORKER_RESTART_INTERVAL=10).
+    On the MPS backend the process recycles itself (os.execv, same PID) once
+    the PyTorch MPS memory pool grows past POPO_MPS_POOL_LIMIT_GB or after
+    POPO_WORKER_RESTART_INTERVAL documents. The recycle is the only reliable
+    way to return Metal command-buffer memory to the OS (the MPS allocator
+    pool never shrinks in-process, see pytorch/pytorch#145374); the SQLite
+    queue is on disk, so pending tasks survive the recycle.
 
     Args:
         worker_id: Optional worker identifier, generated if not provided
@@ -302,11 +537,18 @@ def run_worker(worker_id: Optional[str] = None) -> None:
     if not worker_id:
         worker_id = f"worker-{uuid.uuid4().hex[:8]}"
 
-    # Get restart interval from environment (0 or not set = disabled)
-    restart_interval = int(os.environ.get("POPO_WORKER_RESTART_INTERVAL", "0"))
-
     # Ensure database is initialized (important when running standalone)
     init_db()
+
+    # Pick up any document a previous worker process died mid-flight
+    # (crash, or the process being replaced). After a normal execv recycle
+    # no task is in 'processing', so this is a no-op in the common case.
+    try:
+        reset = reset_stale_processing_tasks()
+        if reset:
+            print(f"[{worker_id}] Re-queued {reset} orphaned task(s)")
+    except Exception as e:
+        print(f"[{worker_id}] Warning: could not reset stale tasks: {e}")
 
     # Reclaim temp space left by old finished/failed tasks on startup.
     try:
@@ -317,11 +559,22 @@ def run_worker(worker_id: Optional[str] = None) -> None:
         print(f"[{worker_id}] Startup work-dir cleanup failed: {e}")
 
     print(f"[{worker_id}] Starting worker...")
-    if restart_interval > 0:
-        print(f"[{worker_id}] Auto-restart enabled after {restart_interval} documents")
+    if not DISABLE_PROCESS_RECYCLE:
+        _limit = _mps_pool_limit_gib()
+        _pool_msg = f" or MPS pool > {_limit:.0f} GiB" if _limit > 0 else ""
+        print(f"[{worker_id}] Process recycle: after {WORKER_RESTART_INTERVAL} documents"
+              f"{_pool_msg}")
 
     try:
         while True:
+            # Recycle the process (os.execv) when the MPS pool has grown too
+            # large or the document-count interval was reached. When a recycle
+            # happens this call never returns (the process image is replaced);
+            # otherwise it is a cheap no-op. It runs BEFORE pop_task() so
+            # queued-but-unstarted tasks are never lost: they live in SQLite
+            # and the fresh process re-pops them.
+            maybe_recycle_process(worker_id)
+
             task_id = pop_task()
             if task_id:
                 print(f"[{worker_id}] Processing task: {task_id}")
@@ -335,17 +588,19 @@ def run_worker(worker_id: Optional[str] = None) -> None:
                 except Exception as e:
                     print(f"[{worker_id}] work-dir cleanup failed: {e}")
 
-                # Check if restart is needed
-                if restart_interval > 0 and _processed_count >= restart_interval:
-                    print(f"[{worker_id}] Restarting after {_processed_count} documents "
-                          f"(interval: {restart_interval}) to free memory...")
-                    # Re-initialize database connection after restart
-                    init_db()
-                    _processed_count = 0
-                    # Note: We don't actually exit here because the model is a global
-                    # singleton. Instead, we trigger a deep GC to help free memory.
-                    import gc
-                    gc.collect()
+                # Light between-document cleanup: synchronize() releases
+                # in-flight Metal command-buffer scratch and gc.collect()
+                # frees Python-side objects (PIL images, base64 strings,
+                # intermediate dicts). The allocator pool itself is never
+                # shrunk by any in-process call; that is what the process
+                # recycle at the top of the loop is for.
+                try:
+                    from model_utils import clean_memory
+                    clean_memory()
+                except Exception:
+                    pass
+                import gc
+                gc.collect()
             else:
                 # No task available, sleep briefly before polling again
                 time.sleep(1)
@@ -355,15 +610,11 @@ def run_worker(worker_id: Optional[str] = None) -> None:
         print(f"[{worker_id}] Worker stopped.")
 
 
-def run_worker_async() -> None:
-    """
-    Run worker in a background thread.
-
-    This is used when starting the worker alongside the FastAPI server.
-    """
-    import threading
-
-    worker_id = f"worker-{uuid.uuid4().hex[:8]}"
-    thread = threading.Thread(target=run_worker, args=(worker_id,), daemon=True)
-    thread.start()
-    print(f"Background worker {worker_id} started in thread.")
+if __name__ == "__main__":
+    # `python -m api.services.worker` — the standalone worker process.
+    #
+    # The API process spawns it (api/services/worker_supervisor.py) and
+    # monitors it; this process may replace its own image via os.execv
+    # (same PID) to release the unreclaimable MPS allocator pool, which
+    # the supervisor does not even notice.
+    run_worker()

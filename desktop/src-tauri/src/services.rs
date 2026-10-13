@@ -399,7 +399,7 @@ impl ServiceManager {
         let model_path = model.path.clone();
         let sqlite_str = sqlite.to_string_lossy().to_string();
         let quantization = platform.quantization();
-        let env: Vec<(&str, &str)> = vec![
+        let mut env: Vec<(&str, &str)> = vec![
             ("POPO_API_HOST", "127.0.0.1"),
             ("POPO_API_PORT", port_str.as_str()),
             ("POPO_MODEL_PATH", model_path.as_str()),
@@ -407,6 +407,19 @@ impl ServiceManager {
             ("POPO_INFERENCE_BACKEND", "transformers"),
             ("POPO_QUANTIZATION", quantization),
         ];
+
+        // MPS (Apple Silicon) memory management:
+        // - HIGH_WATERMARK=0.9: allow up to 90% of unified memory (default 0.75
+        //   is too conservative for Apple Silicon's shared memory architecture)
+        // - LOW_WATERMARK=0.3: proactively release cached blocks back to the OS
+        //   when usage drops below 30%, preventing unbounded growth in long-running
+        //   services
+        // - ENABLE_MPS_FALLBACK=1: CPU fallback for unimplemented MPS kernels
+        if platform.backend() == crate::platform::Backend::Mps {
+            env.push(("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9"));
+            env.push(("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.3"));
+            env.push(("PYTORCH_ENABLE_MPS_FALLBACK", "1"));
+        }
 
         append_log(&self.logs, &self.sink, format!("[api] spawning python -m api.main on port {port} ({quantization})"));
         let proc = spawn_service(&python, &["-m", "api.main"], &env, &paths.app_dir, &self.logs, &self.sink)?;

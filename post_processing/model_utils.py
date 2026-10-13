@@ -98,6 +98,14 @@ def get_device():
 def clean_memory(device=None):
     """清理指定设备的内存缓存。
     
+    For MPS (Apple Silicon), this performs a two-step cleanup:
+    1. torch.mps.synchronize() — waits for all in-flight Metal command buffers
+       to complete, ensuring no async kernel work is still holding scratch memory.
+    2. torch.mps.empty_cache() — releases PyTorch's MPS caching allocator's
+       free blocks back to the OS. Without this, the allocator's internal pool
+       grows monotonically to the peak allocation and never shrinks, causing
+       "other allocations" to accumulate over long-running services.
+    
     Args:
         device: 设备名称，如果为 None 则自动检测
     """
@@ -112,8 +120,17 @@ def clean_memory(device=None):
             torch.cuda.empty_cache()
     elif device_str.startswith("mps"):
         if torch.backends.mps.is_available():
-            # MPS empty_cache() is a no-op, use synchronize to ensure operations complete
+            # Step 1: Wait for all in-flight Metal operations to complete.
+            # This ensures command buffer scratch allocations are no longer
+            # referenced by active GPU work.
             torch.mps.synchronize()
+            # Step 2: Release cached allocator blocks back to the OS.
+            # PyTorch 2.10+ supports empty_cache() for MPS. Without this,
+            # freed tensor memory stays in the allocator's internal pool and
+            # is never returned to macOS, causing unbounded growth in
+            # long-running services (e.g., processing many documents).
+            if hasattr(torch.mps, 'empty_cache'):
+                torch.mps.empty_cache()
 
 
 def _get_device():

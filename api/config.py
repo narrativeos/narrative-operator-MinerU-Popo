@@ -64,6 +64,33 @@ CORS_ORIGIN_REGEX = os.environ.get(
 WORKER_CONCURRENCY = int(os.environ.get("POPO_WORKER_CONCURRENCY", "4"))
 SYNC_TIMEOUT = int(os.environ.get("POPO_SYNC_TIMEOUT", "300"))  # 5 minutes
 
+# Process recycling (MPS backend only).
+#
+# The PyTorch MPS caching allocator never returns memory to the OS once its
+# pool has grown (pytorch/pytorch#145374): in a long-running service the pool
+# accumulates to the peak of the heaviest document and the next document
+# OOMs. No in-process call (synchronize/empty_cache) can shrink it, so the
+# worker re-execs its own process (os.execv keeps the PID, so the Tauri
+# desktop app / shell supervisor keeps a valid handle, and the SQLite task
+# queue is on disk) when either trigger fires:
+#   * POPO_WORKER_RESTART_INTERVAL documents processed (default: 5; 0 = off), or
+#   * the MPS pool exceeds the effective limit: the smaller of
+#     POPO_MPS_POOL_LIMIT_GB (default: 40 GiB; 0 = off) and
+#     POPO_MPS_POOL_LIMIT_RATIO (default: 0.6) x torch.mps.recommended_max_memory(),
+#     so the trigger adapts to the machine's memory.
+# Set POPO_DISABLE_RECYCLE=1 to turn recycling off entirely.
+# The API process spawns the inference worker as a child process (see
+# api/services/worker_supervisor.py) so that the worker can recycle its own
+# process (os.execv) to release the unreclaimable MPS allocator pool while
+# the API — and any client polling it — stays up. Set to "0" when an
+# external supervisor already runs a worker (e.g. start_popo_local.sh all).
+API_SPAWN_WORKER = os.environ.get("POPO_API_SPAWN_WORKER", "1").strip() == "1"
+
+WORKER_RESTART_INTERVAL = int(os.environ.get("POPO_WORKER_RESTART_INTERVAL", "5"))
+MPS_POOL_LIMIT_GB = float(os.environ.get("POPO_MPS_POOL_LIMIT_GB", "40"))
+MPS_POOL_LIMIT_RATIO = float(os.environ.get("POPO_MPS_POOL_LIMIT_RATIO", "0.6"))
+DISABLE_PROCESS_RECYCLE = os.environ.get("POPO_DISABLE_RECYCLE", "0").strip() == "1"
+
 # Inference settings
 INFERENCE_BACKEND = os.environ.get("POPO_INFERENCE_BACKEND", "transformers")
 MAX_NEW_TOKENS = int(os.environ.get("POPO_MAX_NEW_TOKENS", "8192"))

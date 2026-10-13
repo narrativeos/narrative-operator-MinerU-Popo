@@ -1,7 +1,6 @@
 """FastAPI application for MinerU-Popo post-processing service with SQLite queue."""
 
 import asyncio
-import concurrent.futures
 import io
 import json
 import os
@@ -26,6 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from api.config import (
+    API_SPAWN_WORKER,
     API_VERSION,
     CORS_ORIGINS,
     CORS_ORIGIN_REGEX,
@@ -59,13 +59,34 @@ from api.services.queue import (
 )
 
 
+# How long a synchronous request (POST /process, /process/json) waits for
+# its task to reach a terminal state. Generous on purpose: a single large
+# document can take a long time, and the worker may be busy with other
+# queued documents first.
+SYNC_WAIT_TIMEOUT = 6 * 3600  # 6 hours
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize database and start background workers on startup."""
+    """Initialize the database and start the inference worker child process.
+
+    The worker runs in its own process (api/services/worker_supervisor.py)
+    so it can recycle itself via os.execv to release the unreclaimable
+    PyTorch MPS allocator pool. The API process never loads the model and
+    is never recycled, so clients polling it (progress checks, result
+    downloads) keep working across every worker recycle.
+    """
     init_db()
-    from api.services.worker import run_worker_async
-    run_worker_async()
+    supervisor = None
+    if API_SPAWN_WORKER:
+        from api.services.worker_supervisor import WorkerSupervisor
+        supervisor = WorkerSupervisor()
+        supervisor.start()
+    else:
+        print("[api] POPO_API_SPAWN_WORKER=0 — expecting an external worker process")
     yield
+    if supervisor is not None:
+        supervisor.stop()
 
 app = FastAPI(
     title="MinerU-Popo API",
@@ -85,51 +106,21 @@ app.add_middleware(
 )
 
 
-def _process_pipeline(doc_id: str, model_name: str, extract_dir: Path) -> Dict[str, Any]:
+async def _wait_task_completion(task_id: str) -> Optional[Dict[str, Any]]:
     """
-    Run the full processing pipeline: normalize -> infer -> build tree.
+    Wait until a queued task reaches a terminal state in the worker process.
 
-    Returns the final document tree dict.
+    All inference runs in the worker process; this only polls the SQLite
+    queue, so the API process never loads the model and never needs to be
+    recycled. Returns the final task row, or None on timeout.
     """
-    # Ensure post_processing is in path
-    post_processing_dir = PROJECT_ROOT / "post_processing"
-    data_engine_dir = PROJECT_ROOT / "data_engine"
-
-    for d in [str(post_processing_dir), str(data_engine_dir)]:
-        if d not in sys.path:
-            sys.path.insert(0, d)
-
-    # Step 1: Normalize labels
-    from api.services.normalize import normalize_ocr_output
-
-    normalize_dir = extract_dir / "normalized"
-    pages = normalize_ocr_output(model_name, str(extract_dir), str(normalize_dir), doc_id)
-
-    # Step 2: Locate PDF inside extracted ZIP (optional, for VLM page rendering)
-    # Prefer *_origin.pdf over *_layout.pdf
-    pdf_files = sorted(extract_dir.rglob("*.pdf"))
-    pdf_path = None
-    if pdf_files:
-        origin = [p for p in pdf_files if "_origin" in p.stem]
-        pdf_path = str(origin[0]) if origin else str(pdf_files[0])
-        print(f"[pipeline] Found PDF: {pdf_path}")
-    else:
-        print("[pipeline] No PDF found in ZIP, VLM page rendering will be skipped")
-
-    # Step 3: Run inference
-    from api.services.infer import run_inference
-
-    infer_dir = extract_dir / "inferred"
-    elements = run_inference(doc_id, pages, str(infer_dir), pdf_path=pdf_path)
-
-    # Step 4: Build tree
-    from api.services.tree_builder import build_tree
-
-    tree_dir = extract_dir / "tree"
-    txt_dir = extract_dir / "txt"
-    result = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
-
-    return result
+    deadline = time.monotonic() + SYNC_WAIT_TIMEOUT
+    while time.monotonic() < deadline:
+        task = get_task_status(task_id)
+        if task is not None and task.get("status") in ("completed", "failed"):
+            return task
+        await asyncio.sleep(0.5)
+    return None
 
 
 def _validate_output_format(output_format: Optional[str]) -> str:
@@ -363,24 +354,50 @@ async def process_ocr_zip(
         )
     output_format = _validate_output_format(output_format)
 
+    if not is_db_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed. Cannot process document.",
+        )
+
     task_id, work_dir, extract_dir, final_doc_id = _extract_and_prepare(file, doc_id)
 
     try:
-        # inference.main() uses asyncio.run() internally which conflicts
-        # with FastAPI's async event loop. Run the pipeline in a thread
-        # executor so asyncio.run() gets a fresh event loop.
-        loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(
-            None, _process_pipeline, final_doc_id, model, extract_dir
+        # The inference runs in the worker process: submit the task to the
+        # SQLite queue and wait for it to reach a terminal state. The API
+        # process never loads the model, so it can stay up indefinitely even
+        # while the worker recycles itself to release MPS memory.
+        create_task(
+            task_id=task_id,
+            doc_id=final_doc_id,
+            model=model,
+            file_name=file.filename or "unknown",
+            work_dir=str(work_dir),
+            output_format=output_format,
         )
 
+        task = await _wait_task_completion(task_id)
+        if task is None:
+            return ProcessResponse(
+                doc_id=final_doc_id,
+                status="error",
+                message=f"Timed out after {int(SYNC_WAIT_TIMEOUT // 60)} minutes waiting for the worker",
+            )
+        if task.get("status") == "failed":
+            return ProcessResponse(
+                doc_id=final_doc_id,
+                status="error",
+                message=task.get("error") or "Processing failed",
+            )
+
+        result = get_task_result(task_id)
+        if not result:
+            return ProcessResponse(
+                doc_id=final_doc_id,
+                status="error",
+                message="Result data missing",
+            )
         return _render_process_response(result, final_doc_id, output_format)
-    except Exception as e:
-        return ProcessResponse(
-            doc_id=final_doc_id,
-            status="error",
-            message=str(e),
-        )
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -645,34 +662,52 @@ async def process_json_data(request: ProcessRequest):
         )
     output_format = _validate_output_format(request.output_format)
 
+    if not is_db_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed. Cannot process document.",
+        )
+
     task_id = uuid.uuid4().hex[:16]
     work_dir = get_temp_dir() / task_id
     work_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        from api.services.normalize import normalize_from_json
-        from api.services.infer import run_inference
-        from api.services.tree_builder import build_tree
-
-        # Step 1: Save normalized data
-        normalize_dir = work_dir / "normalized"
-        pages = normalize_from_json(
-            request.model, request.pages, str(normalize_dir), request.doc_id
+        # Hand the pre-normalized pages to the worker process via a file in
+        # its work dir; the worker's process_task() picks up
+        # input_pages.json and runs the pipeline there. The API process
+        # never loads the model.
+        (work_dir / "input_pages.json").write_text(
+            json.dumps(request.pages, ensure_ascii=False), encoding="utf-8"
+        )
+        create_task(
+            task_id=task_id,
+            doc_id=request.doc_id,
+            model=request.model,
+            file_name="json",
+            work_dir=str(work_dir),
+            output_format=output_format,
         )
 
-        # Step 2: Run inference (in thread to avoid nested event loop)
-        infer_dir = work_dir / "inferred"
-        elements = await asyncio.to_thread(
-            run_inference, request.doc_id, pages, str(infer_dir)
-        )
+        task = await _wait_task_completion(task_id)
+        if task is None:
+            raise HTTPException(
+                status_code=504,
+                detail=f"Timed out after {int(SYNC_WAIT_TIMEOUT // 60)} minutes waiting for the worker",
+            )
+        if task.get("status") == "failed":
+            raise HTTPException(
+                status_code=500,
+                detail=f"Processing failed: {task.get('error') or 'unknown error'}",
+            )
 
-        # Step 3: Build tree
-        tree_dir = work_dir / "tree"
-        txt_dir = work_dir / "txt"
-        result = build_tree(elements, str(tree_dir), str(txt_dir), request.doc_id)
-
+        result = get_task_result(task_id)
+        if not result:
+            raise HTTPException(status_code=500, detail="Result data missing")
         return _render_process_response(result, request.doc_id, output_format)
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")
     finally:
