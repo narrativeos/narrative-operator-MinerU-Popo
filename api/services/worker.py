@@ -499,7 +499,18 @@ def maybe_recycle_process(worker_id: str) -> None:
 # driver + requested > cap), so we recycle now — a clean re-queue — instead
 # of dying mid-inference. 4 GiB covers typical per-chunk transient
 # allocations while still leaving large documents a chance to finish.
-_MID_DOC_SAFETY_GIB = 4.0
+#
+# Read from POPO_MID_DOC_SAFETY_GIB so the margin can be made more
+# conservative at runtime (e.g. 8 when other memory-hungry apps run
+# alongside): the pool then tops out at cap - margin, leaving more headroom
+# for the OS — at the cost of large documents hitting the "too big for this
+# machine" failure path sooner.
+def _mid_doc_safety_gib() -> float:
+    try:
+        v = float(os.environ.get("POPO_MID_DOC_SAFETY_GIB", "4.0"))
+    except (TypeError, ValueError):
+        return 4.0
+    return v if v > 0 else 4.0
 
 
 def maybe_recycle_mid_document() -> None:
@@ -513,7 +524,8 @@ def maybe_recycle_mid_document() -> None:
     allocation. This function is called from the inference chunk loop after
     every chunk.
 
-    When the driver is within _MID_DOC_SAFETY_GIB of the cap:
+    When the driver is within the safety margin (POPO_MID_DOC_SAFETY_GIB,
+    default 4 GiB) of the cap:
       * first time for this task (no marker file in its work dir): the task
         is re-queued and the process recycles; the fresh process restarts
         the document from a clean pool;
@@ -543,11 +555,12 @@ def maybe_recycle_mid_document() -> None:
         return
     if max_allowed <= 0:
         return
-    if driver < max_allowed - _MID_DOC_SAFETY_GIB:
+    safety = _mid_doc_safety_gib()
+    if driver < max_allowed - safety:
         return
 
     reason = (f"MPS driver at {driver:.1f} GiB is within "
-              f"{_MID_DOC_SAFETY_GIB:.0f} GiB of the {max_allowed:.1f} GiB cap "
+              f"{safety:.0f} GiB of the {max_allowed:.1f} GiB cap "
               f"mid-document")
     task_id = _current_task_id
     work_dir = _current_work_dir
