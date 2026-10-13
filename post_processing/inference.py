@@ -781,8 +781,14 @@ def adaptive_chunk(items, chunk_size=None, overlap=None):
     while current_min < unique_pages[-1]:
         target = current_min + chunk_size
         
-        # Search from pages in a range
-        search_range = range(max(unique_pages[0], target-5), 
+        # Search from pages in a range. The window must start strictly AFTER the
+        # current boundary: with small chunk sizes (4 on MPS, 5 on CPU) the
+        # [target-5, target+5] window reaches back to `current_min` itself,
+        # and a dense page (e.g. a TOC page with many entries) can win the
+        # frequency vote, making boundary == current_min and spin this loop
+        # forever (observed: worker pegged at 100% CPU with the
+        # main thread parked in future.result() for hours).
+        search_range = range(max(unique_pages[0], current_min + 1, target-5), 
                            min(unique_pages[-1], target+5)+1)
         
         # Count the frequency of the target type of item in the page
@@ -795,6 +801,12 @@ def adaptive_chunk(items, chunk_size=None, overlap=None):
             boundary = max(freq, key=freq.get)
         else:
             boundary = min((x for x in unique_pages if x > target), default=unique_pages[-1])
+        
+        # Safety net: a boundary must always move forward, otherwise the loop
+        # above can never terminate.
+        if boundary <= current_min:
+            boundary = min((x for x in unique_pages if x > current_min),
+                           default=unique_pages[-1])
         
         boundaries.append(boundary)
         current_min = boundary
