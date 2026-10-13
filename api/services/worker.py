@@ -589,7 +589,8 @@ def maybe_recycle_mid_document() -> None:
             pass
     try:
         update_task_status(task_id, "pending",
-                            "Re-queued: MPS pool too large mid-document, restarting document")
+                            "Re-queued: MPS pool too large mid-document, resuming "
+                            "document (completed chunks replayed from cached records)")
     except Exception as e:
         print(f"[{_worker_id}] Warning: could not re-queue task {task_id}: {e}")
     print(f"[{_worker_id}] {reason}; re-queued task {task_id} and recycling process")

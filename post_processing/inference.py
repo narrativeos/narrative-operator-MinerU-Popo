@@ -1,5 +1,6 @@
 import copy
 import gc
+import hashlib
 import os
 import sys
 import json
@@ -850,6 +851,45 @@ def write_raw_record(raw_doc_dir, task, chunk_index, rng, pages, prompt, raw_res
         json.dump(payload, f, ensure_ascii=False, indent=4)
 
 
+def _try_load_chunk_record(raw_doc_dir, task, chunk_index, prompt):
+    """Load the raw record of a previously completed chunk, if still valid.
+
+    write_raw_record() persists every finished chunk (prompt + raw VLM
+    response + parsed pairs) under raw_doc_dir. When a task is retried
+    after a mid-document process recycle or a crash, already-inferred
+    chunks can be replayed from these records instead of being re-run —
+    the expensive part (popo_generate) is skipped and, with it, the MPS
+    pool growth those chunks would have caused in the fresh process.
+
+    A record is accepted only when its stored prompt is byte-identical to
+    the current one (sha256), so a changed document or prompt format
+    always falls through to a fresh inference. Returns the record dict or
+    None.
+    """
+    if not raw_doc_dir:
+        return None
+    path = os.path.join(raw_doc_dir, f"{task}_chunk_{chunk_index:04d}.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            rec = json.load(f)
+    except Exception:
+        return None
+    if rec.get("task") != task or rec.get("chunk_index") != chunk_index:
+        return None
+    if not rec.get("raw_response"):
+        return None
+    try:
+        stored = hashlib.sha256(str(rec.get("prompt", "")).encode("utf-8")).hexdigest()
+        current = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+    except Exception:
+        return None
+    if stored != current:
+        return None
+    return rec
+
+
 def write_raw_summary(raw_doc_dir, payload):
     if not raw_doc_dir:
         return
@@ -1012,12 +1052,24 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
         texts = []
         for block in chunk:
             texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
         text = '\n'.join(texts)
         text = '<image>\nTruncation Detection: ' + text
+
+        # Resume support: if this chunk was already inferred by a previous
+        # attempt of this task (e.g. before a mid-document process recycle),
+        # replay its stored result instead of re-running the VLM.
+        cached = _try_load_chunk_record(raw_doc_dir, "contd", chunk_index, text)
+        if cached is not None:
+            print(f"  [contd] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            for pair in cached.get("parsed") or []:
+                if pair not in results:
+                    results.append(pair)
+            return
+
+        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
 
         def _token_cb(count):
             _report("contd_chunk_token", f"{chunk_index+1}/{total}:{count}")
@@ -1058,12 +1110,21 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
         texts = []
         for block in chunk:
             texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
         text = '\n'.join(texts)
         text = '<image>\nTitle Level Analysis: ' + text
+
+        # Resume support: replay a previously completed title chunk instead of
+        # re-running the VLM (see _process_chunk_contd).
+        cached = _try_load_chunk_record(raw_doc_dir, "title", chunk_index, text)
+        if cached is not None:
+            print(f"  [title] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            order_res[rng[0]+rng[1]] = cached.get("parsed") or []
+            return
+
+        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
 
         def _token_cb(count):
             _report("title_chunk_token", f"{chunk_index+1}/{total}:{count}")
@@ -1132,12 +1193,23 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
         texts = []
         for block in chunk:
             texts.append(f"<|id|>{block['id']}<|type|>{block['type']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
         text = '\n'.join(texts)
         text = '<image>\nImage-Text Correlation Analysis: ' + text
+
+        # Resume support: replay a previously completed image chunk instead of
+        # re-running the VLM (see _process_chunk_contd).
+        cached = _try_load_chunk_record(raw_doc_dir, "image", chunk_index, text)
+        if cached is not None:
+            print(f"  [image] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            for pair in cached.get("parsed") or []:
+                if pair not in results:
+                    results.append(pair)
+            return
+
+        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
 
         def _token_cb(count):
             _report("image_chunk_token", f"{chunk_index+1}/{total}:{count}")

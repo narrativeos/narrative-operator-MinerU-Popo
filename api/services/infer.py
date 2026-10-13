@@ -75,7 +75,11 @@ def run_inference(
             input_label,
             pages,  # Removed deepcopy to save memory; inference doesn't mutate the original
             output_dir,
-            raw_output_dir=None,
+            # Persist per-chunk raw records (prompt + VLM response + parsed
+            # pairs) under the task's work dir: on a retry after a
+            # mid-document recycle or crash, already-inferred chunks are
+            # replayed from these records instead of being re-run.
+            os.path.join(output_dir, "raw"),
             progress_callback=progress_callback,
         )
         future.result()
