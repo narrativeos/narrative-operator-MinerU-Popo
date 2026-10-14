@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Regression tests for the chunk-level resume cache
-(write_raw_record / _try_load_chunk_record) added so that, after a
-mid-document process recycle or a crash, already-inferred chunks are
-replayed from disk instead of being re-run (commit a4f6656).
+(write_raw_record / _try_load_chunk_record).
 
-A stored record is accepted only when its prompt is byte-identical to the
-current one (sha256); anything else must fall through to a fresh
-inference.
+Records are content-addressed (chunk_record.content_hash over task +
+prompt): a stored record is accepted when its prompt is byte-identical to
+the current one, regardless of the chunk index - so a chunk that moved to
+a different index (adaptive sizing, TOC sub-range) still replays, while a
+changed document or prompt format falls through to a fresh inference. The
+key stays at chunk granularity on purpose: Popo's VLM phases answer
+cross-page questions (truncation continuation, heading scope, figure
+association), so a page-granular key would replay an answer produced in a
+different cross-page context.
 """
 
 import json
@@ -18,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from inference import write_raw_record, _try_load_chunk_record  # noqa: E402
+from chunk_record import content_hash  # noqa: E402
 
 PASS = 0
 FAIL = 0
@@ -49,8 +54,8 @@ def main():
         write_raw_record(tmp, "contd", 0, [1, 4], [1, 2, 3, 4], prompt,
                          "RAW-1", parsed=[("b1", "b2")])
 
-        # 3. Valid hit: same task, index and prompt -> the record comes
-        #    back with its parsed payload.
+        # 3. Valid hit: same task and prompt -> the record comes back with
+        #    its parsed payload.
         rec = _try_load_chunk_record(tmp, "contd", 0, prompt)
         check("valid hit: record returned", rec is not None)
         check("valid hit: parsed payload intact",
@@ -60,20 +65,28 @@ def main():
         check("valid hit: raw response intact",
               rec is not None and rec.get("raw_response") == "RAW-1")
 
-        # 4. Prompt drift (document content or prompt format changed) ->
+        # 4. Content-addressed: the record still replays when the chunk
+        #    moved to a different index (adaptive sizing or a TOC
+        #    sub-range shifted the boundaries between runs).
+        check("chunk-index shift: still replays",
+              _try_load_chunk_record(tmp, "contd", 7, prompt) is not None)
+
+        # 5. Prompt drift (document content or prompt format changed) ->
         #    the stored hash no longer matches: fresh inference.
         check("changed prompt: no replay",
               _try_load_chunk_record(tmp, "contd", 0, prompt + " more") is None)
 
-        # 5. Task mismatch.
+        # 6. Task mismatch.
         check("task mismatch: no replay",
               _try_load_chunk_record(tmp, "title", 0, prompt) is None)
 
-        # 6. Chunk-index mismatch.
-        check("chunk-index mismatch: no replay",
-              _try_load_chunk_record(tmp, "contd", 1, prompt) is None)
+        # 7. A different chunk (different prompt) never borrows another
+        #    chunk's record, even in the same dir.
+        other = prompt + "<|id|>b2<|page|>2<|box|>1<|content|>world"
+        check("different prompt: no replay",
+              _try_load_chunk_record(tmp, "contd", 1, other) is None)
 
-        # 7. Empty raw response (a crashed generation wrote nothing useful).
+        # 8. Empty raw response (a crashed generation wrote nothing useful).
         empty_dir = os.path.join(tmp, "empty")
         os.makedirs(empty_dir)
         write_raw_record(empty_dir, "contd", 0, [1, 4], [1], prompt, "",
@@ -81,18 +94,22 @@ def main():
         check("empty raw response: no replay",
               _try_load_chunk_record(empty_dir, "contd", 0, prompt) is None)
 
-        # 8. Corrupt JSON.
+        # 9. Corrupt JSON.
         corrupt_dir = os.path.join(tmp, "corrupt")
         os.makedirs(corrupt_dir)
-        with open(os.path.join(corrupt_dir, "contd_chunk_0000.json"), "w") as f:
+        with open(os.path.join(corrupt_dir,
+                               f"contd_{content_hash('contd', prompt)[:12]}.json"),
+                  "w") as f:
             f.write("{not json")
         check("corrupt record: no replay",
               _try_load_chunk_record(corrupt_dir, "contd", 0, prompt) is None)
 
-        # 9. Stored prompt is null (writer failure): must not be accepted.
+        # 10. Stored prompt is null (writer failure): must not be accepted.
         null_dir = os.path.join(tmp, "nullprompt")
         os.makedirs(null_dir)
-        with open(os.path.join(null_dir, "contd_chunk_0000.json"), "w") as f:
+        with open(os.path.join(null_dir,
+                                f"contd_{content_hash('contd', prompt)[:12]}.json"),
+                  "w") as f:
             json.dump({"task": "contd", "chunk_index": 0, "prompt": None,
                        "raw_response": "X", "parsed": []}, f)
         check("null stored prompt: no replay",

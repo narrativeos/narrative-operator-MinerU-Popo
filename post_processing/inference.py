@@ -18,6 +18,7 @@ import base64
 import io
 import traceback
 from bs4 import BeautifulSoup
+from chunk_record import content_hash, load_chunk_record, prune_raw_records
 from model_utils import *
 
 
@@ -826,48 +827,32 @@ def write_raw_record(raw_doc_dir, task, chunk_index, rng, pages, prompt, raw_res
     }
     if extra:
         payload.update(extra)
-    output_path = os.path.join(raw_doc_dir, f"{task}_chunk_{chunk_index:04d}.json")
+    chash = content_hash(task, prompt)
+    output_path = os.path.join(raw_doc_dir, f"{task}_{chash[:12]}.json")
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=4)
 
 
-def _try_load_chunk_record(raw_doc_dir, task, chunk_index, prompt):
+def _try_load_chunk_record(raw_doc_dir, task, chunk_index, prompt, chash=None):
     """Load the raw record of a previously completed chunk, if still valid.
 
     write_raw_record() persists every finished chunk (prompt + raw VLM
     response + parsed pairs) under raw_doc_dir. When a task is retried
     after a mid-document process recycle or a crash, already-inferred
-    chunks can be replayed from these records instead of being re-run —
+    chunks can be replayed from these records instead of being re-run -
     the expensive part (popo_generate) is skipped and, with it, the MPS
     pool growth those chunks would have caused in the fresh process.
 
-    A record is accepted only when its stored prompt is byte-identical to
-    the current one (sha256), so a changed document or prompt format
-    always falls through to a fresh inference. Returns the record dict or
-    None.
+    Records are content-addressed (chunk_record.content_hash over task +
+    prompt), NOT index-keyed: a chunk keeps replaying when adaptive sizing
+    or a TOC sub-range shift moves it to a different chunk index, while a
+    changed document or prompt format still falls through to a fresh
+    inference. The chunk index is not part of the acceptance test.
+    Returns the record dict or None.
     """
-    if not raw_doc_dir:
-        return None
-    path = os.path.join(raw_doc_dir, f"{task}_chunk_{chunk_index:04d}.json")
-    if not os.path.exists(path):
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            rec = json.load(f)
-    except Exception:
-        return None
-    if rec.get("task") != task or rec.get("chunk_index") != chunk_index:
-        return None
-    if not rec.get("raw_response"):
-        return None
-    try:
-        stored = hashlib.sha256(str(rec.get("prompt", "")).encode("utf-8")).hexdigest()
-        current = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-    except Exception:
-        return None
-    if stored != current:
-        return None
-    return rec
+    if chash is None:
+        chash = content_hash(task, prompt)
+    return load_chunk_record(raw_doc_dir, task, chash, prompt)
 
 
 def write_raw_summary(raw_doc_dir, payload):
@@ -1263,7 +1248,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         # Resume support: if this chunk was already inferred by a previous
         # attempt of this task (e.g. before a mid-document process recycle),
         # replay its stored result instead of re-running the VLM.
-        cached = _try_load_chunk_record(raw_doc_dir, "contd", chunk_index, text)
+        chash = content_hash("contd", text)
+        cached = _try_load_chunk_record(raw_doc_dir, "contd", chunk_index, text, chash)
         if cached is not None:
             print(f"  [contd] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
             for pair in cached.get("parsed") or []:
@@ -1301,6 +1287,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         t0 = time.monotonic()
         _process_chunk_contd(idx, rng, chunk, input_label, results)
         _govern(governor, rng, t0, "contd")
+        prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
 
     texts = []
@@ -1329,7 +1316,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
         # Resume support: replay a previously completed title chunk instead of
         # re-running the VLM (see _process_chunk_contd).
-        cached = _try_load_chunk_record(raw_doc_dir, "title", chunk_index, text)
+        chash = content_hash("title", text)
+        cached = _try_load_chunk_record(raw_doc_dir, "title", chunk_index, text, chash)
         if cached is not None:
             print(f"  [title] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
             order_res[rng[0]+rng[1]] = cached.get("parsed") or []
@@ -1360,6 +1348,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         t0 = time.monotonic()
         _process_chunk_title(idx, rng, chunk, input_label, order_res)
         _govern(governor, rng, t0, "title")
+        prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
     
     # Chunk level Synchronization
@@ -1418,7 +1407,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
         # Resume support: replay a previously completed image chunk instead of
         # re-running the VLM (see _process_chunk_contd).
-        cached = _try_load_chunk_record(raw_doc_dir, "image", chunk_index, text)
+        chash = content_hash("image", text)
+        cached = _try_load_chunk_record(raw_doc_dir, "image", chunk_index, text, chash)
         if cached is not None:
             print(f"  [image] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
             for pair in cached.get("parsed") or []:
@@ -1453,6 +1443,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         t0 = time.monotonic()
         _process_chunk_image(idx, rng, chunk, input_label, results)
         _govern(governor, rng, t0, "image")
+        prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
 
     texts = []
