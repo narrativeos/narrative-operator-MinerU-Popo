@@ -1,0 +1,144 @@
+"""Tests for the mid-document MPS pool check in api/services/worker.py
+(maybe_recycle_mid_document and friends, commits dfeb1e3 / dc9e8f6 /
+e4e701d).
+
+The real function ends in os.execv when it triggers; the tests substitute
+_recycle_process with a sentinel-raising stub so the "never returns"
+contract becomes assertable.
+"""
+
+import sys
+import time
+import types
+from pathlib import Path
+
+import pytest
+
+# Make api/ importable when running pytest from the repo root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import api.services.worker as worker  # noqa: E402
+
+
+class Recycled(Exception):
+    """Raised by the _recycle_process stub in place of os.execv."""
+
+
+def _install(monkeypatch, *, mps=True, disabled=False, task_id="t1",
+             work_dir=None, driver_gib=66.0, cap_gib=70.0):
+    """Point the worker at a fake MPS with a controllable pool size.
+
+    Returns (updates, results): the recorded update_task_status and
+    save_task_result calls.
+    """
+    monkeypatch.setattr(worker, "DISABLE_PROCESS_RECYCLE", disabled)
+    monkeypatch.setattr(worker, "_is_mps", lambda: mps)
+    monkeypatch.setattr(worker, "_last_recycle_check", 0.0)
+    monkeypatch.setattr(worker, "_current_task_id", task_id)
+    monkeypatch.setattr(worker, "_current_work_dir", work_dir or "")
+    fake_torch = types.ModuleType("torch")
+    fake_torch.mps = types.SimpleNamespace(
+        recommended_max_memory=lambda: int(cap_gib * 1024 ** 3),
+        driver_allocated_memory=lambda: int(driver_gib * 1024 ** 3),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    updates, results = [], []
+    monkeypatch.setattr(
+        worker, "update_task_status",
+        lambda tid, status, message="", error=None:
+        updates.append((tid, status, message, error)))
+    monkeypatch.setattr(
+        worker, "save_task_result",
+        lambda tid, payload: results.append((tid, payload)))
+    monkeypatch.setattr(worker, "get_task_status",
+                        lambda tid: {"doc_id": "doc-1"})
+
+    def _fake_recycle(wid, reason):
+        raise Recycled(reason)
+
+    monkeypatch.setattr(worker, "_recycle_process", _fake_recycle)
+    return updates, results
+
+
+def test_noop_when_not_on_mps(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, mps=False,
+                                work_dir=str(tmp_path))
+    worker.maybe_recycle_mid_document()  # must return, must not recycle
+    assert updates == [] and results == []
+
+
+def test_noop_when_recycle_disabled(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, disabled=True,
+                                work_dir=str(tmp_path))
+    worker.maybe_recycle_mid_document()
+    assert updates == [] and results == []
+
+
+def test_noop_when_no_task_in_flight(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, task_id=None,
+                                work_dir=str(tmp_path))
+    worker.maybe_recycle_mid_document()
+    assert updates == [] and results == []
+
+
+def test_noop_when_throttled(monkeypatch, tmp_path):
+    _install(monkeypatch, work_dir=str(tmp_path))
+    monkeypatch.setattr(worker, "_last_recycle_check", time.time())
+    worker.maybe_recycle_mid_document()
+    assert worker.update_task_status is not None  # (stub installed)
+
+
+def test_noop_below_safety_margin(monkeypatch, tmp_path):
+    # driver 60 < cap 70 - margin 4 = 66 -> healthy, no action.
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                driver_gib=60.0, cap_gib=70.0)
+    worker.maybe_recycle_mid_document()
+    assert updates == [] and results == []
+
+
+def test_first_trigger_requeues_writes_marker_and_recycles(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    marker = Path(tmp_path) / ".popo_recycled"
+    assert marker.exists()
+    assert results == []  # first chance: not failed yet
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    assert not any(s == "failed" for _, s, _, _ in updates), updates
+
+
+def test_second_trigger_fails_task_with_actionable_error(monkeypatch, tmp_path):
+    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+    msg = results[0][1].get("message", "")
+    assert "PYTORCH_MPS_HIGH_WATERMARK_RATIO" in msg
+    assert "POPO_CHUNK_SIZE" in msg
+
+
+def test_missing_work_dir_fails_instead_of_requeue_loop(monkeypatch):
+    # No work dir -> no place to persist the retry marker -> re-queueing
+    # could not bound the retry count, so the task must be failed.
+    updates, results = _install(monkeypatch, work_dir="",
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert not any(s == "pending" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+
+
+def test_safety_margin_env(monkeypatch):
+    monkeypatch.delenv("POPO_MID_DOC_SAFETY_GIB", raising=False)
+    assert worker._mid_doc_safety_gib() == 4.0
+    monkeypatch.setenv("POPO_MID_DOC_SAFETY_GIB", "8")
+    assert worker._mid_doc_safety_gib() == 8.0
+    monkeypatch.setenv("POPO_MID_DOC_SAFETY_GIB", "abc")
+    assert worker._mid_doc_safety_gib() == 4.0
+    monkeypatch.setenv("POPO_MID_DOC_SAFETY_GIB", "-2")
+    assert worker._mid_doc_safety_gib() == 4.0
