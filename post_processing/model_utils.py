@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import subprocess
 from typing import Any, Dict
 from tqdm import tqdm
 
@@ -68,6 +70,165 @@ def _get_quantization():
         str: '8bit', '4bit', or 'none'
     """
     return os.environ.get("POPO_QUANTIZATION", "8bit").lower()
+
+
+def _vm_stat(run=subprocess.run):
+    """The vm_stat command's output; '' when unavailable (a 10 s timeout
+    so a wedged call can never stall model loading).
+
+    Recent macOS dropped vm_stat from the sysctl MIBs (`sysctl -n vm_stat`
+    is an unknown oid), so the /usr/bin/vm_stat command is queried
+    directly.
+    """
+    try:
+        return run(["vm_stat"], capture_output=True, text=True,
+                   timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _available_memory_gib():
+    """The RAM macOS can hand out right now, in GiB: free + inactive +
+    purgeable pages from vm_stat.
+
+    Deliberately conservative — file-backed (clean, evictable) cached pages
+    are NOT counted, even though the kernel would reclaim them under
+    pressure: the pre-load check must not bet the load on reclamation
+    racing the MPS pool's growth.
+
+    Returns None when it cannot be measured (then the caller skips the
+    check rather than guessing).
+    """
+    try:
+        page_size = os.sysconf("SC_PAGE_SIZE")
+    except (ValueError, OSError, AttributeError):
+        return None
+    out = _vm_stat()
+    if out:
+        counts = {}
+        for line in out.splitlines():
+            m = re.match(r"([A-Za-z][A-Za-z ]*?):\s+([\d,]+)", line.strip())
+            if m:
+                key = m.group(1).strip().lower()
+                if key.startswith("pages "):
+                    key = key[len("pages "):]
+                counts[key] = int(m.group(2).replace(",", ""))
+        if "free" in counts:
+            pages = counts.get("free", 0) + counts.get("inactive", 0) + counts.get("purgeable", 0)
+            return pages * page_size / 2 ** 30
+    # Non-macOS: the kernel publishes a ready-made figure.
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024 / 2 ** 30
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _model_weight_size_gib(model_path):
+    """The on-disk size of the model's weight files, in GiB; None when the
+    directory cannot be found (the caller then skips the check)."""
+    if not model_path or not os.path.isdir(model_path):
+        return None
+    total = 0
+    for name in os.listdir(model_path):
+        if name.endswith((".safetensors", ".bin", ".pt", ".pth")):
+            try:
+                total += os.path.getsize(os.path.join(model_path, name))
+            except OSError:
+                pass
+    return total / 2 ** 30
+
+
+def check_memory_before_load(model_path, device):
+    """Fail fast when the model cannot fit in what this machine has free.
+
+    The mid-document recycle (api/services/worker.py) catches an OOM only
+    once the pool has grown, at a chunk boundary — a machine that cannot
+    hold the model plus KV headroom dies during from_pretrained or on the
+    first chunk, after minutes of loading, with a raw crash instead of a
+    diagnosis. This check moves that failure to load time, before any
+    weight is read (the strata-mlx setup's streams() idea: compare the
+    model's need against the memory budget the machine actually has).
+
+    No-op off MPS (the tight regime; CUDA is bounded by VRAM, CPU by
+    patience), when the measurement is unavailable, or when
+    POPO_SKIP_PRELOAD_CHECK=1 is set.
+    """
+    if device != "mps" or os.environ.get("POPO_SKIP_PRELOAD_CHECK", "") == "1":
+        return
+    model_gib = _model_weight_size_gib(model_path)
+    available = _available_memory_gib()
+    if model_gib is None or available is None:
+        print("[Popo] Pre-load memory check skipped: could not measure "
+              "the model size or available memory")
+        return
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30
+    except (ValueError, OSError, AttributeError):
+        total = 0.0
+    # KV cache + activations + the OS floor on top of the weights.
+    margin = max(8.0, 0.15 * total)
+    required = model_gib + margin
+    print(f"[Popo] Pre-load memory check: {model_gib:.1f} GiB of weights + "
+          f"{margin:.1f} GiB headroom = {required:.1f} GiB needed; "
+          f"{available:.1f} GiB available of {total:.0f} GiB")
+    if available < required:
+        raise RuntimeError(
+            f"Not enough memory to load the Popo model on this machine: "
+            f"{model_gib:.1f} GiB of weights plus ~{margin:.0f} GiB of KV/"
+            f"OS headroom is {required:.1f} GiB, but only {available:.1f} "
+            f"GiB of the {total:.0f} GiB is available right now (the rest "
+            f"is in use by other programs). Close other memory-hungry "
+            f"apps and retry, or use a machine with more memory. Set "
+            f"POPO_SKIP_PRELOAD_CHECK=1 to override this check."
+        )
+
+
+def purge_model_file_cache(model_path):
+    """Return the model weight files' clean cached pages to the system.
+
+    Loading streams the multi-GB weight files through the file cache.
+    Those pages are clean and evictable, but on a memory-tight Mac the
+    cache keeps a floor (measured by strata-mlx on a 128 GB M5 Max: a 37
+    GB file-cache floor) that would otherwise sit beside the MPS pool for
+    the whole run. F_PURGE drops them the moment the weights are on the
+    device. (F_NOCACHE on the reads would not have helped — strata-mlx
+    measured a cold 4 GB read 98% cached afterwards even with it set —
+    so the purge happens after the load instead.)
+
+    No-op where F_PURGE does not exist (Linux, the BSDs) or the model
+    directory is missing.
+    """
+    if not model_path or not os.path.isdir(model_path):
+        return
+    try:
+        import fcntl
+    except ImportError:
+        return
+    f_purge = getattr(fcntl, "F_PURGE", None)
+    if f_purge is None:
+        return
+    freed = 0.0
+    for name in os.listdir(model_path):
+        if not name.endswith((".safetensors", ".bin", ".pt", ".pth")):
+            continue
+        path = os.path.join(model_path, name)
+        try:
+            size = os.path.getsize(path)
+            fd = os.open(path, os.O_RDONLY)
+            try:
+                fcntl.fcntl(fd, f_purge, 0)
+            finally:
+                os.close(fd)
+            freed += size / 2 ** 30
+        except (OSError, ValueError):
+            pass
+    if freed:
+        print(f"[Popo] Purged {freed:.1f} GiB of model file-cache pages "
+              f"after load (headroom for the MPS pool)")
 
 
 def get_device():
@@ -154,6 +315,11 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None):
     device = _get_device()
 
     if _TRANSFORMERS_MODEL is None or _TRANSFORMERS_PROCESSOR is None:
+        # Before any weight is read: fail now, with a diagnosis, when the
+        # model + KV headroom does not fit the machine's free memory —
+        # otherwise the failure arrives as a raw OOM mid-load or on the
+        # first chunk, minutes later.
+        check_memory_before_load(model_path, device)
         # 根据设备选择合适的 dtype
         # MPS 不支持 bfloat16，使用 float16 作为替代
         # CPU 上 bfloat16 需要软件模拟（极慢），使用 float32
@@ -231,6 +397,12 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None):
         )
         if hasattr(_TRANSFORMERS_PROCESSOR, "tokenizer") and hasattr(_TRANSFORMERS_PROCESSOR.tokenizer, "padding_side"):
             _TRANSFORMERS_PROCESSOR.tokenizer.padding_side = "left"
+
+        # The weights are on the device: hand the weight files' clean
+        # cached pages back to the system so the file-cache floor does not
+        # sit beside the MPS pool for the whole run (macOS only; no-op
+        # elsewhere — see purge_model_file_cache).
+        purge_model_file_cache(model_path)
 
         # Device-adaptive image resolution cap. On MPS (Mac, dev/debug) the
         # per-image pixel budget is limited so each generation step's attention
