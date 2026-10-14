@@ -115,6 +115,22 @@ def main():
         check("null stored prompt: no replay",
               _try_load_chunk_record(null_dir, "contd", 0, prompt) is None)
 
+        # 11. Source guard: the "Reusing cached chunk" prints inside the
+        #     nested chunk functions must reference governor.total (a name
+        #     in their enclosing scope). A bare `total` was a NameError on
+        #     the first replay after the adaptive-chunking generator refactor
+        #     removed the old `total` local - observed in production, where
+        #     a resume-after-recycle died with "name 'total' is not
+        #     defined" before any chunk could replay.
+        import re
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "inference.py"), encoding="utf-8").read()
+        refs = re.findall(r"Reusing cached chunk \{chunk_index\+1\}/(\S+) \(pages",
+                          src)
+        check("replay prints use governor.total (3 phases)",
+              len(refs) == 3 and all(r == "{governor.total}" for r in refs),
+              f"refs={refs}")
+
     print(f"\n{PASS} passed, {FAIL} failed")
     return 1 if FAIL else 0
 

@@ -1251,7 +1251,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         chash = content_hash("contd", text)
         cached = _try_load_chunk_record(raw_doc_dir, "contd", chunk_index, text, chash)
         if cached is not None:
-            print(f"  [contd] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            print(f"  [contd] Reusing cached chunk {chunk_index+1}/{governor.total} (pages {rng[0]}-{rng[1]})")
             for pair in cached.get("parsed") or []:
                 if pair not in results:
                     results.append(pair)
@@ -1319,7 +1319,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         chash = content_hash("title", text)
         cached = _try_load_chunk_record(raw_doc_dir, "title", chunk_index, text, chash)
         if cached is not None:
-            print(f"  [title] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            print(f"  [title] Reusing cached chunk {chunk_index+1}/{governor.total} (pages {rng[0]}-{rng[1]})")
             order_res[rng[0]+rng[1]] = cached.get("parsed") or []
             return
 
@@ -1410,7 +1410,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         chash = content_hash("image", text)
         cached = _try_load_chunk_record(raw_doc_dir, "image", chunk_index, text, chash)
         if cached is not None:
-            print(f"  [image] Reusing cached chunk {chunk_index+1}/{total} (pages {rng[0]}-{rng[1]})")
+            print(f"  [image] Reusing cached chunk {chunk_index+1}/{governor.total} (pages {rng[0]}-{rng[1]})")
             for pair in cached.get("parsed") or []:
                 if pair not in results:
                     results.append(pair)
