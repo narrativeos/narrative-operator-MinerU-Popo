@@ -142,3 +142,70 @@ def test_safety_margin_env(monkeypatch):
     assert worker._mid_doc_safety_gib() == 4.0
     monkeypatch.setenv("POPO_MID_DOC_SAFETY_GIB", "-2")
     assert worker._mid_doc_safety_gib() == 4.0
+
+
+# ---------------------------------------------------------------------------
+# Reactive OOM handling (worker._handle_oom): the pool crossing the cap
+# *inside* a chunk, before maybe_recycle_mid_document's chunk-boundary check
+# gets a chance to run.
+# ---------------------------------------------------------------------------
+
+_OOM_MSG = ("MPS backend out of memory (MPS allocated: 9.42 GiB, other "
+            "allocations: 67.07 GiB, max allowed: 69.98 GiB). Tried to "
+            "allocate 71.23 MiB on shared pool.")
+
+
+def test_is_mps_oom_detection(monkeypatch):
+    _install(monkeypatch, work_dir=None)
+    assert worker._is_mps_oom(RuntimeError(_OOM_MSG))
+    assert worker._is_mps_oom(MemoryError("boom"))
+    assert not worker._is_mps_oom(RuntimeError("value error"))
+    _install(monkeypatch, mps=False, work_dir=None)
+    assert not worker._is_mps_oom(RuntimeError(_OOM_MSG))
+
+
+def test_oom_first_time_requeues_writes_marker_and_recycles(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path))
+    with pytest.raises(Recycled):
+        assert worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    assert (Path(tmp_path) / ".popo_recycled").exists()
+    assert results == []
+    requeued = [m for _, s, m, _ in updates if s == "pending"]
+    assert requeued and "out of memory" in requeued[0], updates
+    assert not any(s == "failed" for _, s, _, _ in updates), updates
+
+
+def test_oom_second_time_fails_with_actionable_error(monkeypatch, tmp_path):
+    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path))
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+    msg = results[0][1].get("message", "")
+    assert "PYTORCH_MPS_HIGH_WATERMARK_RATIO" in msg
+    assert "POPO_CHUNK_SIZE" in msg
+
+
+def test_oom_missing_work_dir_fails_instead_of_requeue_loop(monkeypatch):
+    updates, results = _install(monkeypatch, work_dir="")
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", "", RuntimeError(_OOM_MSG))
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert not any(s == "pending" for _, s, _, _ in updates), updates
+
+
+def test_oom_recycle_disabled_fails_in_place(monkeypatch, tmp_path):
+    updates, results = _install(monkeypatch, disabled=True, work_dir=str(tmp_path))
+    handled = worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    assert handled
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert not any(s == "pending" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+    msg = results[0][1].get("message", "")
+    assert "PYTORCH_MPS_HIGH_WATERMARK_RATIO" in msg
+
+
+def test_oom_non_mps_not_handled(monkeypatch, tmp_path):
+    _install(monkeypatch, mps=False, work_dir=str(tmp_path))
+    assert worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG)) is False

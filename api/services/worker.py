@@ -286,14 +286,24 @@ def process_task(task_id: str, worker_id: str) -> None:
             pass
 
     except Exception as e:
-        error_msg = str(e)
-        save_task_result(task_id, {
-            "doc_id": doc_id,
-            "status": "error",
-            "message": error_msg,
-            "tree": "",
-        })
-        update_task_status(task_id, "failed", f"Processing failed: {error_msg}", error=error_msg)
+        # An MPS out-of-memory that beat the chunk-boundary check (the
+        # unreclaimable pool crossed the machine's cap inside a chunk) is
+        # handled like the proactive mid-document wall: one bounded
+        # fresh-process retry - the fresh process replays the completed
+        # chunks from their cached records - then an actionable failure,
+        # with a process recycle either way so the next document starts
+        # from a clean pool. Any other error falls through to the plain
+        # failure recording below.
+        handled = _handle_oom(task_id, work_dir, e)
+        if not handled:
+            error_msg = str(e)
+            save_task_result(task_id, {
+                "doc_id": doc_id,
+                "status": "error",
+                "message": error_msg,
+                "tree": "",
+            })
+            update_task_status(task_id, "failed", f"Processing failed: {error_msg}", error=error_msg)
     finally:
         # Clear the in-flight task so a later mid-document check (from
         # another code path) can never act on a finished task.
@@ -525,6 +535,156 @@ def _mid_doc_safety_gib() -> float:
     return v if v > 0 else 4.0
 
 
+def _is_mps_oom(exc) -> bool:
+    """True when an exception is the MPS backend running out of memory.
+
+    The torch MPS allocator raises a RuntimeError whose message carries the
+    pool accounting ("MPS backend out of memory (MPS allocated: ..., other
+    allocations: ..., max allowed: ...)"). Note the 'other allocations'
+    figure is this process's own driver-held MPS pool (freed-but-
+    unreturned blocks and Metal command buffers, pytorch/pytorch#145374),
+    not memory used by other programs.
+    """
+    if not _is_mps():
+        return False
+    if isinstance(exc, MemoryError):
+        return True
+    return "out of memory" in str(exc).lower()
+
+
+def _wall_tail(task_id, work_dir, fail_msg, requeue_msg, reason,
+               noop_when_disabled):
+    """The marker-gated bounded retry shared by the memory-wall handlers.
+
+    The unreclaimable MPS pool has grown past what this machine can give,
+    so the in-flight document cannot finish in this process image:
+      * recycle disabled and `noop_when_disabled`: return without acting
+        (the proactive pool check only warns; the document may still fit
+        under the cap);
+      * recycle disabled, or the task's work dir already holds a
+        `.popo_recycled` marker (one fresh-process retry was spent), or no
+        work dir is available to persist a marker in (the retry count
+        could not be bounded): fail the task with `fail_msg`; with recycle
+        enabled the process then recycles to release the pool for the next
+        task;
+      * otherwise: write the marker, re-queue the task with `requeue_msg`
+        (the fresh process restarts the document from a clean pool and
+        replays its completed chunks from the cached records), then recycle.
+
+    Never returns when process recycle is enabled and the wall is hit
+    (os.execv replaces the process image).
+    """
+    marker = Path(work_dir) / ".popo_recycled" if work_dir else None
+    if noop_when_disabled and DISABLE_PROCESS_RECYCLE:
+        return
+    if DISABLE_PROCESS_RECYCLE or marker is None or marker.exists():
+        try:
+            task = get_task_status(task_id)
+            save_task_result(task_id, {
+                "doc_id": task.get("doc_id", "") if task else "",
+                "status": "error",
+                "message": fail_msg,
+                "tree": "",
+            })
+            update_task_status(task_id, "failed",
+                               f"Processing failed: {fail_msg}", error=fail_msg)
+        except Exception as e:
+            print(f"[{_worker_id}] Warning: could not mark task {task_id} failed: {e}")
+        print(f"[{_worker_id}] Task {task_id} failed: {fail_msg}")
+        if DISABLE_PROCESS_RECYCLE:
+            return
+        print(f"[{_worker_id}] Recycling process to release MPS memory: {reason}")
+        _recycle_process(_worker_id, reason)
+    if marker is not None:
+        try:
+            marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"), encoding="utf-8")
+        except Exception:
+            pass
+    try:
+        update_task_status(task_id, "pending", requeue_msg)
+    except Exception as e:
+        print(f"[{_worker_id}] Warning: could not re-queue task {task_id}: {e}")
+    print(f"[{_worker_id}] {reason}; re-queued task {task_id} and recycling process")
+    _recycle_process(_worker_id, reason)
+
+
+def _handle_oom(task_id, work_dir, exc) -> bool:
+    """Reactive twin of maybe_recycle_mid_document for an OOM that beat the
+    chunk-boundary check.
+
+    maybe_recycle_mid_document only runs at chunk boundaries; when the
+    unreclaimable pool crosses the machine's cap *inside* a chunk, torch
+    raises an out-of-memory error mid-generation and the exception
+    propagates to process_task. Without this handler the task fails with
+    the raw allocator message and the pool stays at its peak in this
+    process, so the next document - or the user's retry of this one -
+    OOMs the same way: a loop of raw failures with no diagnosis.
+
+    The response mirrors the proactive path: one bounded fresh-process
+    retry (the marker-gated re-queue; the fresh process restarts the
+    document from a clean pool and replays its completed chunks from the
+    cached records), then an actionable failure - and a process recycle
+    either way, so the next document starts from a clean pool.
+
+    Returns True when the failure was handled here (the process recycled
+    and this call never returns, or recycling is disabled and the task was
+    failed in place); False when this is not an MPS out-of-memory error
+    and the caller should record its own failure.
+    """
+    if not _is_mps_oom(exc):
+        return False
+    try:
+        import torch
+        max_allowed = _to_gib(torch.mps.recommended_max_memory())
+        driver = _to_gib(torch.mps.driver_allocated_memory())
+    except Exception:
+        max_allowed, driver = 0.0, 0.0
+    if max_allowed <= 0:
+        max_allowed = driver  # the OOM itself proves the cap was hit
+    if driver <= 0:
+        driver = max_allowed
+    raw = " ".join(str(exc).split())
+    if len(raw) > 160:
+        raw = raw[:160] + "..."
+    fix = ("To process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
+           "(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+           "per-chunk peaks, or use a machine with more memory.")
+    marker = Path(work_dir) / ".popo_recycled" if work_dir else None
+    if DISABLE_PROCESS_RECYCLE:
+        fail_msg = (
+            f"Document out of memory on the MPS backend (driver {driver:.1f} "
+            f"GiB vs cap {max_allowed:.1f} GiB): {raw} Process recycle is "
+            f"disabled, so no fresh-process retry is possible. {fix}"
+        )
+    elif marker is not None and marker.exists():
+        fail_msg = (
+            f"Document out of memory on the MPS backend (driver {driver:.1f} "
+            f"GiB vs cap {max_allowed:.1f} GiB): it ran out of memory again "
+            f"after a process recycle restarted it, so its memory peak "
+            f"exceeds what this machine can provide. {raw} {fix}"
+        )
+    elif marker is None:
+        fail_msg = (
+            f"Document out of memory on the MPS backend (driver {driver:.1f} "
+            f"GiB vs cap {max_allowed:.1f} GiB): {raw} This task has no work "
+            f"dir to track a bounded retry in, so it is failed instead of "
+            f"being re-queued in a loop. {fix}"
+        )
+    else:
+        fail_msg = (
+            f"Document out of memory on the MPS backend (driver {driver:.1f} "
+            f"GiB vs cap {max_allowed:.1f} GiB): {raw} {fix}"
+        )
+    reason = (f"MPS out of memory mid-document (driver {driver:.1f} GiB vs "
+              f"cap {max_allowed:.1f} GiB)")
+    requeue_msg = ("Re-queued: out of memory mid-document, resuming document "
+                   "in a fresh process (completed chunks replayed from "
+                   "cached records)")
+    _wall_tail(task_id, work_dir, fail_msg, requeue_msg, reason,
+               noop_when_disabled=False)
+    return True
+
+
 def maybe_recycle_mid_document() -> None:
     """Recycle the process when the MPS pool grows too large *inside* a document.
 
@@ -551,6 +711,9 @@ def maybe_recycle_mid_document() -> None:
 
     No-op when not on MPS, when recycling is disabled, or when no task is
     in flight. When it triggers, this function never returns (os.execv).
+
+    The marker/re-queue/fail decision is shared with the reactive
+    out-of-memory handler (_handle_oom) in _wall_tail.
     """
     global _last_recycle_check
     if DISABLE_PROCESS_RECYCLE or not _is_mps():
@@ -580,65 +743,30 @@ def maybe_recycle_mid_document() -> None:
     task_id = _current_task_id
     work_dir = _current_work_dir
     marker = Path(work_dir) / ".popo_recycled" if work_dir else None
-
-    if marker is None or marker.exists():
-        # Either this document already survived one mid-document recycle and
-        # hit the same wall again (marker present: its peak exceeds the
-        # machine's MPS capacity, so retrying cannot help), or no work dir
-        # is available to persist a retry marker in (marker is None: without
-        # one we could not bound the retry count, and re-queueing would
-        # loop forever on a document that is too big for this machine). In
-        # both cases fail the task with an actionable error, then recycle to
-        # release the pool for the next task.
-        if marker is None:
-            error_msg = (
-                f"Document memory peak exceeds this machine's MPS capacity "
-                f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it "
-                f"reached the mid-document memory wall and this task has no "
-                f"work dir to track a bounded retry in, so it is failed "
-                f"instead of being re-queued in a loop. To process this "
-                f"document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO (e.g. "
-                f"1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
-                f"per-chunk peaks, or use a machine with more memory."
-            )
-        else:
-            error_msg = (
-                f"Document memory peak exceeds this machine's MPS capacity "
-                f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
-                f"out of memory again after a process recycle restarted it. To "
-                f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
-                f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
-                f"per-chunk peaks, or use a machine with more memory."
-            )
-        try:
-            task = get_task_status(task_id)
-            save_task_result(task_id, {
-                "doc_id": task.get("doc_id", "") if task else "",
-                "status": "error",
-                "message": error_msg,
-                "tree": "",
-            })
-            update_task_status(task_id, "failed",
-                                f"Processing failed: {error_msg}", error=error_msg)
-        except Exception as e:
-            print(f"[{_worker_id}] Warning: could not mark task {task_id} failed: {e}")
-        print(f"[{_worker_id}] Task {task_id} failed: {error_msg}")
-        print(f"[{_worker_id}] Recycling process to release MPS memory: {reason}")
-        _recycle_process(_worker_id, reason)
-
-    if marker is not None:
-        try:
-            marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"), encoding="utf-8")
-        except Exception:
-            pass
-    try:
-        update_task_status(task_id, "pending",
-                            "Re-queued: MPS pool too large mid-document, resuming "
-                            "document (completed chunks replayed from cached records)")
-    except Exception as e:
-        print(f"[{_worker_id}] Warning: could not re-queue task {task_id}: {e}")
-    print(f"[{_worker_id}] {reason}; re-queued task {task_id} and recycling process")
-    _recycle_process(_worker_id, reason)
+    if marker is not None and marker.exists():
+        error_msg = (
+            f"Document memory peak exceeds this machine's MPS capacity "
+            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
+            f"out of memory again after a process recycle restarted it. To "
+            f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
+            f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+            f"per-chunk peaks, or use a machine with more memory."
+        )
+    else:
+        error_msg = (
+            f"Document memory peak exceeds this machine's MPS capacity "
+            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it "
+            f"reached the mid-document memory wall and this task has no "
+            f"work dir to track a bounded retry in, so it is failed "
+            f"instead of being re-queued in a loop. To process this "
+            f"document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO (e.g. "
+            f"1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+            f"per-chunk peaks, or use a machine with more memory."
+        )
+    _wall_tail(task_id, work_dir, error_msg,
+                "Re-queued: MPS pool too large mid-document, resuming "
+                "document (completed chunks replayed from cached records)",
+                reason, noop_when_disabled=True)
 
 
 def cleanup_old_work_dirs(max_age_seconds: Optional[int] = None) -> int:
