@@ -263,6 +263,18 @@ def process_task(task_id: str, worker_id: str) -> None:
 
         update_task_status(task_id, "completed", f"[100%] Processing completed ({total_pages} pages)")
 
+        # The document finished: drop the mid-document recycle marker (left
+        # behind if a first-chance recycle re-queued it earlier) so a later
+        # re-run of this same work dir gets a fresh first-chance re-queue
+        # instead of failing immediately on the stale marker.
+        if work_dir:
+            try:
+                _recycled_marker = Path(work_dir) / ".popo_recycled"
+                if _recycled_marker.exists():
+                    _recycled_marker.unlink()
+            except Exception:
+                pass
+
         # Release MPS memory back to the OS between documents.
         # Without this, the PyTorch MPS allocator's internal pool grows to the
         # peak allocation of the heaviest document and never shrinks, causing
@@ -532,7 +544,10 @@ def maybe_recycle_mid_document() -> None:
       * second time (marker present): the document's memory peak exceeds
         what this machine can provide, so retrying cannot help — the task
         is failed with an actionable error and the process recycles to
-        release the pool for the next task.
+        release the pool for the next task;
+      * no work dir available to persist a retry marker in: the task is
+        failed immediately — re-queueing without a marker could not bound
+        the retry count and would loop forever on a too-big document.
 
     No-op when not on MPS, when recycling is disabled, or when no task is
     in flight. When it triggers, this function never returns (os.execv).
@@ -566,19 +581,35 @@ def maybe_recycle_mid_document() -> None:
     work_dir = _current_work_dir
     marker = Path(work_dir) / ".popo_recycled" if work_dir else None
 
-    if marker is not None and marker.exists():
-        # This document already survived one mid-document recycle and hit
-        # the same wall again: its peak exceeds the machine's MPS capacity,
-        # so retrying cannot help. Fail it with an actionable error, then
-        # recycle to release the pool for the next task.
-        error_msg = (
-            f"Document memory peak exceeds this machine's MPS capacity "
-            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
-            f"out of memory again after a process recycle restarted it. To "
-            f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
-            f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
-            f"per-chunk peaks, or use a machine with more memory."
-        )
+    if marker is None or marker.exists():
+        # Either this document already survived one mid-document recycle and
+        # hit the same wall again (marker present: its peak exceeds the
+        # machine's MPS capacity, so retrying cannot help), or no work dir
+        # is available to persist a retry marker in (marker is None: without
+        # one we could not bound the retry count, and re-queueing would
+        # loop forever on a document that is too big for this machine). In
+        # both cases fail the task with an actionable error, then recycle to
+        # release the pool for the next task.
+        if marker is None:
+            error_msg = (
+                f"Document memory peak exceeds this machine's MPS capacity "
+                f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it "
+                f"reached the mid-document memory wall and this task has no "
+                f"work dir to track a bounded retry in, so it is failed "
+                f"instead of being re-queued in a loop. To process this "
+                f"document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO (e.g. "
+                f"1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+                f"per-chunk peaks, or use a machine with more memory."
+            )
+        else:
+            error_msg = (
+                f"Document memory peak exceeds this machine's MPS capacity "
+                f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
+                f"out of memory again after a process recycle restarted it. To "
+                f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
+                f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
+                f"per-chunk peaks, or use a machine with more memory."
+            )
         try:
             task = get_task_status(task_id)
             save_task_result(task_id, {

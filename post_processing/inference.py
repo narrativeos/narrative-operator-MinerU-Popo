@@ -802,8 +802,11 @@ def adaptive_chunk(items, chunk_size=None, overlap=None):
         else:
             boundary = min((x for x in unique_pages if x > target), default=unique_pages[-1])
         
-        # Safety net: a boundary must always move forward, otherwise the loop
-        # above can never terminate.
+        # Belt-and-braces: a boundary must always move forward, otherwise the
+        # loop can never terminate. With the window above starting strictly
+        # after current_min, both branches already guarantee
+        # boundary > current_min, so this is unreachable today — it stays as
+        # a guard against future edits to the window or the frequency vote.
         if boundary <= current_min:
             boundary = min((x for x in unique_pages if x > current_min),
                            default=unique_pages[-1])

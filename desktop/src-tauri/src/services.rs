@@ -416,18 +416,22 @@ impl ServiceManager {
         //   services
         // - ENABLE_MPS_FALLBACK=1: CPU fallback for unimplemented MPS kernels
         //
-        // These are pushed only when the variable is NOT already set in this
-        // process's environment, so a user who launches the app from a terminal
-        // with e.g. PYTORCH_MPS_HIGH_WATERMARK_RATIO=1.0 (more headroom for
-        // very large documents) gets their value passed through to the service.
+        // These are pushed only when the variable is not already set to a
+        // non-empty value in this process's environment, so a user who
+        // launches the app from a terminal with e.g.
+        // PYTORCH_MPS_HIGH_WATERMARK_RATIO=1.0 (more headroom for very
+        // large documents) gets their value passed through to the service.
+        // An empty value is treated as unset: pushing it through would hand
+        // PyTorch an unparseable ratio.
         if platform.backend() == crate::platform::Backend::Mps {
             for (key, default_value) in [
                 ("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9"),
                 ("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.3"),
                 ("PYTORCH_ENABLE_MPS_FALLBACK", "1"),
             ] {
-                if std::env::var(key).is_err() {
-                    env.push((key, default_value));
+                match std::env::var(key) {
+                    Ok(value) if !value.is_empty() => {}
+                    _ => env.push((key, default_value)),
                 }
             }
         }
