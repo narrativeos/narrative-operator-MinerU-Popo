@@ -6,6 +6,7 @@ import sys
 import json
 import re
 import ast
+from collections import OrderedDict
 from tqdm import tqdm
 from PIL import Image, ImageDraw, ImageFont
 import fitz
@@ -233,94 +234,55 @@ def _build_toc_ranges_from_page_types(page_types: dict[int, str]) -> list[tuple[
     return ranges
 
 
+def _placeholder_page_image():
+    """Stand-in page when the PDF is missing: a small white image."""
+    return Image.new('RGB', (100, 100), color='white')
+
+
+def _render_page_image(doc, page_num):
+    """Render one PDF page (0-based doc index) to a PIL image with its
+    1-based page number drawn in the top-left corner."""
+    page = doc[page_num - 1]
+    pix = page.get_pixmap()
+    img_data = pix.tobytes("jpeg")
+    img = Image.open(io.BytesIO(img_data))
+
+    draw = ImageDraw.Draw(img)
+
+    avg_cell_size = (page.rect.width + page.rect.height) / 2
+    font_size = int(avg_cell_size * 0.1)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", font_size)
+    except:
+        font = ImageFont.load_default()
+    draw.text((10, 10), str(page_num), fill=(255, 0, 0), font=font)
+
+    return img
+
+
+
 def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_color='black'):
     """Filter related pages and synthesize them"""
     pdf_path = doc_label
-    
+
     # If PDF file doesn't exist, return a placeholder white image
     if not os.path.isfile(pdf_path):
-        placeholder = Image.new('RGB', (100, 100), color='white')
+        placeholder = _placeholder_page_image()
         buffered = io.BytesIO()
         placeholder.save(buffered, format="JPEG")
         return base64.b64encode(buffered.getvalue()).decode('utf-8')
-    
-    doc = fitz.open(pdf_path)
-    pil_images = []
-    if not pages:
-        pages = [1]
-    for page_num in pages:
-        page = doc[page_num - 1]
-        pix = page.get_pixmap()
-        img_data = pix.tobytes("jpeg")
-        img = Image.open(io.BytesIO(img_data))
-        
-        draw = ImageDraw.Draw(img)
-        
-        avg_cell_size = (page.rect.width + page.rect.height) / 2
-        font_size = int(avg_cell_size * 0.1)
-        try:
-            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", font_size)
-        except:
-            font = ImageFont.load_default()
-        draw.text((10, 10), str(page_num), fill=(255, 0, 0), font=font)
-        
-        pil_images.append(img)
-    doc.close()
 
-    
-    total_height = sum(img.height for img in pil_images) + border_width * (len(pil_images) - 1)
-    max_width = max(img.width for img in pil_images)
-    
-    result = Image.new('RGB', (max_width, total_height), color='white')
-    y_offset = 0
-    for i, img in enumerate(pil_images):
-        x_offset = (max_width - img.width) // 2
-        result.paste(img, (x_offset, y_offset))
-        
-        if i < len(pil_images) - 1:
-            y_border = y_offset + img.height
-            draw = ImageDraw.Draw(result)
-            draw.rectangle(
-                [0, y_border, max_width - 1, y_border + border_width - 1],
-                fill=border_color
-            )
-            y_offset = y_border + border_width
-        else:
-            y_offset += img.height
-    
-    buffered = io.BytesIO()
-    
-    # Convert to RGB if necessary (JPEG doesn't support alpha channel)
-    if result.mode in ('RGBA', 'LA', 'PA'):
-        result = result.convert('RGB')
-    elif result.mode == 'P':
-        result = result.convert('RGB')
-    elif result.mode != 'RGB':
-        result = result.convert('RGB')
-    
-    buffered.seek(0)
-    buffered.truncate(0)
-    # Resize only for extremely large pages to avoid MPS buffer overflow
-    # Conservative: keep high quality input, only scale down when necessary
-    max_dim = int(os.environ.get("POPO_IMAGE_MAX_DIM", "2048"))
-    if max(result.width, result.height) > max_dim:
-        ratio = max_dim / max(result.width, result.height)
-        new_size = (int(result.width * ratio), int(result.height * ratio))
-        result = result.resize(new_size, Image.LANCZOS)
-    # JPEG quality: 85 is a good balance between size and visual quality
-    # Reduces base64 data by ~30% compared to quality=95, with negligible
-    # impact on VLM inference accuracy for document analysis
-    jpeg_quality = int(os.environ.get("POPO_JPEG_QUALITY", "85"))
+    doc = fitz.open(pdf_path)
     try:
-        result.save(buffered, format="JPEG", quality=jpeg_quality)
-    except Exception:
-        # Fallback to PNG which supports all modes
-        buffered.seek(0)
-        buffered.truncate(0)
-        result.save(buffered, format="PNG")
-        
-    base64_result = base64.b64encode(buffered.getvalue()).decode('utf-8')
-    return base64_result
+        pil_images = [
+            _render_page_image(doc, page_num)
+            for page_num in (pages if pages else [1])
+        ]
+    finally:
+        doc.close()
+
+    return concatenate_page_images(pil_images, border_width, border_color)
+
 
 termination_chars = {
     ".",
@@ -915,6 +877,153 @@ def write_raw_summary(raw_doc_dir, payload):
         json.dump(payload, f, ensure_ascii=False, indent=4)
 
 
+def concatenate_page_images(pil_images, border_width=5, border_color='black'):
+    """Stack rendered page images vertically with a border between them and
+    return the result as base64 (JPEG, PNG fallback)."""
+    total_height = sum(img.height for img in pil_images) + border_width * (len(pil_images) - 1)
+    max_width = max(img.width for img in pil_images)
+
+    result = Image.new('RGB', (max_width, total_height), color='white')
+    y_offset = 0
+    for i, img in enumerate(pil_images):
+        x_offset = (max_width - img.width) // 2
+        result.paste(img, (x_offset, y_offset))
+
+        if i < len(pil_images) - 1:
+            y_border = y_offset + img.height
+            draw = ImageDraw.Draw(result)
+            draw.rectangle(
+                [0, y_border, max_width - 1, y_border + border_width - 1],
+                fill=border_color
+            )
+            y_offset = y_border + border_width
+        else:
+            y_offset += img.height
+
+    buffered = io.BytesIO()
+
+    # Convert to RGB if necessary (JPEG doesn't support alpha channel)
+    if result.mode in ('RGBA', 'LA', 'PA'):
+        result = result.convert('RGB')
+    elif result.mode == 'P':
+        result = result.convert('RGB')
+    elif result.mode != 'RGB':
+        result = result.convert('RGB')
+
+    buffered.seek(0)
+    buffered.truncate(0)
+    # Resize only for extremely large pages to avoid MPS buffer overflow
+    # Conservative: keep high quality input, only scale down when necessary
+    max_dim = int(os.environ.get("POPO_IMAGE_MAX_DIM", "2048"))
+    if max(result.width, result.height) > max_dim:
+        ratio = max_dim / max(result.width, result.height)
+        new_size = (int(result.width * ratio), int(result.height * ratio))
+        result = result.resize(new_size, Image.LANCZOS)
+    # JPEG quality: 85 is a good balance between size and visual quality
+    # Reduces base64 data by ~30% compared to quality=95, with negligible
+    # impact on VLM inference accuracy for document analysis
+    jpeg_quality = int(os.environ.get("POPO_JPEG_QUALITY", "85"))
+    try:
+        result.save(buffered, format="JPEG", quality=jpeg_quality)
+    except Exception:
+        # Fallback to PNG which supports all modes
+        buffered.seek(0)
+        buffered.truncate(0)
+        result.save(buffered, format="PNG")
+
+    base64_result = base64.b64encode(buffered.getvalue()).decode('utf-8')
+    return base64_result
+
+
+
+class PageImageCache:
+    """Render each PDF page at most once per document run.
+
+    The contd/title/image phases each walk the same physical pages in their
+    own chunking, and fitz's get_pixmap() is the expensive part of building
+    a chunk image. The first phase to touch a page renders it and stores the
+    page as a JPEG under the work dir; later phases decode the stored file
+    instead of re-rendering the PDF (the bylayer idea: a resource that a
+    2-D workload touches on every row is read once per outer pass). The
+    files live under output_dir and are cleaned with the work dir's TTL,
+    like the raw chunk records.
+
+    A small in-memory LRU avoids re-reading the file for the overlap page
+    shared by consecutive chunks. Degrades to direct rendering (no files)
+    when the cache dir cannot be created.
+    """
+
+    MEM_PAGES = 16  # rendered pages held in memory; the file serves the rest
+
+    def __init__(self, cache_dir, doc_label):
+        self.doc_label = doc_label
+        self.enabled = bool(cache_dir)
+        self.cache_dir = cache_dir if self.enabled else None
+        self._mem = OrderedDict()
+        if self.enabled:
+            try:
+                os.makedirs(cache_dir, exist_ok=True)
+            except Exception:
+                # Read-only / full work dir: fall back to direct rendering.
+                self.enabled = False
+                self.cache_dir = None
+
+    def _path(self, page_num):
+        return os.path.join(self.cache_dir, f"page_{page_num:05d}.jpg")
+
+    def get(self, page_num):
+        """The rendered page (page number drawn), from memory, from the
+        stored file, or fresh from the PDF."""
+        img = self._mem.get(page_num)
+        if img is not None:
+            self._mem.move_to_end(page_num)
+            return img
+        path = self._path(page_num) if self.enabled else None
+        if path is not None and os.path.isfile(path):
+            try:
+                with open(path, "rb") as f:
+                    img = Image.open(io.BytesIO(f.read()))
+                img.load()
+            except Exception:
+                img = None  # partial/corrupt file: re-render below
+        if img is None:
+            if not os.path.isfile(self.doc_label):
+                img = _placeholder_page_image()
+            else:
+                doc = fitz.open(self.doc_label)
+                try:
+                    img = _render_page_image(doc, page_num)
+                finally:
+                    doc.close()
+            if path is not None:
+                try:
+                    # Atomic-ish: a recycled process mid-write leaves no
+                    # partial file behind for the next run to decode.
+                    tmp = path + ".tmp"
+                    with open(tmp, "wb") as f:
+                        img.copy().save(f, format="JPEG", quality=90)
+                    os.replace(tmp, path)
+                except Exception:
+                    pass  # unsavable: the in-memory copy still serves
+        if self.enabled:
+            self._mem[page_num] = img
+            while len(self._mem) > self.MEM_PAGES:
+                self._mem.popitem(last=False)
+        return img
+
+    def concat(self, pages):
+        """The chunk image for `pages`: base64, as
+        concatenate_pdf_pages_with_border would produce for them."""
+        if not os.path.isfile(self.doc_label):
+            placeholder = _placeholder_page_image()
+            buffered = io.BytesIO()
+            placeholder.save(buffered, format="JPEG")
+            return base64.b64encode(buffered.getvalue()).decode('utf-8')
+        pil_images = [self.get(page_num) for page_num in (pages if pages else [1])]
+        return concatenate_page_images(pil_images)
+
+
+
 def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callback=None):
     """
     Post-Processing the OCR result of each document
@@ -932,6 +1041,22 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             progress_callback(phase, message)
     doc_stem = safe_doc_stem(input_label)
     raw_doc_dir = os.path.join(raw_output_dir, doc_stem) if raw_output_dir else None
+
+    # Page render cache (borrowed from strata-mlx bylayer: a resource the
+    # 2-D workload touches on every row is read once per outer pass). The
+    # contd/title/image phases re-walk the same physical pages; without this
+    # each phase re-renders every page with fitz.get_pixmap. Rendered pages
+    # are stored under output_dir and cleaned with the work dir's TTL.
+    page_cache_dir = os.path.join(output_dir, "pages") if output_dir else None
+    page_cache = PageImageCache(page_cache_dir, input_label) if page_cache_dir else None
+
+    def _chunk_image(pages):
+        """The chunk's page image: through the render cache when one is
+        active, direct PDF rendering otherwise (standalone callers)."""
+        if page_cache is not None:
+            return page_cache.concat(pages)
+        return concatenate_pdf_pages_with_border(input_label, pages)
+
     print(os.path.join(output_dir, f"{doc_stem}.json"))
     item = ocr_res
     doc_blocks = []
@@ -1086,7 +1211,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                     results.append(pair)
             return
 
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
+        base64_image = _chunk_image(pages)
 
         def _token_cb(count):
             _report("contd_chunk_token", f"{chunk_index+1}/{total}:{count}")
@@ -1147,7 +1272,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             order_res[rng[0]+rng[1]] = cached.get("parsed") or []
             return
 
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
+        base64_image = _chunk_image(pages)
 
         def _token_cb(count):
             _report("title_chunk_token", f"{chunk_index+1}/{total}:{count}")
@@ -1235,7 +1360,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                     results.append(pair)
             return
 
-        base64_image = concatenate_pdf_pages_with_border(input_label, pages)
+        base64_image = _chunk_image(pages)
 
         def _token_cb(count):
             _report("image_chunk_token", f"{chunk_index+1}/{total}:{count}")
