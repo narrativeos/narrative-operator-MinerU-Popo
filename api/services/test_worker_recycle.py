@@ -25,8 +25,13 @@ class Recycled(Exception):
 
 
 def _install(monkeypatch, *, mps=True, disabled=False, task_id="t1",
-             work_dir=None, driver_gib=66.0, cap_gib=70.0):
+             work_dir=None, driver_gib=66.0, cap_gib=70.0, ratio="1.0"):
     """Point the worker at a fake MPS with a controllable pool size.
+
+    `cap_gib` is the raw recommended_max_memory; `ratio` is the
+    PYTORCH_MPS_HIGH_WATERMARK_RATIO the (fake) allocator enforces, so
+    the effective wall is cap_gib * ratio. ratio="1.0" keeps the
+    recommendation itself as the wall (the historical test semantics).
 
     Returns (updates, results): the recorded update_task_status and
     save_task_result calls.
@@ -36,6 +41,7 @@ def _install(monkeypatch, *, mps=True, disabled=False, task_id="t1",
     monkeypatch.setattr(worker, "_last_recycle_check", 0.0)
     monkeypatch.setattr(worker, "_current_task_id", task_id)
     monkeypatch.setattr(worker, "_current_work_dir", work_dir or "")
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", ratio)
     fake_torch = types.ModuleType("torch")
     fake_torch.mps = types.SimpleNamespace(
         recommended_max_memory=lambda: int(cap_gib * 1024 ** 3),
@@ -144,6 +150,44 @@ def test_safety_margin_env(monkeypatch):
     assert worker._mid_doc_safety_gib() == 4.0
 
 
+def test_high_watermark_ratio_env(monkeypatch):
+    monkeypatch.delenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", raising=False)
+    assert worker._mps_high_watermark_ratio() == 0.75  # torch default
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9")
+    assert worker._mps_high_watermark_ratio() == 0.9
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "abc")
+    assert worker._mps_high_watermark_ratio() == 0.75
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0")
+    assert worker._mps_high_watermark_ratio() == 0.75
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.5")
+    assert worker._mps_high_watermark_ratio() == 0.75
+
+
+def test_alloc_cap_scales_recommended_by_ratio(monkeypatch, tmp_path):
+    _install(monkeypatch, work_dir=str(tmp_path), cap_gib=77.8)
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9")
+    assert worker._mps_alloc_cap_gib() == pytest.approx(77.8 * 0.9, abs=0.01)
+    monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.0")
+    assert worker._mps_alloc_cap_gib() == pytest.approx(77.8, abs=0.01)
+
+
+def test_mid_doc_trigger_uses_ratio_scaled_cap(monkeypatch, tmp_path):
+    # recommended 77.8 GiB, ratio 0.9 -> allocator wall 70.0, safety 4
+    # -> trigger at 66.0. Against the raw recommendation the trigger would
+    # sit at 73.8 - *above* the wall the allocator actually enforces, where
+    # the chunk-boundary check can never fire before the OOM.
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                driver_gib=65.0, cap_gib=77.8, ratio="0.9")
+    worker.maybe_recycle_mid_document()  # 65 < 70.0 - 4: healthy
+    assert updates == [] and results == []
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                driver_gib=66.5, cap_gib=77.8, ratio="0.9")
+    with pytest.raises(Recycled) as exc_info:
+        worker.maybe_recycle_mid_document()  # 66.5 >= 66.0: recycle
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    assert "70.0 GiB" in str(exc_info.value)  # real wall, not the 77.8 rec
+
+
 # ---------------------------------------------------------------------------
 # Reactive OOM handling (worker._handle_oom): the pool crossing the cap
 # *inside* a chunk, before maybe_recycle_mid_document's chunk-boundary check
@@ -185,6 +229,35 @@ def test_oom_second_time_fails_with_actionable_error(monkeypatch, tmp_path):
     msg = results[0][1].get("message", "")
     assert "PYTORCH_MPS_HIGH_WATERMARK_RATIO" in msg
     assert "POPO_CHUNK_SIZE" in msg
+
+
+def test_oom_message_reports_actual_max_allowed(monkeypatch, tmp_path):
+    # The allocator printed the wall it enforced (69.98, formatted as
+    # 70.0); the message must quote it, not the raw 77.8 recommendation
+    # the fake reports (which the fallback would print as 77.8).
+    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                cap_gib=77.8)
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    msg = results[0][1].get("message", "")
+    assert "cap 70.0 GiB" in msg, msg
+    assert "cap 77.8" not in msg, msg
+
+
+def test_oom_message_falls_back_to_scaled_recommended(monkeypatch, tmp_path):
+    # No "max allowed" figure in the message: fall back to the
+    # ratio-scaled recommendation (77.8 x 0.9 = 70.0).
+    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                cap_gib=77.8, ratio="0.9")
+    raw = ("MPS backend out of memory (MPS allocated: 9.42 GiB, other "
+           "allocations: 67.07 GiB). Tried to allocate 71.23 MiB on "
+           "shared pool.")
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", str(tmp_path), RuntimeError(raw))
+    msg = results[0][1].get("message", "")
+    assert "cap 70.0 GiB" in msg, msg
 
 
 def test_oom_missing_work_dir_fails_instead_of_requeue_loop(monkeypatch):

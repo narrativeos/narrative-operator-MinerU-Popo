@@ -1045,12 +1045,27 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # mid/after-chunk pool checks stay as the backstop.
     def _pool_reading():
         """(headroom GiB, driver GiB) of the MPS pool, or None off MPS /
-        when torch cannot answer."""
+        when torch cannot answer.
+
+        The cap is the allocator's actual wall - recommended_max_memory()
+        scaled by PYTORCH_MPS_HIGH_WATERMARK_RATIO (torch default 0.75;
+        the desktop app pushes 0.9) - not the raw recommendation, which
+        overstates the headroom the allocator will grant and would keep
+        the governor growing chunks past the wall torch actually enforces.
+        """
         try:
             import torch
             if not torch.backends.mps.is_available():
                 return None
             cap = torch.mps.recommended_max_memory() / 2 ** 30
+            raw = os.environ.get("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "").strip()
+            try:
+                ratio = float(raw) if raw else 0.75
+            except ValueError:
+                ratio = 0.75
+            if not (0.0 < ratio <= 1.0):
+                ratio = 0.75
+            cap *= ratio
             driver = torch.mps.driver_allocated_memory() / 2 ** 30
         except Exception:
             return None

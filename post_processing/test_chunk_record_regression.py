@@ -131,6 +131,17 @@ def main():
               len(refs) == 3 and all(r == "{governor.total}" for r in refs),
               f"refs={refs}")
 
+        # 12. Source guard: the governor's pool reading must scale the
+        #     recommended cap by PYTORCH_MPS_HIGH_WATERMARK_RATIO. The
+        #     allocator's actual wall is recommended * ratio; tuning
+        #     against the raw recommendation overstates headroom (up to
+        #     ~8 GiB at the app's 0.9 default) and keeps the governor
+        #     growing chunks past the wall torch actually enforces.
+        m = re.search(r"def _pool_reading\(\):.*?(?=\n    \S)", src, re.S)
+        body = m.group(0) if m else ""
+        check("governor pool reading scales cap by high-watermark ratio",
+              "PYTORCH_MPS_HIGH_WATERMARK_RATIO" in body)
+
     print(f"\n{PASS} passed, {FAIL} failed")
     return 1 if FAIL else 0
 

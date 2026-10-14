@@ -10,6 +10,7 @@ client polling it — keeps running.
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import time
@@ -421,6 +422,58 @@ def _mps_pool_limit_gib() -> float:
     return limit
 
 
+def _mps_high_watermark_ratio() -> float:
+    """The PYTORCH_MPS_HIGH_WATERMARK_RATIO the MPS allocator enforces.
+
+    The allocator's hard wall is recommended_max_memory() * this ratio
+    (torch default 0.75; the desktop app pushes 0.9 for MPS), so this is
+    the figure to use when comparing the pool against the machine's actual
+    cap. The raw recommendation alone overstates the headroom: on a 96 GiB
+    machine it read 77.8 GiB while the allocator refused at 69.98.
+    """
+    raw = os.environ.get("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "").strip()
+    if not raw:
+        return 0.75
+    try:
+        ratio = float(raw)
+    except ValueError:
+        return 0.75
+    if not (0.0 < ratio <= 1.0):
+        return 0.75
+    return ratio
+
+
+def _mps_alloc_cap_gib() -> float:
+    """The MPS allocator's actual hard cap, in GiB.
+
+    recommended_max_memory() * PYTORCH_MPS_HIGH_WATERMARK_RATIO - the
+    value torch's allocator compares allocations against ("max allowed"
+    in its out-of-memory message). 0.0 when the stats are unavailable.
+    """
+    try:
+        import torch
+        rec = getattr(torch.mps, "recommended_max_memory", None)
+        if rec is None:
+            return 0.0
+        rec_gib = _to_gib(rec())
+        if rec_gib <= 0:
+            return 0.0
+        return rec_gib * _mps_high_watermark_ratio()
+    except Exception:
+        return 0.0
+
+
+def _parse_max_allowed_gib(raw: str) -> float:
+    """Parse 'max allowed: N GiB' out of a raw torch MPS OOM message.
+
+    The allocator prints the wall it actually enforced, which is more
+    honest than recomputing it (the recommendation fluctuates between
+    checks). 0.0 when the message carries no such figure.
+    """
+    m = re.search(r"max allowed:\s*([\d.]+)\s*GiB", raw)
+    return float(m.group(1)) if m else 0.0
+
+
 def _recycle_reason() -> Optional[str]:
     """Decide whether the process should be recycled; return why (or None).
 
@@ -635,15 +688,21 @@ def _handle_oom(task_id, work_dir, exc) -> bool:
         return False
     try:
         import torch
-        max_allowed = _to_gib(torch.mps.recommended_max_memory())
         driver = _to_gib(torch.mps.driver_allocated_memory())
     except Exception:
-        max_allowed, driver = 0.0, 0.0
+        driver = 0.0
+    raw = " ".join(str(exc).split())
+    # Prefer the wall the allocator actually enforced, as printed in
+    # torch's own message ("max allowed: N GiB"); fall back to the
+    # ratio-scaled recommendation, then to the driver figure (the OOM
+    # itself proves the cap was hit).
+    max_allowed = _parse_max_allowed_gib(raw)
     if max_allowed <= 0:
-        max_allowed = driver  # the OOM itself proves the cap was hit
+        max_allowed = _mps_alloc_cap_gib()
+    if max_allowed <= 0:
+        max_allowed = driver
     if driver <= 0:
         driver = max_allowed
-    raw = " ".join(str(exc).split())
     if len(raw) > 160:
         raw = raw[:160] + "..."
     fix = ("To process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
@@ -697,7 +756,10 @@ def maybe_recycle_mid_document() -> None:
     every chunk.
 
     When the driver is within the safety margin (POPO_MID_DOC_SAFETY_GIB,
-    default 4 GiB) of the cap:
+    default 4 GiB) of the cap - the allocator's *actual* wall, i.e.
+    recommended_max_memory() scaled by PYTORCH_MPS_HIGH_WATERMARK_RATIO,
+    not the raw recommendation, which overstates the headroom the
+    allocator will grant:
       * first time for this task (no marker file in its work dir): the task
         is re-queued and the process recycles; the fresh process restarts
         the document from a clean pool;
@@ -725,9 +787,9 @@ def maybe_recycle_mid_document() -> None:
         return
     _last_recycle_check = now
 
+    max_allowed = _mps_alloc_cap_gib()
     try:
         import torch
-        max_allowed = _to_gib(torch.mps.recommended_max_memory())
         driver = _to_gib(torch.mps.driver_allocated_memory())
     except Exception:
         return
