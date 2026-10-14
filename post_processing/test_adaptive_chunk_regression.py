@@ -74,7 +74,7 @@ def _old_algorithm_stalls(items, chunk_size, max_iters=10000):
 
 
 def _assert_chunking(name, items, chunk_size):
-    ranges, chunks = adaptive_chunk(items, chunk_size=chunk_size, overlap=1)
+    ranges, chunks = zip(*list(adaptive_chunk(items, chunk_size=chunk_size, overlap=1)))
     pages = sorted({it["page"] for it in items})
     check(f"{name}: terminates with at least one chunk",
           len(chunks) > 0, f"chunks={len(chunks)}")
@@ -117,14 +117,15 @@ def main():
     #    outcome is an empty chunk list — assert we terminate cleanly either
     #    way (no hang, no crash).
     single = _items_for([(7, 3)])
-    ranges, chunks = adaptive_chunk(single, chunk_size=4, overlap=1)
+    _pairs = list(adaptive_chunk(single, chunk_size=4, overlap=1))
+    ranges, chunks = zip(*_pairs) if _pairs else ([], [])
     check("single-page: terminates cleanly",
           isinstance(ranges, list) and isinstance(chunks, list),
           f"ranges={ranges} chunks={chunks}")
 
     # 6. Two pages.
     two = _items_for([(1, 2), (2, 1)])
-    ranges, chunks = adaptive_chunk(two, chunk_size=4, overlap=1)
+    ranges, chunks = zip(*list(adaptive_chunk(two, chunk_size=4, overlap=1)))
     check("two-page: one chunk covering both pages",
           len(chunks) == 1 and len(ranges) == 1
           and ranges[0][0] == 1 and ranges[0][1] == 2,

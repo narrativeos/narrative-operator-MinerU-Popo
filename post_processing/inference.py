@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 import fitz
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import asyncio
+import time
 import threading
 import base64
 import io
@@ -724,84 +725,84 @@ def parse_string_type(input_string):
     return results
 
 
-def adaptive_chunk(items, chunk_size=None, overlap=None):
-    if chunk_size is None:
-        chunk_size = _get_default_chunk_size()
+def adaptive_chunk(items, chunk_size=None, overlap=None, size_provider=None):
+    """Chunk the items by page, yielding one (range, chunk) pair at a time.
+
+    The generator form lets the caller adapt the size of the NEXT chunk
+    between chunks: pass ``size_provider`` (a callable returning the next
+    chunk size, e.g. ChunkSizeGovernor.next_size) and each boundary search
+    asks it before searching. Without a provider the classic behavior is
+    unchanged: a fixed chunk_size (default per device) for the whole
+    document.
+    """
     if overlap is None:
         overlap = _get_default_overlap()
-    
+
     if not items:
-        return [], []
-    
+        return
+
+    if size_provider is None:
+        if chunk_size is None:
+            chunk_size = _get_default_chunk_size()
+        size_provider = lambda: chunk_size
+
     sorted_items = sorted(items, key=lambda x: x['page'])
     pages = [item['page'] for item in sorted_items]
     unique_pages = sorted(set(pages))
-    
-    boundaries = []
-    current_min = unique_pages[0]
-    
-    while current_min < unique_pages[-1]:
-        target = current_min + chunk_size
-        
-        # Search from pages in a range. The window must start strictly AFTER the
-        # current boundary: with small chunk sizes (4 on MPS, 5 on CPU) the
-        # [target-5, target+5] window reaches back to `current_min` itself,
-        # and a dense page (e.g. a TOC page with many entries) can win the
-        # frequency vote, making boundary == current_min and spin this loop
-        # forever (observed: worker pegged at 100% CPU with the
-        # main thread parked in future.result() for hours).
-        search_range = range(max(unique_pages[0], current_min + 1, target-5), 
-                           min(unique_pages[-1], target+5)+1)
-        
+
+    prev_boundary = unique_pages[0]
+    while prev_boundary < unique_pages[-1]:
+        # The size for THIS chunk: asked of the provider right before the
+        # boundary search, so a governor can shrink/grow between chunks.
+        # The window must start strictly AFTER the current boundary: with
+        # small chunk sizes (4 on MPS, 5 on CPU) the [target-5, target+5]
+        # window reaches back to `prev_boundary` itself, and a dense page
+        # (e.g. a TOC page with many entries) can win the frequency vote,
+        # making boundary == prev_boundary and spin this loop forever
+        # (observed: worker pegged at 100% CPU with the main thread parked
+        # in future.result() for hours).
+        size = size_provider()
+        target = prev_boundary + size
+        search_range = range(max(unique_pages[0], prev_boundary + 1, target - 5),
+                             min(unique_pages[-1], target + 5) + 1)
+
         # Count the frequency of the target type of item in the page
         freq = {}
         for page in search_range:
             if page in unique_pages:
                 freq[page] = pages.count(page)
-        
+
         if freq:
             boundary = max(freq, key=freq.get)
         else:
             boundary = min((x for x in unique_pages if x > target), default=unique_pages[-1])
-        
-        # Belt-and-braces: a boundary must always move forward, otherwise the
-        # loop can never terminate. With the window above starting strictly
-        # after current_min, both branches already guarantee
-        # boundary > current_min, so this is unreachable today — it stays as
-        # a guard against future edits to the window or the frequency vote.
-        if boundary <= current_min:
-            boundary = min((x for x in unique_pages if x > current_min),
+
+        # Belt-and-braces: a boundary must always move forward, otherwise
+        # the loop can never terminate. With the window above starting
+        # strictly after prev_boundary, both branches already guarantee
+        # boundary > prev_boundary, so this is unreachable today — it stays
+        # as a guard against future edits to the window or the vote.
+        if boundary <= prev_boundary:
+            boundary = min((x for x in unique_pages if x > prev_boundary),
                            default=unique_pages[-1])
-        
-        boundaries.append(boundary)
-        current_min = boundary
-    
-    # Chunking
-    ranges = []
-    chunks = []
-    prev_boundary = unique_pages[0]
-    
-    for boundary in boundaries:
-        chunk_items = [item for item in sorted_items 
-                      if prev_boundary - overlap <= item['page'] <= boundary + overlap]
-        if chunk_items:
-            chunks.append(chunk_items)
-            start = prev_boundary if prev_boundary == unique_pages[0] else prev_boundary - overlap
-            end = min(unique_pages[-1], boundary + overlap)
-            ranges.append([start, end])
+
+        chunk_items = [item for item in sorted_items
+                       if prev_boundary - overlap <= item['page'] <= boundary + overlap]
+        if not chunk_items:
+            prev_boundary = boundary
+            continue
+        start = prev_boundary if prev_boundary == unique_pages[0] else prev_boundary - overlap
+        end = min(unique_pages[-1], boundary + overlap)
+        yield [start, end], chunk_items
         prev_boundary = boundary
-    
-    # The last chunk
-    last_chunk = [item for item in sorted_items 
-                 if prev_boundary - overlap <= item['page'] <= unique_pages[-1]]
+
+    # The last chunk (only when it holds more than a sliver of pages)
+    last_chunk = [item for item in sorted_items
+                  if prev_boundary - overlap <= item['page'] <= unique_pages[-1]]
     if last_chunk:
-        
         start = prev_boundary if prev_boundary == unique_pages[0] else prev_boundary - overlap
         if unique_pages[-1] - start > 2:
-            chunks.append(last_chunk)
-            ranges.append([start, unique_pages[-1]])
-    
-    return ranges, chunks
+            yield [start, unique_pages[-1]], last_chunk
 
 
 def safe_doc_stem(input_label):
@@ -1050,6 +1051,64 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     page_cache_dir = os.path.join(output_dir, "pages") if output_dir else None
     page_cache = PageImageCache(page_cache_dir, input_label) if page_cache_dir else None
 
+
+    # Measured adaptive chunk sizing (strata-mlx borrow B): the pool
+    # headroom and the per-chunk pool growth are measured after every chunk
+    # and the next chunk's page count is tuned continuously — shrink when the
+    # pool nears the cap, grow when it is sparse — instead of one fixed size
+    # with the discrete recycle as the only response. The worker's
+    # mid/after-chunk pool checks stay as the backstop.
+    def _pool_reading():
+        """(headroom GiB, driver GiB) of the MPS pool, or None off MPS /
+        when torch cannot answer."""
+        try:
+            import torch
+            if not torch.backends.mps.is_available():
+                return None
+            cap = torch.mps.recommended_max_memory() / 2 ** 30
+            driver = torch.mps.driver_allocated_memory() / 2 ** 30
+        except Exception:
+            return None
+        if cap <= 0:
+            return None
+        return cap - driver, driver
+
+    from chunk_governor import ChunkSizeGovernor
+    governor = ChunkSizeGovernor(_get_default_chunk_size(), pool_fn=_pool_reading)
+
+    _pool_driver = [None]
+
+    def _govern(gov, rng, t0, phase):
+        """Feed one finished chunk to the size governor.
+
+        The pool growth of the chunk is the driver-memory delta between
+        this chunk's end and the previous one (the MPS pool is
+        unreclaimable, so consecutive end-of-chunk readings bracket each
+        chunk's growth). Without a pool reading (CPU boxes, torch
+        unavailable) the governor simply holds its size.
+        """
+        reading = None
+        if gov.pool_fn is not None:
+            try:
+                reading = gov.pool_fn()
+            except Exception:
+                reading = None
+        headroom = reading[0] if reading else None
+        growth = None
+        if reading is not None:
+            if _pool_driver[0] is not None:
+                growth = reading[1] - _pool_driver[0]
+            _pool_driver[0] = reading[1]
+        pages = max(1, rng[1] - rng[0] + 1)
+        prev = gov.size
+        gov.observe(pages, time.monotonic() - t0, headroom, growth)
+        if gov.size != prev:
+            msg = (f"chunk size {prev} -> {gov.size}"
+                   + (f" (headroom {headroom:.1f} GiB, growth {growth:.1f} GiB)"
+                      if headroom is not None else " (no pool reading)"))
+            _report(f"{phase}_chunk_size", msg)
+            print(f"  [{phase}] {msg}")
+
     def _chunk_image(pages):
         """The chunk's page image: through the render cache when one is
         active, direct PDF rendering otherwise (standalone callers)."""
@@ -1186,8 +1245,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     image = add_image(image_judge_blocks)
     
     # Text Truncation Analysis with Dynamic Chunking
-    ranges, chunks = adaptive_chunk(parse_string_notype(contd))
-    _report("contd_start", f"Text truncation analysis ({len(chunks)} chunks)")
+    chunk_iter = adaptive_chunk(parse_string_notype(contd),
+            size_provider=governor.next_size)
+    _report("contd_start", "Text truncation analysis (adaptive chunking)")
     results = []
 
     def _process_chunk_contd(chunk_index, rng, chunk, input_label, results):
@@ -1214,7 +1274,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         base64_image = _chunk_image(pages)
 
         def _token_cb(count):
-            _report("contd_chunk_token", f"{chunk_index+1}/{total}:{count}")
+            _report("contd_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
             # Mid-chunk pool check: a single chunk can grow the MPS pool
             # faster than the 4 GiB boundary margin (observed: +7 GiB in one
             # chunk), so the after-chunk check alone cannot catch a
@@ -1234,11 +1294,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         gc.collect()
 
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
-    total = len(chunks)
-    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
-        _report("contd_chunk", f"{idx+1}/{total}")
-        print(f"  [contd] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+    for idx, (rng, chunk) in enumerate(chunk_iter):
+        governor.total = max(governor.total, idx + 1)
+        _report("contd_chunk", f"{idx+1}/{governor.total}")
+        print(f"  [contd] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
+        t0 = time.monotonic()
         _process_chunk_contd(idx, rng, chunk, input_label, results)
+        _govern(governor, rng, t0, "contd")
         _maybe_recycle_worker_process()
 
     texts = []
@@ -1249,8 +1311,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     _report("contd_done", "Text truncation complete")
 
     # Title Hierarchy Analysis with Dynamic Chunking
-    ranges, chunks = adaptive_chunk(parse_string_notype(title))
-    _report("title_start", f"Title hierarchy analysis ({len(chunks)} chunks)")
+    chunk_iter = adaptive_chunk(parse_string_notype(title),
+            size_provider=governor.next_size)
+    _report("title_start", "Title hierarchy analysis (adaptive chunking)")
     order_res = {}
     results = []
 
@@ -1275,7 +1338,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         base64_image = _chunk_image(pages)
 
         def _token_cb(count):
-            _report("title_chunk_token", f"{chunk_index+1}/{total}:{count}")
+            _report("title_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
@@ -1290,11 +1353,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         gc.collect()
 
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
-    total = len(chunks)
-    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
-        _report("title_chunk", f"{idx+1}/{total}")
-        print(f"  [title] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+    for idx, (rng, chunk) in enumerate(chunk_iter):
+        governor.total = max(governor.total, idx + 1)
+        _report("title_chunk", f"{idx+1}/{governor.total}")
+        print(f"  [title] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
+        t0 = time.monotonic()
         _process_chunk_title(idx, rng, chunk, input_label, order_res)
+        _govern(governor, rng, t0, "title")
         _maybe_recycle_worker_process()
     
     # Chunk level Synchronization
@@ -1336,8 +1401,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     _report("title_done", "Title hierarchy complete")
 
     # Association Analysis with Dynamic Chunking
-    ranges, chunks = adaptive_chunk(parse_string_type(image))
-    _report("image_start", f"Image-text association ({len(chunks)} chunks)")
+    chunk_iter = adaptive_chunk(parse_string_type(image),
+            size_provider=governor.next_size)
+    _report("image_start", "Image-text association (adaptive chunking)")
     results = []
 
     def _process_chunk_image(chunk_index, rng, chunk, input_label, results):
@@ -1363,7 +1429,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         base64_image = _chunk_image(pages)
 
         def _token_cb(count):
-            _report("image_chunk_token", f"{chunk_index+1}/{total}:{count}")
+            _report("image_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
@@ -1380,11 +1446,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         gc.collect()
 
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
-    total = len(chunks)
-    for idx, (rng, chunk) in enumerate(zip(ranges, chunks)):
-        _report("image_chunk", f"{idx+1}/{total}")
-        print(f"  [image] Processing chunk {idx+1}/{total} (pages {rng[0]}-{rng[1]})")
+    for idx, (rng, chunk) in enumerate(chunk_iter):
+        governor.total = max(governor.total, idx + 1)
+        _report("image_chunk", f"{idx+1}/{governor.total}")
+        print(f"  [image] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
+        t0 = time.monotonic()
         _process_chunk_image(idx, rng, chunk, input_label, results)
+        _govern(governor, rng, t0, "image")
         _maybe_recycle_worker_process()
 
     texts = []
