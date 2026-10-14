@@ -79,8 +79,9 @@ class PageImageCacheTests(unittest.TestCase):
         cache = PageImageCache(os.path.join(self.tmp, "pages"), self.pdf)
         b64 = cache.concat([1, 2])
         img = _decode(b64)
-        # Two 300x400 pages stacked with the 5-px border between them.
-        self.assertEqual(img.size, (300, 400 * 2 + 5))
+        # Two 300x400 pages stacked with the 5-px border between them:
+        # raw stack 300x805, then floored to the 32px token grid.
+        self.assertEqual(img.size, (288, 800))
 
     def test_missing_pdf_placeholder(self):
         missing = os.path.join(self.tmp, "nope.pdf")
@@ -129,7 +130,8 @@ class BackwardCompatTests(unittest.TestCase):
     def test_concatenate_pdf_pages_with_border(self):
         b64 = concatenate_pdf_pages_with_border(self.pdf, [1, 2])
         img = _decode(b64)
-        self.assertEqual(img.size, (300, 400 * 2 + 5))
+        # Raw stack 300x805, floored to the 32px token grid.
+        self.assertEqual(img.size, (288, 800))
 
     def test_missing_pdf_placeholder(self):
         b64 = concatenate_pdf_pages_with_border(os.path.join(self.tmp, "nope.pdf"), [1])

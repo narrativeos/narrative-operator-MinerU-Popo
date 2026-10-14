@@ -263,7 +263,8 @@ def _render_page_image(doc, page_num):
 
 
 
-def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_color='black'):
+def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_color='black',
+                                      target_size=None):
     """Filter related pages and synthesize them"""
     pdf_path = doc_label
 
@@ -283,7 +284,8 @@ def concatenate_pdf_pages_with_border(doc_label, pages, border_width=5, border_c
     finally:
         doc.close()
 
-    return concatenate_page_images(pil_images, border_width, border_color)
+    return concatenate_page_images(pil_images, border_width, border_color,
+                                    target_size=target_size)
 
 
 termination_chars = {
@@ -643,6 +645,149 @@ def extract_label2(s):
         print(f"[warn] extract_label2: failed to parse model output ({len(s)} chars): {s[:200]!r}")
     return result
 
+# ---------------------------------------------------------------------------
+# Per-chunk prompt budget (Layer 1 of the page/image control algorithm).
+#
+# The MPS pool grows to the high-water mark of the largest single inference
+# and is never returned to the OS (pytorch/pytorch#145374). The image side
+# of every chunk is already normalized by POPO_IMAGE_MAX_DIM, but the TEXT
+# side is proportional to the number of blocks in the chunk, which varies
+# ~40x across chunks of dense documents (measured on the 2019 Shandong
+# yearbook: 320..12596 chars per contd prompt). Unbounded prompt length
+# keeps refreshing the pool's high-water staircase; bounding it makes every
+# chunk's KV shape take a small set of values so the pool plateaus instead
+# of climbing toward the driver wall.
+#
+# The budget is enforced by shrinking the per-block content cap - never the
+# block list itself (ids/boxes are the phase's contract). Each block keeps
+# its head AND tail: the contd/title phases decide from paragraph edges.
+# ---------------------------------------------------------------------------
+PROMPT_BUDGET = int(os.environ.get("POPO_PROMPT_BUDGET", "4096"))
+BLOCK_CONTENT_CAP = 280    # per-block cap when the budget allows
+BLOCK_CONTENT_FLOOR = 40   # below this, a block's edges stop being useful
+_BLOCK_SCAFFOLD = 45       # chars of <|id|>/<|page|>/<|box|>/<|content|> framing
+
+# ---------------------------------------------------------------------------
+# Peak quantization (layer 3 of the page/image control algorithm).
+#
+# The MPS driver footprint is a high-water staircase over the DISTINCT KV
+# peak sizes a process has ever seen: every new larger peak reserves
+# ~2.5-3.5 GiB of driver memory that is never returned
+# (pytorch/pytorch#145374), while a near-identical peak reuses the existing
+# reservation (measured: a 21-token delta reuses, a 900-token delta does
+# not). A long document whose chunks all have different (prompt + image +
+# output) token totals therefore walks the staircase until the driver hits
+# the machine cap: the 2019 Shandong yearbook did exactly this in two
+# consecutive runs (27 chunks -> 61.85 GiB driver-held -> OOM at the same
+# position, budgeted or not).
+#
+# The fix makes every chunk's peak land in one of a few size CLASSES:
+#   * the chunk image is snapped (downscale only, grid-aligned) to a class
+#     canvas,
+#   * the per-block prompt budget is derived per class so that
+#     template + prompt + image + output_cap == PEAK_TARGET for every
+#     class and phase,
+#   * the output is capped per phase (contd/title 1024, image 2048).
+# The first chunk to reach the class peak sets the high-water mark; every
+# later chunk reuses it, so the driver footprint grows once (one
+# reservation per class) and then stays flat for the whole document.
+# ---------------------------------------------------------------------------
+PEAK_TARGET = 4800   # template + prompt + image + output cap (tokens)
+PEAK_TEMPLATE = 128  # chat-template framing around prompt + image
+PEAK_OUTPUT = {
+    "contd": int(os.environ.get("POPO_MAX_NEW_TOKENS_CONTD", "1024")),
+    "title": int(os.environ.get("POPO_MAX_NEW_TOKENS_TITLE", "1024")),
+    "image": int(os.environ.get("POPO_MAX_NEW_TOKENS_IMAGE", "2048")),
+}
+# Class canvases (short edge, long edge) on the 32px grid; the long edge
+# stays POPO_IMAGE_MAX_DIM. The stack is shrunk to the canvas width and the
+# long edge is padded (white) to the canvas height, so every chunk of the
+# class sends an image of EXACTLY the canvas size: 736x2048 = 1472 image
+# tokens, 384x2048 = 768, 160x2048 = 320, 96x2048 = 192, 64x2048 = 128.
+# A stack already narrower than 64 is kept as-is (never upsampled, never
+# padded; its peak is then smaller, which only helps reuse).
+PEAK_CLASSES = ((736, 2048), (384, 2048), (160, 2048), (96, 2048), (64, 2048))
+# Measured chars->tokens ratio for these prompts (probe: 0.80-0.88); the
+# budget is divided by it so the token total stays under PEAK_TARGET.
+PEAK_CHARS_PER_TOKEN = 0.85
+
+
+def _grid_snap(value):
+    """Nearest multiple of 32 (the vision-token grid), at least 32."""
+    return max(32, int(value / 32 + 0.5) * 32)
+
+
+def stack_natural_size(n_pages, page_w, page_h, border_width=5,
+                       max_dim=None):
+    """The (w, h) concatenate_page_images produces for a stack of
+    `n_pages` pages of (page_w, page_h) WITHOUT class snapping: the long
+    edge capped at max_dim (POPO_IMAGE_MAX_DIM, read at call time like the
+    real code does), both edges grid-snapped. Input to
+    peak_image_target()."""
+    if max_dim is None:
+        max_dim = int(os.environ.get("POPO_IMAGE_MAX_DIM", "2048"))
+    w = page_w
+    h = n_pages * page_h + (n_pages - 1) * border_width
+    if max(w, h) > max_dim:
+        scale = max_dim / max(w, h)
+        w, h = w * scale, h * scale
+    return _grid_snap(w), _grid_snap(h)
+
+
+def peak_image_target(natural_w, natural_h):
+    """The class canvas (w, h) for a grid-aligned stack size.
+
+    The short edge is snapped (downscale only, grid-aligned) to the largest
+    class short edge it is at least as wide as, and the long edge is padded
+    (white) to the class long edge - so every chunk of the class sends an
+    image of EXACTLY the canvas size: identical vision-token count, identical
+    KV shape, and the chunk reuses the class's first MPS reservation instead
+    of carving a new one. A stack narrower than the smallest class is
+    returned unchanged (never upsampled, never padded).
+    """
+    w, h = natural_w, natural_h
+    short = min(w, h)
+    for class_short, class_long in PEAK_CLASSES:  # descending
+        if short >= class_short:
+            if w >= h:
+                return class_long, class_short  # landscape canvas
+            return class_short, class_long
+    return w, h
+
+
+def peak_image_tokens(w, h):
+    """Vision tokens for a grid-aligned image: (w/32) * (h/32)."""
+    return (w // 32) * (h // 32)
+
+
+def class_prompt_budget(image_tokens, phase):
+    """Per-block prompt budget (chars) that keeps the chunk's peak at
+    PEAK_TARGET: template + prompt + image + the phase's output cap."""
+    budget_tokens = PEAK_TARGET - PEAK_TEMPLATE - image_tokens - PEAK_OUTPUT[phase]
+    return max(BLOCK_CONTENT_FLOOR, int(budget_tokens / PEAK_CHARS_PER_TOKEN))
+
+
+def budgeted_content_cap(chunk, budget=None):
+    """(cap, over_budget): the per-block content cap that keeps this chunk's
+    prompt within `budget` chars. over_budget is True when even the floor
+    cap cannot fit the chunk - the caller should force the governor to
+    shrink the next chunk (halving roughly halves the block count)."""
+    budget = PROMPT_BUDGET if budget is None else int(budget)
+    n = max(1, len(chunk))
+    cap = min(BLOCK_CONTENT_CAP, max(0, (budget - _BLOCK_SCAFFOLD * n) // n))
+    return cap, cap < BLOCK_CONTENT_FLOOR
+
+
+def cap_block_content(content, cap):
+    """Truncate one block's content to `cap` chars, keeping head AND tail
+    (the contd/title phases decide from paragraph edges)."""
+    content = content or ''
+    if len(content) <= cap:
+        return content
+    half = max(1, cap // 2)
+    return content[:half].rstrip() + ' … ' + content[-half:].lstrip()
+
+
 def parse_string_notype(input_string):
     prefix1 = "<image>\nTruncation Detection: "
     prefix2 = "<image>\nTitle Level Analysis: "
@@ -863,9 +1008,17 @@ def write_raw_summary(raw_doc_dir, payload):
         json.dump(payload, f, ensure_ascii=False, indent=4)
 
 
-def concatenate_page_images(pil_images, border_width=5, border_color='black'):
+def concatenate_page_images(pil_images, border_width=5, border_color='black',
+                            target_size=None):
     """Stack rendered page images vertically with a border between them and
-    return the result as base64 (JPEG, PNG fallback)."""
+    return the result as base64 (JPEG, PNG fallback).
+
+    ``target_size`` (peak quantization, layer 3): an optional (w, h) class
+    canvas. When the grid-aligned stack is larger than the canvas it is
+    shrunk (grid-aligned, aspect preserved) to fit it, so every chunk of
+    the same class sends an identical image size; a stack already inside
+    the canvas is kept as-is (never upsampled).
+    """
     total_height = sum(img.height for img in pil_images) + border_width * (len(pil_images) - 1)
     max_width = max(img.width for img in pil_images)
 
@@ -898,13 +1051,59 @@ def concatenate_page_images(pil_images, border_width=5, border_color='black'):
 
     buffered.seek(0)
     buffered.truncate(0)
-    # Resize only for extremely large pages to avoid MPS buffer overflow
-    # Conservative: keep high quality input, only scale down when necessary
+    # Grid-align the result to the model's 32px token grid (patch 16 x
+    # merge 2: one vision token per 32x32 px). The processor would otherwise
+    # re-resample any off-grid input to its own grid - a second resample
+    # whose rounding the pool accounting cannot see. Snapping here keeps
+    # every same-sized chunk at an identical pixel size (identical
+    # vision-token count -> identical KV shape -> the MPS pool plateaus).
+    # The long edge is the memory cap: it only ever floors, never exceeds
+    # max_dim (POPO_IMAGE_MAX_DIM).
+    grid = 32
     max_dim = int(os.environ.get("POPO_IMAGE_MAX_DIM", "2048"))
     if max(result.width, result.height) > max_dim:
         ratio = max_dim / max(result.width, result.height)
-        new_size = (int(result.width * ratio), int(result.height * ratio))
+        # +1e-9: the long edge's product is mathematically exactly max_dim;
+        # without the epsilon a float error (e.g. 2047.9999999999998)
+        # floors it one grid cell short of the cap.
+        sizes = [int(result.width * ratio + 1e-9), int(result.height * ratio + 1e-9)]
+        long_idx = 1 if sizes[1] >= sizes[0] else 0
+        short_idx = 1 - long_idx
+        # Long edge: floor to the grid (the cap must hold after snapping).
+        sizes[long_idx] = max(grid, (sizes[long_idx] // grid) * grid)
+        # Short edge: nearest grid multiple (quality) - still a big
+        # downscale relative to the original, and never above the long edge.
+        sizes[short_idx] = max(grid, min(sizes[long_idx],
+                                         int(sizes[short_idx] / grid + 0.5) * grid))
+    else:
+        # No upscale past the rendered size: floor both edges to the grid,
+        # pre-doing the processor's own alignment (one resample in total).
+        # (Pages smaller than one grid cell are degenerate; the guard keeps
+        # them at one cell instead of zero.)
+        sizes = [max(grid, (d // grid) * grid) for d in (result.width, result.height)]
+    new_size = (sizes[0], sizes[1])
+    if new_size != (result.width, result.height):
         result = result.resize(new_size, Image.LANCZOS)
+
+    # Peak quantization: fit the stack into the class canvas (shrink,
+    # grid-aligned, aspect preserved) and pad the long edge to the canvas
+    # with white, so every chunk of the class has an image of EXACTLY the
+    # canvas size -> identical vision-token count -> its KV peak stays in
+    # the class and reuses the first chunk's MPS reservation.
+    if target_size is not None:
+        tw, th = target_size
+        if (result.width, result.height) != (tw, th):
+            if result.width > tw or result.height > th:
+                ratio = min(tw / result.width, th / result.height)
+                w = max(grid, int(result.width * ratio / grid + 0.5) * grid)
+                h = max(grid, int(result.height * ratio / grid + 0.5) * grid)
+                w = min(w, tw)
+                h = min(h, th)
+                result = result.resize((w, h), Image.LANCZOS)
+            canvas = Image.new('RGB', (tw, th), 'white')
+            canvas.paste(result, (0, 0))
+            result = canvas
+
     # JPEG quality: 85 is a good balance between size and visual quality
     # Reduces base64 data by ~30% compared to quality=95, with negligible
     # impact on VLM inference accuracy for document analysis
@@ -997,16 +1196,18 @@ class PageImageCache:
                 self._mem.popitem(last=False)
         return img
 
-    def concat(self, pages):
+    def concat(self, pages, target_size=None):
         """The chunk image for `pages`: base64, as
-        concatenate_pdf_pages_with_border would produce for them."""
+        concatenate_pdf_pages_with_border would produce for them.
+        `target_size` is the peak-quantization class canvas (see
+        concatenate_page_images)."""
         if not os.path.isfile(self.doc_label):
             placeholder = _placeholder_page_image()
             buffered = io.BytesIO()
             placeholder.save(buffered, format="JPEG")
             return base64.b64encode(buffered.getvalue()).decode('utf-8')
         pil_images = [self.get(page_num) for page_num in (pages if pages else [1])]
-        return concatenate_page_images(pil_images)
+        return concatenate_page_images(pil_images, target_size=target_size)
 
 
 
@@ -1035,6 +1236,26 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # are stored under output_dir and cleaned with the work dir's TTL.
     page_cache_dir = os.path.join(output_dir, "pages") if output_dir else None
     page_cache = PageImageCache(page_cache_dir, input_label) if page_cache_dir else None
+
+    # Peak quantization (layer 3): a chunk's image class is a pure function
+    # of its page span and the rendered page size, so it is known before the
+    # prompt is built; the prompt budget is then derived from the class
+    # (class_prompt_budget) so every chunk's KV peak lands at PEAK_TARGET
+    # (see the PEAK_* block above).
+    def _peak_class(span_pages, first_page):
+        if page_cache is not None:
+            p0 = page_cache.get(first_page)
+        elif os.path.isfile(input_label):
+            doc = fitz.open(input_label)
+            try:
+                p0 = _render_page_image(doc, first_page)
+            finally:
+                doc.close()
+        else:
+            p0 = _placeholder_page_image()
+        natural = stack_natural_size(span_pages, p0.width, p0.height)
+        target = peak_image_target(*natural)
+        return target, peak_image_tokens(*target)
 
 
     # Measured adaptive chunk sizing (strata-mlx borrow B): the pool
@@ -1078,7 +1299,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
     _pool_driver = [None]
 
-    def _govern(gov, rng, t0, phase):
+    def _govern(gov, rng, t0, phase, over_budget=False):
         """Feed one finished chunk to the size governor.
 
         The pool growth of the chunk is the driver-memory delta between
@@ -1101,7 +1322,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             _pool_driver[0] = reading[1]
         pages = max(1, rng[1] - rng[0] + 1)
         prev = gov.size
-        gov.observe(pages, time.monotonic() - t0, headroom, growth)
+        gov.observe(pages, time.monotonic() - t0, headroom, growth,
+                   force_shrink=over_budget)
         if gov.size != prev:
             msg = (f"chunk size {prev} -> {gov.size}"
                    + (f" (headroom {headroom:.1f} GiB, growth {growth:.1f} GiB)"
@@ -1109,12 +1331,14 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             _report(f"{phase}_chunk_size", msg)
             print(f"  [{phase}] {msg}")
 
-    def _chunk_image(pages):
+    def _chunk_image(pages, target_size=None):
         """The chunk's page image: through the render cache when one is
-        active, direct PDF rendering otherwise (standalone callers)."""
+        active, direct PDF rendering otherwise (standalone callers).
+        `target_size` is the peak-quantization class canvas for this chunk."""
         if page_cache is not None:
-            return page_cache.concat(pages)
-        return concatenate_pdf_pages_with_border(input_label, pages)
+            return page_cache.concat(pages, target_size=target_size)
+        return concatenate_pdf_pages_with_border(input_label, pages,
+                                                  target_size=target_size)
 
     print(os.path.join(output_dir, f"{doc_stem}.json"))
     item = ocr_res
@@ -1247,6 +1471,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Text Truncation Analysis with Dynamic Chunking
     chunk_iter = adaptive_chunk(parse_string_notype(contd),
             size_provider=governor.next_size)
+    contd_over = [False]   # set by _process_chunk_contd when the budget floor is hit
     _report("contd_start", "Text truncation analysis (adaptive chunking)")
     results = []
 
@@ -1254,9 +1479,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
+        target_size, img_tokens = _peak_class(len(pages), pages[0])
+        cap, over = budgeted_content_cap(chunk,
+                                         budget=class_prompt_budget(img_tokens, "contd"))
+        contd_over[0] = over
         texts = []
         for block in chunk:
-            texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
+            texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{cap_block_content(block['content'], cap)}")
         text = '\n'.join(texts)
         text = '<image>\nTruncation Detection: ' + text
 
@@ -1272,7 +1501,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                     results.append(pair)
             return
 
-        base64_image = _chunk_image(pages)
+        base64_image = _chunk_image(pages, target_size=target_size)
 
         def _token_cb(count):
             _report("contd_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
@@ -1282,7 +1511,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             # mid-generation OOM. The hook is throttled to one real check per
             # 5 s inside the worker; no-op outside the worker.
             _maybe_recycle_worker_process()
-        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb,
+                                     max_new_tokens=PEAK_OUTPUT["contd"])
         id_pairs = extract_label1(raw_response.replace('<|from|>','<|src_id|>').replace('<|to|>','<|tgt_id|>'))
         write_raw_record(raw_doc_dir, "contd", chunk_index, rng, pages, text, raw_response, id_pairs)
         for pair in id_pairs:
@@ -1301,7 +1531,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         print(f"  [contd] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_contd(idx, rng, chunk, input_label, results)
-        _govern(governor, rng, t0, "contd")
+        _govern(governor, rng, t0, "contd", over_budget=contd_over[0])
         prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
 
@@ -1315,6 +1545,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Title Hierarchy Analysis with Dynamic Chunking
     chunk_iter = adaptive_chunk(parse_string_notype(title),
             size_provider=governor.next_size)
+    title_over = [False]   # set by _process_chunk_title when the budget floor is hit
     _report("title_start", "Title hierarchy analysis (adaptive chunking)")
     order_res = {}
     results = []
@@ -1323,9 +1554,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
+        target_size, img_tokens = _peak_class(len(pages), pages[0])
+        cap, over = budgeted_content_cap(chunk,
+                                         budget=class_prompt_budget(img_tokens, "title"))
+        title_over[0] = over
         texts = []
         for block in chunk:
-            texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
+            texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{cap_block_content(block['content'], cap)}")
         text = '\n'.join(texts)
         text = '<image>\nTitle Level Analysis: ' + text
 
@@ -1338,14 +1573,15 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             order_res[rng[0]+rng[1]] = cached.get("parsed") or []
             return
 
-        base64_image = _chunk_image(pages)
+        base64_image = _chunk_image(pages, target_size=target_size)
 
         def _token_cb(count):
             _report("title_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
-        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb,
+                                     max_new_tokens=PEAK_OUTPUT["title"])
         id_pairs = extract_label2(raw_response)
         write_raw_record(raw_doc_dir, "title", chunk_index, rng, pages, text, raw_response, id_pairs)
         order_res[rng[0]+rng[1]] = id_pairs
@@ -1362,7 +1598,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         print(f"  [title] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_title(idx, rng, chunk, input_label, order_res)
-        _govern(governor, rng, t0, "title")
+        _govern(governor, rng, t0, "title", over_budget=title_over[0])
         prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
     
@@ -1407,6 +1643,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Association Analysis with Dynamic Chunking
     chunk_iter = adaptive_chunk(parse_string_type(image),
             size_provider=governor.next_size)
+    image_over = [False]   # set by _process_chunk_image when the budget floor is hit
     _report("image_start", "Image-text association (adaptive chunking)")
     results = []
 
@@ -1414,9 +1651,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
+        target_size, img_tokens = _peak_class(len(pages), pages[0])
+        cap, over = budgeted_content_cap(chunk,
+                                         budget=class_prompt_budget(img_tokens, "image"))
+        image_over[0] = over
         texts = []
         for block in chunk:
-            texts.append(f"<|id|>{block['id']}<|type|>{block['type']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{block['content']}")
+            texts.append(f"<|id|>{block['id']}<|type|>{block['type']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{cap_block_content(block['content'], cap)}")
         text = '\n'.join(texts)
         text = '<image>\nImage-Text Correlation Analysis: ' + text
 
@@ -1431,14 +1672,15 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
                     results.append(pair)
             return
 
-        base64_image = _chunk_image(pages)
+        base64_image = _chunk_image(pages, target_size=target_size)
 
         def _token_cb(count):
             _report("image_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
-        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb)
+        raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb,
+                                     max_new_tokens=PEAK_OUTPUT["image"])
         id_pairs = extract_label1(raw_response)
         write_raw_record(raw_doc_dir, "image", chunk_index, rng, pages, text, raw_response, id_pairs)
         for pair in id_pairs:
@@ -1457,7 +1699,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         print(f"  [image] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_image(idx, rng, chunk, input_label, results)
-        _govern(governor, rng, t0, "image")
+        _govern(governor, rng, t0, "image", over_budget=image_over[0])
         prune_raw_records(raw_doc_dir)
         _maybe_recycle_worker_process()
 

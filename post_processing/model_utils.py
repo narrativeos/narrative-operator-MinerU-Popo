@@ -302,7 +302,7 @@ def _get_device():
     return _CURRENT_DEVICE
 
 
-def _transformers_generate(prompt, base64_image, token_progress_callback=None):
+def _transformers_generate(prompt, base64_image, token_progress_callback=None, max_new_tokens=None):
     global _TRANSFORMERS_MODEL, _TRANSFORMERS_PROCESSOR
     import torch
     from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
@@ -311,7 +311,11 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None):
         "POPO_MODEL_PATH",
         "popo_model",
     )
-    max_new_tokens = MAX_NEW_TOKENS
+    # Per-call output cap: the peak-quantization layer (inference.PEAK_OUTPUT)
+    # passes a phase-specific cap so the chunk's KV peak stays in its size
+    # class; None keeps the global MAX_NEW_TOKENS.
+    if max_new_tokens is None:
+        max_new_tokens = MAX_NEW_TOKENS
     device = _get_device()
 
     if _TRANSFORMERS_MODEL is None or _TRANSFORMERS_PROCESSOR is None:
@@ -485,7 +489,7 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None):
 
     return result
 
-def popo_generate(prompt, base64_image, token_progress_callback=None):
+def popo_generate(prompt, base64_image, token_progress_callback=None, max_new_tokens=None):
     if INFERENCE_BACKEND != "transformers":
         raise RuntimeError(
             "POPO_INFERENCE_BACKEND must be set to 'transformers'. "
@@ -493,7 +497,7 @@ def popo_generate(prompt, base64_image, token_progress_callback=None):
             "via transformers, not a generic vLLM/LM Studio endpoint. "
             "Set: export POPO_INFERENCE_BACKEND=transformers"
         )
-    return _transformers_generate(prompt, base64_image, token_progress_callback)
+    return _transformers_generate(prompt, base64_image, token_progress_callback, max_new_tokens)
 
 def qwen_generate(prompt, base64_image):
     from openai import OpenAI
