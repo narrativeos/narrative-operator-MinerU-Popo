@@ -202,7 +202,19 @@ if [[ "$(detect_platform)" == "macos" ]]; then
   # PYTORCH_MPS_ALLOC_CONF: use expandable segments for better memory management
   export PYTORCH_MPS_ALLOC_CONF="${PYTORCH_MPS_ALLOC_CONF:-expandable_segments:True}"
 
-  echo "[info] MPS memory: high=${PYTORCH_MPS_HIGH_WATERMARK_RATIO}, low=${PYTORCH_MPS_LOW_WATERMARK_RATIO}, fallback=${PYTORCH_ENABLE_MPS_FALLBACK}"
+  # POPO_MPS_EFFICIENT_RATIO: scales the hard cap down to the "efficient zone"
+  #   ceiling. The algorithm (governor + pre-flight) targets this lower cap so
+  #   it proactively shrinks chunks and compresses images BEFORE the pool
+  #   reaches the zone where macOS starts swapping and the SoC thermally
+  #   throttles the GPU (observed: 96 GB M2 Max swaps at ~80 GB total, GPU
+  #   drops from 1400 MHz to 684 MHz under sustained memory bandwidth load).
+  #   0.85 = balanced: enough headroom for large VL-model KV caches while
+  #         staying in the no-swap zone (recommended)
+  #   0.75 = more aggressive (for smaller models or when other apps need RAM)
+  #   1.0  = disable (use the full hard cap as target — old behavior)
+  export POPO_MPS_EFFICIENT_RATIO="${POPO_MPS_EFFICIENT_RATIO:-0.85}"
+
+  echo "[info] MPS memory: high=${PYTORCH_MPS_HIGH_WATERMARK_RATIO}, low=${PYTORCH_MPS_LOW_WATERMARK_RATIO}, fallback=${PYTORCH_ENABLE_MPS_FALLBACK}, efficient=${POPO_MPS_EFFICIENT_RATIO}"
 fi
 
 # Port configuration

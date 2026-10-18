@@ -21,6 +21,7 @@ from typing import Any, Dict, Optional
 
 from api.config import (
     DISABLE_PROCESS_RECYCLE,
+    MAX_MID_DOC_RECYCLES,
     MPS_POOL_LIMIT_GB,
     MPS_POOL_LIMIT_RATIO,
     WORKER_RESTART_INTERVAL,
@@ -605,24 +606,118 @@ def _is_mps_oom(exc) -> bool:
     return "out of memory" in str(exc).lower()
 
 
+def _count_chunk_records(work_dir: str) -> int:
+    """Number of per-chunk raw records persisted under ``work_dir``.
+
+    The inference pipeline writes one ``contd_*`` / ``title_*`` / ``image_*``
+    JSON record per completed chunk (see inference.write_raw_record). A fresh
+    process that resumes a recycled document REPLAYS already-completed chunks
+    from these records without rewriting them, so the count only grows when
+    genuinely new chunks finish. That makes it a monotonic forward-progress
+    signal across process recycles: if a recycle is followed by an OOM with
+    the record count unchanged, the very chunk that OOMed is too big for this
+    machine and no further recycling can help.
+    """
+    if not work_dir:
+        return 0
+    raw = Path(work_dir) / "extracted" / "inferred" / "raw"
+    if not raw.is_dir():
+        return 0
+    n = 0
+    for p in raw.rglob("*.json"):
+        if p.name.startswith(("contd_", "title_", "image_")):
+            n += 1
+    return n
+
+
+def _read_recycle_marker(work_dir: str):
+    """Read the ``.popo_recycled`` marker as ``(count, records)``.
+
+    ``count`` is how many fresh-process recycles this document has already
+    spent; ``records`` is the chunk-record count snapshotted when the last
+    recycle was taken (the forward-progress baseline). A marker that is not
+    the JSON form (e.g. the legacy plain-timestamp content) is read as
+    ``(1, None)``: one recycle was spent but no progress baseline exists, so
+    the caller assumes forward progress and allows the next bounded recycle.
+    Returns ``(0, None)`` when there is no marker at all.
+    """
+    marker = Path(work_dir) / ".popo_recycled" if work_dir else None
+    if marker is None or not marker.exists():
+        return 0, None
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return int(data.get("count", 1)), data.get("records")
+    except Exception:
+        pass
+    return 1, None
+
+
+def _write_recycle_marker(work_dir: str, count: int, records) -> None:
+    """Persist the recycle marker as JSON ``{count, records, at}``."""
+    marker = Path(work_dir) / ".popo_recycled"
+    try:
+        marker.write_text(
+            json.dumps({
+                "count": count,
+                "records": records,
+                "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            }),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _fail_task(task_id: str, fail_msg: str, reason: str) -> None:
+    """Record an actionable failure for ``task_id`` (shared by the memory-wall
+    handlers). Never recycles on its own; the caller decides whether to also
+    recycle the process so the next document starts from a clean pool."""
+    try:
+        task = get_task_status(task_id)
+        save_task_result(task_id, {
+            "doc_id": task.get("doc_id", "") if task else "",
+            "status": "error",
+            "message": fail_msg,
+            "tree": "",
+        })
+        update_task_status(task_id, "failed",
+                           f"Processing failed: {fail_msg}", error=fail_msg)
+    except Exception as e:
+        print(f"[{_worker_id}] Warning: could not mark task {task_id} failed: {e}")
+    print(f"[{_worker_id}] Task {task_id} failed: {fail_msg}")
+
+
 def _wall_tail(task_id, work_dir, fail_msg, requeue_msg, reason,
                noop_when_disabled):
-    """The marker-gated bounded retry shared by the memory-wall handlers.
+    """The bounded multi-recycle retry shared by the memory-wall handlers.
 
-    The unreclaimable MPS pool has grown past what this machine can give,
-    so the in-flight document cannot finish in this process image:
-      * recycle disabled and `noop_when_disabled`: return without acting
+    The unreclaimable MPS pool has grown past what this machine can give in
+    this process image, so the in-flight document cannot finish here. The
+    pool is a monotonically-ratcheting high-water mark that no in-process
+    call releases, so a *large but fitting* document simply needs several
+    fresh-process recycles to finish (each recycle hands the process a clean
+    pool and it processes the next batch of chunks, replaying the ones
+    already done from their cached records). The retry is therefore bounded
+    by a *counter* (MAX_MID_DOC_RECYCLES), not a single first-chance marker:
+
+      * recycle disabled and ``noop_when_disabled``: return without acting
         (the proactive pool check only warns; the document may still fit
         under the cap);
-      * recycle disabled, or the task's work dir already holds a
-        `.popo_recycled` marker (one fresh-process retry was spent), or no
-        work dir is available to persist a marker in (the retry count
-        could not be bounded): fail the task with `fail_msg`; with recycle
-        enabled the process then recycles to release the pool for the next
-        task;
-      * otherwise: write the marker, re-queue the task with `requeue_msg`
-        (the fresh process restarts the document from a clean pool and
-        replays its completed chunks from the cached records), then recycle.
+      * recycle disabled, or no work dir to persist a marker in (the retry
+        count could not be bounded): fail the task with ``fail_msg``; with
+        recycle enabled the process then recycles to release the pool for
+        the next task;
+      * a recycle was already spent and the document made NO forward
+        progress since (its chunk-record count is unchanged): the very chunk
+        that hit the wall is too big for this machine, so more recycling
+        cannot help - fail the task with ``fail_msg`` and recycle;
+      * the retry budget (MAX_MID_DOC_RECYCLES) is exhausted: fail the task
+        with ``fail_msg`` and recycle;
+      * otherwise: snapshot the current chunk-record count in the marker,
+        bump the counter, re-queue the task with ``requeue_msg`` (the fresh
+        process restarts the document from a clean pool and replays its
+        completed chunks from the cached records), then recycle.
 
     Never returns when process recycle is enabled and the wall is hit
     (os.execv replaces the process image).
@@ -630,34 +725,37 @@ def _wall_tail(task_id, work_dir, fail_msg, requeue_msg, reason,
     marker = Path(work_dir) / ".popo_recycled" if work_dir else None
     if noop_when_disabled and DISABLE_PROCESS_RECYCLE:
         return
-    if DISABLE_PROCESS_RECYCLE or marker is None or marker.exists():
-        try:
-            task = get_task_status(task_id)
-            save_task_result(task_id, {
-                "doc_id": task.get("doc_id", "") if task else "",
-                "status": "error",
-                "message": fail_msg,
-                "tree": "",
-            })
-            update_task_status(task_id, "failed",
-                               f"Processing failed: {fail_msg}", error=fail_msg)
-        except Exception as e:
-            print(f"[{_worker_id}] Warning: could not mark task {task_id} failed: {e}")
-        print(f"[{_worker_id}] Task {task_id} failed: {fail_msg}")
-        if DISABLE_PROCESS_RECYCLE:
-            return
+    if DISABLE_PROCESS_RECYCLE or marker is None:
+        _fail_task(task_id, fail_msg, reason)
+        if not DISABLE_PROCESS_RECYCLE:
+            print(f"[{_worker_id}] Recycling process to release MPS memory: {reason}")
+            _recycle_process(_worker_id, reason)
+        return
+
+    count, prev_records = _read_recycle_marker(work_dir)
+    cur_records = _count_chunk_records(work_dir)
+    made_progress = prev_records is None or cur_records > prev_records
+
+    if (count > 0 and not made_progress) or count >= MAX_MID_DOC_RECYCLES:
+        # Either a recycle was already spent and the document made no
+        # forward progress since (the chunk that hit the wall is too big
+        # for this machine - more recycling cannot help), or the bounded
+        # retry budget is exhausted. Fail with the actionable message and
+        # recycle so the next document starts from a clean pool.
+        _fail_task(task_id, fail_msg, reason)
         print(f"[{_worker_id}] Recycling process to release MPS memory: {reason}")
         _recycle_process(_worker_id, reason)
-    if marker is not None:
-        try:
-            marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"), encoding="utf-8")
-        except Exception:
-            pass
+        return
+
+    # Spend one more bounded recycle: snapshot the current progress in the
+    # marker, re-queue the task, and replace the process image.
+    _write_recycle_marker(work_dir, count + 1, cur_records)
     try:
         update_task_status(task_id, "pending", requeue_msg)
     except Exception as e:
         print(f"[{_worker_id}] Warning: could not re-queue task {task_id}: {e}")
-    print(f"[{_worker_id}] {reason}; re-queued task {task_id} and recycling process")
+    print(f"[{_worker_id}] {reason}; re-queued task {task_id} "
+          f"(recycle {count + 1}/{MAX_MID_DOC_RECYCLES}) and recycling process")
     _recycle_process(_worker_id, reason)
 
 
@@ -673,11 +771,14 @@ def _handle_oom(task_id, work_dir, exc) -> bool:
     process, so the next document - or the user's retry of this one -
     OOMs the same way: a loop of raw failures with no diagnosis.
 
-    The response mirrors the proactive path: one bounded fresh-process
-    retry (the marker-gated re-queue; the fresh process restarts the
-    document from a clean pool and replays its completed chunks from the
-    cached records), then an actionable failure - and a process recycle
-    either way, so the next document starts from a clean pool.
+    The response mirrors the proactive path and is bounded by
+    MAX_MID_DOC_RECYCLES: a fresh-process recycle re-queues the document
+    (the fresh process restarts it from a clean pool and replays its
+    completed chunks from the cached records). The task is failed with an
+    actionable message - and the process recycled either way, so the next
+    document starts from a clean pool - when the document made no forward
+    progress after a recycle (its single largest chunk is too big for this
+    machine) or the bounded retry budget is exhausted.
 
     Returns True when the failure was handled here (the process recycled
     and this call never returns, or recycling is disabled and the task was
@@ -719,8 +820,9 @@ def _handle_oom(task_id, work_dir, exc) -> bool:
         fail_msg = (
             f"Document out of memory on the MPS backend (driver {driver:.1f} "
             f"GiB vs cap {max_allowed:.1f} GiB): it ran out of memory again "
-            f"after a process recycle restarted it, so its memory peak "
-            f"exceeds what this machine can provide. {raw} {fix}"
+            f"after a process recycle restarted it without completing any new "
+            f"chunk, so its single largest chunk exceeds what this machine can "
+            f"provide (its bounded retry budget is also exhausted). {raw} {fix}"
         )
     elif marker is None:
         fail_msg = (
@@ -759,17 +861,15 @@ def maybe_recycle_mid_document() -> None:
     default 4 GiB) of the cap - the allocator's *actual* wall, i.e.
     recommended_max_memory() scaled by PYTORCH_MPS_HIGH_WATERMARK_RATIO,
     not the raw recommendation, which overstates the headroom the
-    allocator will grant:
-      * first time for this task (no marker file in its work dir): the task
-        is re-queued and the process recycles; the fresh process restarts
-        the document from a clean pool;
-      * second time (marker present): the document's memory peak exceeds
-        what this machine can provide, so retrying cannot help — the task
-        is failed with an actionable error and the process recycles to
-        release the pool for the next task;
-      * no work dir available to persist a retry marker in: the task is
-        failed immediately — re-queueing without a marker could not bound
-        the retry count and would loop forever on a too-big document.
+    allocator will grant - the task is re-queued and the process recycles
+    (bounded by MAX_MID_DOC_RECYCLES; the fresh process restarts the
+    document from a clean pool and replays its completed chunks from the
+    cached records). The task is failed with an actionable error - and the
+    process recycled to release the pool for the next task - when the
+    document made no forward progress after a recycle, or its bounded retry
+    budget is exhausted. With no work dir to persist a retry marker in, the
+    task is failed immediately (re-queueing could not bound the retry count
+    and would loop forever on a too-big document).
 
     No-op when not on MPS, when recycling is disabled, or when no task is
     in flight. When it triggers, this function never returns (os.execv).
@@ -788,6 +888,10 @@ def maybe_recycle_mid_document() -> None:
     _last_recycle_check = now
 
     max_allowed = _mps_alloc_cap_gib()
+    # Layer 5: scale to the efficient-zone ceiling so the mid-document
+    # recycle triggers before the system enters swap + thermal territory.
+    from api.config import mps_efficient_ratio
+    max_allowed *= mps_efficient_ratio()
     try:
         import torch
         driver = _to_gib(torch.mps.driver_allocated_memory())
@@ -808,8 +912,10 @@ def maybe_recycle_mid_document() -> None:
     if marker is not None and marker.exists():
         error_msg = (
             f"Document memory peak exceeds this machine's MPS capacity "
-            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it ran "
-            f"out of memory again after a process recycle restarted it. To "
+            f"(driver {driver:.1f} GiB vs cap {max_allowed:.1f} GiB): it "
+            f"reached the mid-document memory wall again after a process "
+            f"recycle restarted it without completing any new chunk, so its "
+            f"single largest chunk exceeds what this machine can provide. To "
             f"process this document, raise PYTORCH_MPS_HIGH_WATERMARK_RATIO "
             f"(e.g. 1.0) for more headroom, lower POPO_CHUNK_SIZE for smaller "
             f"per-chunk peaks, or use a machine with more memory."
@@ -981,4 +1087,18 @@ if __name__ == "__main__":
     # monitors it; this process may replace its own image via os.execv
     # (same PID) to release the unreclaimable MPS allocator pool, which
     # the supervisor does not even notice.
+    #
+    # `python -m api.services.worker` executes this module as `__main__`, a
+    # SEPARATE module object from `api.services.worker`. The inference chunk
+    # loop (post_processing/inference.py::_maybe_recycle_worker_process) calls
+    # `from api.services.worker import maybe_recycle_mid_document`; without the
+    # alias below that import creates a second module instance whose globals
+    # (_current_task_id / _current_work_dir, set by process_task) are never
+    # populated, so the mid-document recycle check would always see
+    # _current_task_id is None and silently no-op. Registering the canonical
+    # name to point at __main__ makes that import resolve to THIS module, so
+    # the globals are shared. os.execv re-runs this block, re-establishing the
+    # alias after every process recycle.
+    import sys as _sys
+    _sys.modules.setdefault("api.services.worker", _sys.modules["__main__"])
     run_worker()

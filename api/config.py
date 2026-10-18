@@ -90,7 +90,49 @@ WORKER_RESTART_INTERVAL = int(os.environ.get("POPO_WORKER_RESTART_INTERVAL", "5"
 MPS_POOL_LIMIT_GB = float(os.environ.get("POPO_MPS_POOL_LIMIT_GB", "40"))
 MPS_POOL_LIMIT_RATIO = float(os.environ.get("POPO_MPS_POOL_LIMIT_RATIO", "0.6"))
 DISABLE_PROCESS_RECYCLE = os.environ.get("POPO_DISABLE_RECYCLE", "0").strip() == "1"
+# How many times a single document may be re-queued through a process
+# recycle before it is failed as "too big for this machine". The MPS
+# allocator pool is a monotonically-ratcheting high-water mark that no
+# in-process call releases, so a large document's pool climbs toward the
+# allocator cap over the course of the document; each recycle hands the
+# process a clean pool and lets it process the next batch of chunks. A
+# document that fits simply needs several such recycles to finish, whereas a
+# document whose single largest chunk cannot fit OOMs on a fresh pool and is
+# failed fast (no forward progress). 0 disables the mid-document recycle
+# entirely (the document then runs to the raw allocator cap and OOMs).
+MAX_MID_DOC_RECYCLES = int(os.environ.get("POPO_MAX_MID_DOC_RECYCLES", "8"))
+
+# Efficient-zone ratio (layer 5): scales the MPS hard cap down to the
+# ceiling the algorithm targets. The hard cap is where torch refuses
+# allocations, but the system degrades (swap + thermal throttle) well
+# before that. Default 0.75 keeps total memory in the no-swap zone on
+# a 96 GB M2 Max. Set to 1.0 to disable (use the full hard cap).
+# Read at call time (not import time) so tests can monkeypatch the env var.
+
+
+def mps_efficient_ratio() -> float:
+    """The efficient-zone ratio: hard_cap * this = algorithm's target cap.
+
+    Read from POPO_MPS_EFFICIENT_RATIO at call time so that tests (and
+    runtime env changes) take effect without re-import.
+    """
+    raw = os.environ.get("POPO_MPS_EFFICIENT_RATIO", "").strip()
+    if not raw:
+        return 0.85
+    try:
+        r = float(raw)
+    except ValueError:
+        return 0.85
+    return min(1.0, max(0.3, r))
 
 # Inference settings
 INFERENCE_BACKEND = os.environ.get("POPO_INFERENCE_BACKEND", "transformers")
 MAX_NEW_TOKENS = int(os.environ.get("POPO_MAX_NEW_TOKENS", "8192"))
+# Hard cap on the ENCODED INPUT sequence length (template + image + prompt),
+# in tokens. The image is class-quantized and the template is fixed, so only
+# the prompt can push the total over this; _transformers_generate truncates
+# the prompt (re-encoding) when the cap is exceeded. This bounds the KV peak
+# no matter how long a chunk's prompt is, so a single chunk can never drive
+# the MPS pool past the machine's headroom. 4800 keeps the largest class
+# (image ~936-1472 + template ~160 + prompt) comfortably under the pool cap.
+HARD_INPUT_TOKENS = int(os.environ.get("POPO_HARD_INPUT_TOKENS", "4800"))

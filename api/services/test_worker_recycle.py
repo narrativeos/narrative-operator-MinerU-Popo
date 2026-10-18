@@ -7,6 +7,7 @@ _recycle_process with a sentinel-raising stub so the "never returns"
 contract becomes assertable.
 """
 
+import json
 import sys
 import time
 import types
@@ -42,6 +43,10 @@ def _install(monkeypatch, *, mps=True, disabled=False, task_id="t1",
     monkeypatch.setattr(worker, "_current_task_id", task_id)
     monkeypatch.setattr(worker, "_current_work_dir", work_dir or "")
     monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", ratio)
+    # Disable the efficient-zone ratio by default: these tests exercise the
+    # hard-cap behavior. Set POPO_MPS_EFFICIENT_RATIO=1.0 so the worker's
+    # mps_efficient_ratio() returns 1.0 (no scaling).
+    monkeypatch.setenv("POPO_MPS_EFFICIENT_RATIO", "1.0")
     fake_torch = types.ModuleType("torch")
     fake_torch.mps = types.SimpleNamespace(
         recommended_max_memory=lambda: int(cap_gib * 1024 ** 3),
@@ -64,6 +69,15 @@ def _install(monkeypatch, *, mps=True, disabled=False, task_id="t1",
 
     monkeypatch.setattr(worker, "_recycle_process", _fake_recycle)
     return updates, results
+
+
+def _write_no_progress_marker(tmp_path, count=1):
+    """Write a ``.popo_recycled`` marker whose progress baseline matches the
+    (empty) work dir, so the next wall hit is seen as *no forward progress*.
+    This is the marker shape that drives the "single chunk too big" fast-fail
+    and the actionable error message the tests assert on."""
+    (Path(tmp_path) / ".popo_recycled").write_text(
+        json.dumps({"count": count, "records": 0, "at": "t"}), encoding="utf-8")
 
 
 def test_noop_when_not_on_mps(monkeypatch, tmp_path):
@@ -115,7 +129,10 @@ def test_first_trigger_requeues_writes_marker_and_recycles(monkeypatch, tmp_path
 
 
 def test_second_trigger_fails_task_with_actionable_error(monkeypatch, tmp_path):
-    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    # A recycle was already spent and the document made no forward progress
+    # since (record count unchanged), so the wall is hit again on the same
+    # chunk: fail with the actionable error.
+    _write_no_progress_marker(tmp_path)
     updates, results = _install(monkeypatch, work_dir=str(tmp_path),
                                  driver_gib=67.0, cap_gib=70.0)
     with pytest.raises(Recycled):
@@ -220,7 +237,7 @@ def test_oom_first_time_requeues_writes_marker_and_recycles(monkeypatch, tmp_pat
 
 
 def test_oom_second_time_fails_with_actionable_error(monkeypatch, tmp_path):
-    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    _write_no_progress_marker(tmp_path)
     updates, results = _install(monkeypatch, work_dir=str(tmp_path))
     with pytest.raises(Recycled):
         worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
@@ -235,7 +252,7 @@ def test_oom_message_reports_actual_max_allowed(monkeypatch, tmp_path):
     # The allocator printed the wall it enforced (69.98, formatted as
     # 70.0); the message must quote it, not the raw 77.8 recommendation
     # the fake reports (which the fallback would print as 77.8).
-    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    _write_no_progress_marker(tmp_path)
     updates, results = _install(monkeypatch, work_dir=str(tmp_path),
                                 cap_gib=77.8)
     with pytest.raises(Recycled):
@@ -248,7 +265,7 @@ def test_oom_message_reports_actual_max_allowed(monkeypatch, tmp_path):
 def test_oom_message_falls_back_to_scaled_recommended(monkeypatch, tmp_path):
     # No "max allowed" figure in the message: fall back to the
     # ratio-scaled recommendation (77.8 x 0.9 = 70.0).
-    (Path(tmp_path) / ".popo_recycled").write_text("earlier")
+    _write_no_progress_marker(tmp_path)
     updates, results = _install(monkeypatch, work_dir=str(tmp_path),
                                 cap_gib=77.8, ratio="0.9")
     raw = ("MPS backend out of memory (MPS allocated: 9.42 GiB, other "
@@ -282,3 +299,90 @@ def test_oom_recycle_disabled_fails_in_place(monkeypatch, tmp_path):
 def test_oom_non_mps_not_handled(monkeypatch, tmp_path):
     _install(monkeypatch, mps=False, work_dir=str(tmp_path))
     assert worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG)) is False
+
+
+# ---------------------------------------------------------------------------
+# Bounded multi-recycle (POPO_MAX_MID_DOC_RECYCLES): a large but fitting
+# document needs several fresh-process recycles to finish; a document whose
+# single largest chunk cannot fit is failed fast on no forward progress.
+# ---------------------------------------------------------------------------
+
+def _add_record(tmp_path, name):
+    raw = Path(tmp_path) / "extracted" / "inferred" / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    (raw / name).write_text("{}", encoding="utf-8")
+
+
+def test_first_recycle_marker_records_progress_snapshot(monkeypatch, tmp_path):
+    _add_record(tmp_path, "contd_a.json")
+    _add_record(tmp_path, "contd_b.json")
+    _install(monkeypatch, work_dir=str(tmp_path), driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    marker = json.loads((Path(tmp_path) / ".popo_recycled").read_text())
+    assert marker["count"] == 1
+    assert marker["records"] == 2  # the two completed chunks are the baseline
+
+
+def test_multi_recycle_allows_progress_until_budget_exhausted(monkeypatch, tmp_path):
+    monkeypatch.setattr(worker, "MAX_MID_DOC_RECYCLES", 3)
+    _add_record(tmp_path, "contd_a.json")
+    # Recycle 1: no marker -> re-queue (count 1, records 1).
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    assert not any(s == "failed" for _, s, _, _ in updates), updates
+    # The fresh process completes a new chunk (record count grows) -> progress.
+    _add_record(tmp_path, "contd_b.json")
+    # Recycle 2: baseline 1, current 2 -> progress -> re-queue (count 2).
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    _add_record(tmp_path, "contd_c.json")
+    # Recycle 3: baseline 2, current 3 -> progress -> re-queue (count 3).
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    # Recycle 4: budget (3) exhausted -> fail, even though progress was made.
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path),
+                                 driver_gib=67.0, cap_gib=70.0)
+    with pytest.raises(Recycled):
+        worker.maybe_recycle_mid_document()
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+
+
+def test_oom_no_progress_fails_fast_below_budget(monkeypatch, tmp_path):
+    # Budget is far from exhausted (default 8), but a recycle was already
+    # spent and the document completed no new chunk since: the chunk that OOMed
+    # is too big for this machine, so fail immediately rather than burn recycles.
+    _write_no_progress_marker(tmp_path, count=1)
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path))
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    assert any(s == "failed" for _, s, _, _ in updates), updates
+    assert not any(s == "pending" for _, s, _, _ in updates), updates
+    assert len(results) == 1 and results[0][1].get("status") == "error"
+
+
+def test_oom_with_progress_requeues_and_snapshots_baseline(monkeypatch, tmp_path):
+    # A recycle was spent (baseline 0) and the document completed a new chunk
+    # since (current 1 > 0): allow another bounded recycle and record the new
+    # progress baseline in the marker.
+    (Path(tmp_path) / ".popo_recycled").write_text(
+        json.dumps({"count": 1, "records": 0, "at": "t"}), encoding="utf-8")
+    _add_record(tmp_path, "contd_a.json")
+    updates, results = _install(monkeypatch, work_dir=str(tmp_path))
+    with pytest.raises(Recycled):
+        worker._handle_oom("t1", str(tmp_path), RuntimeError(_OOM_MSG))
+    assert any(s == "pending" for _, s, _, _ in updates), updates
+    assert not any(s == "failed" for _, s, _, _ in updates), updates
+    assert results == []
+    marker = json.loads((Path(tmp_path) / ".popo_recycled").read_text())
+    assert marker["count"] == 2 and marker["records"] == 1

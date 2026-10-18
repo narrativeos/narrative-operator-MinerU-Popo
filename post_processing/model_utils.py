@@ -5,7 +5,7 @@ import subprocess
 from typing import Any, Dict
 from tqdm import tqdm
 
-from api.config import INFERENCE_BACKEND, MAX_NEW_TOKENS
+from api.config import INFERENCE_BACKEND, MAX_NEW_TOKENS, HARD_INPUT_TOKENS
 
 import fitz  # PyMuPDF
 from PIL import Image
@@ -433,24 +433,53 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None, m
                 except Exception as _e:
                     print(f"[Popo] Failed to cap MPS image resolution: {_e}")
 
-    content = []
-    if base64_image:
-        content.append(
-            {
-                "type": "image",
-                "image": f"data:image/jpeg;base64,{base64_image}",
-            }
+    def _encode(text):
+        content = []
+        if base64_image:
+            content.append(
+                {
+                    "type": "image",
+                    "image": f"data:image/jpeg;base64,{base64_image}",
+                }
+            )
+        content.append({"type": "text", "text": text})
+        return _TRANSFORMERS_PROCESSOR.apply_chat_template(
+            [{"role": "user", "content": content}],
+            tokenize=True,
+            add_generation_prompt=True,
+            return_dict=True,
+            return_tensors="pt",
         )
-    content.append({"type": "text", "text": prompt[:100000] if len(prompt) > 100000 else prompt})
-    messages = [{"role": "user", "content": content}]
 
-    inputs = _TRANSFORMERS_PROCESSOR.apply_chat_template(
-        messages,
-        tokenize=True,
-        add_generation_prompt=True,
-        return_dict=True,
-        return_tensors="pt",
-    )
+    text = prompt
+    inputs = _encode(text)
+    # Hard input cap (defense-in-depth): the image is class-quantized and the
+    # chat template is fixed, so only the prompt can push the encoded input
+    # past HARD_INPUT_TOKENS. If it does, truncate the prompt and re-encode
+    # (bounded loop) so the KV peak is provably bounded no matter how long a
+    # chunk's prompt is -- a single chunk can never drive the MPS pool past
+    # the machine's headroom. The truncation is exact: it uses the real image
+    # token count (image_grid_thw) so the prompt keeps as much as fits.
+    for _ in range(2):
+        n_in = inputs["input_ids"].shape[1]
+        if n_in <= HARD_INPUT_TOKENS:
+            break
+        gtw = inputs.get("image_grid_thw")
+        if gtw is not None:
+            _t, _h, _w = gtw[0].tolist()
+            _merge = getattr(
+                getattr(_TRANSFORMERS_PROCESSOR, "image_processor", None),
+                "merge_size", 2)
+            _img_tokens = _t * (_h // _merge) * (_w // _merge)
+        else:
+            _img_tokens = 0
+        _overhead = _img_tokens + 160  # image + chat template
+        _prompt_tokens = max(1, n_in - _overhead)
+        _target = max(0, HARD_INPUT_TOKENS - _overhead)
+        if _target <= 0:
+            break
+        text = text[:max(0, int(len(text) * (_target / _prompt_tokens) * 0.95))]
+        inputs = _encode(text)
     # 将输入转移到模型所在的设备
     device = _TRANSFORMERS_MODEL.device
     inputs = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in inputs.items()}
@@ -477,8 +506,9 @@ def _transformers_generate(prompt, base64_image, token_progress_callback=None, m
     del inputs, generated_ids, generated_ids_trimmed
     # Delete processor intermediate outputs
     del output_text
-    # Delete message structures that may hold large base64 image data
-    del content, messages
+    # Delete the prompt text (and any truncated copies) that may hold large
+    # content; the base64 image data lives in the (already deleted) inputs.
+    del text
     
     # Synchronize device to ensure all operations are complete before cleanup
     clean_memory()

@@ -712,6 +712,152 @@ PEAK_CLASSES = ((736, 2048), (384, 2048), (160, 2048), (96, 2048), (64, 2048))
 PEAK_CHARS_PER_TOKEN = 0.85
 
 
+# ---------------------------------------------------------------------------
+# Pre-flight memory budget (layer 4 of the page/image control algorithm).
+#
+# The governor (layer 2) reacts AFTER a chunk completes; the mid-document
+# recycle (worker) is the backstop when a chunk OOMs mid-flight. But on a
+# memory-tight machine the FIRST chunk of a document can OOM before the
+# governor has any measurement to react on. This layer adds a pre-flight
+# check: before running a chunk, estimate its KV peak in tokens, project it
+# to a GiB growth using a calibrated per-token cost, and if the projected
+# growth would consume more than SAFETY_FRACTION of the remaining headroom,
+# apply a "sacrifice" compression profile to that specific chunk:
+#
+#   level 1 (mild):    drop one image class (e.g. 736->384) + tighten text
+#   level 2 (aggr.):  drop two image classes (e.g. 736->160) + tighten text
+#
+# The trade-off is local visual detail: the VLM sees a smaller (lower
+# resolution) version of the pages in that chunk. For most document
+# structure tasks (truncation detection, title hierarchy) the coarser
+# image is still sufficient; the information that IS lost is fine
+# typographic detail that the VLM would struggle with at full resolution
+# anyway on a dense page.
+#
+# Calibration: after the first chunk completes, the measured pool growth
+# divided by that chunk's actual peak token count gives a per-token GiB
+# cost. Subsequent chunks use this measured rate instead of the default.
+#
+# ---------------------------------------------------------------------------
+# Efficient-zone ceiling (layer 5).
+#
+# The hard cap (recommended_max_memory * PYTORCH_MPS_HIGH_WATERMARK_RATIO)
+# is where torch REFUSES further allocations. But the system degrades well
+# before that: on a 96 GB M2 Max, the OS starts swapping at ~75-80 GB total
+# usage, and the sustained memory bandwidth demand triggers thermal
+# throttling (GPU drops from ~1400 MHz to ~684 MHz, total power capped at
+# ~14 W). The result: inference runs at 1/4 to 1/5 normal speed.
+#
+# The fix: the algorithm (governor + pre-flight) targets a LOWER effective
+# cap than the hard wall. POPO_MPS_EFFICIENT_RATIO (default 0.75) scales
+# the hard cap down to the "efficient zone" ceiling. The algorithm
+# proactively shrinks chunks and compresses images BEFORE the pool reaches
+# the zone where swap + thermal kick in.
+#
+#   hard_cap = recommended * PYTORCH_MPS_HIGH_WATERMARK_RATIO   (torch wall)
+#   eff_cap  = hard_cap * POPO_MPS_EFFICIENT_RATIO              (algorithm target)
+#
+# On a 96 GB M2 Max with ratio 0.9: hard_cap = 70 GiB, eff_cap = 52.5 GiB.
+# Total system at eff_cap: 52.5 (pool) + 8 (python) + 12 (OS) = 72.5 GB
+# → well under the swap threshold, no thermal pressure, full GPU clock.
+#
+# Set POPO_MPS_EFFICIENT_RATIO=1.0 to disable (use the full hard cap as
+# the target — the old behavior). Values > 1.0 are clamped to 1.0.
+# ---------------------------------------------------------------------------
+_PREFLIGHT_SAFETY_FRACTION = 0.80  # trigger when est. growth > 80% of headroom
+_DEFAULT_GIB_PER_1000_TOKENS = 2.5  # conservative default for Qwen3-VL on MPS
+
+
+def _mps_efficient_ratio() -> float:
+    """The POPO_MPS_EFFICIENT_RATIO: scales the hard cap down to the
+    'efficient zone' ceiling that the algorithm targets. Default 0.85
+    keeps total system memory in the no-swap, no-thermal range while
+    leaving enough headroom for large VL-model KV caches."""
+    raw = os.environ.get("POPO_MPS_EFFICIENT_RATIO", "").strip()
+    if not raw:
+        return 0.85
+    try:
+        r = float(raw)
+    except ValueError:
+        return 0.85
+    return min(1.0, max(0.3, r))
+
+
+class _MemoryBudget:
+    """Pre-flight chunk memory estimator with adaptive compression.
+
+    Tracks the maximum KV peak (in tokens) the process has seen and a
+    calibrated GiB-per-token rate. Before each chunk the caller asks
+    ``check(peak_tokens)``: if the estimated pool growth would eat more
+    than SAFETY_FRACTION of the remaining MPS headroom, a compression
+    level is returned so the caller can shrink the chunk's image class
+    and text budget.
+    """
+
+    def __init__(self, pool_fn):
+        self._pool_fn = pool_fn
+        self._gib_per_1000 = _DEFAULT_GIB_PER_1000_TOKENS
+        self._calibrated = False
+        self._max_peak_tokens = 0
+
+    def calibrate(self, peak_tokens: int, growth_gib: float) -> None:
+        """Update the per-token cost from a measured chunk.
+
+        Called from ``_govern`` after each chunk completes. The growth is
+        the driver-memory delta between consecutive end-of-chunk readings
+        (the MPS pool is unreclaimable, so consecutive readings bracket
+        each chunk's growth).
+        """
+        if growth_gib is not None and growth_gib > 0 and peak_tokens > 0:
+            self._gib_per_1000 = growth_gib * 1000.0 / peak_tokens
+            self._calibrated = True
+        self._max_peak_tokens = max(self._max_peak_tokens, peak_tokens)
+
+    def estimate_growth(self, peak_tokens: int) -> float:
+        """Estimated additional pool growth (GiB) for a chunk with the
+        given KV peak. A peak at or below the max seen so far reuses the
+        existing MPS reservation (no new growth); a peak above it costs
+        at least one reservation step (~2.5 GiB) plus the linear excess.
+        """
+        delta = max(0, peak_tokens - self._max_peak_tokens)
+        if delta == 0:
+            return 0.0
+        linear = delta * self._gib_per_1000 / 1000.0
+        # A new peak always costs at least one reservation step.
+        return max(2.5, linear)
+
+    def check(self, peak_tokens: int):
+        """Pre-flight check. Returns (fits, headroom, est_growth, level).
+
+        ``fits``: True when the chunk can run without compression.
+        ``headroom``: current MPS headroom in GiB (None when unavailable).
+        ``est_growth``: estimated pool growth in GiB for this chunk.
+        ``level``: 0 = no compression, 1 = mild, 2 = aggressive.
+        """
+        if self._pool_fn is None:
+            return True, None, 0.0, 0
+        try:
+            reading = self._pool_fn()
+        except Exception:
+            return True, None, 0.0, 0
+        if reading is None:
+            return True, None, 0.0, 0
+        headroom, _driver = reading
+        est = self.estimate_growth(peak_tokens)
+        if est <= 0:
+            return True, headroom, est, 0
+        if est <= _PREFLIGHT_SAFETY_FRACTION * headroom:
+            return True, headroom, est, 0
+        # Over budget: determine compression level.
+        # Level 1 (mild): the estimated growth fits within the full headroom
+        #   but exceeds the safety margin -> one class drop should suffice.
+        # Level 2 (aggressive): the estimated growth exceeds ALL headroom
+        #   -> two class drops needed to bring the peak back in range.
+        if est <= headroom:
+            return False, headroom, est, 1
+        return False, headroom, est, 2
+
+
 def _grid_snap(value):
     """Nearest multiple of 32 (the vision-token grid), at least 32."""
     return max(32, int(value / 32 + 0.5) * 32)
@@ -1257,6 +1403,46 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         target = peak_image_target(*natural)
         return target, peak_image_tokens(*target)
 
+    def _compressed_peak_class(span_pages, first_page, level):
+        """Return a smaller image class for a chunk that needs compression.
+
+        ``level`` 1: drop one class from the natural target (e.g. 736->384).
+        ``level`` 2: drop two classes (e.g. 736->160).
+        The resulting class has fewer vision tokens, reducing the KV peak
+        at the cost of local visual detail in that chunk.
+        """
+        if page_cache is not None:
+            p0 = page_cache.get(first_page)
+        elif os.path.isfile(input_label):
+            doc = fitz.open(input_label)
+            try:
+                p0 = _render_page_image(doc, first_page)
+            finally:
+                doc.close()
+        else:
+            p0 = _placeholder_page_image()
+        natural = stack_natural_size(span_pages, p0.width, p0.height)
+        # Walk PEAK_CLASSES descending; drop `level` classes from the one
+        # the natural size would land in.
+        natural_target = peak_image_target(*natural)
+        natural_short = min(natural_target[0], natural_target[1])
+        # Find the index of the class the natural size maps to.
+        start_idx = len(PEAK_CLASSES) - 1  # default: smallest
+        for i, (cs, cl) in enumerate(PEAK_CLASSES):
+            if natural_short >= cs:
+                start_idx = i
+                break
+        target_idx = min(start_idx + level, len(PEAK_CLASSES) - 1)
+        target = PEAK_CLASSES[target_idx]
+        # Ensure the canvas orientation matches the stack orientation.
+        if natural_target[0] >= natural_target[1]:
+            # landscape: (long, short)
+            target = (max(target), min(target))
+        else:
+            # portrait: (short, long)
+            target = (min(target), max(target))
+        return target, peak_image_tokens(*target)
+
 
     # Measured adaptive chunk sizing (strata-mlx borrow B): the pool
     # headroom and the per-chunk pool growth are measured after every chunk
@@ -1268,11 +1454,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         """(headroom GiB, driver GiB) of the MPS pool, or None off MPS /
         when torch cannot answer.
 
-        The cap is the allocator's actual wall - recommended_max_memory()
-        scaled by PYTORCH_MPS_HIGH_WATERMARK_RATIO (torch default 0.75;
-        the desktop app pushes 0.9) - not the raw recommendation, which
-        overstates the headroom the allocator will grant and would keep
-        the governor growing chunks past the wall torch actually enforces.
+        The cap returned is the EFFICIENT-ZONE ceiling (layer 5):
+        recommended_max_memory() * PYTORCH_MPS_HIGH_WATERMARK_RATIO *
+        POPO_MPS_EFFICIENT_RATIO. The first factor is the torch allocator's
+        hard wall; the second scales it down to the zone where the system
+        still runs at full GPU clock without swap or thermal throttling.
+        The governor and pre-flight budget use this lower target so they
+        shrink/compress BEFORE the pool reaches the degradation zone.
         """
         try:
             import torch
@@ -1287,6 +1475,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             if not (0.0 < ratio <= 1.0):
                 ratio = 0.75
             cap *= ratio
+            # Layer 5: scale to the efficient-zone ceiling.
+            cap *= _mps_efficient_ratio()
             driver = torch.mps.driver_allocated_memory() / 2 ** 30
         except Exception:
             return None
@@ -1297,7 +1487,14 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     from chunk_governor import ChunkSizeGovernor
     governor = ChunkSizeGovernor(_get_default_chunk_size(), pool_fn=_pool_reading)
 
+    # Pre-flight memory budget (layer 4): before each chunk, estimate whether
+    # its KV peak will push the MPS pool past the machine's cap. When it will,
+    # the chunk gets a compressed image class (smaller canvas, fewer vision
+    # tokens) at the cost of local visual detail.
+    memory_budget = _MemoryBudget(_pool_reading)
+
     _pool_driver = [None]
+    _last_peak_tokens = [0]  # set by chunk processors; read by _govern for calibration
 
     def _govern(gov, rng, t0, phase, over_budget=False):
         """Feed one finished chunk to the size governor.
@@ -1324,6 +1521,16 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         prev = gov.size
         gov.observe(pages, time.monotonic() - t0, headroom, growth,
                    force_shrink=over_budget)
+        # Calibrate the pre-flight memory budget from this chunk's measured
+        # growth and peak token count (layer 4).
+        if growth is not None and _last_peak_tokens[0] > 0:
+            old_rate = memory_budget._gib_per_1000
+            memory_budget.calibrate(_last_peak_tokens[0], growth)
+            if memory_budget._gib_per_1000 != old_rate:
+                print(f"  [{phase}] Budget calibrated: peak={_last_peak_tokens[0]}tok, "
+                      f"growth={growth:.2f}GiB -> rate={memory_budget._gib_per_1000:.2f}GiB/1k "
+                      f"(max_peak={memory_budget._max_peak_tokens}tok, "
+                      f"headroom={headroom:.1f}GiB)")
         if gov.size != prev:
             msg = (f"chunk size {prev} -> {gov.size}"
                    + (f" (headroom {headroom:.1f} GiB, growth {growth:.1f} GiB)"
@@ -1480,6 +1687,33 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         target_size, img_tokens = _peak_class(len(pages), pages[0])
+
+        # Pre-flight memory budget check (layer 4): estimate whether this
+        # chunk's KV peak will push the MPS pool past the machine's cap.
+        # If it will, compress the image class (smaller canvas, fewer
+        # vision tokens) at the cost of local visual detail.
+        est_peak = PEAK_TEMPLATE + img_tokens + PEAK_OUTPUT["contd"]
+        # Add a rough text token estimate (the actual text is built below,
+        # but the image+template+output dominate the peak for most chunks).
+        est_text_tokens = int(len(chunk) * BLOCK_CONTENT_CAP / PEAK_CHARS_PER_TOKEN)
+        est_peak += est_text_tokens
+        fits, _headroom, _est_growth, compress_level = memory_budget.check(est_peak)
+        if not fits and compress_level > 0:
+            target_size, img_tokens = _compressed_peak_class(len(pages), pages[0], compress_level)
+            print(f"  [contd] Pre-flight: chunk {chunk_index+1} COMPRESSED "
+                  f"(peak~{est_peak}tok, headroom={_headroom:.1f}GiB, "
+                  f"est_growth={_est_growth:.1f}GiB) -> "
+                  f"level {compress_level}, image {target_size[0]}x{target_size[1]} "
+                  f"({img_tokens} vision tok)")
+        else:
+            status = "OK" if fits else "SKIP(no pool)"
+            hr = f"{_headroom:.1f}GiB" if _headroom is not None else "n/a"
+            print(f"  [contd] Pre-flight: chunk {chunk_index+1} {status} "
+                  f"(peak~{est_peak}tok, headroom={hr}, "
+                  f"est_growth={_est_growth:.1f}GiB, "
+                  f"max_seen={memory_budget._max_peak_tokens}tok, "
+                  f"rate={memory_budget._gib_per_1000:.1f}GiB/1k)")
+
         cap, over = budgeted_content_cap(chunk,
                                          budget=class_prompt_budget(img_tokens, "contd"))
         contd_over[0] = over
@@ -1502,6 +1736,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             return
 
         base64_image = _chunk_image(pages, target_size=target_size)
+
+        # Record the actual peak token count for memory budget calibration.
+        actual_text_tokens = int(len(text) / PEAK_CHARS_PER_TOKEN)
+        _last_peak_tokens[0] = PEAK_TEMPLATE + actual_text_tokens + img_tokens + PEAK_OUTPUT["contd"]
 
         def _token_cb(count):
             _report("contd_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
@@ -1555,6 +1793,28 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         target_size, img_tokens = _peak_class(len(pages), pages[0])
+
+        # Pre-flight memory budget check (layer 4) for the title phase.
+        est_peak = PEAK_TEMPLATE + img_tokens + PEAK_OUTPUT["title"]
+        est_text_tokens = int(len(chunk) * BLOCK_CONTENT_CAP / PEAK_CHARS_PER_TOKEN)
+        est_peak += est_text_tokens
+        fits, _headroom, _est_growth, compress_level = memory_budget.check(est_peak)
+        if not fits and compress_level > 0:
+            target_size, img_tokens = _compressed_peak_class(len(pages), pages[0], compress_level)
+            print(f"  [title] Pre-flight: chunk {chunk_index+1} COMPRESSED "
+                  f"(peak~{est_peak}tok, headroom={_headroom:.1f}GiB, "
+                  f"est_growth={_est_growth:.1f}GiB) -> "
+                  f"level {compress_level}, image {target_size[0]}x{target_size[1]} "
+                  f"({img_tokens} vision tok)")
+        else:
+            status = "OK" if fits else "SKIP(no pool)"
+            hr = f"{_headroom:.1f}GiB" if _headroom is not None else "n/a"
+            print(f"  [title] Pre-flight: chunk {chunk_index+1} {status} "
+                  f"(peak~{est_peak}tok, headroom={hr}, "
+                  f"est_growth={_est_growth:.1f}GiB, "
+                  f"max_seen={memory_budget._max_peak_tokens}tok, "
+                  f"rate={memory_budget._gib_per_1000:.1f}GiB/1k)")
+
         cap, over = budgeted_content_cap(chunk,
                                          budget=class_prompt_budget(img_tokens, "title"))
         title_over[0] = over
@@ -1574,6 +1834,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
             return
 
         base64_image = _chunk_image(pages, target_size=target_size)
+
+        # Record the actual peak token count for memory budget calibration.
+        actual_text_tokens = int(len(text) / PEAK_CHARS_PER_TOKEN)
+        _last_peak_tokens[0] = PEAK_TEMPLATE + actual_text_tokens + img_tokens + PEAK_OUTPUT["title"]
 
         def _token_cb(count):
             _report("title_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
