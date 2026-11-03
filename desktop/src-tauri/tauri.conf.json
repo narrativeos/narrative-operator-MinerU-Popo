@@ -5,7 +5,7 @@
   "identifier": "com.narrativeos.popo.desktop",
   "build": {
     "beforeDevCommand": "npm --prefix ../web run dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:8410",
     "beforeBuildCommand": "npm --prefix ../web run build",
     "frontendDist": "../web/dist"
   },

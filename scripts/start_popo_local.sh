@@ -122,7 +122,7 @@ ensure_project_installed
 export POPO_MODEL_PATH="${POPO_MODEL_PATH:-$ROOT_DIR/models/Mineru-Popo}"
 export POPO_SQLITE_PATH="${POPO_SQLITE_PATH:-$ROOT_DIR/data/popo_tasks.db}"
 export POPO_API_HOST="${POPO_API_HOST:-0.0.0.0}"
-export POPO_API_PORT="${POPO_API_PORT:-8440}"
+export POPO_API_PORT="${POPO_API_PORT:-8412}"
 # macOS MPS has limited memory, reduce concurrency to avoid OOM
 if [[ "$(detect_platform)" == "macos" ]]; then
   export POPO_WORKER_CONCURRENCY="${POPO_WORKER_CONCURRENCY:-1}"
@@ -218,7 +218,7 @@ if [[ "$(detect_platform)" == "macos" ]]; then
 fi
 
 # Port configuration
-PORT_SCAN_SPAN="${POPO_PORT_SCAN_SPAN:-9}"
+PORT_SCAN_SPAN="${POPO_PORT_SCAN_SPAN:-7}"
 
 find_free_port() {
   local start_port="$1"
@@ -294,7 +294,7 @@ print_usage() {
   echo "  POPO_MODEL_PATH         - Model path (default: ./models/Mineru-Popo)"
   echo "  POPO_SQLITE_PATH        - SQLite database path (default: ./data/popo_tasks.db)"
   echo "  POPO_API_HOST           - Server host (default: 0.0.0.0)"
-  echo "  POPO_API_PORT           - Server port (default: 8440)"
+  echo "  POPO_API_PORT           - Server port (default: 8412)"
   echo "  POPO_WORKER_CONCURRENCY - Worker concurrency (default: 4)"
   echo "  POPO_SYNC_TIMEOUT       - Sync timeout in seconds (default: 300)"
   echo "  POPO_TASK_TTL           - Task TTL in seconds (default: 86400)"

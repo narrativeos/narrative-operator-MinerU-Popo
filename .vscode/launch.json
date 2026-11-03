@@ -104,7 +104,7 @@
       "program": "${workspaceFolder}/desktop/src-tauri/target/debug/mineru-popo-desktop",
       "cwd": "${workspaceFolder}/desktop/src-tauri",
       "env": {
-        "TAURI_ENV_DEVURL": "http://localhost:1420",
+        "TAURI_ENV_DEVURL": "http://localhost:8410",
         "POPO_DESKTOP_PYTHON": "${workspaceFolder}/.venv/bin/python"
       },
       "initArgs": ["--", "-i", "y"],

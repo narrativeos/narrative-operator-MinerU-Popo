@@ -110,7 +110,7 @@ export default function StatusBar({ health, apiBase, service, connection, onStar
                   <input
                     className="url-input"
                     type="text"
-                    placeholder="http://127.0.0.1:8440"
+                    placeholder="http://127.0.0.1:8412"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                   />
@@ -122,7 +122,7 @@ export default function StatusBar({ health, apiBase, service, connection, onStar
                 <input
                   className="url-input"
                   type="text"
-                  placeholder="http://127.0.0.1:8440"
+                  placeholder="http://127.0.0.1:8412"
                   value={browserUrl}
                   onChange={(e) => setBrowserUrl(e.target.value)}
                 />

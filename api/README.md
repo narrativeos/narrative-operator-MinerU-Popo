@@ -93,18 +93,18 @@ query parameter that overrides the submission-time format for that request only
 (the pipeline is not re-run), e.g. preview markdown while also fetching the JSON tree:
 
 ```bash
-curl -s "http://localhost:8440/tasks/$TASK_ID/result?format=markdown" -o result.md
+curl -s "http://localhost:8412/tasks/$TASK_ID/result?format=markdown" -o result.md
 ```
 
 **Examples:**
 ```bash
 # Markdown only
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" -F "model=mineru" \
   -F "output_format=markdown" -o page_2.md
 
 # JSON + Markdown as a ZIP
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" -F "model=mineru" \
   -F "output_format=both" -o page_2_result.zip
 ```
@@ -119,7 +119,7 @@ Returns service status, API version, database connectivity, queue length, and ac
 
 **Example:**
 ```bash
-curl -s http://localhost:8440/health | python -m json.tool
+curl -s http://localhost:8412/health | python -m json.tool
 ```
 
 **Response:**
@@ -156,7 +156,7 @@ Uploads a ZIP, **blocks until the full pipeline completes**, then returns the do
 
 **Example:**
 ```bash
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" \
   -F "model=mineru" \
   -F "doc_id=page_2" \
@@ -213,7 +213,7 @@ Uploads a ZIP and **returns immediately** with a `task_id`. The task is queued i
 
 **Example:**
 ```bash
-curl -X POST http://localhost:8440/tasks \
+curl -X POST http://localhost:8412/tasks \
   -F "file=@page_2_mineru.zip" \
   -F "model=mineru" \
   -F "doc_id=page_2"
@@ -254,7 +254,7 @@ Supported folder layouts:
 
 **Example:**
 ```bash
-curl -X POST http://localhost:8440/tasks/folder \
+curl -X POST http://localhost:8412/tasks/folder \
   -F "folder=/path/to/mineru_output" \
   -F "model=mineru"
 ```
@@ -274,12 +274,12 @@ Returns the current status and progress of an async task. **Poll this endpoint**
 **Example:**
 ```bash
 # Single query
-curl -s http://localhost:8440/tasks/13a6fe195a844709 | python -m json.tool
+curl -s http://localhost:8412/tasks/13a6fe195a844709 | python -m json.tool
 
 # Polling loop (bash)
 TASK_ID="13a6fe195a844709"
 while true; do
-  RESP=$(curl -s "http://localhost:8440/tasks/$TASK_ID")
+  RESP=$(curl -s "http://localhost:8412/tasks/$TASK_ID")
   echo "$RESP" | python -c "import sys,json; d=json.load(sys.stdin); print(d['status'], d['progress'])"
   st=$(echo "$RESP" | python -c "import sys,json; print(json.load(sys.stdin)['status'])")
   [ "$st" = "completed" ] || [ "$st" = "failed" ] && break
@@ -350,7 +350,7 @@ Returns the final document tree. Only available after the task reaches `complete
 
 **Example:**
 ```bash
-curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.tool
+curl -s http://localhost:8412/tasks/13a6fe195a844709/result | python -m json.tool
 ```
 
 **Response (completed):**
@@ -414,7 +414,7 @@ The JSON body also accepts `output_format` (`json` / `markdown` / `both`, defaul
 
 **Example:**
 ```bash
-curl -X POST http://localhost:8440/process/json \
+curl -X POST http://localhost:8412/process/json \
   -H "Content-Type: application/json" \
   -d '{
     "doc_id": "mydoc",

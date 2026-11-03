@@ -42,7 +42,10 @@ SUPPORTED_MODELS = [
 
 # Server settings
 HOST = os.environ.get("POPO_API_HOST", "0.0.0.0")
-PORT = int(os.environ.get("POPO_API_PORT", "8440"))
+# 端口规划：8410/8411 是 web 的 Vite dev server / HMR，API 默认 8412，
+# 8412-8419 是 API 的扫描回退区间（桌面端与 start_popo_local.sh 都不抢占
+# 已被监听的端口）。
+PORT = int(os.environ.get("POPO_API_PORT", "8412"))
 MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB
 
 # API version (reported by GET /health, displayed by web/desktop clients)
@@ -50,7 +53,7 @@ API_VERSION = "1.1.0"
 
 # CORS settings for web/desktop clients.
 # POPO_API_CORS_ORIGINS: comma-separated explicit origins (e.g.
-# "http://localhost:1420,http://tauri.localhost"). Empty means rely on the
+# "http://localhost:8410,http://tauri.localhost"). Empty means rely on the
 # default regex below, which covers localhost/127.0.0.1 (any port) and the
 # Tauri webview origins. The service is a local processing API without auth,
 # so localhost-wide CORS is acceptable by default; tighten via the env var.

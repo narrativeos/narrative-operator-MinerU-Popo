@@ -138,7 +138,7 @@ pub enum ConnectionMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConnectionConfig {
     pub mode: ConnectionMode,
-    /// external 模式下的 API 基地址（如 `http://127.0.0.1:8440`，无尾部斜杠）。
+    /// external 模式下的 API 基地址（如 `http://127.0.0.1:8412`，无尾部斜杠）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_url: Option<String>,
 }

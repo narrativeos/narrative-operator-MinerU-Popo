@@ -140,8 +140,10 @@ fn kill_service(proc: &mut ManagedProc) {
     }
 }
 
-const API_PORT_START: u16 = 8440;
-const PORT_SCAN_SPAN: u16 = 50;
+/// 端口规划 8410-8419：8410/8411 归 web 的 Vite dev server / HMR，
+/// API 从 8412 起，最多向后扫到 8419（含）。
+const API_PORT_START: u16 = 8412;
+const PORT_SCAN_SPAN: u16 = 8;
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(180);
 /// 本会话服务进程的 PID 记录文件（`<base>/run/services.json`），供下次启动清理残留。
 const PID_FILE: &str = "services.json";

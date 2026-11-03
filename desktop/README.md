@@ -72,8 +72,12 @@ CI：`.github/workflows/desktop.yml`（macOS / Linux / Windows，tag `desktop-v*
   非 API 附加项 ray/gradio；桌面端只走 transformers 后端）。
 - **模型策略**：默认选择本机已有模型目录（校验 config.json + *.safetensors）；
   也可从 HuggingFace（`DreamEternal/MinerU-Popo`，约 17 GB）自动下载。
-- **连接模式**：`managed`（桌面端启动本地 API，端口从 8440 起扫描，不抢占）
+- **连接模式**：`managed`（桌面端启动本地 API，端口从 8412 起扫描，不抢占）
   或 `external`（连接用户自启的 API，桌面端不启动任何进程）。
+- **端口规划（8410–8419）**：8410/8411 = web 的 Vite dev server 与 HMR
+  （`tauri.conf.json` 的 `devUrl` 指向 8410），8412 = API 默认端口，
+  8413–8419 = API 扫描回退区间；不再使用 Tauri 默认的 1420/1421（本机已被
+  其它项目的 dev server 占用，`strictPort` 下会串页面）。
 - **进程监管**：独立进程组启动（Unix setpgid），停止时整组清理；PID 文件 +
   端口占用双重残留清理，且只清理命令行匹配 `api.main`/`popo` 的进程。
 - **边界**：桌面端只通过 `python -m api.main` 启动 + HTTP 公开契约交互，
@@ -82,5 +86,5 @@ CI：`.github/workflows/desktop.yml`（macOS / Linux / Windows，tag `desktop-v*
 ## 故障排查
 
 1. 状态栏显示 "API 不可达" → 查看 `logs/services.log` 尾部。
-2. 端口被占 → 桌面端自动从 8440 向后扫描；外部服务占用 8440 不会被抢占。
+2. 端口被占 → 桌面端自动从 8412 向后扫描；外部服务占用 8412 不会被抢占。
 3. 模型报错 → 确认 `model-config.json` 指向完整 HF 快照目录。

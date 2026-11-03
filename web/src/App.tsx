@@ -38,9 +38,24 @@ export interface TaskEntry {
   error?: string | null;
 }
 
-const DEFAULT_BASE = "http://127.0.0.1:8440";
+// 端口规划 8410-8419：8410/8411 归 Vite dev server / HMR，API 默认 8412。
+const DEFAULT_BASE = "http://127.0.0.1:8412";
+// 端口重规划前（:8440）的默认地址：浏览器里若存的仍是这些旧默认值，
+// 一次性清掉回到新默认；用户自定义过的其它地址保留不动。
+const LEGACY_DEFAULT_BASES = ["http://127.0.0.1:8440", "http://localhost:8440"];
 const ACTIVE_STATUSES = new Set<string>(["pending", "processing"]);
 const STORAGE_KEY = "popo.apiBase";
+
+// 读取浏览器持久化的 API 基址（旧默认端口自动失效）。
+function readStoredBase(): string | null {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (!stored) return null;
+  if (LEGACY_DEFAULT_BASES.includes(stored)) {
+    localStorage.removeItem(STORAGE_KEY);
+    return null;
+  }
+  return stored;
+}
 
 export default function App() {
   const desktop = isTauri();
@@ -49,7 +64,7 @@ export default function App() {
   const [service, setService] = useState<ServiceStatus | null>(null);
   const [connection, setConn] = useState<ConnectionConfig | null>(null);
   const [health, setHealth] = useState<HealthInfo | null>(null);
-  const [apiBase, setApiBase] = useState<string>(localStorage.getItem(STORAGE_KEY) ?? DEFAULT_BASE);
+  const [apiBase, setApiBase] = useState<string>(readStoredBase() ?? DEFAULT_BASE);
   const [tasks, setTasks] = useState<TaskEntry[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -106,7 +121,7 @@ export default function App() {
 
   // ── API 基址解析：localStorage 覆盖 > 桌面端连接配置 > 默认 ─────────
   const resolveBase = useCallback(async (): Promise<string> => {
-    const local = localStorage.getItem(STORAGE_KEY);
+    const local = readStoredBase();
     if (local) return local;
     if (desktop) {
       try {

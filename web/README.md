@@ -8,18 +8,24 @@ React + Vite + TypeScript 前端，同一套代码同时服务浏览器与 Tauri
 ```bash
 cd web
 npm install
-npm run dev        # http://localhost:1420
+npm run dev        # http://localhost:8410
 ```
 
-默认连接 `http://127.0.0.1:8440` 的 API；可通过右下角 "连接设置" 修改并持久化
+默认连接 `http://127.0.0.1:8412` 的 API；可通过右下角 "连接设置" 修改并持久化
 （localStorage）。API 需启用 CORS（默认允许 localhost 任意端口，见
 `api/README.md` 的 `POPO_API_CORS_ORIGINS`）。
+
+> **端口规划（8410–8419）**：8410 = Vite dev server（即 `tauri.conf.json` 的
+> `devUrl`）、8411 = Vite HMR、8412 = API 默认端口、8413–8419 = API 端口扫描
+> 回退区间。Tauri 默认的 1420/1421 在本机被其它项目（如 TraceLink）的 dev
+> server 占用，`strictPort` 下桌面端会加载到别的项目的页面，故本项目全部端口
+> 已迁到 8410–8419。
 
 也可以直接由 API 静态托管构建产物（`web/dist` 存在时自动挂载到站点根目录）：
 
 ```bash
 npm run build
-cd .. && python -m api.main   # 打开 http://127.0.0.1:8440
+cd .. && python -m api.main   # 打开 http://127.0.0.1:8412
 ```
 
 ## 桌面模式

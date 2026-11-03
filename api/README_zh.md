@@ -35,7 +35,7 @@ export POPO_SQLITE_PATH=./data/popo_tasks.db
 
 # 服务器设置（可选）
 export POPO_API_HOST=0.0.0.0
-export POPO_API_PORT=8440
+export POPO_API_PORT=8412
 
 # Worker 设置（可选）
 export POPO_WORKER_CONCURRENCY=4
@@ -56,7 +56,7 @@ export POPO_API_CORS_ORIGIN_REGEX='https?://(localhost|127\.0\.0\.1)(:\d+)?|taur
 python -m api.main
 
 # 生产模式（uvicorn）
-uvicorn api.main:app --host 0.0.0.0 --port 8440 --workers 4
+uvicorn api.main:app --host 0.0.0.0 --port 8412 --workers 4
 
 # 仅 Worker（独立进程）
 python -c "from api.services.worker import run_worker; run_worker()"
@@ -85,18 +85,18 @@ Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`
 `GET /tasks/{task_id}/result` 还支持可选查询参数 `?format=json|markdown|both`，仅对本次请求覆盖提交时的格式（不会重跑流水线）：
 
 ```bash
-curl -s "http://localhost:8440/tasks/$TASK_ID/result?format=markdown" -o result.md
+curl -s "http://localhost:8412/tasks/$TASK_ID/result?format=markdown" -o result.md
 ```
 
 **示例：**
 ```bash
 # 仅 Markdown
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" -F "model=mineru" \
   -F "output_format=markdown" -o page_2.md
 
 # JSON + Markdown 打包 ZIP
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" -F "model=mineru" \
   -F "output_format=both" -o page_2_result.zip
 ```
@@ -111,7 +111,7 @@ GET /health
 
 **示例：**
 ```bash
-curl -s http://localhost:8440/health | python -m json.tool
+curl -s http://localhost:8412/health | python -m json.tool
 ```
 
 **响应：**
@@ -148,7 +148,7 @@ Content-Type: multipart/form-data
 
 **示例：**
 ```bash
-curl -X POST http://localhost:8440/process \
+curl -X POST http://localhost:8412/process \
   -F "file=@page_2_mineru.zip" \
   -F "model=mineru" \
   -F "doc_id=page_2" \
@@ -205,7 +205,7 @@ Content-Type: multipart/form-data
 
 **示例：**
 ```bash
-curl -X POST http://localhost:8440/tasks \
+curl -X POST http://localhost:8412/tasks \
   -F "file=@page_2_mineru.zip" \
   -F "model=mineru" \
   -F "doc_id=page_2"
@@ -246,7 +246,7 @@ Content-Type: multipart/form-data
 
 **示例：**
 ```bash
-curl -X POST http://localhost:8440/tasks/folder \
+curl -X POST http://localhost:8412/tasks/folder \
   -F "folder=/path/to/mineru_output" \
   -F "model=mineru"
 ```
@@ -266,12 +266,12 @@ GET /tasks/{task_id}
 **示例：**
 ```bash
 # 单次查询
-curl -s http://localhost:8440/tasks/13a6fe195a844709 | python -m json.tool
+curl -s http://localhost:8412/tasks/13a6fe195a844709 | python -m json.tool
 
 # 轮询脚本（bash）
 TASK_ID="13a6fe195a844709"
 while true; do
-  RESP=$(curl -s "http://localhost:8440/tasks/$TASK_ID")
+  RESP=$(curl -s "http://localhost:8412/tasks/$TASK_ID")
   echo "$RESP" | python -c "import sys,json; d=json.load(sys.stdin); print(d['status'], d['progress'])"
   st=$(echo "$RESP" | python -c "import sys,json; print(json.load(sys.stdin)['status'])")
   [ "$st" = "completed" ] || [ "$st" = "failed" ] && break
@@ -342,7 +342,7 @@ GET /tasks/{task_id}/result
 
 **示例：**
 ```bash
-curl -s http://localhost:8440/tasks/13a6fe195a844709/result | python -m json.tool
+curl -s http://localhost:8412/tasks/13a6fe195a844709/result | python -m json.tool
 ```
 
 **响应（已完成）：**
@@ -405,7 +405,7 @@ Content-Type: application/json
 
 **示例：**
 ```bash
-curl -X POST http://localhost:8440/process/json \
+curl -X POST http://localhost:8412/process/json \
   -H "Content-Type: application/json" \
   -d '{
     "doc_id": "mydoc",
