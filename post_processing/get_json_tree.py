@@ -2954,7 +2954,10 @@ def build_tree_from_raw(raw_data):
                         if 'caption' in child.get('type', '') and child.get('content'):
                             visual_component['title'] = child['content']
                             break
-
+                # Fallback: reader-populated caption field (upstream MinerU
+                # visual metadata) when no linked caption child exists.
+                if not visual_component.get('title') and element.get('caption'):
+                    visual_component['title'] = element['caption']
                 # Decompose filled-form tables into typed sub-tables
                 # (table_data / table_key_value children).  Purely additive:
                 # the parent node's content (layout-faithful HTML) is untouched.
@@ -2999,7 +3002,6 @@ def build_tree_from_raw(raw_data):
                         else:
                             sub_cp['pairs'] = sub['pairs']
                         visual_component['children'].append(sub_cp)
-
                 visual_components.append(visual_component)
 
         # Handle orphan footnote/caption blocks that were not linked to any parent image/table

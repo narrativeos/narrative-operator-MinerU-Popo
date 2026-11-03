@@ -112,15 +112,14 @@ def main():
     dense_first_8 = _items_for([(1, 20)] + [(p, 1) for p in range(2, 13)])
     _assert_chunking("dense-first-page chunk=8", dense_first_8, 8)
 
-    # 5. Single page: the while loop body never runs (current_min == last
-    #    page) and the trailing-chunk guard (span > 2) adds nothing, so the
-    #    outcome is an empty chunk list — assert we terminate cleanly either
-    #    way (no hang, no crash).
+    # 5. Single page: upstream 6fd49e4 makes this yield one chunk
+    #    covering the page; assert we terminate cleanly with well-formed
+    #    chunk pairs (no hang, no crash, everything on the page emitted).
     single = _items_for([(7, 3)])
     _pairs = list(adaptive_chunk(single, chunk_size=4, overlap=1))
     ranges, chunks = zip(*_pairs) if _pairs else ([], [])
-    check("single-page: terminates cleanly",
-          isinstance(ranges, list) and isinstance(chunks, list),
+    check("single-page: terminates cleanly, covers the page",
+          len(_pairs) == 1 and list(ranges[0]) == [7, 7] and len(chunks[0]) == 3,
           f"ranges={ranges} chunks={chunks}")
 
     # 6. Two pages.

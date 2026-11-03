@@ -1042,6 +1042,15 @@ def adaptive_chunk(items, chunk_size=None, overlap=None, size_provider=None):
     pages = [item['page'] for item in sorted_items]
     unique_pages = sorted(set(pages))
 
+    # Single-page document: the boundary loop below never runs and the
+    # trailing sliver guard would drop the only chunk (upstream fix:
+    # handle single-page adaptive chunks). Emit the whole document as one
+    # chunk instead of yielding nothing.
+    if len(unique_pages) == 1:
+        page = unique_pages[0]
+        yield [page, page], sorted_items
+        return
+
     prev_boundary = unique_pages[0]
     while prev_boundary < unique_pages[-1]:
         # The size for THIS chunk: asked of the provider right before the
