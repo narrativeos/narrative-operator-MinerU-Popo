@@ -310,6 +310,11 @@ print_usage() {
   echo "  POPO_WORKER_RESTART_INTERVAL - Recycle the process after N documents (default: 5)"
   echo "  POPO_MPS_POOL_LIMIT_GB       - Recycle when the MPS pool exceeds N GiB (default: 40)"
   echo "  POPO_DISABLE_RECYCLE         - Set to 1 to disable process recycling"
+  echo ""
+  echo "  On-demand model mode:"
+  echo "  POPO_MODEL_IDLE_RELEASE_SECONDS - Release the GPU by recycling the worker"
+  echo "                                    after N idle seconds with the model loaded"
+  echo "                                    (default: 0 = keep the model resident)"
 }
 
 if [[ "$MODE" == "--help" || "$MODE" == "-h" ]]; then

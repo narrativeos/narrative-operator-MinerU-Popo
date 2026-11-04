@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 from api.config import (
     DISABLE_PROCESS_RECYCLE,
     MAX_MID_DOC_RECYCLES,
+    MODEL_IDLE_RELEASE_SECONDS,
     MPS_POOL_LIMIT_GB,
     MPS_POOL_LIMIT_RATIO,
     WORKER_RESTART_INTERVAL,
@@ -103,10 +104,20 @@ def process_task(task_id: str, worker_id: str) -> None:
             pages = normalize_ocr_output(model, str(extract_dir), str(normalize_dir), doc_id)
 
         total_pages = len(pages)
-        update_task_status(
-            task_id, "processing",
-            f"[15%] Labels normalized ({total_pages} pages), starting inference..."
-        )
+        if _model_loaded():
+            update_task_status(
+                task_id, "processing",
+                f"[15%] Labels normalized ({total_pages} pages), starting inference..."
+            )
+        else:
+            # Cold worker: the first chunk of inference will block on
+            # from_pretrained (minutes). Say so in the task status instead of
+            # letting the client watch a silent "[15%] starting inference".
+            update_task_status(
+                task_id, "processing",
+                f"[15%] Labels normalized ({total_pages} pages); "
+                "loading model (cold start)..."
+            )
 
         # Step 2: Run inference (15% -> 85%) — the heavy step
         from api.services.infer import run_inference
@@ -326,6 +337,45 @@ _last_recycle_check = 0.0
 _current_task_id: Optional[str] = None
 _current_work_dir: str = ""
 _worker_id: str = ""
+
+# When the last document finished in THIS process image (0.0 = none yet).
+# Drives the idle model release (POPO_MODEL_IDLE_RELEASE_SECONDS): the model
+# stays warm this long after the last task, then the process recycles itself
+# to hand the GPU back to the OS.
+_last_task_done = 0.0
+
+
+def _model_loaded() -> bool:
+    """True when this process image has the Popo weights resident.
+
+    Checks model_utils' module-level cache without importing anything heavy:
+    before the first inference call the module is not even imported, which
+    itself means nothing is loaded.
+    """
+    mod = sys.modules.get("model_utils") or sys.modules.get("post_processing.model_utils")
+    return mod is not None and getattr(mod, "_TRANSFORMERS_MODEL", None) is not None
+
+
+def _idle_release_reason(now: Optional[float] = None) -> Optional[str]:
+    """Why the idle model should be released now, or None.
+
+    Triggers only in the on-demand mode (POPO_MODEL_IDLE_RELEASE_SECONDS > 0),
+    with the model actually loaded, nothing in flight, and the warm window
+    expired. The release itself is the existing process recycle (os.execv):
+    no in-process call shrinks the MPS allocator pool
+    (pytorch/pytorch#145374), so re-exec is the only way to return the GPU.
+    """
+    if MODEL_IDLE_RELEASE_SECONDS <= 0:
+        return None
+    if _current_task_id is not None:
+        return None
+    if _last_task_done <= 0 or not _model_loaded():
+        return None
+    idle = (time.time() if now is None else now) - _last_task_done
+    if idle >= MODEL_IDLE_RELEASE_SECONDS:
+        return (f"model idle for {idle:.0f}s "
+                f"(POPO_MODEL_IDLE_RELEASE_SECONDS={MODEL_IDLE_RELEASE_SECONDS})")
+    return None
 
 
 def _is_mps() -> bool:
@@ -1029,6 +1079,9 @@ def run_worker(worker_id: Optional[str] = None) -> None:
         _pool_msg = f" or MPS pool > {_limit:.0f} GiB" if _limit > 0 else ""
         print(f"[{worker_id}] Process recycle: after {WORKER_RESTART_INTERVAL} documents"
               f"{_pool_msg}")
+    if MODEL_IDLE_RELEASE_SECONDS > 0:
+        print(f"[{worker_id}] On-demand model mode: model loads lazily per task "
+              f"and the GPU is released after {MODEL_IDLE_RELEASE_SECONDS}s idle")
 
     try:
         while True:
@@ -1051,6 +1104,9 @@ def run_worker(worker_id: Optional[str] = None) -> None:
                 _status = _final.get("status", "unknown") if _final else "unknown"
                 print(f"[{worker_id}] Task {task_id} finished (status: {_status})")
                 _processed_count += 1
+                # Restart the warm window for the idle model release.
+                global _last_task_done
+                _last_task_done = time.time()
 
                 # Periodically reclaim temp space from finished/failed tasks.
                 try:
@@ -1072,6 +1128,15 @@ def run_worker(worker_id: Optional[str] = None) -> None:
                 import gc
                 gc.collect()
             else:
+                # Idle. In the on-demand mode, release the GPU once the
+                # warm window after the last document has expired: the
+                # process recycles itself (os.execv) and the next task
+                # triggers a fresh lazy load. Runs after pop_task() returned
+                # nothing, so queued work is never interrupted.
+                if not DISABLE_PROCESS_RECYCLE:
+                    _idle_reason = _idle_release_reason()
+                    if _idle_reason:
+                        _recycle_process(worker_id, _idle_reason)
                 # No task available, sleep briefly before polling again
                 time.sleep(1)
     except KeyboardInterrupt:

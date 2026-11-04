@@ -42,6 +42,14 @@ export POPO_WORKER_CONCURRENCY=4
 export POPO_SYNC_TIMEOUT=300
 export POPO_TASK_TTL=86400
 
+# On-demand model mode (optional)
+# 0 (default): the worker loads the model on the first task and keeps it
+# resident. >0: after a document finishes, the worker keeps the model warm
+# for N idle seconds, then releases the GPU by recycling its own process;
+# the next task loads the model again (the task reports "loading model
+# (cold start)" while it waits).
+export POPO_MODEL_IDLE_RELEASE_SECONDS=0
+
 # CORS for web/desktop clients (optional)
 # Comma-separated explicit origins; empty means use the default origin regex
 # which allows any localhost/127.0.0.1 origin plus the Tauri webview origin.

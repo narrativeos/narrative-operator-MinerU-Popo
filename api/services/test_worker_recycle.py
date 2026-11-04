@@ -386,3 +386,61 @@ def test_oom_with_progress_requeues_and_snapshots_baseline(monkeypatch, tmp_path
     assert results == []
     marker = json.loads((Path(tmp_path) / ".popo_recycled").read_text())
     assert marker["count"] == 2 and marker["records"] == 1
+
+
+# ── Idle model release (POPO_MODEL_IDLE_RELEASE_SECONDS) ──────────────────
+
+def _install_idle(monkeypatch, *, seconds=600, loaded=True,
+                  task_done_ago=0.0, in_flight=None):
+    """Point the idle-release check at a controllable warm/idle state."""
+    monkeypatch.setattr(worker, "MODEL_IDLE_RELEASE_SECONDS", seconds)
+    monkeypatch.setattr(worker, "_model_loaded", lambda: loaded)
+    monkeypatch.setattr(worker, "_last_task_done",
+                        time.time() - task_done_ago if task_done_ago > 0 else 0.0)
+    monkeypatch.setattr(worker, "_current_task_id", in_flight)
+
+
+def test_idle_release_disabled_by_default(monkeypatch):
+    _install_idle(monkeypatch, seconds=0, loaded=True, task_done_ago=10 ** 6)
+    assert worker._idle_release_reason() is None
+
+
+def test_idle_release_warm_window_not_expired(monkeypatch):
+    _install_idle(monkeypatch, seconds=600, loaded=True, task_done_ago=60)
+    assert worker._idle_release_reason() is None
+
+
+def test_idle_release_fires_after_window(monkeypatch):
+    _install_idle(monkeypatch, seconds=600, loaded=True, task_done_ago=601)
+    reason = worker._idle_release_reason()
+    assert reason and "idle" in reason and "600" in reason
+
+
+def test_idle_release_skips_when_model_not_loaded(monkeypatch):
+    _install_idle(monkeypatch, seconds=1, loaded=False, task_done_ago=10 ** 6)
+    assert worker._idle_release_reason() is None
+
+
+def test_idle_release_skips_when_task_in_flight(monkeypatch):
+    _install_idle(monkeypatch, seconds=1, loaded=True, task_done_ago=10 ** 6,
+                  in_flight="t-running")
+    assert worker._idle_release_reason() is None
+
+
+def test_idle_release_skips_before_first_task(monkeypatch):
+    # Fresh process image: nothing has finished yet (_last_task_done == 0),
+    # so there is no warm window to expire.
+    _install_idle(monkeypatch, seconds=1, loaded=True, task_done_ago=0)
+    assert worker._idle_release_reason() is None
+
+
+def test_model_loaded_reflects_model_utils_cache(monkeypatch):
+    fake = types.ModuleType("model_utils")
+    fake._TRANSFORMERS_MODEL = None
+    monkeypatch.setitem(sys.modules, "model_utils", fake)
+    assert worker._model_loaded() is False
+    fake._TRANSFORMERS_MODEL = object()
+    assert worker._model_loaded() is True
+    monkeypatch.setitem(sys.modules, "model_utils", None)
+    monkeypatch.setitem(sys.modules, "post_processing.model_utils", None)
+    assert worker._model_loaded() is False

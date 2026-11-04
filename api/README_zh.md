@@ -42,6 +42,12 @@ export POPO_WORKER_CONCURRENCY=4
 export POPO_SYNC_TIMEOUT=300
 export POPO_TASK_TTL=86400
 
+# 按需加载模型模式（可选）
+# 0（默认）：worker 在首个任务时加载模型并常驻。>0：文档完成后模型保持
+# 热驻 N 秒空闲，随后 worker 通过回收自身进程释放 GPU；下一个任务再懒加载
+#（等待加载期间任务状态显示 "loading model (cold start)"）。
+export POPO_MODEL_IDLE_RELEASE_SECONDS=0
+
 # Web/桌面端 CORS（可选）
 # 逗号分隔的显式 origin；留空则使用默认正则（允许任意 localhost/127.0.0.1 端口
 # 以及 Tauri webview origin）。本服务是无鉴权的本地处理 API，默认放行 localhost。
