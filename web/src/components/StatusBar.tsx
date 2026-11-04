@@ -81,6 +81,13 @@ export default function StatusBar({ health, apiBase, service, connection, onStar
       )}
       <button
         className="btn tiny"
+        title="打开内置任务监控页"
+        onClick={() => window.open(`${apiBase.replace(/\/+$/, "")}/monitor`, "_blank", "noopener")}
+      >
+        监控
+      </button>
+      <button
+        className="btn tiny"
         onClick={() => {
           setMode(connection?.mode ?? "managed");
           setUrl(connection?.external_url ?? "");

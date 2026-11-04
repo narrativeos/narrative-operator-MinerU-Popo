@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
@@ -29,8 +29,13 @@ from api.config import (
     API_VERSION,
     CORS_ORIGINS,
     CORS_ORIGIN_REGEX,
+    DISABLE_PROCESS_RECYCLE,
+    MODEL_IDLE_RELEASE_SECONDS,
+    MPS_POOL_LIMIT_GB,
     OUTPUT_FORMATS,
     SUPPORTED_MODELS,
+    WORKER_RESTART_INTERVAL,
+    get_model_path,
     get_temp_dir,
     HOST,
     PORT,
@@ -53,6 +58,7 @@ from api.services.queue import (
     get_task_status,
     init_db,
     is_db_available,
+    list_recent_tasks,
     pop_task,
     save_task_result,
     update_task_status,
@@ -323,6 +329,101 @@ async def health_check():
         queue_length=queue_len,
         workers_active=workers,
     )
+
+
+# ========================
+# Built-in Monitor (page + data)
+# ========================
+
+# A worker heartbeat older than this is treated as a dead worker (the loop
+# writes it every ~1 s; see api/services/worker.py::_write_heartbeat).
+WORKER_STATE_TTL = 10.0
+
+_MONITOR_HTML = Path(__file__).resolve().parent / "web" / "monitor.html"
+
+
+def _read_worker_state() -> Optional[Dict[str, Any]]:
+    """The worker's heartbeat file, with an ``alive`` verdict; None if absent."""
+    try:
+        state = json.loads((get_temp_dir() / "worker_state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    state["alive"] = (time.time() - float(state.get("updated_at") or 0)) <= WORKER_STATE_TTL
+    return state
+
+
+def _count_tree_nodes(nodes: Any) -> int:
+    """Total node count of a document tree (for the monitor's summary)."""
+    if not isinstance(nodes, list):
+        return 0
+    total = 0
+    for node in nodes:
+        total += 1
+        if isinstance(node, dict):
+            total += _count_tree_nodes(node.get("children"))
+    return total
+
+
+def _result_summary(result: Dict[str, Any]) -> Dict[str, Any]:
+    """A compact, page-friendly digest of a task's stored result."""
+    tree = result.get("tree")
+    toc = result.get("toc") or {}
+    entries = toc.get("entries") if isinstance(toc, dict) else None
+    return {
+        "status": result.get("status", ""),
+        "message": result.get("message", ""),
+        "tree_nodes": _count_tree_nodes(tree),
+        "toc_entries": len(entries) if isinstance(entries, list) else 0,
+        "metadata_keys": len(result.get("metadata") or {}),
+    }
+
+
+@app.get("/api/monitor")
+async def monitor_data(limit: int = Query(100, ge=1, le=500)):
+    """Aggregated state for the built-in monitor page (poll ~2 s)."""
+    db_ok = is_db_available()
+    return {
+        "version": API_VERSION,
+        "status": "ok" if db_ok else "degraded",
+        "db_connected": db_ok,
+        "queue_length": get_queue_length() if db_ok else 0,
+        "workers_active": get_active_workers() if db_ok else 0,
+        "worker": _read_worker_state(),
+        "tasks": list_recent_tasks(limit) if db_ok else [],
+        "config": {
+            "model_path": get_model_path(),
+            "idle_release_seconds": MODEL_IDLE_RELEASE_SECONDS,
+            "restart_interval": WORKER_RESTART_INTERVAL,
+            "pool_limit_gb": MPS_POOL_LIMIT_GB,
+            "recycle_disabled": DISABLE_PROCESS_RECYCLE,
+            "spawn_worker": API_SPAWN_WORKER,
+        },
+    }
+
+
+@app.get("/api/monitor/tasks/{task_id}")
+async def monitor_task_detail(task_id: str):
+    """One task's full row plus a compact result digest (monitor detail pane)."""
+    task = get_task_status(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
+    summary = None
+    result = get_task_result(task_id)
+    if result:
+        summary = _result_summary(result)
+    task.pop("result", None)
+    task["result_summary"] = summary
+    return task
+
+
+@app.get("/monitor", include_in_schema=False)
+async def monitor_page():
+    """The built-in monitor page (self-contained HTML, like Strata's /monitor)."""
+    if not _MONITOR_HTML.is_file():
+        raise HTTPException(status_code=404, detail="Monitor page not installed")
+    return FileResponse(str(_MONITOR_HTML), media_type="text/html")
 
 
 # ========================

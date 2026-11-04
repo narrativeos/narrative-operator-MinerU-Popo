@@ -134,6 +134,29 @@ def create_task(
         conn.close()
 
 
+def list_recent_tasks(limit: int = 100) -> List[Dict[str, Any]]:
+    """Recent tasks for the monitor page, newest first.
+
+    The heavy ``result`` column is replaced by a boolean: the monitor list
+    shows one row per task, and full results belong to the detail endpoint.
+    """
+    conn = _get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT task_id, doc_id, model, status, progress, file_name,
+                   error, output_format, created_at, updated_at,
+                   CASE WHEN result IS NOT NULL AND result != '' THEN 1 ELSE 0 END
+                       AS has_result
+            FROM tasks ORDER BY updated_at DESC LIMIT ?
+            """,
+            (int(limit),),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
 def get_task_status(task_id: str) -> Optional[Dict[str, Any]]:
     """Get the current status of a task."""
     conn = _get_conn()

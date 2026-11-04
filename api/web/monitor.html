@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinerU-Popo · 任务监控</title>
+<style>
+:root{--bg:#0d0f12;--surface:#15181d;--surface2:#1d2128;--line:#262b33;--line-soft:#1d2128;
+--ink:#e6e9ee;--muted:#8b93a1;--accent:#4f8cff;--accent-ink:#fff;--ok:#3ecf8e;--warn:#f5a623;--danger:#ff6b6b;--danger-tint:rgba(255,107,107,.12)}
+html[data-theme="light"]{--bg:#f5f6f8;--surface:#fff;--surface2:#eef0f3;--line:#dde1e7;--line-soft:#e8ebef;
+--ink:#1c2027;--muted:#5d6573;--accent:#2f6fe4;--accent-ink:#fff;--ok:#189a5f;--warn:#b26a00;--danger:#d33;--danger-tint:rgba(221,51,51,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;color:inherit;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 13px}
+button:hover{border-color:var(--accent)}[hidden]{display:none!important}
+header{height:64px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.4px}.brand span{font-size:13px;font-weight:400;margin-left:12px;color:var(--muted)}
+main{max-width:1500px;margin:auto;padding:24px 28px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px}h1{margin:0;font-size:27px;letter-spacing:-.6px}
+.sub{color:var(--muted);margin:4px 0 0}.muted{color:var(--muted)}.controls{display:flex;gap:8px;flex-wrap:wrap}
+.notice{margin-top:14px;padding:10px 14px;background:var(--danger-tint);color:var(--danger);border-radius:9px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:22px 0}
+.card{padding:16px 19px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.label{font-size:12px;color:var(--muted);letter-spacing:.6px}
+.value{font-size:26px;font-weight:500;line-height:1.35;margin-top:3px}
+.small{font-size:12.5px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.dot{display:inline-block;width:9px;height:9px;border-radius:100%;background:var(--muted);margin-right:9px}
+.loaded .dot{background:var(--ok)}.busy .dot{background:var(--warn)}.dead .dot{background:var(--danger)}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.panel-bar{padding:14px 19px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+h2{font-size:16px;margin:0}.filters{display:flex;gap:8px}
+input,select{color:inherit;border:1px solid var(--line);background:var(--bg);padding:7px 10px;border-radius:8px}
+#search{width:200px}
+.workspace{display:grid;grid-template-columns:minmax(330px,38%) minmax(0,1fr);min-height:460px}
+.requests{border-right:1px solid var(--line);max-height:640px;overflow:auto}
+.request{display:block;width:100%;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;padding:13px 19px;text-align:left;background:transparent}
+.request.selected{background:var(--surface2)}
+.request .row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.endpoint{font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.completed{color:var(--ok);border-color:var(--ok)}.tag.processing{color:var(--warn);border-color:var(--warn)}
+.tag.pending{color:var(--accent);border-color:var(--accent)}.tag.failed{color:var(--danger);border-color:var(--danger)}
+.detail{padding:18px 22px;overflow:auto;max-height:640px}
+.empty{padding:44px 20px;text-align:center;color:var(--muted)}
+.detail-title{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.fact{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.fact span{display:block;font-size:12px;color:var(--muted)}
+.fact b{font-weight:550;font-size:14px;overflow-wrap:anywhere}
+.detail-error{margin:12px 0;padding:10px 14px;background:var(--danger-tint);color:var(--danger);border-radius:9px;white-space:pre-wrap}
+.progress{margin:12px 0;padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:9px;font-size:13.5px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+footer{display:flex;justify-content:space-between;gap:12px;margin:18px 2px;color:var(--muted);font-size:13px}
+@media(max-width:950px){.cards{grid-template-columns:repeat(2,1fr)}.workspace{grid-template-columns:1fr}.requests{border-right:0;border-bottom:1px solid var(--line);max-height:260px}.facts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand">MinerU-Popo <span>本地文档解析</span></div>
+<div class="controls"><button id="theme" aria-label="切换主题">浅色 / 深色</button></div></header>
+<main>
+<div class="top"><div><h1>任务监控</h1><p class="sub">模型状态、队列与最近的处理任务，集中一处。</p></div></div>
+<div id="error" class="notice" role="status" hidden></div>
+<div class="cards">
+<div class="card"><div class="label">模型</div><div id="model-state" class="value"><span class="dot"></span><span id="loaded">连接中…</span></div><div id="model-sub" class="small">—</div></div>
+<div class="card"><div class="label">队列</div><div id="queue" class="value">—</div><div id="queue-sub" class="small">等待中的任务 / 处理中</div></div>
+<div class="card"><div class="label">工作进程</div><div id="worker" class="value">—</div><div id="worker-sub" class="small">已处理文档数 · 设备</div></div>
+<div class="card"><div class="label">GPU 内存池</div><div id="pool" class="value">—</div><div id="pool-sub" class="small">MPS 分配器池（回收即释放）</div></div>
+</div>
+<section class="panel"><div class="panel-bar"><h2>任务</h2><div class="filters">
+<input id="search" aria-label="过滤任务" placeholder="搜索 task_id / doc_id / 模型">
+<select id="filter" aria-label="任务状态"><option value="all">全部状态</option><option value="active">进行中</option><option value="pending">排队</option><option value="completed">完成</option><option value="failed">失败</option></select>
+</div></div>
+<div class="workspace"><div id="requests" class="requests" aria-label="任务列表"></div>
+<div class="detail">
+<div id="no-selection" class="empty"><strong>选择一个任务</strong><br>查看它的进度、结果摘要与错误详情。</div>
+<div id="selection" hidden>
+<div class="row"><div id="detail-title" class="detail-title"></div><span id="detail-status" class="tag"></span></div>
+<div id="detail-time" class="small"></div>
+<div class="facts">
+<div class="fact"><span>task_id</span><b id="detail-id">—</b></div>
+<div class="fact"><span>模型</span><b id="detail-model">—</b></div>
+<div class="fact"><span>文件</span><b id="detail-file">—</b></div>
+<div class="fact"><span>输出格式</span><b id="detail-format">—</b></div>
+<div class="fact"><span>树节点数</span><b id="detail-nodes">—</b></div>
+<div class="fact"><span>TOC 条目</span><b id="detail-toc">—</b></div>
+<div class="fact"><span>创建时间</span><b id="detail-created">—</b></div>
+<div class="fact"><span>更新时间</span><b id="detail-updated">—</b></div>
+</div>
+<div id="detail-progress" class="progress" hidden></div>
+<div id="detail-error" class="detail-error" hidden></div>
+<div id="detail-links" class="small"></div>
+</div>
+</div></div></section>
+<footer><span id="cfg">—</span><span id="updated">连接中…</span></footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TERMINAL = ["completed", "failed"];
+let selected = null, tasks = [], listStamp = "";
+document.documentElement.dataset.theme = localStorage.getItem("popo.monitor.theme") || "dark";
+const fmtTime = iso => iso ? new Date(iso + (iso.endsWith("Z") ? "" : "Z")).toLocaleString() : "—";
+function text(id, v) { const el = $(id); const s = String(v); if (el.textContent !== s) el.textContent = s; }
+function notice(m) { $("error").hidden = !m; text("error", m || ""); }
+async function api(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  const v = await r.json();
+  if (!r.ok) throw new Error(typeof v.detail === "string" ? v.detail : ("HTTP " + r.status));
+  return v;
+}
+function isActive(t) { return !TERMINAL.includes(t.status); }
+function list() {
+  const q = $("search").value.toLowerCase(), f = $("filter").value;
+  const visible = tasks.filter(t =>
+    `${t.task_id} ${t.doc_id} ${t.model}`.toLowerCase().includes(q) &&
+    (f === "all" || (f === "active" ? isActive(t) : t.status === f)));
+  const stamp = JSON.stringify([visible.map(t => [t.task_id, t.status, t.progress, t.updated_at]), selected]);
+  if (stamp === listStamp) return;
+  listStamp = stamp;
+  $("requests").replaceChildren();
+  if (!visible.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = tasks.length ? "没有匹配的任务。" : "还没有任务。提交的文档会自动出现在这里。";
+    $("requests").append(e);
+  }
+  for (const t of visible) {
+    const b = document.createElement("button");
+    b.className = "request" + (selected === t.task_id ? " selected" : "");
+    b.onclick = () => { selected = t.task_id; listStamp = ""; list(); showDetail(); };
+    const row = document.createElement("div"); row.className = "row";
+    const time = document.createElement("span"); time.textContent = (fmtTime(t.updated_at).split(" ")[1] || "");
+    const tag = document.createElement("span"); tag.className = "tag " + t.status; tag.textContent = t.status;
+    row.append(time, tag);
+    const ep = document.createElement("div"); ep.className = "endpoint";
+    ep.textContent = `${t.doc_id} · ${t.model}`;
+    const meta = document.createElement("div"); meta.className = "small";
+    meta.textContent = `${t.task_id}${t.progress ? " · " + t.progress : ""}`;
+    b.append(row, ep, meta);
+    $("requests").append(b);
+  }
+}
+async function showDetail() {
+  if (!selected) return;
+  try {
+    const t = await api(`/api/monitor/tasks/${selected}`);
+    $("no-selection").hidden = true; $("selection").hidden = false;
+    text("detail-title", t.doc_id);
+    const tag = $("detail-status"); tag.className = "tag " + t.status; tag.textContent = t.status;
+    text("detail-id", t.task_id); text("detail-model", t.model);
+    text("detail-file", t.file_name || "—"); text("detail-format", t.output_format || "json");
+    const s = t.result_summary;
+    text("detail-nodes", s ? s.tree_nodes : "—"); text("detail-toc", s ? s.toc_entries : "—");
+    text("detail-created", fmtTime(t.created_at)); text("detail-updated", fmtTime(t.updated_at));
+    $("detail-progress").hidden = !t.progress; text("detail-progress", t.progress || "");
+    const err = t.error || (s && s.status === "error" ? s.message : "");
+    $("detail-error").hidden = !err; text("detail-error", err || "");
+    $("detail-links").innerHTML = t.status === "completed"
+      ? `结果：<a href="/tasks/${t.task_id}/result?format=json" target="_blank">JSON</a> · <a href="/tasks/${t.task_id}/result?format=markdown" target="_blank">Markdown</a>` : "";
+  } catch (e) { notice(e.message); }
+}
+async function refresh() {
+  try {
+    const d = await api("/api/monitor");
+    tasks = d.tasks;
+    const w = d.worker;
+    const inflight = d.workers_active > 0;
+    let state, cls;
+    if (!w) { state = "未启动"; cls = "dead"; }
+    else if (!w.alive) { state = "进程失联"; cls = "dead"; }
+    else if (inflight) { state = "工作中"; cls = "busy"; }
+    else if (w.model_loaded) { state = "常驻待命"; cls = "loaded"; }
+    else { state = "未加载"; cls = ""; }
+    text("loaded", state); $("model-state").className = "value " + cls;
+    const idle = d.config.idle_release_seconds;
+    text("model-sub", w ? `${w.device} · 按需模式：${idle > 0 ? "空闲 " + idle + "s 后释放 GPU" : "关闭（常驻）"}` : "等待 worker 心跳");
+    text("queue", d.queue_length);
+    text("queue-sub", `${d.queue_length} 排队 · ${d.workers_active} 处理中 · DB ${d.db_connected ? "正常" : "异常"}`);
+    text("worker", w && w.alive ? String(w.pid) : "—");
+    text("worker-sub", w ? `已处理 ${w.processed_count} 份 · 回收阈值 ${d.config.restart_interval} 份` : "无心跳");
+    text("pool", w && w.device === "mps" ? `${w.mps_pool_gib} GiB` : "—");
+    text("pool-sub", d.config.pool_limit_gb > 0 ? `超过 ${d.config.pool_limit_gb} GiB 触发进程回收` : "池监控已关闭");
+    if (selected && !tasks.some(t => t.task_id === selected)) {
+      selected = null; $("selection").hidden = true; $("no-selection").hidden = false;
+    }
+    list(); if (selected) await showDetail();
+    text("cfg", `API v${d.version} · 模型 ${d.config.model_path}`);
+    text("updated", `实时 · 更新于 ${new Date().toLocaleTimeString()}`);
+    notice("");
+  } catch (e) { notice(e.message); text("updated", "断开 · 重试中"); }
+}
+$("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("popo.monitor.theme", t);
+};
+$("search").oninput = list; $("filter").onchange = list;
+(async function poll() { await refresh(); setTimeout(poll, 2000); })();
+</script>
+</body>
+</html>

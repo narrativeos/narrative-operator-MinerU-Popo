@@ -147,6 +147,9 @@ def process_task(task_id: str, worker_id: str) -> None:
         _TOKEN_PROGRESS_SCALE = 256.0
 
         def _on_infer_progress(phase: str, message: str) -> None:
+            # Keep the monitor heartbeat fresh while the loop is blocked
+            # in this document (writes are coalesced to ~1/s).
+            _write_heartbeat(_worker_id)
             # Handle within-chunk token progress
             # (e.g. "image_chunk_token" with message "1/2:128")
             if phase.endswith("_chunk_token"):
@@ -344,6 +347,12 @@ _worker_id: str = ""
 # to hand the GPU back to the OS.
 _last_task_done = 0.0
 
+# Cached torch device name for the monitor heartbeat ("mps"/"cuda"/"cpu").
+_device_cached: Optional[str] = None
+
+# Last heartbeat write (1 s coalescing window; see _write_heartbeat).
+_last_heartbeat = 0.0
+
 
 def _model_loaded() -> bool:
     """True when this process image has the Popo weights resident.
@@ -354,6 +363,60 @@ def _model_loaded() -> bool:
     """
     mod = sys.modules.get("model_utils") or sys.modules.get("post_processing.model_utils")
     return mod is not None and getattr(mod, "_TRANSFORMERS_MODEL", None) is not None
+
+
+def _device_name() -> str:
+    """The torch device this process would use (cached; for the monitor)."""
+    global _device_cached
+    if _device_cached is None:
+        try:
+            import torch
+            if torch.backends.mps.is_available():
+                _device_cached = "mps"
+            elif torch.cuda.is_available():
+                _device_cached = "cuda"
+            else:
+                _device_cached = "cpu"
+        except Exception:
+            _device_cached = "none"
+    return _device_cached
+
+
+def _write_heartbeat(worker_id: str) -> None:
+    """Publish this worker's live state for the API's monitor endpoints.
+
+    The API process never loads the model and survives every worker recycle,
+    so it reads this small file instead of poking the worker process. The
+    API treats a heartbeat older than WORKER_STATE_TTL (see api/main.py) as
+    a dead worker. Written atomically; failures are ignored (monitoring must
+    never break processing). Calls closer than 1 s apart are coalesced so the
+    inference progress callback can keep the heartbeat fresh while the loop is
+    blocked inside a long document.
+    """
+    global _last_heartbeat
+    now = time.time()
+    if now - _last_heartbeat < 1.0:
+        return
+    _last_heartbeat = now
+    state = {
+        "pid": os.getpid(),
+        "worker_id": worker_id,
+        "updated_at": now,
+        "device": _device_name(),
+        "model_loaded": _model_loaded(),
+        "current_task_id": _current_task_id,
+        "processed_count": _processed_count,
+        "last_task_done": _last_task_done,
+        "idle_release_seconds": MODEL_IDLE_RELEASE_SECONDS,
+        "mps_pool_gib": round(_mps_pool_gib(), 2) if _is_mps() else 0.0,
+    }
+    try:
+        path = get_temp_dir() / "worker_state.json"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
 
 
 def _idle_release_reason(now: Optional[float] = None) -> Optional[str]:
@@ -1092,6 +1155,10 @@ def run_worker(worker_id: Optional[str] = None) -> None:
             # queued-but-unstarted tasks are never lost: they live in SQLite
             # and the fresh process re-pops them.
             maybe_recycle_process(worker_id)
+
+            # Publish live state for GET /api/monitor (the API process
+            # cannot see this process's model/memory any other way).
+            _write_heartbeat(worker_id)
 
             task_id = pop_task()
             if task_id:
