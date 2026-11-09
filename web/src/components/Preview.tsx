@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { marked } from "marked";
-import type { PopoClient, TaskResultResponse } from "../api/popo";
+import { PopoApiError, type PopoClient, type TaskResultResponse } from "../api/popo";
 import { isTauri, saveArtifact } from "../lib/tauri";
 import type { TaskEntry } from "../App";
 
@@ -107,6 +107,21 @@ export default function Preview({ task, client, onBanner }: Props) {
     }
   };
 
+  const downloadEpub = async () => {
+    if (!client || !completed) return;
+    try {
+      const bytes = await client.getResultEpub(task.taskId);
+      const saved = await saveBytes(`${docId}.epub`, bytes);
+      if (saved) onBanner(`已保存：${saved}`);
+    } catch (e) {
+      if (e instanceof PopoApiError && e.httpStatus === 409) {
+        onBanner("该任务未生成 EPUB，请在提交时勾选「输出 EPUB」");
+      } else {
+        onBanner(`保存失败：${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+
   return (
     <div className="preview">
       <div className="preview-head">
@@ -135,6 +150,9 @@ export default function Preview({ task, client, onBanner }: Props) {
           </button>
           <button className="btn tiny" onClick={() => void downloadZip()}>
             下载 .zip
+          </button>
+          <button className="btn tiny" onClick={() => void downloadEpub()}>
+            下载 .epub
           </button>
         </div>
       )}

@@ -158,6 +158,15 @@ export class PopoClient {
     }
     return new Uint8Array(await resp.arrayBuffer());
   }
+
+  /** EPUB 产物（application/epub+zip）。任务未开启 EPUB 输出时后端返回 409。 */
+  async getResultEpub(taskId: string): Promise<Uint8Array> {
+    const resp = await fetch(`${this.baseUrl}/tasks/${taskId}/result?format=epub`);
+    if (!resp.ok) {
+      throw new PopoApiError(`http_${resp.status}`, `fetch epub failed: HTTP ${resp.status}`, resp.status);
+    }
+    return new Uint8Array(await resp.arrayBuffer());
+  }
 }
 
 /** 从上传文件名推断 doc_id（去掉 .zip 后缀）。 */
