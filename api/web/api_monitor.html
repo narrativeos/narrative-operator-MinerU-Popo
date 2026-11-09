@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinerU-Popo · 请求监控</title>
+<style>
+:root{--bg:#0d0f12;--surface:#15181d;--surface2:#1d2128;--line:#262b33;--line-soft:#1d2128;
+--ink:#e6e9ee;--muted:#8b93a1;--accent:#4f8cff;--accent-ink:#fff;--ok:#3ecf8e;--warn:#f5a623;--danger:#ff6b6b;--danger-tint:rgba(255,107,107,.12)}
+html[data-theme="light"]{--bg:#f5f6f8;--surface:#fff;--surface2:#eef0f3;--line:#dde1e7;--line-soft:#e8ebef;
+--ink:#1c2027;--muted:#5d6573;--accent:#2f6fe4;--accent-ink:#fff;--ok:#189a5f;--warn:#b26a00;--danger:#d33;--danger-tint:rgba(221,51,51,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;color:inherit;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 13px}
+button:hover{border-color:var(--accent)}a{color:var(--accent);text-decoration:none}header a button{color:inherit}[hidden]{display:none!important}
+header{height:64px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.4px}.brand span{font-size:13px;font-weight:400;margin-left:12px;color:var(--muted)}
+main{max-width:1500px;margin:auto;padding:24px 28px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px}h1{margin:0;font-size:27px;letter-spacing:-.6px}
+.sub{color:var(--muted);margin:4px 0 0}.muted{color:var(--muted)}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.notice{margin-top:14px;padding:10px 14px;background:var(--danger-tint);color:var(--danger);border-radius:9px}
+.off{margin-top:14px;padding:12px 15px;background:var(--surface2);border:1px solid var(--line);color:var(--muted);border-radius:9px}
+.off code{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:22px 0}
+.card{padding:16px 19px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.label{font-size:12px;color:var(--muted);letter-spacing:.6px}
+.value{font-size:26px;font-weight:500;line-height:1.35;margin-top:3px}
+.small{font-size:12.5px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.dot{display:inline-block;width:9px;height:9px;border-radius:100%;background:var(--muted);margin-right:9px}
+.loaded .dot{background:var(--ok)}.busy .dot{background:var(--warn)}.dead .dot{background:var(--danger)}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.panel-bar{padding:14px 19px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+h2{font-size:16px;margin:0}.filters{display:flex;gap:8px}
+input,select{color:inherit;border:1px solid var(--line);background:var(--bg);padding:7px 10px;border-radius:8px}
+#search{width:210px}
+.workspace{display:grid;grid-template-columns:minmax(330px,38%) minmax(0,1fr);min-height:460px}
+.requests{border-right:1px solid var(--line);max-height:640px;overflow:auto}
+.request{display:block;width:100%;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;padding:13px 19px;text-align:left;background:transparent}
+.request.selected{background:var(--surface2)}
+.request .row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.endpoint{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin-top:3px;overflow-wrap:anywhere}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.completed{color:var(--ok);border-color:var(--ok)}.tag.inflight{color:var(--warn);border-color:var(--warn)}
+.tag.error{color:var(--danger);border-color:var(--danger)}
+.detail{padding:18px 22px;overflow:auto;max-height:640px}
+.empty{padding:44px 20px;text-align:center;color:var(--muted)}
+.detail-title{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.fact{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.fact span{display:block;font-size:12px;color:var(--muted)}
+.fact b{font-weight:550;font-size:14px;overflow-wrap:anywhere}
+.detail-error{margin:12px 0;padding:10px 14px;background:var(--danger-tint);color:var(--danger);border-radius:9px;white-space:pre-wrap}
+.progress{margin:12px 0;padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:9px;font-size:13.5px;overflow-wrap:anywhere}
+.tabs{display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--line);margin-top:16px}
+.tabs button{padding:6px 11px;border-color:transparent;background:transparent;font-size:13px}
+.tabs button[aria-selected="true"]{background:var(--surface2);color:var(--accent)}
+.tabs #copy{margin-left:auto}
+pre{margin:14px 0 0;padding:15px;background:var(--bg);border:1px solid var(--line-soft);border-radius:9px;
+font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;min-height:150px}
+footer{display:flex;justify-content:space-between;gap:12px;margin:18px 2px;color:var(--muted);font-size:13px}
+@media(max-width:950px){.cards{grid-template-columns:repeat(2,1fr)}.workspace{grid-template-columns:1fr}.requests{border-right:0;border-bottom:1px solid var(--line);max-height:260px}.facts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand">MinerU-Popo <span>本地文档解析</span></div>
+<div class="controls"><a href="/monitor"><button>任务监控</button></a>
+<button id="theme" aria-label="切换主题">浅色 / 深色</button></div></header>
+<main>
+<div class="top"><div><h1>请求监控</h1><p class="sub">本进程最近处理的调用：谁来了、要了什么、答了什么。</p></div></div>
+<div id="error" class="notice" role="status" hidden></div>
+<div id="off" class="off" hidden>请求监控已被 <code>POPO_API_MONITOR=0</code> 关闭（默认是开启的）：现在什么都不保留，
+去掉这个变量重启就回到默认。队列与 worker 的状态仍在 <a href="/monitor">任务监控</a>，那里不含文档内容。</div>
+<div id="lan" class="off" hidden>当前监听 <code id="lan-addr">—</code>：本服务无鉴权，因此同一网段内任何能访问该端口的人
+都能打开这两个监控页，包括这里的文档内容。只给自己用：<code>./setup.sh --host 127.0.0.1</code>；只想藏起内容：<code>POPO_API_MONITOR=0</code>。</div>
+<div class="cards">
+<div class="card"><div class="label">服务</div><div id="svc-state" class="value"><span class="dot"></span><span id="svc">连接中…</span></div><div id="svc-sub" class="small">—</div></div>
+<div class="card"><div class="label">保留请求</div><div id="kept" class="value">—</div><div id="kept-sub" class="small">内存中的条数 / 上限</div></div>
+<div class="card"><div class="label">最近一次耗时</div><div id="last" class="value">—</div><div class="small">含排队等待与推理</div></div>
+<div class="card"><div class="label">进行中</div><div id="busy" class="value">—</div><div id="busy-sub" class="small">平均耗时 · 错误数</div></div>
+</div>
+<section class="panel"><div class="panel-bar"><h2>请求</h2><div class="filters">
+<input id="search" aria-label="过滤请求" placeholder="搜索 id / 路径 / doc_id">
+<select id="filter" aria-label="请求状态"><option value="all">全部状态</option><option value="active">进行中</option><option value="completed">已完成</option><option value="error">错误</option></select>
+</div></div>
+<div class="workspace"><div id="requests" class="requests" aria-label="请求列表"></div>
+<div class="detail">
+<div id="no-selection" class="empty"><strong>选择一个请求</strong><br>查看它的入参、响应与耗时。</div>
+<div id="selection" hidden>
+<div class="row"><div id="detail-title" class="detail-title"></div><span id="detail-status" class="tag"></span></div>
+<div id="detail-time" class="small"></div>
+<div class="facts">
+<div class="fact"><span>record id</span><b id="detail-id">—</b></div>
+<div class="fact"><span>HTTP 状态</span><b id="detail-http">—</b></div>
+<div class="fact"><span>耗时</span><b id="detail-wall">—</b></div>
+<div class="fact"><span>客户端</span><b id="detail-client">—</b></div>
+<div class="fact"><span>doc_id</span><b id="detail-doc">—</b></div>
+<div class="fact"><span>模型</span><b id="detail-model">—</b></div>
+<div class="fact"><span>task_id</span><b id="detail-task">—</b></div>
+<div class="fact"><span>输出格式</span><b id="detail-format">—</b></div>
+<div class="fact"><span>请求体</span><b id="detail-in">—</b></div>
+<div class="fact"><span>响应体</span><b id="detail-out">—</b></div>
+<div class="fact"><span>来源</span><b id="detail-source">—</b></div>
+<div class="fact"><span>开始时间</span><b id="detail-start">—</b></div>
+</div>
+<div id="detail-progress" class="progress" hidden></div>
+<div id="detail-error" class="detail-error" hidden></div>
+<div class="tabs" role="tablist" aria-label="请求内容">
+<button role="tab" data-pane="request" aria-selected="true">入参</button>
+<button role="tab" data-pane="response" aria-selected="false">响应</button>
+<button id="copy">复制</button></div>
+<div id="pane-note" class="small"></div>
+<pre id="pane" role="tabpanel" aria-label="请求内容"></pre>
+<div id="detail-links" class="small"></div>
+</div>
+</div>
+</div></section>
+<footer><span id="cfg">—</span><span id="updated">连接中…</span></footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let selected = null, rows = [], detail = null, pane = "request", listStamp = "", stats = {};
+document.documentElement.dataset.theme = localStorage.getItem("popo.monitor.theme") || "dark";
+const secs = n => typeof n === "number" ? n.toFixed(n < 10 ? 2 : 1) + " s" : "—";
+const bytes = n => typeof n === "number" ? (n > 1048576 ? (n / 1048576).toFixed(1) + " MB"
+                 : n > 1024 ? (n / 1024).toFixed(0) + " KB" : n + " B") : "—";
+const fmtAt = t => t ? new Date(t * 1000).toLocaleString() : "—";
+const isInFlight = r => r.state === "in flight";
+function text(id, v) { const el = $(id); const s = String(v); if (el.textContent !== s) el.textContent = s; }
+function notice(m) { $("error").hidden = !m; text("error", m || ""); }
+async function api(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  const v = await r.json();
+  if (!r.ok) throw new Error(typeof v.detail === "string" ? v.detail : ("HTTP " + r.status));
+  return v;
+}
+function list() {
+  const q = $("search").value.toLowerCase(), f = $("filter").value;
+  const visible = rows.filter(r =>
+    `${r.id} ${r.method} ${r.path} ${r.doc_id || ""} ${r.task_id || ""}`.toLowerCase().includes(q) &&
+    (f === "all" || (f === "active" ? isInFlight(r) : r.state === f)));
+  // Only what draws a row: a record's captured text is fetched when it is opened.
+  const stamp = JSON.stringify(visible.map(r => [r.id, r.state, r.http_status, r.wallclock_s, r.progress]));
+  if (stamp === listStamp) return;
+  listStamp = stamp;
+  $("requests").replaceChildren();
+  if (!visible.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = rows.length ? "没有匹配的请求。" : "还没有请求。API 调用会自动出现在这里。";
+    $("requests").append(e);
+  }
+  for (const r of visible) {
+    const b = document.createElement("button");
+    b.className = "request" + (selected === r.id ? " selected" : "");
+    b.onclick = () => { selected = r.id; listStamp = ""; list(); showDetail(); };
+    const row = document.createElement("div"); row.className = "row";
+    const time = document.createElement("span");
+    time.textContent = new Date(r.started_at * 1000).toLocaleTimeString();
+    const tag = document.createElement("span");
+    tag.className = "tag " + (isInFlight(r) ? "inflight" : r.state);
+    tag.textContent = isInFlight(r) ? "进行中" : r.state;
+    row.append(time, tag);
+    const ep = document.createElement("div"); ep.className = "endpoint";
+    ep.textContent = `${r.method} ${r.path}${r.query ? "?" + r.query : ""}`;
+    const meta = document.createElement("div"); meta.className = "small";
+    meta.textContent = `${r.id} · ${secs(r.wallclock_s)}${r.doc_id ? " · " + r.doc_id : ""}` +
+                       `${r.http_status ? " · HTTP " + r.http_status : ""}`;
+    b.append(row, ep, meta);
+    $("requests").append(b);
+  }
+}
+function showPane() {
+  if (!detail) return;
+  let v = detail[pane];
+  const truncated = detail[pane + "_truncated"];
+  if (!v) v = pane === "response"
+      ? "（没有响应体：请求仍在处理中，或这个调用的响应不是文本。）"
+      : "（没有入参可展示：这个调用可能在进入端点前就被拒绝了 —— 拒绝的理由在「响应」里。）";
+  else if (pane === "response") { try { v = JSON.stringify(JSON.parse(v), null, 2); } catch (_) {} }
+  text("pane", v);
+  const kb = Math.round((stats.capture_chars || 262144) / 1024);
+  text("pane-note", (pane === "request"
+        ? "调用带来的字段（文件内容只记大小，不记内容）。"
+        : "返回给客户端的内容。") + (truncated ? ` 捕获到 ${kb} KB 即截断，真实响应未缩短。` : ""));
+}
+async function showDetail() {
+  if (!selected) return;
+  try {
+    const r = await api(`/api/requests?id=${encodeURIComponent(selected)}`);
+    if (selected !== r.id) return;
+    detail = r;
+    $("no-selection").hidden = true; $("selection").hidden = false;
+    text("detail-title", `${r.method} ${r.path}${r.query ? "?" + r.query : ""}`);
+    const tag = $("detail-status");
+    tag.className = "tag " + (isInFlight(r) ? "inflight" : r.state);
+    tag.textContent = isInFlight(r) ? "进行中" : r.state;
+    text("detail-time", new Date(r.started_at * 1000).toLocaleTimeString());
+    text("detail-id", r.id); text("detail-http", r.http_status || "—");
+    text("detail-wall", r.wallclock_s != null ? secs(r.wallclock_s)
+         : secs((Date.now() / 1000) - r.started_at) + "（仍在进行）");
+    text("detail-client", r.client || "—");
+    text("detail-doc", r.doc_id || "—"); text("detail-model", r.model || "—");
+    text("detail-task", r.task_id || "—"); text("detail-format", r.output_format || "—");
+    text("detail-in", bytes(r.request_bytes)); text("detail-out", bytes(r.response_bytes));
+    text("detail-source", r.source_folder || r.file_name || r.source || "—");
+    text("detail-start", fmtAt(r.started_at));
+    const prog = r.progress || (r.status ? r.status : "");
+    $("detail-progress").hidden = !prog; text("detail-progress", prog || "");
+    const err = r.error || "";
+    $("detail-error").hidden = !err; text("detail-error", err || "");
+    $("detail-links").innerHTML = r.task_id
+      ? `<a href="/monitor" target="_blank">在任务监控里看这份文档的流水线进度</a> · ` +
+        `<a href="/tasks/${r.task_id}/result" target="_blank">结果 JSON</a>` : "";
+    showPane();
+  } catch (e) { notice(e.message); }
+}
+async function refresh() {
+  try {
+    const [hist, mon] = await Promise.all([api("/api/requests"), api("/api/monitor")]);
+    stats = hist; rows = hist.requests;
+    $("off").hidden = Boolean(hist.enabled);
+    const inflight = rows.filter(isInFlight).length;
+    const ok = mon.status === "ok";
+    text("svc", ok ? "正常" : "降级");
+    $("svc-state").className = "value " + (inflight ? "busy" : ok ? "loaded" : "dead");
+    text("svc-sub", `v${mon.version} · 队列 ${mon.queue_length} 排队 · DB ${mon.db_connected ? "正常" : "异常"}`);
+    text("kept", hist.enabled ? hist.kept : "—");
+    text("kept-sub", hist.enabled ? `上限 ${hist.retention} 条 · 单条 ${Math.round((hist.capture_chars || 0) / 1024)} KB`
+                                 : "已关闭（POPO_API_MONITOR=0）");
+    // An open port plus a page that shows documents is worth saying out loud.
+    const open = hist.enabled && hist.host && !["127.0.0.1", "localhost"].includes(hist.host);
+    $("lan").hidden = !open;
+    if (open) text("lan-addr", `${hist.host}:${hist.port}`);
+    const done = rows.filter(r => !isInFlight(r) && r.wallclock_s != null);
+    text("last", done.length ? secs(done[0].wallclock_s) : "—");
+    const finished = done.filter(r => r.state === "completed");
+    text("busy", inflight || "0");
+    text("busy-sub", finished.length
+      ? `平均 ${secs(finished.reduce((a, r) => a + r.wallclock_s, 0) / finished.length)} · 错误 ${rows.filter(r => r.state === "error").length}`
+      : "尚无已完成的请求");
+    if (selected && !rows.some(r => r.id === selected)) {
+      selected = detail = null; $("selection").hidden = true; $("no-selection").hidden = false;
+    }
+    list(); if (selected) await showDetail();
+    text("cfg", hist.enabled
+      ? `仅内存保留最近 ${hist.retention} 条 · 重启即清空 · 不写硬盘` : "请求监控已关闭");
+    text("updated", `实时 · 更新于 ${new Date().toLocaleTimeString()}`);
+    notice("");
+  } catch (e) { notice(e.message); text("updated", "断开 · 重试中"); }
+}
+$("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("popo.monitor.theme", t);
+};
+$("search").oninput = () => { listStamp = ""; list(); };
+$("filter").onchange = () => { listStamp = ""; list(); };
+document.querySelectorAll("[data-pane]").forEach(b => {
+  b.onclick = () => {
+    pane = b.dataset.pane;
+    document.querySelectorAll("[data-pane]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+    showPane();
+  };
+});
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("pane").textContent); text("copy", "已复制");
+        setTimeout(() => text("copy", "复制"), 1500); }
+  catch (_) { notice("浏览器不允许读取剪贴板，请手动选择文本复制。"); }
+};
+(async function poll() { await refresh(); setTimeout(poll, 2000); })();
+</script>
+</body>
+</html>

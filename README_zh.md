@@ -57,11 +57,37 @@
 
 ### 准备环境
 
+#### 一条命令（Linux / macOS）
+
 ```bash
-conda create -n popo python=3.10
-conda activate popo
-pip install -r requirements.txt
+./setup.sh
 ```
+
+首次运行会建立项目自己的 `.venv`、安装依赖、询问是否下载模型，然后启动 API 服务（<http://127.0.0.1:8412>）；
+之后每次运行直接启动（Ctrl+C 停止）。Windows 下用 `setup.bat`。
+
+```bash
+./setup.sh --check        # 只看看本机就绪情况：不安装、不启动
+./setup.sh --no-start     # 只安装，不启动
+./update.sh               # 拉取最新代码（git pull）并重做检查，不启动；Windows 用 update.bat
+./setup.sh --help         # --port / --host / --model-path / --worker / --all 以及各 POPO_* 变量
+```
+
+每一步都是幂等的：已装好的包、已下载的模型、已建好的环境均保留，中断后重新运行即可。
+
+<details>
+<summary>手动方式（任意 Python 3.10+，与 setup.sh 等价）</summary>
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r api/requirements.txt -r requirements.txt
+./setup.sh          # 它会直接沿用这个 .venv，只做检查，不会重复安装
+```
+
+装在别处（conda、系统环境）：`python popo_setup.py --skip-deps`。
+
+</details>
+
 或通过 Docker 安装
 
 ```bash
@@ -74,8 +100,11 @@ docker run -it --rm --gpus=all --ipc=host --network=host --name narrative-operat
 下载 MinerU-Popo 后处理模型：
 
 ```bash
-hf download DreamEternal/MinerU-Popo --local-dir models/MinerU-Popo
+hf download DreamEternal/MinerU-Popo --local-dir models/Mineru-Popo
 ```
+
+首次运行 `./setup.sh` 时会提示下载，下到一半的内容会续传（`--no-download` 只跳过下载）；文件夹已存在时只做校验。
+放在 `models/Mineru-Popo` 时，API 服务与桌面端会直接读取它。
 
 - [MinerU-Popo](https://huggingface.co/DreamEternal/MinerU-Popo)
 
@@ -85,6 +114,9 @@ hf download DreamEternal/MinerU-Popo --local-dir models/MinerU-Popo
 对于 transformer 推理，请编辑环境变量 `POPO_MODEL_PATH`。对于 vllm 推理，请编辑函数`popo_generate`中的变量 `url` 和 `key`。
 
 对于文档内容丰富化和问答，请进一步编辑函数 `qwen_generate` 和 `gpt_generate` 中的变量 `url` 和 `key`。
+
+`./setup.sh` 会按本机能力（NVIDIA GPU / Apple Silicon / CPU）给 `POPO_MODEL_PATH` 与其他 `POPO_*` 调优项设默认值；
+`./setup.sh --help` 列出全部选项， shell 中已导出的值优先。
 
 ## 💻 使用
 
@@ -156,6 +188,33 @@ outputs/build_tree_txt/<model_name>/
 ```text
 output_cases/
 ```
+
+### 或者：把同一条流程作为服务运行
+
+`./setup.sh` 会启动带推理 Worker 的 FastAPI 服务，监听 <http://127.0.0.1:8412>：上传页面级 OCR 输出（ZIP，或 MinerU
+的输出文件夹），返回文档树（JSON、Markdown 或两者打包的 ZIP）。
+
+```bash
+curl -s http://localhost:8412/health | python -m json.tool
+curl -X POST http://localhost:8412/process -F "file=@page_2_mineru.zip" -F "model=mineru" -o result.json
+```
+
+服务运行时自带两个页面：<http://127.0.0.1:8412/monitor>（队列、worker 与每份文档的流水线阶段）与
+<http://127.0.0.1:8412/api-monitor>（最近调用的入参与响应，只存内存；默认监听 `0.0.0.0`，所以同一网段也能打开，
+不想这样就用 `--host 127.0.0.1` 或 `POPO_API_MONITOR=0`）。
+
+多张 NVIDIA 卡的机器默认用第二张：卡 0 是“什么都不说”的进程默认会落上的那张，而一份文档要占住卡几分钟，
+所以这个服务主动挪开。换一张用 `./setup.sh --gpu 0`，worker 当前在哪张卡上会在 `/monitor` 里显示。
+
+权重在第一个任务到来时加载，之后常驻显存。`./setup.sh --model-idle 300` 是按需模式：安静五分钟后 worker 就把
+显存交给系统，下一个任务重新付一次冷启动，期间 API 一直服务（详见
+[api/README_zh.md](./api/README_zh.md#模型按需加载)）。
+
+接口、进度字段与任务队列见 [api/README_zh.md](./api/README_zh.md)；`web/` 是浏览器前端，`desktop/` 是 Tauri 桌面端，
+两者都会自己启动本服务。想让推理 Worker 作为独立进程与 API 一起跑起来：`bash scripts/start_popo_local.sh all`。
+
+`./setup.sh` 是前台运行，`Ctrl+C` 即停；后台起的用 `./stop.sh` 停——先停 API（它的 shutdown 会带走自己 spawn 的
+worker），再把还在等它的 worker 一并停掉；本来什么都没跑会被说出来，不算错误。
 
 ## 🙏 致谢
 - [MinerU](https://github.com/opendatalab/MinerU) 及其他 OCR 系统（MonkeyOCR、Dolphin、PaddleOCR、GLM-OCR）提供的页面级解析能力。

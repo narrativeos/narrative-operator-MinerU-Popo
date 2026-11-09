@@ -41,6 +41,16 @@ from api.services.queue import (
 )
 
 
+def _completion_message(total_pages: int, missing: str = "") -> str:
+    """The line a finished document leaves in the task's progress field.
+
+    The note about pages the PDF does not have rides here because this is the line the monitor page shows for a
+    completed task and the one ``GET /tasks/{id}`` answers with - the log line in post_processing is not where
+    anyone looks for the outcome of one document.
+    """
+    return f"[100%] Processing completed ({total_pages} pages)" + (f" · {missing}" if missing else "")
+
+
 def process_task(task_id: str, worker_id: str) -> None:
     """
     Process a single task from the queue.
@@ -99,6 +109,10 @@ def process_task(task_id: str, worker_id: str) -> None:
             extract_dir = source_root = Path(source_folder)
         elif json_input_path is None:
             extract_dir = source_root = Path(work_dir) / "extracted"
+        # Where this run's intermediates go. A JSON-source task has no extract_dir at all - it arrived as pages, not
+        # as files - and its work_dir is the API's to delete, so the run stages there; the other two shapes keep
+        # staging beside the files they were given (folder tasks next to the user's own directory, as before).
+        stage_dir = extract_dir if json_input_path is None else Path(work_dir)
 
         # Step 1: Normalize labels (5% -> 15%)
         update_task_status(task_id, "processing", "[5%] Normalizing labels...")
@@ -243,7 +257,7 @@ def process_task(task_id: str, worker_id: str) -> None:
             # Default fallback
             update_task_status(task_id, "processing", f"[50%] {message}")
 
-        infer_dir = extract_dir / "inferred"
+        infer_dir = stage_dir / "inferred"
         elements = run_inference(
             doc_id, pages, str(infer_dir),
             pdf_path=pdf_path,
@@ -251,6 +265,13 @@ def process_task(task_id: str, worker_id: str) -> None:
         )
 
         element_count = len(elements) if isinstance(elements, list) else 0
+        # A part of a book: pages the OCR numbered that the PDF does not contain were rendered as numbered blanks.
+        # Ask while this document's count is what inference just recorded, and let it ride to the end.
+        try:
+            from inference import missing_pages_summary
+            missing_pages = missing_pages_summary()
+        except Exception:
+            missing_pages = ""
         update_task_status(
             task_id, "processing",
             f"[85%] Inference done ({total_pages} pages, {element_count} elements), building tree..."
@@ -258,8 +279,8 @@ def process_task(task_id: str, worker_id: str) -> None:
 
         # Step 3: Build document tree (85% -> 95%)
         from api.services.tree_builder import build_tree
-        tree_dir = extract_dir / "tree"
-        txt_dir = extract_dir / "txt"
+        tree_dir = stage_dir / "tree"
+        txt_dir = stage_dir / "txt"
         tree_data = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
 
         # Optional image archiving (embed_images): copy the images the tree
@@ -330,7 +351,7 @@ def process_task(task_id: str, worker_id: str) -> None:
         print(f"  [worker] toc ranges: {toc_data.get('ranges', [])}")
         save_task_result(task_id, result)
 
-        update_task_status(task_id, "completed", f"[100%] Processing completed ({total_pages} pages)")
+        update_task_status(task_id, "completed", _completion_message(total_pages, missing_pages))
 
         # The document finished: drop the mid-document recycle marker (left
         # behind if a first-chance recycle re-queued it earlier) so a later
@@ -400,7 +421,7 @@ _worker_id: str = ""
 # to hand the GPU back to the OS.
 _last_task_done = 0.0
 
-# Cached torch device name for the monitor heartbeat ("mps"/"cuda"/"cpu").
+# Cached torch device name for the monitor heartbeat ("mps"/"cuda"/"cpu", plus the card when one was picked).
 _device_cached: Optional[str] = None
 
 # Last heartbeat write (1 s coalescing window; see _write_heartbeat).
@@ -419,7 +440,12 @@ def _model_loaded() -> bool:
 
 
 def _device_name() -> str:
-    """The torch device this process would use (cached; for the monitor)."""
+    """The torch device this process would use (cached; for the monitor).
+
+    On a multi-card machine a masked process sees exactly one device, so the mask is the only thing that says which
+    card the work is really on - worth the one word in the page. ``cuda (card 1)`` is the physical card, not a
+    torch device string: inside this process that card is cuda:0.
+    """
     global _device_cached
     if _device_cached is None:
         try:
@@ -427,7 +453,8 @@ def _device_name() -> str:
             if torch.backends.mps.is_available():
                 _device_cached = "mps"
             elif torch.cuda.is_available():
-                _device_cached = "cuda"
+                mask = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+                _device_cached = f"cuda (card {mask})" if mask.isdigit() else "cuda"
             else:
                 _device_cached = "cpu"
         except Exception:
@@ -1198,6 +1225,12 @@ def run_worker(worker_id: Optional[str] = None) -> None:
     if MODEL_IDLE_RELEASE_SECONDS > 0:
         print(f"[{worker_id}] On-demand model mode: model loads lazily per task "
               f"and the GPU is released after {MODEL_IDLE_RELEASE_SECONDS}s idle")
+        if DISABLE_PROCESS_RECYCLE:
+            # The release IS a process re-exec (no in-process call shrinks the allocator pool), so the switch that
+            # forbids recycling forbids this too. Saying it beats a service that quietly keeps the weights
+            # resident.
+            print(f"[{worker_id}] NOTE: POPO_DISABLE_RECYCLE=1 also switches the idle release off - the model stays "
+                  f"loaded; unset one of the two")
 
     try:
         while True:

@@ -108,7 +108,7 @@ DISABLE_PROCESS_RECYCLE = os.environ.get("POPO_DISABLE_RECYCLE", "0").strip() ==
 # entirely (the document then runs to the raw allocator cap and OOMs).
 MAX_MID_DOC_RECYCLES = int(os.environ.get("POPO_MAX_MID_DOC_RECYCLES", "8"))
 
-# On-demand model mode (POPO_MODEL_IDLE_RELEASE_SECONDS).
+# On-demand model mode (POPO_MODEL_IDLE_RELEASE_SECONDS; ./setup.sh --model-idle SECONDS is the shortcut).
 #
 # 0 (default) keeps the current behavior: the worker loads the model lazily
 # on the first task and then keeps it resident forever. Set > 0 for the
@@ -155,3 +155,18 @@ MAX_NEW_TOKENS = int(os.environ.get("POPO_MAX_NEW_TOKENS", "8192"))
 # the MPS pool past the machine's headroom. 4800 keeps the largest class
 # (image ~936-1472 + template ~160 + prompt) comfortably under the pool cap.
 HARD_INPUT_TOKENS = int(os.environ.get("POPO_HARD_INPUT_TOKENS", "4800"))
+
+# ---------------- API request monitor (GET /api-monitor) ----------------
+# The request-level monitor - the last calls this API process handled, with what came in and what went out - lives in
+# api/services/monitor.py, which reads its own three variables at call time (there is nothing to tune at import:
+# turning it off is a restart anyway):
+#
+#   POPO_API_MONITOR            0 turns it OFF (default: on - the page is the quickest way to see what a running
+#                               service actually did, and an empty one while it works is worse than none)
+#   POPO_API_MONITOR_RETENTION  how many requests are kept in memory (default: 100)
+#   POPO_API_MONITOR_CAPTURE    characters kept of each captured pane (default: 262144)
+#
+# On means request and response text sits in this process's memory - bounded by the two values above, never written
+# to disk, gone on a restart. And since this API has no auth and binds 0.0.0.0 by default, the page is readable by
+# anyone who can reach the port: POPO_API_MONITOR=0 hides the content, --host 127.0.0.1 closes the door. The queue and
+# worker monitor at GET /monitor holds no document text at all.

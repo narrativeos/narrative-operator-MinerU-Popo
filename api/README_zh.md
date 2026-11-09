@@ -8,14 +8,11 @@ MinerU-Popo 文档后处理流水线的 FastAPI 封装，基于 SQLite 任务队
 
 ## 安装
 
-```bash
-pip install -r api/requirements.txt
-```
-
-确保主项目依赖也已安装：
+在项目根目录一条命令搞定：`./setup.sh --no-start` —— 它会建立项目自己的 `.venv`、安装依赖并拉取模型（见
+[README_zh.md](../README_zh.md)）。手动方式（任意 Python 3.10+）：
 
 ```bash
-pip install -r requirements.txt
+pip install -r api/requirements.txt -r requirements.txt
 ```
 
 ## 前置条件
@@ -24,7 +21,8 @@ pip install -r requirements.txt
 
 ## 配置
 
-启动前设置环境变量：
+`./setup.sh` 会按本机能力（NVIDIA GPU / Apple Silicon / CPU）给下面这些变量设默认值并携带它们启动；shell 中已
+导出的值优先。只有当服务换用其他方式启动时才需要手动设置：
 
 ```bash
 # 模型路径（推理必需）
@@ -53,24 +51,60 @@ export POPO_MODEL_IDLE_RELEASE_SECONDS=0
 # 以及 Tauri webview origin）。本服务是无鉴权的本地处理 API，默认放行 localhost。
 export POPO_API_CORS_ORIGINS=""
 export POPO_API_CORS_ORIGIN_REGEX='https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost'
+
+# 请求监控 /api-monitor（默认开启）
+# 最近若干调用连同入参与响应会留在本进程内存里：不写硬盘，重启即清空。又因为本服务
+# 无鉴权且默认监听 0.0.0.0，能访问该端口的人就也能打开这个页面。
+export POPO_API_MONITOR=1
+export POPO_API_MONITOR_RETENTION=100
+export POPO_API_MONITOR_CAPTURE=262144
 ```
 
 ## 启动服务
 
 ```bash
-# 开发模式（启动 API 服务器 + 后台 Worker）
+# 推荐方式：先检查本机，再启动（API + 它的推理 Worker）
+./setup.sh                     # http://127.0.0.1:8412，Ctrl+C 停止；选项见 ./setup.sh --help
+
+# 环境已就绪，只想直接启动
 python -m api.main
 
-# 生产模式（uvicorn）
-uvicorn api.main:app --host 0.0.0.0 --port 8412 --workers 4
+# API + 独立 Worker 进程
+bash scripts/start_popo_local.sh all      # 等价于 ./setup.sh --all
 
-# 仅 Worker（独立进程）
-python -c "from api.services.worker import run_worker; run_worker()"
+# 用 uvicorn：N 个 API 进程不能各自 spawn 一个 Worker，故 Worker 单独跑
+POPO_API_SPAWN_WORKER=0 uvicorn api.main:app --host 0.0.0.0 --port 8412 --workers 4 &
+./setup.sh --worker
+
+# 停：先停 API（它的 shutdown 会带走自己 spawn 的 worker），单独跑着的 worker（--worker、--all、
+# POPO_API_SPAWN_WORKER=0）一并停；本来什么都没跑不算错误
+./stop.sh
 ```
 
 启动时服务器自动：
 1. 初始化 SQLite 数据库
-2. 启动后台 Worker 线程，从队列中取任务处理
+2. 启动 Worker 子进程，从队列中取任务处理（`POPO_API_SPAWN_WORKER=0` 关掉这一步，用于上面那种外部监管的跑法）
+
+多张 NVIDIA 卡时，`./setup.sh` 会把 worker 指向第二张——卡 0 是“什么都不说”的进程默认会落上的那张。换一张用
+`--gpu 0`；手动启动就是平时的 `CUDA_VISIBLE_DEVICES=1 python -m api.main`，worker 当前在哪张卡上会在 `/monitor` 里显示。
+
+### 模型按需加载
+
+权重是懒加载的：worker 在它接到的第一个任务的第一个 chunk 里才调 `from_pretrained`（此时任务进度会写着
+`loading model (cold start)...`），之后就一直常驻，下一份文档直接开始——这是默认行为。
+
+`--model-idle SECONDS` 那么就是按需模式：一份文档完成后，worker 会把模型再热这份秒；窗口到期且手上没有活时，
+它替换掉自己的进程镜像（`os.execv`）——只有这一条路能把 allocator pool 交给系统，进程内没有任何调用做得到。
+期间 API、队列与两个监控页一直服务；下一个任务重新付一次冷启动。
+
+```bash
+./setup.sh                                 # 默认：加载后就常驻
+./setup.sh --model-idle 300                # 空闲 5 分钟后把显存还给系统
+POPO_MODEL_IDLE_RELEASE_SECONDS=300 ./setup.sh    # 同样的事，用环境变量
+```
+
+`/monitor` 会写明当前是哪种模式以及那个窗口。注意 `POPO_DISABLE_RECYCLE=1` 会把释放也一并关掉——释放本身就是一次
+recycle——worker 启动时会把这句提醒打出来。
 
 ## API 接口
 
@@ -493,6 +527,27 @@ MinerU 4.x 产出自包含的 `middle_json.json`（docvortex MiddleJson v2.0）�
 | `dolphin` | `recognition_json/{doc_id}.json` |
 | `glm-ocr` | `{doc_id}_model.json` 或 `page_*.json` |
 
+### 节选文档
+
+OCR 输出里的页码与旁边那份 PDF 的页是两回事，文档是节选时两者就会对不上：一份年鉴的 OCR 跳过了 1-218
+页，而上传的只有其中 38 页。这不是错误，也不是失败文档——结构是从文本建的，而文本是全的。
+
+代价只在视觉通道：文件里没有的那些页，在模型面前是一张写着页码的空白页（与“JSON 任务没带 PDF”时同一个答案），
+并且这一次运行会说一次它做了什么：
+
+```text
+[pages] the OCR names pages 39-218 that are not in this PDF - 179 page(s) rendered as blank pages
+        carrying their number; the visual pass sees the text of those pages only
+```
+
+如果这份节选本来就是按节选的页做的 OCR，那就把那几页的 PDF 一起上传：页码就对上了，视觉通道也能看到它该看的东西。
+
+完成的文档也会在自己的那一行里说出来（就在任务的 progress 字段，`/monitor` 与 `GET /tasks/{task_id}` 都从这里读）：
+
+```text
+[100%] Processing completed (218 pages) · 179 page(s) not in this PDF (39-218)
+```
+
 ## 架构
 
 ```
@@ -502,6 +557,34 @@ MinerU 4.x 产出自包含的 `middle_json.json`（docvortex MiddleJson v2.0）�
    │          任务结果
    │
    └→ 同步响应（/process）
+```
+
+## 监控页
+
+两个页面自带在 API 服务里（单文件 HTML，无需构建、无需额外依赖）：
+
+| 页面 | 数据接口 | 回答什么 | 默认开启 |
+|------|----------|----------|----------|
+| [`/monitor`](http://127.0.0.1:8412/monitor) | `GET /api/monitor`、`GET /api/monitor/tasks/{task_id}` | 队列、worker 心跳、最近处理文档及其流水线阶段（数据来自 SQLite） | 是 |
+| [`/api-monitor`](http://127.0.0.1:8412/api-monitor) | `GET /api/requests`、`GET /api/requests?id=` | 本 API 进程处理过的调用：谁来了、要了什么、答了什么、耗时多少 | 是（`POPO_API_MONITOR=0` 关闭） |
+
+开启的代价是：请求与响应正文留在 API 进程的内存里——受 `POPO_API_MONITOR_RETENTION`（默认 100 条）与
+`POPO_API_MONITOR_CAPTURE`（每页 256 KB）双重限制，不写硬盘，服务重启即清空。
+在进入端点前就被拒绝的调用，保留的是调用基本信息与拒绝理由，因此页面上标红的一行会
+直接说出为什么标红；上传的文件只记大小，不记内容。
+
+开启的代价还包括：本服务默认监听 `0.0.0.0` 且无鉴权，因此能访问该端口的人都能打开这个页面，
+看到走过的文档——页面上会条幅提醒。只想本机用：`./setup.sh --host 127.0.0.1`；想连行一起去掉：
+`POPO_API_MONITOR=0`（那就什么都不记了）。
+
+每个 API 进程各自维护自己的缓冲，因此 `uvicorn --workers 4` 时页面只展示该进程处理过的调用。
+
+```bash
+./setup.sh                             # 然后打开 http://127.0.0.1:8412/api-monitor
+
+# 页面读的就是这两个接口：
+curl -s http://localhost:8412/api/requests | python -m json.tool          # 列表（不含正文）
+curl -s "http://localhost:8412/api/requests?id=$ID" | python -m json.tool # 单条（含入参/响应）
 ```
 
 ## 数据库结构
@@ -533,9 +616,10 @@ sqlite3 data/popo_tasks.db "SELECT task_id, status, progress FROM tasks;"
 
 生产环境建议：
 
-1. **独立 Worker 进程**：将 Worker 作为独立进程运行：
+1. **Worker 独立进程**：让 API 不自己 spawn Worker，Worker 单独跑（多个 Worker 共享同一个队列）：
    ```bash
-   python -c "from api.services.worker import run_worker; run_worker('worker-1')"
+   POPO_API_SPAWN_WORKER=0 ./setup.sh   # 只跑 API
+   ./setup.sh --worker                  # 只跑 Worker；底层形式是 python -m api.services.worker
    ```
 
 2. **任务清理**：根据 `POPO_TASK_TTL` 自动清理过期的已完成/失败任务

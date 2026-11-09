@@ -241,9 +241,70 @@ def _placeholder_page_image():
     return Image.new('RGB', (100, 100), color='white')
 
 
+# Page numbers the blocks named that this run's PDF does not contain. An OCR run over PART of a book carries the
+# book's page numbers while the file beside it holds a slice of them (218 numbered pages, a 38-page PDF), so these
+# are hit constantly rather than once - which is why they are collected and said once, and why the first one does
+# not end the document.
+_MISSING_PAGES: set = set()
+
+
+def _blank_page_image(page_num, size=None):
+    """A page with nothing on it but its number.
+
+    What to show when the page the blocks point at is not in this file: the model reads that number off the picture
+    to keep the pages apart, so it stays drawn, and the text of the page comes from the blocks in the prompt either
+    way. `size` is the page the blank stands in for, so the image-class arithmetic (peak quantization) treats it as
+    a page and not as a thumbnail.
+    """
+    w, h = size if size else (595, 842)          # A4 at 72 dpi when there is no page here to copy
+    img = Image.new('RGB', (max(int(w), 64), max(int(h), 64)), color='white')
+    draw = ImageDraw.Draw(img)
+    font_size = int(min(img.size) * 0.1)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", font_size)
+    except Exception:
+        font = ImageFont.load_default()
+    draw.text((10, 10), str(page_num), fill=(255, 0, 0), font=font)
+    return img
+
+
+def missing_pages_summary():
+    """One short clause naming the pages this PDF does not have, or "" when it has them all.
+
+    For a row the user reads: the task's progress line, where a sentence does not fit.
+    """
+    if not _MISSING_PAGES:
+        return ""
+    pages = sorted(_MISSING_PAGES)
+    span = f" ({pages[0]}-{pages[-1]})" if len(pages) > 1 else ""
+    return f"{len(pages)} page(s) not in this PDF{span}"
+
+
+def _missing_pages_note():
+    """One line about a partial document, or nothing when every page was there."""
+    if not _MISSING_PAGES:
+        return None
+    pages = sorted(_MISSING_PAGES)
+    span = f"{pages[0]}-{pages[-1]}" if len(pages) > 1 else str(pages[0])
+    return (f"[pages] the OCR names pages {span} that are not in this PDF - {len(pages)} page(s) rendered as "
+            f"blank pages carrying their number; the visual pass sees the text of those pages only")
+
+
 def _render_page_image(doc, page_num):
     """Render one PDF page (0-based doc index) to a PIL image with its
-    1-based page number drawn in the top-left corner."""
+    1-based page number drawn in the top-left corner.
+
+    A number past the end of the file is a partial document, not a broken one: the
+    pages that exist still render, and the ones that do not become blank pages with
+    their number on them.
+    """
+    if page_num < 1 or page_num > doc.page_count:
+        _MISSING_PAGES.add(page_num)
+        size = None
+        if doc.page_count:
+            rect = doc[doc.page_count - 1].rect          # the size of a page this file does have
+            size = (rect.width, rect.height)
+        return _blank_page_image(page_num, size)
     page = doc[page_num - 1]
     pix = page.get_pixmap()
     img_data = pix.tobytes("jpeg")
@@ -1384,6 +1445,10 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     doc_stem = safe_doc_stem(input_label)
     raw_doc_dir = os.path.join(raw_output_dir, doc_stem) if raw_output_dir else None
 
+    # One call is one document, so "which pages did this PDF not have" is this document's list rather than every
+    # document's since the process started (the process is recycled between documents, but the call is the unit).
+    _MISSING_PAGES.clear()
+
     # Page render cache (borrowed from strata-mlx bylayer: a resource the
     # 2-D workload touches on every row is read once per outer pass). The
     # contd/title/image phases re-walk the same physical pages; without this
@@ -2290,6 +2355,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # This helps release memory that Python's allocator may have retained during
     # the document processing (base64 images, BeautifulSoup trees, etc.)
     gc.collect()
+
+    # Said last, after the structure it did not spoil: which pages had no picture because the PDF was only part of
+    # what the OCR had seen.
+    note = _missing_pages_note()
+    if note:
+        print(note)
+        print(f"[pages] this document's OCR reports {len(ocr_res)} pages")
 
 if __name__ == "__main__":
     output_dir = ""

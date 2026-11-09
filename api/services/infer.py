@@ -51,9 +51,10 @@ def run_inference(
     Returns:
         List of processed elements with inference results
     """
-    # Add post_processing to path for imports
-    repo_root = Path(__file__).resolve().parents[1]
-    post_processing_dir = repo_root.parent / "post_processing"
+    # Add post_processing to path for imports. parents[2] is the repo (this file sits three levels below it), which
+    # is where post_processing lives - api/services/../.. would land outside the checkout and import nothing.
+    repo_root = Path(__file__).resolve().parents[2]
+    post_processing_dir = repo_root / "post_processing"
     if str(post_processing_dir) not in sys.path:
         sys.path.insert(0, str(post_processing_dir))
     

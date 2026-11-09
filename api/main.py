@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -50,6 +50,7 @@ from api.models import (
     TaskStatusResponse,
     TreeNode,
 )
+from api.services import monitor
 from api.services.queue import (
     create_task,
     get_active_workers,
@@ -83,6 +84,13 @@ async def lifespan(app: FastAPI):
     downloads) keep working across every worker recycle.
     """
     init_db()
+    if monitor.enabled():
+        host, port = monitor.server_address()
+        print(f"[api] request monitor on (/api-monitor): the last {monitor.retention()} calls, with their input and "
+              f"output, are kept in this process's memory (nothing on disk; POPO_API_MONITOR=0 turns that off)")
+        if host not in ("127.0.0.1", "localhost"):
+            print(f"[api] listening on {host}: the monitor page shows document content and this service has no "
+                  f"auth, so anyone who can reach port {port} can read it")
     supervisor = None
     if API_SPAWN_WORKER:
         from api.services.worker_supervisor import WorkerSupervisor
@@ -110,6 +118,125 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ========================
+# API request monitor (GET /api-monitor)
+# ========================
+
+# The paths no record is opened for: the monitor's own page and data (the page
+# polls /api/requests every couple of seconds, and recording that would fill the
+# buffer with the monitor watching itself), the health endpoint the desktop app
+# polls every second, and the built front end's files and docs.
+_MONITOR_SKIP = (
+    "/monitor", "/api-monitor", "/api/monitor", "/api/requests",
+    "/health", "/docs", "/openapi.json", "/redoc", "/assets/", "/favicon",
+)
+
+
+@app.middleware("http")
+async def api_monitor_middleware(request: Request, call_next):
+    """One record per call of what a middleware can see without touching the body
+    (the endpoints add what only they know with ``monitor.annotate()``).
+
+    Nothing is read here, so a 100 MB upload costs what it costs anyway: the
+    monitor notes its size from the header, not its content.
+    """
+    if not monitor.enabled() or request.url.path.startswith(_MONITOR_SKIP):
+        return await call_next(request)
+
+    def _size(header):
+        return int(header) if header and header.isdigit() else None
+
+    record = monitor.begin(
+        request.method,
+        request.url.path,
+        request.url.query,
+        request.client.host if request.client else "",
+        _size(request.headers.get("content-length")),
+    )
+    try:
+        response = await call_next(request)
+        monitor.finish(record, response.status_code, _size(response.headers.get("content-length")))
+        if response.status_code >= 400:
+            response = await _watch_error(record, response)
+        return response
+    except Exception as e:
+        # The client is about to get a 500 from the error middleware above this
+        # one; the line the log carries goes in the record with it.
+        monitor.finish(record, 500, error=f"{type(e).__name__}: {e}")
+        raise
+    finally:
+        monitor.reset()            # so a task handling the next call cannot reach this record
+
+
+@app.get("/api/requests", include_in_schema=False)
+async def api_request_records(
+    request_id: Optional[str] = Query(None, alias="id", description="One record by id"),
+):
+    """The request monitor's buffer: the list newest first, or one record (?id=).
+
+    With the monitor off this answers an empty list plus ``enabled: false``: the
+    page then says the monitor is off instead of showing an empty list a reader
+    would read as "no traffic".
+    """
+    if not monitor.enabled():
+        return {"requests": [], **monitor.stats()}
+    rows = monitor.records(request_id, panes=request_id is not None)
+    if rows is None:
+        raise HTTPException(status_code=404, detail="Request no longer retained")
+    if request_id is not None:
+        return rows[0]
+    return {"requests": rows, **monitor.stats()}
+
+
+_API_MONITOR_HTML = Path(__file__).resolve().parent / "web" / "api_monitor.html"
+
+
+@app.get("/api-monitor", include_in_schema=False)
+async def api_monitor_page():
+    """The API request monitor page (self-contained HTML, like Strata's /api-monitor)."""
+    if not _API_MONITOR_HTML.is_file():
+        raise HTTPException(status_code=404, detail="Monitor page not installed")
+    return FileResponse(str(_API_MONITOR_HTML), media_type="text/html")
+
+
+def _monitor_shape(body: Any) -> Any:
+    """What a response body looks like to the monitor: the JSON of a model, the
+    text of a Markdown document, and a size note for a ZIP (never a copy of it).
+    """
+    if isinstance(body, JSONResponse):
+        return body
+    if isinstance(body, Response):
+        media = body.media_type or ""
+        payload = getattr(body, "body", b"") or b""
+        if media.startswith("text/"):
+            return payload.decode("utf-8", "replace")
+        return {"media_type": media, "bytes": len(payload)}
+    if hasattr(body, "model_dump"):
+        return body.model_dump(mode="json")
+    return body
+
+
+async def _watch_error(record, response):
+    """Show a failed call the answer the client got, and hand that answer on.
+
+    An endpoint that refuses a call does it with ``raise HTTPException``, so it
+    never reaches its own ``monitor.capture`` - and the one line the reader of
+    the page needs most is the ``detail`` of that refusal. Error bodies are
+    bytes, not documents, so reading them here costs nothing; the response is
+    rebuilt from what was read, byte for byte.
+    """
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    monitor.capture_record(record, "response", body.decode("utf-8", "replace"))
+    try:
+        detail = json.loads(body).get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    if detail:
+        monitor.note(record, error=str(detail)[:2000])
+    return Response(content=body, status_code=response.status_code,
+                    headers=dict(response.headers), media_type=response.media_type)
 
 
 async def _wait_task_completion(task_id: str) -> Optional[Dict[str, Any]]:
@@ -524,6 +651,19 @@ async def process_ocr_zip(
         )
 
     task_id, work_dir, extract_dir, final_doc_id = _extract_and_prepare(file, doc_id)
+    monitor.annotate(task_id=task_id, doc_id=final_doc_id, model=model,
+                     output_format=output_format, file_name=file.filename or "unknown",
+                     source="upload", embed_images=embed_images, epub=output_epub)
+    monitor.capture("request", {"model": model, "doc_id": doc_id,
+                               "output_format": output_format, "embed_images": embed_images,
+                               "output_epub": output_epub,
+                               "file": file.filename, "bytes": getattr(file, "size", None)})
+
+    def _reply(body):
+        """Answer, and show the monitor the same answer (every return of this
+        endpoint goes through here, so a failed one is on the page too)."""
+        monitor.capture("response", _monitor_shape(body))
+        return body
 
     try:
         # The inference runs in the worker process: submit the task to the
@@ -543,26 +683,28 @@ async def process_ocr_zip(
 
         task = await _wait_task_completion(task_id)
         if task is None:
-            return ProcessResponse(
+            return _reply(ProcessResponse(
                 doc_id=final_doc_id,
                 status="error",
                 message=f"Timed out after {int(SYNC_WAIT_TIMEOUT // 60)} minutes waiting for the worker",
-            )
+            ))
         if task.get("status") == "failed":
-            return ProcessResponse(
+            monitor.annotate(status="failed", error=task.get("error") or "")
+            return _reply(ProcessResponse(
                 doc_id=final_doc_id,
                 status="error",
                 message=task.get("error") or "Processing failed",
-            )
+            ))
 
         result = get_task_result(task_id)
         if not result:
-            return ProcessResponse(
+            return _reply(ProcessResponse(
                 doc_id=final_doc_id,
                 status="error",
                 message="Result data missing",
-            )
-        return _render_process_response(result, final_doc_id, output_format)
+            ))
+        body = _render_process_response(result, final_doc_id, output_format)
+        return _reply(body)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -619,12 +761,20 @@ async def submit_parse_task(
         embed_images=embed_images,
         output_epub=output_epub,
     )
+    monitor.annotate(task_id=task_id, doc_id=final_doc_id, model=model,
+                     output_format=output_format, file_name=file.filename or "unknown",
+                     source="upload", embed_images=embed_images, epub=output_epub)
+    monitor.capture("request", {"model": model, "doc_id": doc_id,
+                               "output_format": output_format, "embed_images": embed_images,
+                               "output_epub": output_epub, "file": file.filename})
 
-    return TaskCreateResponse(
+    response = TaskCreateResponse(
         task_id=task_id,
         status="pending",
         message="Task submitted successfully",
     )
+    monitor.capture("response", response)
+    return response
 
 
 @app.post("/tasks/folder", status_code=202)
@@ -682,12 +832,20 @@ async def submit_folder_task(
         embed_images=embed_images,
         output_epub=output_epub,
     )
+    monitor.annotate(task_id=task_id, doc_id=final_doc_id, model=model,
+                     output_format=output_format, file_name=folder, source="folder",
+                     source_folder=str(extract_dir), embed_images=embed_images, epub=output_epub)
+    monitor.capture("request", {"folder": folder, "model": model, "doc_id": doc_id,
+                               "output_format": output_format, "embed_images": embed_images,
+                               "output_epub": output_epub})
 
-    return TaskCreateResponse(
+    response = TaskCreateResponse(
         task_id=task_id,
         status="pending",
         message="Folder task submitted successfully",
     )
+    monitor.capture("response", response)
+    return response
 
 
 @app.get("/tasks/{task_id}")
@@ -696,6 +854,12 @@ async def get_async_task_status(task_id: str):
     task = get_task_status(task_id)
     if not task:
         raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
+
+    # The progress line is what a reader of the request monitor wants from a
+    # poll: which stage of which document the client was watching.
+    monitor.annotate(task_id=task_id, doc_id=task.get("doc_id", ""),
+                     model=task.get("model", ""), status=task.get("status", ""),
+                     progress=task.get("progress", ""))
 
     return TaskStatusResponse(
         task_id=task.get("task_id", task_id),
@@ -730,22 +894,29 @@ async def get_async_task_result(
         raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
 
     status = task.get("status", "")
+    monitor.annotate(task_id=task_id, doc_id=task.get("doc_id", ""), model=task.get("model", ""),
+                     status=status, output_format=(task.get("output_format") or "json"))
+
+    def _reply(body):
+        """Answer, and show the monitor the same answer (every branch ends here)."""
+        monitor.capture("response", _monitor_shape(body))
+        return body
 
     if status == "pending":
-        return TaskResultResponse(
+        return _reply(TaskResultResponse(
             task_id=task_id,
             status="pending",
             error="Task is still pending",
-        )
+        ))
     elif status == "processing":
-        return TaskResultResponse(
+        return _reply(TaskResultResponse(
             task_id=task_id,
             status="processing",
             error="Task is still processing",
-        )
+        ))
     elif status == "failed":
         result_data = get_task_result(task_id)
-        return TaskResultResponse(
+        return _reply(TaskResultResponse(
             task_id=task_id,
             status="failed",
             result=ProcessResponse(
@@ -754,7 +925,7 @@ async def get_async_task_result(
                 message=result_data.get("message", task.get("error", "")) if result_data else task.get("error", ""),
             ),
             error=task.get("error"),
-        )
+        ))
     elif status == "completed":
         result_data = get_task_result(task_id)
         if not result_data:
@@ -778,7 +949,7 @@ async def get_async_task_result(
             output_format = (task.get("output_format") or "json").strip().lower()
 
         if output_format in ("markdown", "both", "epub"):
-            return _render_process_response(
+            return _reply(_render_process_response(
                 {
                     "tree": tree_data,
                     "toc": result_data.get("toc"),
@@ -789,7 +960,7 @@ async def get_async_task_result(
                 },
                 doc_id,
                 output_format,
-            )
+            ))
 
         tree_node = None
         tree_error = None
@@ -798,7 +969,7 @@ async def get_async_task_result(
         except Exception as e:
             tree_error = f"Tree serialization failed: {e}"
 
-        return TaskResultResponse(
+        return _reply(TaskResultResponse(
             task_id=task_id,
             status="completed",
             result=ProcessResponse(
@@ -809,7 +980,7 @@ async def get_async_task_result(
                 toc=result_data.get("toc"),
             ),
             error=tree_error,
-        )
+        ))
     else:
         raise HTTPException(status_code=500, detail=f"Unknown task status: {status}")
 
@@ -846,6 +1017,20 @@ async def process_json_data(request: ProcessRequest):
     task_id = uuid.uuid4().hex[:16]
     work_dir = get_temp_dir() / task_id
     work_dir.mkdir(parents=True, exist_ok=True)
+    monitor.annotate(task_id=task_id, doc_id=request.doc_id, model=request.model,
+                     output_format=output_format, file_name="json", source="json",
+                     embed_images=request.embed_images, epub=request.output_epub)
+    # The pages themselves stay out of the pane (they are the payload, and a
+    # document's worth of blocks is a megabyte of text the endpoint already
+    # handed to the worker): what is kept is their shape, block counts by page.
+    monitor.capture("request", {
+        "doc_id": request.doc_id,
+        "model": request.model,
+        "output_format": output_format,
+        "embed_images": request.embed_images,
+        "output_epub": request.output_epub,
+        "pages": {p: len(b or []) for p, b in (request.pages or {}).items()},
+    })
 
     try:
         # Hand the pre-normalized pages to the worker process via a file in
@@ -881,7 +1066,9 @@ async def process_json_data(request: ProcessRequest):
         result = get_task_result(task_id)
         if not result:
             raise HTTPException(status_code=500, detail="Result data missing")
-        return _render_process_response(result, request.doc_id, output_format)
+        body = _render_process_response(result, request.doc_id, output_format)
+        monitor.capture("response", _monitor_shape(body))
+        return body
 
     except HTTPException:
         raise

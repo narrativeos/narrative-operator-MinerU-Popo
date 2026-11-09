@@ -1,0 +1,4 @@
+# The Windows entry points must stay CRLF: cmd.exe misreads a batch file whose lines end in LF alone.
+*.bat text eol=crlf
+# The shell entry points must stay LF: /bin/sh refuses a "#!/bin/sh\r" shebang.
+*.sh text eol=lf

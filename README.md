@@ -57,12 +57,34 @@ It constructs document tree structures with a 4B post-processing model that perf
 ## ⚙️ Setup
 
 ### Prepare Environment
-#### Install from Source
+#### One Command (Linux / macOS)
 ```bash
-conda create -n popo python=3.10
-conda activate popo
-pip install -r requirements.txt
+./setup.sh
 ```
+The first run makes the project's own `.venv`, installs the packages, offers to fetch the model and starts the API on
+<http://127.0.0.1:8412>; every later run starts it right away (Ctrl+C stops it). Windows: `setup.bat`.
+
+```bash
+./setup.sh --check        # only say what this machine has: nothing installed, nothing started
+./setup.sh --no-start     # install everything, start nothing
+./update.sh               # the newest code (git pull) + the same checks, without starting; Windows: update.bat
+./setup.sh --help         # --port / --host / --model-path / --worker / --all, and the POPO_* variables
+```
+
+Every step keeps what is already done, so a run that stopped half-way is simply started again.
+
+<details>
+<summary>By hand, with any Python 3.10+ (the same thing setup.sh does)</summary>
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r api/requirements.txt -r requirements.txt
+./setup.sh          # finds this .venv and only checks it: nothing is installed twice
+```
+
+Somewhere else than `.venv` (conda, a system install): `python popo_setup.py --skip-deps`.
+
+</details>
 
 #### Install from Docker Image
 ```bash
@@ -77,6 +99,10 @@ Download the MinerU-Popo post-processing model:
 hf download DreamEternal/MinerU-Popo --local-dir models/Mineru-Popo
 ```
 
+`./setup.sh` offers this download on its first run and finishes an interrupted one (`--no-download` leaves it
+alone); a folder that is already there is only checked. In `models/Mineru-Popo` it is what the API and the desktop
+app load.
+
 - [MinerU-Popo](https://huggingface.co/DreamEternal/MinerU-Popo)
 
 ### Model Configuration
@@ -85,6 +111,9 @@ In the [Configuration](./post_processing/model_utils.py),
 for transformer inference, edit the environment `POPO_MODEL_PATH`. For vllm inference, edit the `url` and `key` in function `popo_generate`.
 
 For enrichment and question answering, further edit the `url` and `key` in `qwen_generate` and `gpt_generate`.
+
+`./setup.sh` sets `POPO_MODEL_PATH` and the other `POPO_*` tuning to a value per machine (GPU, Apple Silicon, CPU);
+`./setup.sh --help` lists them and whatever the shell already exported wins over them.
 
 ## 💻 Usage
 
@@ -156,6 +185,37 @@ Example tree outputs are provided in:
 ```text
 output_cases/
 ```
+
+### Or: the Same Pipeline as a Service
+
+`./setup.sh` starts the FastAPI service with its inference worker on <http://127.0.0.1:8412>: it takes a page-level
+OCR output (a ZIP, or the folder MinerU wrote) and answers with the document tree as JSON, Markdown or a ZIP of both.
+
+```bash
+curl -s http://localhost:8412/health | python -m json.tool
+curl -X POST http://localhost:8412/process -F "file=@page_2_mineru.zip" -F "model=mineru" -o result.json
+```
+
+While it runs, two pages come with it: <http://127.0.0.1:8412/monitor> (the queue, the worker and
+the pipeline stage of every document) and <http://127.0.0.1:8412/api-monitor> (the last calls, their
+input and output - in memory only, and open to the network with the default `0.0.0.0` bind, so
+`--host 127.0.0.1` or `POPO_API_MONITOR=0` if that is not what you want).
+
+A machine with more than one NVIDIA card gets its second card: card 0 is what a process that says nothing about the
+device ends up on, and a document run holds a card for minutes, so this service steps aside instead of joining that
+queue. `./setup.sh --gpu 0` picks another, and the card the worker is on shows at `/monitor`.
+
+The weights load with the first task and then stay on the GPU. `./setup.sh --model-idle 300` is the on-demand mode
+instead: five quiet minutes and the worker hands the memory back to the OS, the next task pays a cold start, and
+the API keeps serving in between ([details](./api/README.md#the-model-on-demand)).
+
+The endpoints, the progress fields and the task queue are documented in [api/README.md](./api/README.md); `web/` is
+the browser front end and `desktop/` the Tauri app, both of which start this service themselves. To run the inference
+worker as a process of its own next to the API: `bash scripts/start_popo_local.sh all`.
+
+`./setup.sh` runs in the foreground and `Ctrl+C` stops it; `./stop.sh` stops one that was started in the background —
+the API first, which takes its worker with it, then any worker still waiting for one. Nothing running is said out
+loud rather than treated as an error.
 
 
 ## 🙏 Acknowledgements

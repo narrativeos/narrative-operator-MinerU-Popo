@@ -8,14 +8,11 @@ FastAPI wrapper for the MinerU-Popo document post-processing pipeline with SQLit
 
 ## Installation
 
-```bash
-pip install -r api/requirements.txt
-```
-
-Make sure the main project dependencies are also installed:
+From the repository root, one command: `./setup.sh --no-start` - it makes the project's own `.venv`, installs the
+packages and fetches the model ([README](../README.md)). By hand, with any Python 3.10+:
 
 ```bash
-pip install -r requirements.txt
+pip install -r api/requirements.txt -r requirements.txt
 ```
 
 ## Prerequisites
@@ -24,7 +21,9 @@ No external services required. The task queue uses SQLite (built into Python) fo
 
 ## Configuration
 
-Set environment variables before starting:
+`./setup.sh` sets all of these to a value that fits the machine (NVIDIA GPU, Apple Silicon or CPU) and starts with
+them; what the shell already exports wins over it. Set them yourself only when the service is started some other
+way:
 
 ```bash
 # Model path (required for inference)
@@ -35,7 +34,7 @@ export POPO_SQLITE_PATH=./data/popo_tasks.db
 
 # Server settings (optional)
 export POPO_API_HOST=0.0.0.0
-export POPO_API_PORT=8000
+export POPO_API_PORT=8412
 
 # Worker settings (optional)
 export POPO_WORKER_CONCURRENCY=4
@@ -55,24 +54,65 @@ export POPO_MODEL_IDLE_RELEASE_SECONDS=0
 # which allows any localhost/127.0.0.1 origin plus the Tauri webview origin.
 export POPO_API_CORS_ORIGINS=""
 export POPO_API_CORS_ORIGIN_REGEX='https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost'
+
+# Request monitor at /api-monitor (optional)
+# On by default: the last calls, with their input and output, are kept in this
+# process's memory - nothing on disk, nothing after a restart. Since the API has
+# no auth and binds 0.0.0.0, anyone who can reach the port reads this page too.
+export POPO_API_MONITOR=1
+export POPO_API_MONITOR_RETENTION=100
+export POPO_API_MONITOR_CAPTURE=262144
 ```
 
 ## Running the Server
 
 ```bash
-# Development (starts API server + background worker)
+# The normal way: checks this machine, then serves (the API and its inference worker)
+./setup.sh                     # http://127.0.0.1:8412, Ctrl+C stops it; ./setup.sh --help for the options
+
+# The same without the checks, in an environment you prepared yourself
 python -m api.main
 
-# Production with uvicorn
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 4
+# The API plus a standalone worker process
+bash scripts/start_popo_local.sh all      # the same as: ./setup.sh --all
 
-# Worker only (separate process)
-python -c "from api.services.worker import run_worker; run_worker()"
+# Under uvicorn: N API processes must not spawn N workers each, so run the worker apart
+POPO_API_SPAWN_WORKER=0 uvicorn api.main:app --host 0.0.0.0 --port 8412 --workers 4 &
+./setup.sh --worker
+
+# Stop it: the API and, through its shutdown, the worker it spawned. A worker started apart (--worker, --all,
+# POPO_API_SPAWN_WORKER=0) is stopped as well; nothing running is not an error.
+./stop.sh
 ```
 
 On startup, the server automatically:
 1. Initializes the SQLite database
-2. Starts a background worker thread that processes tasks from the queue
+2. Starts the worker process that takes tasks off the queue (`POPO_API_SPAWN_WORKER=0` turns that off, for an
+   external supervisor: the two lines above, or `start_popo_local.sh all`)
+
+On a machine with several NVIDIA cards, `./setup.sh` points the worker at the second one - card 0 is where every
+process that says nothing about the device lands. `--gpu 0` picks another; by hand it is the usual
+`CUDA_VISIBLE_DEVICES=1 python -m api.main`, and `/monitor` shows the card the worker is on.
+
+### The Model, On Demand
+
+The weights load lazily: the worker calls `from_pretrained` inside the first chunk of the first task it takes (the
+task says `loading model (cold start)...` while it waits) and then keeps the model resident, so the next document
+starts at once. That is the default.
+
+`--model-idle SECONDS` asks for the on-demand mode instead. After a document finishes, the worker keeps the model
+warm for that many idle seconds; when the window expires with nothing in flight, it replaces its own process image
+(`os.execv`), which is the only call that returns the allocator pool to the OS - nothing in-process gives it back.
+The API, the queue and both monitor pages keep serving through it; the next task pays the cold start.
+
+```bash
+./setup.sh                                 # default: the weights stay loaded once loaded
+./setup.sh --model-idle 300                # the GPU goes back to the OS after 5 min idle
+POPO_MODEL_IDLE_RELEASE_SECONDS=300 ./setup.sh    # the same thing by environment
+```
+
+`/monitor` says which of the two modes is running, with the window. `POPO_DISABLE_RECYCLE=1` switches the release
+off too - the release *is* a recycle - and the worker prints that warning when it starts.
 
 ## API Endpoints
 
@@ -523,6 +563,33 @@ key (see `docs/node_block_id_spec.md`).
 | `dolphin` | `recognition_json/{doc_id}.json` |
 | `glm-ocr` | `{doc_id}_model.json` or `page_*.json` |
 
+### A Part of a Book
+
+The page numbers in the OCR output and the pages in the PDF beside it come from
+separate places, and they disagree when a document is an excerpt: an OCR run over
+pages 1-218 of a yearbook shipped with the 38 pages that were uploaded. That is
+not an error, and it is not a failed document either - the structure is built
+from the text, which is complete.
+
+What the difference costs is the visual channel: the pages the file does not have
+are shown to the model as blank pages carrying their number (the same answer a
+JSON-source task with no PDF gets), and the run says once what it did:
+
+```text
+[pages] the OCR names pages 39-218 that are not in this PDF - 179 page(s) rendered as blank pages
+        carrying their number; the visual pass sees the text of those pages only
+```
+
+For a part that was OCR-ed as a part, ship the PDF of those pages: the page
+numbers then line up and the visual pass sees what it is meant to see.
+
+The finished document also says it on its own row, in the task's progress line -
+which is where the monitor page and `GET /tasks/{task_id}` read it from:
+
+```text
+[100%] Processing completed (218 pages) · 179 page(s) not in this PDF (39-218)
+```
+
 ## Architecture
 
 ```
@@ -532,6 +599,38 @@ Client → FastAPI → SQLite Queue → Worker → SQLite Result
      │         Task Result    Pipeline
      │
      └→ Sync Response (for /process)
+```
+
+## Monitor Pages
+
+Two self-contained pages, served by the API itself - no build step, nothing installed:
+
+| Page | Data | What it answers | On by default |
+|------|------|---------------|---------------|
+| [`/monitor`](http://127.0.0.1:8412/monitor) | `GET /api/monitor`, `GET /api/monitor/tasks/{task_id}` | the queue, the worker heartbeat, the documents processed and the pipeline stage each is at (from SQLite) | yes |
+| [`/api-monitor`](http://127.0.0.1:8412/api-monitor) | `GET /api/requests`, `GET /api/requests?id=` | the calls this API process handled: who came, what they asked for, what went back, how long it took | yes (`POPO_API_MONITOR=0` for off) |
+
+What on costs: request and response text sits in the API process's memory - bounded
+by `POPO_API_MONITOR_RETENTION` records (100) and `POPO_API_MONITOR_CAPTURE` characters
+per pane (256 KB), written nowhere else, and gone when the server restarts. A call an
+endpoint refuses before its first line is kept with its envelope and the refusal
+body, so a red row on the page says why it is red; an upload is only ever recorded
+as a size, never as its bytes.
+
+What on means, since the API binds `0.0.0.0` by default and has no auth: anyone who
+can reach the port opens this page and reads the documents that went through. The page
+says so in a banner. Keep it to this machine with `./setup.sh --host 127.0.0.1`, or
+keep the rows out of reach with `POPO_API_MONITOR=0` (which records nothing at all).
+
+Each API process keeps a buffer of its own, so with `uvicorn --workers 4` the page
+shows the calls that process served.
+
+```bash
+./setup.sh                             # then open http://127.0.0.1:8412/api-monitor
+
+# The same data the page reads:
+curl -s http://localhost:8412/api/requests | python -m json.tool          # the list, no captured text
+curl -s "http://localhost:8412/api/requests?id=$ID" | python -m json.tool # one record, with its panes
 ```
 
 ## Database Schema
@@ -563,9 +662,11 @@ sqlite3 data/popo_tasks.db "SELECT task_id, status, progress FROM tasks;"
 
 For production use, consider:
 
-1. **Separate Worker Processes**: Run workers as separate processes:
+1. **The worker apart**: let the API serve without spawning a worker, and run the worker as a process of its own
+   (several of them share one queue):
    ```bash
-   python -c "from api.services.worker import run_worker; run_worker('worker-1')"
+   POPO_API_SPAWN_WORKER=0 ./setup.sh   # the API alone: it spawns no worker of its own
+   ./setup.sh --worker                  # the worker; the low-level form is python -m api.services.worker
    ```
 
 2. **Task Cleanup**: Old completed/failed tasks are automatically cleaned up based on `POPO_TASK_TTL`
