@@ -108,6 +108,11 @@ recycle——worker 启动时会把这句提醒打出来。
 
 ## API 接口
 
+下面的例子一律用 `curl`。在需要走代理上网的机器上，用标准库 `urllib` 写的客户端访问本服务可能会拿到
+`HTTP 503`（空响应体）而 `curl` 正常：`no_proxy` 写成 CIDR（`127.0.0.0/8`）时 `urllib` 并不拿它
+去匹配 `127.0.0.1`，于是请求被交给代理，代理转发到了本机（服务日志里能看到那个 200）然后放弃。
+在 `no_proxy` 里写明 `127.0.0.1`，戒为该次调用去掉 `http_proxy` 即可；`requests` 自己会匹配，不受影响。
+
 ### 输出格式
 
 所有处理接口（`POST /process`、`POST /tasks`、`POST /process/json`）都支持 `output_format` 字段，控制响应体格式：
@@ -127,11 +132,26 @@ Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`
 
 异步任务的格式在**提交时（`POST /tasks`）确定**，任务完成后 `GET /tasks/{task_id}/result` 按该格式返回。非法取值返回 HTTP 400。
 
-`GET /tasks/{task_id}/result` 还支持可选查询参数 `?format=json|markdown|both`，仅对本次请求覆盖提交时的格式（不会重跑流水线）：
+`GET /tasks/{task_id}/result` 还支持可选查询参数 `?format=json|markdown|both|epub`，仅对本次请求覆盖提交时的格式（不会重跑流水线）：
 
 ```bash
 curl -s "http://localhost:8412/tasks/$TASK_ID/result?format=markdown" -o result.md
 ```
+
+**产物活多久**（这一条决定 EPUB 还能不能取到）。`{doc_id}.epub` 与归档的 `images/` 都是产物目录里的
+文件，而产物在哪取决于从哪个入口提交的：
+
+| 入口 | 产物目录 | 之后还能取吗 |
+|------|----------|----------------|
+| `POST /process/json`（同步） | `{temp}/{task_id}/tree` | **不能**：端点在 `finally` 里 `rmtree(work_dir)`，归档与 EPUB 只存在于当次响应 |
+| `POST /process`（同步，ZIP） | `{temp}/{task_id}/extracted/tree` | 同上 |
+| `POST /tasks`（异步，ZIP） | `{temp}/{task_id}/extracted/tree` | 能，到 `POPO_TASK_TTL`（默认 86400s）为止，到期由 worker 的 `cleanup_old_work_dirs()` 收回；pending / processing 的任务从不被碰 |
+| `POST /tasks/folder`（异步，MinerU 目录） | 该目录旁的 `tree/` | 能，长期；它不在 temp 里，不会被 TTL 收回 |
+
+所以：“同步跑一下看看”，EPUB 就看那一次响应（`both` 的 ZIP，或 `output_format=epub` 的响应体）；
+要一份任务反复取（下载按钮、给阅读器），走异步。对从未渲染过 EPUB（或产物已不在）的任务调用
+`GET /tasks/{task_id}/result?format=epub`，会得到
+`409 EPUB was not generated for this task; submit it with output_epub=true (or output_format=epub)`。
 
 **示例：**
 ```bash

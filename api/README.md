@@ -116,6 +116,13 @@ off too - the release *is* a recycle - and the worker prints that warning when i
 
 ## API Endpoints
 
+Every example below is `curl`. On a machine that reaches the internet through a proxy, a
+client written with the standard library's `urllib` can fail against this local API with
+`HTTP 503` and an empty body while `curl` returns 200: `no_proxy` written as a CIDR
+(`127.0.0.0/8`) is not matched by `urllib` for `127.0.0.1`, so the request is handed to the
+proxy, which forwards it (the server logs the 200) and then gives up. Name `127.0.0.1` in
+`no_proxy`, or drop `http_proxy` for that call. `requests` matches it and is unaffected.
+
 ### Output Formats
 
 All processing endpoints (`POST /process`, `POST /tasks`, `POST /process/json`) accept an
@@ -155,13 +162,29 @@ For async tasks the format is **fixed at submission time** (`POST /tasks`) and t
 matching body is returned by `GET /tasks/{task_id}/result` once the task completes.
 Invalid values are rejected with HTTP 400.
 
-`GET /tasks/{task_id}/result` also accepts an optional `?format=json|markdown|both`
+`GET /tasks/{task_id}/result` also accepts an optional `?format=json|markdown|both|epub`
 query parameter that overrides the submission-time format for that request only
 (the pipeline is not re-run), e.g. preview markdown while also fetching the JSON tree:
 
 ```bash
 curl -s "http://localhost:8412/tasks/$TASK_ID/result?format=markdown" -o result.md
 ```
+
+**How long the files live** - which decides whether an EPUB can still be fetched.
+`{doc_id}.epub` and the archived `images/` are files in the task's artifact directory, and
+where that is depends on how the document was submitted:
+
+| Entry point | Artifact directory | Fetchable later |
+|---|---|---|
+| `POST /process`, `POST /process/json` (synchronous) | `{temp}/{task_id}/(extracted/)tree` | **no** - the endpoint deletes its work directory in a `finally`, so the EPUB exists only inside that one response |
+| `POST /tasks` (async, ZIP) | `{temp}/{task_id}/extracted/tree` | yes, until `POPO_TASK_TTL` (86400 s by default) lets the worker's `cleanup_old_work_dirs()` reclaim it; tasks that are pending or processing are never touched |
+| `POST /tasks/folder` (async, MinerU folder) | `tree/` beside that folder | yes, indefinitely - it is not in the temp directory, so nothing reclaims it |
+
+So a synchronous run shows the EPUB in that call's response (the `both` ZIP, or the body
+when `output_format=epub`), and a task one fetches it from repeatedly - the download
+button, a reader app. `GET /tasks/{task_id}/result?format=epub` on a document that never
+rendered one, or whose artifact is gone, answers `409 EPUB was not generated for this
+task; submit it with output_epub=true (or output_format=epub)`.
 
 **Examples:**
 ```bash

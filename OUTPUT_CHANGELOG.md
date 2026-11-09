@@ -933,4 +933,93 @@ OCR 输出里的 `page` 是**原书**的页码，而上传的 PDF 可能只是�
 计数与摘要格式、混合 chunk 拼接等）；真实年鉴（OCR 218 页 / PDF 38 页）端到跑通，
 888 节点，产物约 2 MB。
 
+---
+
+## 产物自包含与 EPUB：`embed_images` / `output_epub`（均默认关）
+
+**接口**：`POST /process`、`POST /tasks`、`POST /tasks/folder`（Form 字段）、
+`POST /process/json`（JSON 体字段）；取结果 `GET /tasks/{task_id}/result`（`format=epub`）；
+实现在 `api/services/image_archiver.py` 与 `api/services/epub_builder.py`
+
+### 背景
+
+`output_format` 三档之后，产物依旧只有树 JSON 与 Markdown：图片仍是 MinerU 输出目录里的
+相对路径 `images/<name>`，离开那个目录就打不开；而想把一份文档直接丢给阅读器，还需要一个
+通用格式。本次加两个开关（均默认关）与第四档 `output_format=epub`。
+
+### `embed_images`（默认 `false`）
+
+- 把树引用到的图片（`img_path`，去重、保留首次出现顺序）从 MinerU 输出目录**复制**进产物目录
+  （树 JSON 旁边）并**保持相对路径不变** ——树与 Markdown 里的 `images/...` 引用原样有效，
+  产物从此自包含（也是 EPUB 不依赖 MinerU 目录的前提）。
+- 开启时 `both` 的 ZIP 里多出 `images/…`。
+- 复制不到的（源文件不在、路径越界）**不是错误**：只计数，进结果的 `images_missing`
+  （`missing` + `rejected`），任务照常完成。
+
+### `output_epub`（默认 `false`）
+
+- 在产物目录里多渲染一个 EPUB 3 包 `{doc_id}.epub`：`mimetype`（stored、第一个 entry）、
+  `META-INF/container.xml`、`OEBPS/content.opf`、`OEBPS/nav.xhtml` 与一份
+  `OEBPS/toc.ncx`（给只认 EPUB 2 的阅读器），**每个一级小节一个 XHTML**，引用到的图片嵌进
+  `OEBPS/images/` —— 包自身完整，建完不再碰 MinerU 目录。
+- 渲染规则与 `markdown_builder` **同源**（共用 `_SKIP_TYPES` / `_heading_level` /
+  `_is_real_title` / `_content_to_paragraphs`）：标题→h1..h6、`<|txt_split|>` 拆段、
+  表格 HTML 原样嵌入、`image` 取 `img_path`、`page_number` / `header` / `footer` 等噪声跳过。
+- 图片优先取 `embed_images` 归档的那份，没有就直取 MinerU 目录；解析不到的引用就地跳过并
+  计入 `images_missing`，不致命。
+- 每次渲染说一句：`[worker] epub: N chapters, M images embedded, K missing`。
+- `output_format=epub` **隐含**开启它，不必再传 `output_epub=true`。
+
+### 第四档 `output_format=epub`
+
+| 取值 | 响应体 | Content-Type |
+|------|--------|--------------|
+| `epub` | 渲染好的 EPUB 包 | `application/epub+zip`（`Content-Disposition: attachment; filename="{doc_id}.epub"`） |
+| `both` | ZIP，内含 `{doc_id}.json` + `{doc_id}.md`（+ `images/`、`{doc_id}.epub`） | `application/zip` |
+
+异步任务依旧**提交时定格式并落库**；取结果时 `?format=epub` 可临时改渲染形态，但不能决
+定当初有没有归档图片 —— 这一份没渲染过 EPUB（或产物已不在）则
+`409 EPUB was not generated for this task; submit it with output_epub=true (or output_format=epub)`。
+
+### 产物活多久（谁能取到 EPUB）
+
+那条 409 背地里是“产物已经不在了”，而它在不在**取决于从哪个入口提交的**：
+
+| 入口 | 产物目录 | 之后还能取到 `{doc_id}.epub` / `images/` 吗 |
+|------|----------|--------------------------------------|
+| `POST /process/json`（同步） | `{temp}/{task_id}/tree` | **不能**：端点在 `finally` 里 `rmtree(work_dir)`，归档与 EPUB 只存在于当次响应 |
+| `POST /process`（同步，ZIP） | `{temp}/{task_id}/extracted/tree` | 同上 |
+| `POST /tasks`（异步，ZIP） | `{temp}/{task_id}/extracted/tree` | 能，到 `POPO_TASK_TTL`（默认 86400s）为止 —— 到期由 worker 的 `cleanup_old_work_dirs()` 收回（在跑的任务从不被碰） |
+| `POST /tasks/folder`（异步，MinerU 目录） | 该目录旁的 `tree/` | 能，随时；它不在 temp 里，不被 TTL 收回（但 `embed_images` 的副本也在那里） |
+
+所以：“先同步跑一下看看”，EPUB 就看那一次响应里的（`both` 的 ZIP或 `epub` 的响应体）；
+要一份任务反复取（下载按钮、给阅读器），走 `POST /tasks` 或 `POST /tasks/folder`。
+JSON 来源本身也没有本地 MinerU 目录，图片引用只会记为 missing，EPUB 不含图。
+
+### 数据库
+
+`tasks` 表新增两列 `embed_images` / `output_epub`（`INTEGER DEFAULT 0`），旧库 `init_db` 时
+`ALTER TABLE` 自动迁移；与 `output_format` 一样提交时确定，任务生命周期内不再变。
+
+### 兼容性
+
+- **完全向后兼容**：两个开关默认 `false`，不传时产物与响应逐字节不变。
+- 图片是**复制**不是移动，MinerU 输出目录不受影响；EPUB 是新增文件，不改树 JSON / Markdown
+  的任何字节。
+- 旧库自动迁移，旧任务读出来为 0（即旧行为）。
+- 前端已接：提交表单两个勾选框，结果预览有 EPUB 下载按钮（见 `web/README.md`）。
+
+回归测试与实测：`api/services/test_epub_builder.py` + `api/services/test_image_archiver.py`（共 18 项）：
+包结构与 `mimetype` 居于首位、各 XML 部分良构、标题/拆段/噪声跳过、TOC 锚点与标题一一对应、
+图片嵌入与引用、缺图跳过并上报、表格 HTML 嵌入、空树仍是合法包、ZIP 内含 EPUB；以及
+图片路径收集去重、按相对路径复制、**拒绝绝对与穿越路径**、无源目录时全报 missing、子目录
+图片、ZIP 内含图片 / 不开关时 ZIP 不变。
+
+上表是实跑验的：folder 来源（`/tasks/folder` + `embed_images=true` + `output_epub=true`）的产物为
+`<MinerU 目录>/tree/{doc_id}.epub`、`{doc_id}.json`、`images/`，`?format=epub` 回
+`application/epub+zip`，包内为 `mimetype` / `META-INF/container.xml` / `OEBPS/content.opf` /
+`OEBPS/nav.xhtml` / `OEBPS/toc.ncx` / `OEBPS/chapter-1.xhtml` 加 2 张内嵌图片；异步 ZIP 同样 200，
+产物在 `{temp}/{task_id}/extracted/tree/`；同步 `/process/json` 的 `both` ZIP 里含 `{doc_id}.epub`，
+但事后再取就是 409 —— 它的工作目录已随响应一起删了。
+
 
