@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PopoClient, docIdFromFileName, type HealthInfo, type TaskStatus } from "./api/popo";
+import { PopoClient, docIdFromFileName, type HealthInfo, type SubmitOptions, type TaskStatus } from "./api/popo";
 import {
   getConnection,
   isTauri,
@@ -199,7 +199,7 @@ export default function App() {
   }, [desktop, setup?.phase, connection?.mode, service?.running]);
 
   // ── 提交任务 ───────────────────────────────────────────────────────
-  const submit = useCallback(async (selectedModel: string) => {
+  const submit = useCallback(async (selectedModel: string, options: SubmitOptions = {}) => {
     const c = clientRef.current;
     if (!c) return;
     const created: TaskEntry[] = [];
@@ -207,7 +207,7 @@ export default function App() {
       // 数据源模式「输出文件夹」：服务进程直接读取所选的 MinerU 成果文件夹
       if (!folder) return;
       try {
-        const resp = await c.submitFolderTask(folder, selectedModel);
+        const resp = await c.submitFolderTask(folder, selectedModel, undefined, "json", options);
         const name = folder.split(/[\\/]/).filter(Boolean).pop() || folder;
         created.push({
           taskId: resp.task_id,
@@ -225,7 +225,7 @@ export default function App() {
       if (files.length === 0) return;
       for (const file of files) {
         try {
-          const resp = await c.submitTask(file, selectedModel);
+          const resp = await c.submitTask(file, selectedModel, undefined, "json", options);
           created.push({
             taskId: resp.task_id,
             name: file.name,
@@ -318,7 +318,7 @@ export default function App() {
             folder={folder}
             sourceMode={sourceMode}
             disabled={!health}
-            onSubmit={(model) => void submit(model)}
+            onSubmit={(model, options) => void submit(model, options)}
           />
           <TaskList tasks={tasks} selectedTaskId={selectedTaskId} onSelect={setSelectedTaskId} />
         </div>

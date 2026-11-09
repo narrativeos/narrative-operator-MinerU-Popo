@@ -7,7 +7,15 @@
  */
 
 export type TaskStatus = "pending" | "processing" | "completed" | "failed";
-export type OutputFormat = "json" | "markdown" | "both";
+export type OutputFormat = "json" | "markdown" | "both" | "epub";
+
+/** 提交任务时的成果选项（与后端 embed_images / output_epub 参数对齐，默认均关闭）。 */
+export interface SubmitOptions {
+  /** 图片内档化：把树引用的图片归档进成果，使成果自我完整。 */
+  embedImages?: boolean;
+  /** 输出 EPUB：渲染 {doc_id}.epub 进成果，并随 both ZIP 输出。 */
+  outputEpub?: boolean;
+}
 
 export interface HealthInfo {
   status: string;
@@ -101,22 +109,26 @@ export class PopoClient {
   }
 
   /** 提交异步解析任务（multipart ZIP 上传）。 */
-  submitTask(file: File, model: string, docId?: string, outputFormat: OutputFormat = "json"): Promise<TaskCreateResponse> {
+  submitTask(file: File, model: string, docId?: string, outputFormat: OutputFormat = "json", options: SubmitOptions = {}): Promise<TaskCreateResponse> {
     const form = new FormData();
     form.append("file", file);
     form.append("model", model);
     if (docId) form.append("doc_id", docId);
     form.append("output_format", outputFormat);
+    form.append("embed_images", options.embedImages ? "true" : "false");
+    form.append("output_epub", options.outputEpub ? "true" : "false");
     return this.request("/tasks", { method: "POST", body: form });
   }
 
   /** 提交异步解析任务（数据源模式「输出文件夹」：直接读取本地 MinerU 成果文件夹，仅桌面端可用）。 */
-  submitFolderTask(folder: string, model: string, docId?: string, outputFormat: OutputFormat = "json"): Promise<TaskCreateResponse> {
+  submitFolderTask(folder: string, model: string, docId?: string, outputFormat: OutputFormat = "json", options: SubmitOptions = {}): Promise<TaskCreateResponse> {
     const form = new FormData();
     form.append("folder", folder);
     form.append("model", model);
     if (docId) form.append("doc_id", docId);
     form.append("output_format", outputFormat);
+    form.append("embed_images", options.embedImages ? "true" : "false");
+    form.append("output_epub", options.outputEpub ? "true" : "false");
     return this.request("/tasks/folder", { method: "POST", body: form });
   }
 

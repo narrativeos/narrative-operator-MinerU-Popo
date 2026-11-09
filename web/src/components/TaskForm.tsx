@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { SubmitOptions } from "../api/popo";
 import type { SourceMode } from "./UploadZone";
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
   folder: string | null;
   sourceMode: SourceMode;
   disabled: boolean;
-  onSubmit: (model: string) => void;
+  onSubmit: (model: string, options: SubmitOptions) => void;
 }
 
 const MODEL_LABELS: Record<string, string> = {
@@ -21,6 +22,8 @@ const MODEL_LABELS: Record<string, string> = {
 
 export default function TaskForm({ models, files, folder, sourceMode, disabled, onSubmit }: Props) {
   const [model, setModel] = useState("mineru");
+  const [embedImages, setEmbedImages] = useState(false);
+  const [outputEpub, setOutputEpub] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const hasSource = sourceMode === "folder" ? !!folder : files.length > 0;
@@ -44,13 +47,37 @@ export default function TaskForm({ models, files, folder, sourceMode, disabled, 
         </small>
       </div>
 
+      <div className="field">
+        <label>成果选项</label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={embedImages}
+            onChange={(e) => setEmbedImages(e.target.checked)}
+            disabled={disabled}
+          />
+          图片内档化
+        </label>
+        <small>把成果引用的图片归档进成果目录，成果自我完整（否则仅引用 MinerU 文件夹）。</small>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={outputEpub}
+            onChange={(e) => setOutputEpub(e.target.checked)}
+            disabled={disabled}
+          />
+          输出 EPUB
+        </label>
+        <small>额外渲染 {`{doc_id}`} 的 EPUB 电子书并随 ZIP 成果输出。</small>
+      </div>
+
       <button
         className="btn primary"
         disabled={disabled || !hasSource || submitting}
         onClick={async () => {
           setSubmitting(true);
           try {
-            onSubmit(model);
+            onSubmit(model, { embedImages, outputEpub });
           } finally {
             setSubmitting(false);
           }

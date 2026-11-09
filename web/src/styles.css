@@ -238,6 +238,17 @@ body {
   color: var(--muted);
 }
 
+.field label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.field input[type="checkbox"] {
+  accent-color: var(--accent, #4c8dff);
+}
+
 select,
 input[type="text"],
 input[type="number"] {
