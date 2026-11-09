@@ -145,18 +145,24 @@ def _build_result_zip(
     json_payload: Dict[str, Any],
     markdown: str,
     image_dir: Optional[str] = None,
+    epub_path: Optional[str] = None,
 ) -> bytes:
     """Build an in-memory ZIP containing {doc_id}.json, {doc_id}.md and images.
 
     When ``image_dir`` is given (embed_images archiving produced copies
     under the artifact directory), its files are included under ``images/``
     so the tree's and Markdown's ``images/...`` references resolve inside
-    the archive — the result ZIP is self-contained.
+    the archive — the result ZIP is self-contained.  When ``epub_path`` is
+    given (output_epub rendering), the EPUB is included as ``{doc_id}.epub``.
     """
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(f"{doc_id}.json", json.dumps(json_payload, ensure_ascii=False, indent=4))
         zf.writestr(f"{doc_id}.md", markdown)
+        if epub_path:
+            epub_file = Path(epub_path)
+            if epub_file.is_file():
+                zf.write(epub_file, f"{doc_id}.epub")
         if image_dir:
             images_root = Path(image_dir)
             if images_root.is_dir():
@@ -175,7 +181,9 @@ def _render_process_response(
 
     - ``json``:     the usual ProcessResponse (JSON document tree + TOC)
     - ``markdown``: plain Markdown document (text/markdown)
-    - ``both``:     ZIP archive with {doc_id}.json + {doc_id}.md
+    - ``both``:     ZIP archive with {doc_id}.json + {doc_id}.md (plus
+                    images/ and {doc_id}.epub when those options were on)
+    - ``epub``:     the rendered EPUB archive (application/epub+zip)
     """
     from api.services.markdown_builder import tree_to_markdown
 
@@ -193,6 +201,20 @@ def _render_process_response(
     if output_format == "markdown":
         return Response(content=markdown, media_type="text/markdown; charset=utf-8")
 
+    if output_format == "epub":
+        epub_file = Path(result.get("epub_path") or "")
+        if not epub_file.is_file():
+            raise HTTPException(
+                status_code=409,
+                detail="EPUB was not generated for this task; submit it with "
+                "output_epub=true (or output_format=epub)",
+            )
+        return Response(
+            content=epub_file.read_bytes(),
+            media_type="application/epub+zip",
+            headers={"Content-Disposition": _epub_content_disposition(doc_id)},
+        )
+
     json_payload = {
         "doc_id": doc_id,
         "status": result.get("status", "success"),
@@ -201,7 +223,11 @@ def _render_process_response(
         "toc": result.get("toc") or {},
     }
     zip_bytes = _build_result_zip(
-        doc_id, json_payload, markdown, image_dir=result.get("image_dir") or None
+        doc_id,
+        json_payload,
+        markdown,
+        image_dir=result.get("image_dir") or None,
+        epub_path=result.get("epub_path") or None,
     )
     return Response(
         content=zip_bytes,
@@ -217,10 +243,19 @@ def _zip_content_disposition(doc_id: str) -> str:
     which cannot be encoded in HTTP header latin-1. Use an ASCII fallback
     filename plus the RFC 5987 ``filename*`` extension for full fidelity.
     """
+    return _attachment_content_disposition(doc_id, "zip")
+
+
+def _epub_content_disposition(doc_id: str) -> str:
+    """Content-Disposition header for the result EPUB."""
+    return _attachment_content_disposition(doc_id, "epub")
+
+
+def _attachment_content_disposition(doc_id: str, ext: str) -> str:
     from urllib.parse import quote
 
-    name = f"{doc_id}_result.zip"
-    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip("_") or "result.zip"
+    name = f"{doc_id}_result.{ext}" if ext == "zip" else f"{doc_id}.{ext}"
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip("_") or f"result.{ext}"
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
@@ -455,8 +490,9 @@ async def process_ocr_zip(
     file: UploadFile = File(..., description="ZIP file containing OCR output files"),
     model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
     doc_id: str = Form(None, description="Optional document ID, inferred from filename if not provided"),
-    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)"),
     embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
+    output_epub: bool = Form(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off"),
 ):
     """
     Synchronously parse uploaded files.
@@ -502,6 +538,7 @@ async def process_ocr_zip(
             work_dir=str(work_dir),
             output_format=output_format,
             embed_images=embed_images,
+            output_epub=output_epub,
         )
 
         task = await _wait_task_completion(task_id)
@@ -539,8 +576,9 @@ async def submit_parse_task(
     file: UploadFile = File(..., description="ZIP file containing OCR output files"),
     model: str = Form(..., description="OCR model name"),
     doc_id: str = Form(None, description="Optional document ID"),
-    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)"),
     embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
+    output_epub: bool = Form(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off"),
 ):
     """
     Submit an asynchronous parse task.
@@ -579,6 +617,7 @@ async def submit_parse_task(
         work_dir=str(work_dir),
         output_format=output_format,
         embed_images=embed_images,
+        output_epub=output_epub,
     )
 
     return TaskCreateResponse(
@@ -593,8 +632,9 @@ async def submit_folder_task(
     folder: str = Form(..., description="Absolute path to a folder containing MinerU output (middle_json.json)"),
     model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
     doc_id: str = Form(None, description="Optional document ID, inferred from the folder layout if not provided"),
-    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)"),
     embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
+    output_epub: bool = Form(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off"),
 ):
     """
     Submit an asynchronous parse task from a local MinerU output folder.
@@ -640,6 +680,7 @@ async def submit_folder_task(
         output_format=output_format,
         source_folder=str(extract_dir),
         embed_images=embed_images,
+        output_epub=output_epub,
     )
 
     return TaskCreateResponse(
@@ -674,7 +715,7 @@ async def get_async_task_result(
     task_id: str,
     format: Optional[str] = Query(
         None,
-        description="Optional result format override: json, markdown, both "
+        description="Optional result format override: json, markdown, both, epub "
         "(defaults to the format fixed at submission time)",
     ),
 ):
@@ -736,7 +777,7 @@ async def get_async_task_result(
         else:
             output_format = (task.get("output_format") or "json").strip().lower()
 
-        if output_format in ("markdown", "both"):
+        if output_format in ("markdown", "both", "epub"):
             return _render_process_response(
                 {
                     "tree": tree_data,
@@ -744,6 +785,7 @@ async def get_async_task_result(
                     "status": result_data.get("status", "success"),
                     "message": result_data.get("message", "Document processed successfully"),
                     "image_dir": result_data.get("image_dir", ""),
+                    "epub_path": result_data.get("epub_path", ""),
                 },
                 doc_id,
                 output_format,
@@ -821,6 +863,7 @@ async def process_json_data(request: ProcessRequest):
             work_dir=str(work_dir),
             output_format=output_format,
             embed_images=request.embed_images,
+            output_epub=request.output_epub,
         )
 
         task = await _wait_task_completion(task_id)

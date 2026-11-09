@@ -11,8 +11,9 @@ class ProcessRequest(BaseModel):
     doc_id: str = Field(..., description="Document identifier")
     model: str = Field(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr")
     pages: Dict[str, List[Dict[str, Any]]] = Field(..., description="Pages with blocks keyed by page number")
-    output_format: str = Field("json", description="Output format: json (default), markdown, both (zip of json + markdown)")
+    output_format: str = Field("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)")
     embed_images: bool = Field(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder")
+    output_epub: bool = Field(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off")
 
 
 # --- Response Models ---

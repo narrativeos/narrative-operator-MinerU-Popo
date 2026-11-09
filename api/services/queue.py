@@ -40,6 +40,7 @@ def init_db() -> None:
                 output_format TEXT DEFAULT 'json',
                 source_folder TEXT DEFAULT '',
                 embed_images INTEGER DEFAULT 0,
+                output_epub INTEGER DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -61,6 +62,13 @@ def init_db() -> None:
         # artifact so it is self-contained (see api/services/image_archiver).
         try:
             conn.execute("ALTER TABLE tasks ADD COLUMN embed_images INTEGER DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass  # column already present
+        # Migrate databases created before output_epub existed. When set, the
+        # worker renders {doc_id}.epub into the artifact (see
+        # api/services/epub_builder).
+        try:
+            conn.execute("ALTER TABLE tasks ADD COLUMN output_epub INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
             pass  # column already present
         conn.commit()
@@ -112,6 +120,7 @@ def create_task(
     output_format: str = "json",
     source_folder: str = "",
     embed_images: bool = False,
+    output_epub: bool = False,
 ) -> Dict[str, Any]:
     """Create a new task."""
     conn = _get_conn()
@@ -119,10 +128,10 @@ def create_task(
         now = datetime.utcnow().isoformat()
         conn.execute(
             """
-            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, source_folder, embed_images, created_at, updated_at)
-            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, source_folder, embed_images, output_epub, created_at, updated_at)
+            VALUES (?, ?, ?, 'pending', 'Task queued', ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (task_id, doc_id, model, file_name, work_dir, output_format, source_folder, int(bool(embed_images)), now, now),
+            (task_id, doc_id, model, file_name, work_dir, output_format, source_folder, int(bool(embed_images)), int(bool(output_epub)), now, now),
         )
         conn.commit()
         return {
@@ -136,6 +145,7 @@ def create_task(
             "output_format": output_format,
             "source_folder": source_folder,
             "embed_images": int(bool(embed_images)),
+            "output_epub": int(bool(output_epub)),
             "created_at": now,
             "updated_at": now,
             "error": "",

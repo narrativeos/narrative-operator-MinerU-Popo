@@ -85,7 +85,8 @@ All processing endpoints (`POST /process`, `POST /tasks`, `POST /process/json`) 
 |-------|----------|
 | `json` (default) | JSON document tree + TOC (the usual `ProcessResponse` / `TaskResultResponse`) |
 | `markdown` | Markdown document, `Content-Type: text/markdown; charset=utf-8` |
-| `both` | ZIP archive (`application/zip`, `Content-Disposition: attachment; filename="{doc_id}_result.zip"`) containing `{doc_id}.json` + `{doc_id}.md` (plus `images/` when `embed_images` is enabled) |
+| `both` | ZIP archive (`application/zip`, `Content-Disposition: attachment; filename="{doc_id}_result.zip"`) containing `{doc_id}.json` + `{doc_id}.md` (plus `images/` when `embed_images` is enabled, `{doc_id}.epub` when `output_epub` is enabled) |
+| `epub` | EPUB 3 archive (`application/epub+zip`, `Content-Disposition: attachment; filename="{doc_id}.epub"`); implies `output_epub` |
 
 Markdown rendering rules: heading nodes (`1 <= level <= 6`) become ATX headings,
 `<\|txt_split\|>` splits paragraphs, `<\|txt_contd\|>` joins continuations, table
@@ -100,6 +101,15 @@ every image the tree references into the popo artifact directory
 artifact becomes self-contained — and the `both` ZIP bundles those copies under
 `images/`. The stored result additionally carries `image_dir` plus
 `images_archived` / `images_missing` counts.
+
+**EPUB output (`output_epub`, default `false`):** when enabled, the worker
+renders `{doc_id}.epub` into the artifact directory after tree building — a
+self-contained EPUB 3 package (chapters split at level-1 headings, TOC
+navigation, and every referenced image embedded) — and the `both` ZIP
+includes it. With `output_format=epub` the EPUB binary itself is the
+response. Images resolve from the archived copies when `embed_images` is on,
+otherwise straight from the MinerU folder; unresolvable references are
+skipped and reported in the result.
 
 For async tasks the format is **fixed at submission time** (`POST /tasks`) and the
 matching body is returned by `GET /tasks/{task_id}/result` once the task completes.
@@ -167,6 +177,7 @@ Content-Type: multipart/form-data
 | `doc_id` | String | No | Document ID, auto-detected from ZIP structure if omitted |
 | `output_format` | String | No | `json` (default), `markdown`, or `both` — see [Output Formats](#output-formats) |
 | `embed_images` | Bool | No | Archive referenced images into the result artifact (default `false` keeps referencing the MinerU folder) — see [Output Formats](#output-formats) |
+| `output_epub` | Bool | No | Render `{doc_id}.epub` into the artifact and include it in the `both` ZIP (default `false`) |
 
 Uploads a ZIP, **blocks until the full pipeline completes**, then returns the document tree.
 
@@ -227,6 +238,7 @@ Content-Type: multipart/form-data
 | `doc_id` | String | No | Document ID, auto-detected if omitted |
 | `output_format` | String | No | `json` (default), `markdown`, or `both` — fixed at submission, see [Output Formats](#output-formats) |
 | `embed_images` | Bool | No | Archive referenced images into the result artifact (default `false` keeps referencing the MinerU folder) |
+| `output_epub` | Bool | No | Render `{doc_id}.epub` into the artifact and include it in the `both` ZIP (default `false`) |
 
 Uploads a ZIP and **returns immediately** with a `task_id`. The task is queued in SQLite and processed by a background worker.
 
@@ -263,6 +275,7 @@ Content-Type: multipart/form-data
 | `doc_id` | String | No | Document ID, auto-detected from the folder layout if omitted |
 | `output_format` | String | No | `json` (default), `markdown`, or `both` — fixed at submission, see [Output Formats](#output-formats) |
 | `embed_images` | Bool | No | Archive referenced images into the result artifact (default `false` keeps referencing the MinerU folder) |
+| `output_epub` | Bool | No | Render `{doc_id}.epub` into the artifact and include it in the `both` ZIP (default `false`) |
 
 Unlike `POST /tasks` (ZIP upload), this endpoint **takes no file**: the service reads the MinerU output directly from the selected folder — no packaging, upload, or extraction. The desktop app's "output folder" data-source mode calls this endpoint.
 
@@ -431,8 +444,9 @@ Content-Type: application/json
 
 Submit pre-normalized pages data directly (skip label normalization step).
 The JSON body also accepts `output_format` (`json` / `markdown` / `both`, default
-`json`) and `embed_images` (default `false`; with no local MinerU folder there is
-nothing to archive, so references are reported as missing).
+`json`), `embed_images` (default `false`; with no local MinerU folder there is
+nothing to archive, so references are reported as missing) and `output_epub`
+(default `false`; the EPUB builds without images in that case).
 
 **Example:**
 ```bash

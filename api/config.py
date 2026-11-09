@@ -29,7 +29,10 @@ TASK_TTL_SECONDS = int(os.environ.get("POPO_TASK_TTL", "86400"))  # 24 hours
 #   json     -> JSON document tree (default)
 #   markdown -> Markdown document (text/markdown)
 #   both     -> ZIP archive containing {doc_id}.json + {doc_id}.md
-OUTPUT_FORMATS = ["json", "markdown", "both"]
+#               (plus images/ when embed_images is on, {doc_id}.epub when
+#               output_epub is on)
+#   epub     -> EPUB 3 archive (application/epub+zip); implies building it
+OUTPUT_FORMATS = ["json", "markdown", "both", "epub"]
 
 # Supported OCR models
 SUPPORTED_MODELS = [

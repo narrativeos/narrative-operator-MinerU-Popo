@@ -61,6 +61,10 @@ def process_task(task_id: str, worker_id: str) -> None:
     # artifact so it is self-contained (default: off, keep referencing the
     # MinerU folder).
     embed_images = bool(int(task.get("embed_images") or 0))
+    # output_epub: render {doc_id}.epub into the artifact after tree
+    # building (default off). output_format == "epub" implies it too.
+    output_epub = bool(int(task.get("output_epub") or 0))
+    output_format = (task.get("output_format") or "json").strip().lower()
 
     # Expose the in-flight task to maybe_recycle_mid_document() (called from
     # the inference chunk loop): if the MPS pool grows past the machine's
@@ -273,6 +277,26 @@ def process_task(task_id: str, worker_id: str) -> None:
             if images_archived:
                 image_dir = str(tree_dir / "images")
 
+        # Optional EPUB rendering (output_epub, implied by output_format
+        # "epub"): build the self-contained EPUB 3 archive into the artifact
+        # directory. Images resolve from the archived copies when present,
+        # otherwise straight from the MinerU folder.
+        epub_path = ""
+        if output_epub or output_format == "epub":
+            from api.services.epub_builder import build_epub
+            epub_stats = build_epub(
+                tree_data["tree"],
+                Path(image_dir).parent if image_dir else source_root,
+                tree_dir / f"{doc_id}.epub",
+                doc_id=doc_id,
+            )
+            epub_path = str(tree_dir / f"{doc_id}.epub")
+            print(
+                f"  [worker] epub: {epub_stats['chapters']} chapters, "
+                f"{len(epub_stats['images_embedded'])} images embedded, "
+                f"{len(epub_stats['images_missing'])} missing"
+            )
+
         # Save result (95% -> 100%)
         update_task_status(task_id, "processing", "[95%] Saving result...")
         # Ensure toc is always a valid dict (never None or empty)
@@ -296,6 +320,9 @@ def process_task(task_id: str, worker_id: str) -> None:
             "image_dir": image_dir,
             "images_archived": len(images_archived),
             "images_missing": len(images_missing),
+            # EPUB rendering (output_epub): path of the generated archive
+            # inside the artifact; empty when EPUB output is off.
+            "epub_path": epub_path,
         }
         # Debug: log toc data before saving
         print(f"  [worker] toc data type: {type(toc_data)}")
