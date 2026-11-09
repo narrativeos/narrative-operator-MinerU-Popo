@@ -57,6 +57,10 @@ def process_task(task_id: str, worker_id: str) -> None:
     doc_id = task.get("doc_id", "")
     model = task.get("model", "")
     work_dir = task.get("work_dir", "")
+    # embed_images: archive the images the tree references into the result
+    # artifact so it is self-contained (default: off, keep referencing the
+    # MinerU folder).
+    embed_images = bool(int(task.get("embed_images") or 0))
 
     # Expose the in-flight task to maybe_recycle_mid_document() (called from
     # the inference chunk loop): if the MPS pool grows past the machine's
@@ -86,10 +90,11 @@ def process_task(task_id: str, worker_id: str) -> None:
             if candidate.is_file():
                 json_input_path = candidate
         source_folder = (task.get("source_folder") or "").strip()
+        source_root = None
         if json_input_path is None and source_folder:
-            extract_dir = Path(source_folder)
+            extract_dir = source_root = Path(source_folder)
         elif json_input_path is None:
-            extract_dir = Path(work_dir) / "extracted"
+            extract_dir = source_root = Path(work_dir) / "extracted"
 
         # Step 1: Normalize labels (5% -> 15%)
         update_task_status(task_id, "processing", "[5%] Normalizing labels...")
@@ -253,6 +258,21 @@ def process_task(task_id: str, worker_id: str) -> None:
         txt_dir = extract_dir / "txt"
         tree_data = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
 
+        # Optional image archiving (embed_images): copy the images the tree
+        # references out of the MinerU folder into the artifact directory so
+        # the popo result is self-contained. References that cannot be
+        # resolved locally are reported in the result, never fatal.
+        image_dir = ""
+        images_archived: list = []
+        images_missing: list = []
+        if embed_images:
+            from api.services.image_archiver import archive_images
+            stats = archive_images(tree_data["tree"], source_root, tree_dir)
+            images_archived = stats["archived"]
+            images_missing = stats["missing"] + stats["rejected"]
+            if images_archived:
+                image_dir = str(tree_dir / "images")
+
         # Save result (95% -> 100%)
         update_task_status(task_id, "processing", "[95%] Saving result...")
         # Ensure toc is always a valid dict (never None or empty)
@@ -270,6 +290,12 @@ def process_task(task_id: str, worker_id: str) -> None:
             "tree": tree_data["tree"],
             "toc": toc_data,
             "metadata": metadata_data,
+            # Image archiving (embed_images): directory of the archived
+            # copies inside the artifact, plus per-reference statistics.
+            # Empty/0 when archiving is off or nothing could be archived.
+            "image_dir": image_dir,
+            "images_archived": len(images_archived),
+            "images_missing": len(images_missing),
         }
         # Debug: log toc data before saving
         print(f"  [worker] toc data type: {type(toc_data)}")

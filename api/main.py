@@ -140,12 +140,30 @@ def _validate_output_format(output_format: Optional[str]) -> str:
     return fmt
 
 
-def _build_result_zip(doc_id: str, json_payload: Dict[str, Any], markdown: str) -> bytes:
-    """Build an in-memory ZIP containing {doc_id}.json and {doc_id}.md."""
+def _build_result_zip(
+    doc_id: str,
+    json_payload: Dict[str, Any],
+    markdown: str,
+    image_dir: Optional[str] = None,
+) -> bytes:
+    """Build an in-memory ZIP containing {doc_id}.json, {doc_id}.md and images.
+
+    When ``image_dir`` is given (embed_images archiving produced copies
+    under the artifact directory), its files are included under ``images/``
+    so the tree's and Markdown's ``images/...`` references resolve inside
+    the archive — the result ZIP is self-contained.
+    """
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(f"{doc_id}.json", json.dumps(json_payload, ensure_ascii=False, indent=4))
         zf.writestr(f"{doc_id}.md", markdown)
+        if image_dir:
+            images_root = Path(image_dir)
+            if images_root.is_dir():
+                for img in sorted(images_root.rglob("*")):
+                    if img.is_file():
+                        rel = img.relative_to(images_root).as_posix()
+                        zf.write(img, f"images/{rel}")
     return buf.getvalue()
 
 
@@ -182,7 +200,9 @@ def _render_process_response(
         "tree": tree,
         "toc": result.get("toc") or {},
     }
-    zip_bytes = _build_result_zip(doc_id, json_payload, markdown)
+    zip_bytes = _build_result_zip(
+        doc_id, json_payload, markdown, image_dir=result.get("image_dir") or None
+    )
     return Response(
         content=zip_bytes,
         media_type="application/zip",
@@ -436,6 +456,7 @@ async def process_ocr_zip(
     model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
     doc_id: str = Form(None, description="Optional document ID, inferred from filename if not provided"),
     output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
 ):
     """
     Synchronously parse uploaded files.
@@ -447,6 +468,11 @@ async def process_ocr_zip(
     - ``json`` (default): JSON document tree + TOC
     - ``markdown``: Markdown document (text/markdown)
     - ``both``: ZIP archive containing {doc_id}.json + {doc_id}.md
+
+    ``embed_images`` (default false): when true, the images the tree
+    references are copied into the result artifact (and into the ``both``
+    ZIP under ``images/``), making the output self-contained instead of
+    pointing back at the MinerU output folder.
     """
     if model not in SUPPORTED_MODELS:
         raise HTTPException(
@@ -475,6 +501,7 @@ async def process_ocr_zip(
             file_name=file.filename or "unknown",
             work_dir=str(work_dir),
             output_format=output_format,
+            embed_images=embed_images,
         )
 
         task = await _wait_task_completion(task_id)
@@ -513,6 +540,7 @@ async def submit_parse_task(
     model: str = Form(..., description="OCR model name"),
     doc_id: str = Form(None, description="Optional document ID"),
     output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
 ):
     """
     Submit an asynchronous parse task.
@@ -550,6 +578,7 @@ async def submit_parse_task(
         file_name=file.filename or "unknown",
         work_dir=str(work_dir),
         output_format=output_format,
+        embed_images=embed_images,
     )
 
     return TaskCreateResponse(
@@ -565,6 +594,7 @@ async def submit_folder_task(
     model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
     doc_id: str = Form(None, description="Optional document ID, inferred from the folder layout if not provided"),
     output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown)"),
+    embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
 ):
     """
     Submit an asynchronous parse task from a local MinerU output folder.
@@ -609,6 +639,7 @@ async def submit_folder_task(
         work_dir="",
         output_format=output_format,
         source_folder=str(extract_dir),
+        embed_images=embed_images,
     )
 
     return TaskCreateResponse(
@@ -712,6 +743,7 @@ async def get_async_task_result(
                     "toc": result_data.get("toc"),
                     "status": result_data.get("status", "success"),
                     "message": result_data.get("message", "Document processed successfully"),
+                    "image_dir": result_data.get("image_dir", ""),
                 },
                 doc_id,
                 output_format,
@@ -788,6 +820,7 @@ async def process_json_data(request: ProcessRequest):
             file_name="json",
             work_dir=str(work_dir),
             output_format=output_format,
+            embed_images=request.embed_images,
         )
 
         task = await _wait_task_completion(task_id)

@@ -82,9 +82,11 @@ python -c "from api.services.worker import run_worker; run_worker()"
 |-------|------|
 | `json`（默认） | JSON 文档树 + TOC（即原有的 `ProcessResponse` / `TaskResultResponse`） |
 | `markdown` | Markdown 文档，`Content-Type: text/markdown; charset=utf-8` |
-| `both` | ZIP 压缩包（`application/zip`，`Content-Disposition: attachment; filename="{doc_id}_result.zip"`），内含 `{doc_id}.json` + `{doc_id}.md` |
+| `both` | ZIP 压缩包（`application/zip`，`Content-Disposition: attachment; filename="{doc_id}_result.zip"`），内含 `{doc_id}.json` + `{doc_id}.md`（开启 `embed_images` 时另含 `images/`） |
 
 Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`<\|txt_split\|>` 分段、`<\|txt_contd\|>` 拼接续段，表格内容（HTML）原样嵌入，图片渲染为 `![说明](img_path)`，`page_number` / `header` / `footer` / `page_footnote` 节点跳过。
+
+**图片内档化（`embed_images`，默认 `false`）**：默认情况下树中的 `img_path` 是指向 MinerU 输出文件夹的相对引用（`images/xxx.jpg`）。传 `embed_images=true` 时，Worker 在建树完成后把树引用到的图片拷贝进 popo 成果目录（`<成果>/images/`，引用保持不变），成果自此自我完整；`both` 打包 ZIP 时这些图片一并放入包内 `images/` 目录。结果中另附 `image_dir`（档案目录路径）与 `images_archived` / `images_missing`（归档成功 / 缺失数量）字段。
 
 异步任务的格式在**提交时（`POST /tasks`）确定**，任务完成后 `GET /tasks/{task_id}/result` 按该格式返回。非法取值返回 HTTP 400。
 
@@ -147,6 +149,7 @@ Content-Type: multipart/form-data
 | `model` | String | 是 | OCR 模型：`mineru`、`monkeyocr`、`PaddleOCR-VL-1.5`、`dolphin`、`glm-ocr` |
 | `doc_id` | String | 否 | 文档 ID，不填则从 ZIP 结构自动推断 |
 | `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 见[输出格式](#输出格式) |
+| `embed_images` | Bool | 否 | 是否将树引用的图片内档化进成果（默认 `false`，保持引用 MinerU 文件夹）— 见[输出格式](#输出格式) |
 
 上传 ZIP，**阻塞等待完整流水线执行完毕**，在同一响应中返回文档树。
 
@@ -206,6 +209,7 @@ Content-Type: multipart/form-data
 | `model` | String | 是 | OCR 模型名称 |
 | `doc_id` | String | 否 | 文档 ID，不填则自动推断 |
 | `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 提交时确定，见[输出格式](#输出格式) |
+| `embed_images` | Bool | 否 | 是否将树引用的图片内档化进成果（默认 `false`，保持引用 MinerU 文件夹） |
 
 上传 ZIP 后**立即返回** `task_id`。任务进入 SQLite 队列，由后台 Worker 异步处理。
 
@@ -241,6 +245,7 @@ Content-Type: multipart/form-data
 | `model` | String | 是 | OCR 模型名称 |
 | `doc_id` | String | 否 | 文档 ID，不填则按文件夹布局自动推断 |
 | `output_format` | String | 否 | `json`（默认）、`markdown`、`both` — 提交时确定，见[输出格式](#输出格式) |
+| `embed_images` | Bool | 否 | 是否将树引用的图片内档化进成果（默认 `false`，保持引用 MinerU 文件夹） |
 
 与 `POST /tasks`（上传 ZIP）不同：该接口**不接收文件**，服务进程直接读取所选文件夹中的 MinerU 输出，无需打包、上传或解压。桌面端「输出文件夹」数据源模式即调用此接口。
 
@@ -407,7 +412,7 @@ POST /process/json
 Content-Type: application/json
 ```
 
-直接提交已归一化的页面数据（跳过标签归一化步骤）。JSON 请求体同样支持 `output_format`（`json` / `markdown` / `both`，默认 `json`）。
+直接提交已归一化的页面数据（跳过标签归一化步骤）。JSON 请求体同样支持 `output_format`（`json` / `markdown` / `both`，默认 `json`）与 `embed_images`（默认 `false`；JSON 来源没有本地 MinerU 文件夹，图片引用会记为缺失）。
 
 **示例：**
 ```bash
