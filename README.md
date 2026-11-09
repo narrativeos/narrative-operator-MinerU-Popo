@@ -209,6 +209,12 @@ The weights load with the first task and then stay on the GPU. `./setup.sh --mod
 instead: five quiet minutes and the worker hands the memory back to the OS, the next task pays a cold start, and
 the API keeps serving in between ([details](./api/README.md#the-model-on-demand)).
 
+An excerpt is not an error. The page numbers in the OCR output are the ones of the whole book, so a PDF holding only
+part of it has fewer pages than the OCR names: those pages are rendered as blank pages carrying their number, the
+structure is still built from the text, and the run finishes. The task's progress line says how many
+— `Processing completed (218 pages) · 179 page(s) not in this PDF (39-218)`
+([details](./api/README.md#a-part-of-a-book)).
+
 The endpoints, the progress fields and the task queue are documented in [api/README.md](./api/README.md); `web/` is
 the browser front end and `desktop/` the Tauri app, both of which start this service themselves. To run the inference
 worker as a process of its own next to the API: `bash scripts/start_popo_local.sh all`.

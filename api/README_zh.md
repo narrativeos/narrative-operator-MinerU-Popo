@@ -587,6 +587,41 @@ curl -s http://localhost:8412/api/requests | python -m json.tool          # 列�
 curl -s "http://localhost:8412/api/requests?id=$ID" | python -m json.tool # 单条（含入参/响应）
 ```
 
+### 记录字段
+
+`GET /api/requests` 与 `GET /api/monitor` 一样在 OpenAPI schema（`/docs`）里；两个 HTML 页不在，
+与 `/monitor` 的处理一致。
+
+```json
+{
+  "requests": [
+    {"id": "8f2c1a9d3b70", "method": "POST", "path": "/tasks/folder", "query": "",
+     "client": "127.0.0.1", "started_at": 1730900000.1, "state": "completed",
+     "http_status": 202, "wallclock_s": 0.04, "request_bytes": 412, "response_bytes": 96,
+     "request_truncated": false, "response_truncated": false,
+     "doc_id": "mydoc", "task_id": "5e2bd0a1c4f7a8b3", "model": "mineru",
+     "output_format": "json", "embed_images": false, "epub": false, "source": "folder"}
+  ],
+  "enabled": true, "kept": 4, "retention": 100, "capture_chars": 262144,
+  "persistent": false, "host": "0.0.0.0", "port": 8412
+}
+```
+
+`state` 为 `open`（调用还在处理）、`completed` 或 `error`；`*_truncated` 表示那一页碰过了
+`POPO_API_MONITOR_CAPTURE` 的上限。端点知道就会补上的字段：`doc_id`、`task_id`、`model`、
+`output_format`、`embed_images`、`epub`、`file_name`、`source`（`upload` / `folder` / `json`）、
+`source_folder`、`progress`、`error`。
+
+`?id=` 返回单条，并补上列表省掉的二页：
+
+- `request`——调用带的 JSON，以文本形式；上传类调用则是 `{"file": ..., "bytes": N}`，绝不存内容。
+- `response`——模型答的 JSON 或 Markdown 文档，以文本形式；响应是文件（结果 ZIP）时为
+  `{"media_type": ..., "bytes": N}`；而被拒绝的调用，就是客户端收到的 `{"detail": ...}`，
+  同时会被放进 `error`，所以列表里标红的一行自己就能说出为什么标红。
+
+记录已被丢掉时答 `404 Request no longer retained`；监控关闭时列表为空且 `enabled` 为 false，
+页面会直接这么写，而不是给一张空表。
+
 ## 数据库结构
 
 SQLite 数据库（`popo_tasks.db`）包含单个 `tasks` 表：

@@ -170,9 +170,12 @@ async def api_monitor_middleware(request: Request, call_next):
         monitor.reset()            # so a task handling the next call cannot reach this record
 
 
-@app.get("/api/requests", include_in_schema=False)
+@app.get("/api/requests", tags=["monitor"], summary="Request Monitor Records",
+         description="The request monitor's in-memory buffer: the list newest first, or one record with its "
+                     "request and response panes via ?id=. The page at /api-monitor reads this; the monitor is "
+                     "configured with POPO_API_MONITOR / POPO_API_MONITOR_RETENTION / POPO_API_MONITOR_CAPTURE.")
 async def api_request_records(
-    request_id: Optional[str] = Query(None, alias="id", description="One record by id"),
+    request_id: Optional[str] = Query(None, alias="id", description="The id of one record, with its captured panes"),
 ):
     """The request monitor's buffer: the list newest first, or one record (?id=).
 

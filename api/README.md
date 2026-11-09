@@ -633,6 +633,45 @@ curl -s http://localhost:8412/api/requests | python -m json.tool          # the 
 curl -s "http://localhost:8412/api/requests?id=$ID" | python -m json.tool # one record, with its panes
 ```
 
+### The Record
+
+`GET /api/requests` is in the OpenAPI schema (`/docs`) like `GET /api/monitor` is; the two
+HTML pages are not, in keeping with `/monitor`.
+
+```json
+{
+  "requests": [
+    {"id": "8f2c1a9d3b70", "method": "POST", "path": "/tasks/folder", "query": "",
+     "client": "127.0.0.1", "started_at": 1730900000.1, "state": "completed",
+     "http_status": 202, "wallclock_s": 0.04, "request_bytes": 412, "response_bytes": 96,
+     "request_truncated": false, "response_truncated": false,
+     "doc_id": "mydoc", "task_id": "5e2bd0a1c4f7a8b3", "model": "mineru",
+     "output_format": "json", "embed_images": false, "epub": false, "source": "folder"}
+  ],
+  "enabled": true, "kept": 4, "retention": 100, "capture_chars": 262144,
+  "persistent": false, "host": "0.0.0.0", "port": 8412
+}
+```
+
+`state` is `open` (the call is still being handled), `completed` or `error`, and
+`*_truncated` says the pane in question hit `POPO_API_MONITOR_CAPTURE`. What the
+endpoints add when they know it: `doc_id`, `task_id`, `model`, `output_format`,
+`embed_images`, `epub`, `file_name`, `source` (`upload` / `folder` / `json`),
+`source_folder`, `progress`, `error`.
+
+`?id=` returns one record and adds the two panes the list leaves out:
+
+- `request` - the JSON a call carried, as text; for an upload, `{"file": ..., "bytes": N}`
+  and never its bytes.
+- `response` - the JSON a model answered with or the Markdown document, as text; for a
+  file response (the result ZIP), `{"media_type": ..., "bytes": N}`; and for a call that
+  was refused, the `{"detail": ...}` the client got, which is also copied into `error` so
+  a red row explains itself in the list.
+
+A record no longer retained answers `404 Request no longer retained`; with the monitor
+off the list is empty and `enabled` is false, which is what the page shows instead of an
+empty table.
+
 ## Database Schema
 
 The SQLite database (`popo_tasks.db`) contains a single `tasks` table:

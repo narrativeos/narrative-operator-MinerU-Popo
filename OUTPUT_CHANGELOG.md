@@ -885,4 +885,52 @@ API 此前只返回 JSON 文档树（`ProcessResponse` / `TaskResultResponse`）
 `output_cases/trees/6.json` 真实样例树冒烟与 ZIP 内容校验）；
 旧库迁移、三模式响应类型、OpenAPI schema 实测验证通过。
 
+---
+
+## 节选文档：PDF 页数少于 OCR 报的页码时，缺失页渲染为空白页
+
+**接口**：所有走推理的入口（`POST /process`、`POST /tasks`、`POST /tasks/folder`、
+`POST /process/json`）；实现在 `post_processing/inference.py`
+
+### 背景
+
+OCR 输出里的 `page` 是**原书**的页码，而上传的 PDF 可能只是其中一部分（一份年鉴抽了
+38 页，OCR 却报了 1-218 页）。此前视觉通道按页码取图，`doc[page_num - 1]` 直接抛
+`IndexError: page 38 not in document`，整份文档失败。但结构是从文本建的，而文本是全的
+——这个失败没有必要。
+
+### 变更内容
+
+- 取不到图的页不再抛错：改成一张**写着页码的空白页**，尺寸取该 PDF 里已有页的尺寸
+  （于是 peak 量化把它当整页大小算）——与「JSON 任务未带 PDF」时同一个答案。
+- 每份文档第一次发生时记一条 worker 日志：
+
+  ```text
+  [pages] the OCR names pages 39-218 that are not in this PDF - 179 page(s) rendered as
+          blank pages carrying their number; the visual pass sees the text of those pages only
+  ```
+
+- 完成的进度行加一句短摘要（`GET /tasks/{task_id}` 的 `progress` 与 `/monitor` 都读这里）：
+
+  ```text
+  [100%] Processing completed (218 pages) · 179 page(s) not in this PDF (39-218)
+  ```
+
+- 缺失页集合每份文档开始时清空，不会串到下一份。
+
+### 影响
+
+- 树的结构与产出文件的格式**不变**；变的只是这些页在视觉通道里看到的是空白页。若某一页
+  的真实内容要靠图才能定（整页是图表之类），那一页的视觉判断会偏保守。
+- 若节选本身就是按节选的页做的 OCR，把对应页的 PDF 一起上传即可，页码就对上了。
+
+### 兼容性
+
+- 页数对得上的文档**逐字节不变**，一条日志也不会多。
+- 以前会失败（`page N not in document`）的节选文档现在会完成 ——这是唯一的差异。
+
+回归测试：`api/services/test_partial_document_pages.py`（越界页不抛错、真实页仍走原路、
+计数与摘要格式、混合 chunk 拼接等）；真实年鉴（OCR 218 页 / PDF 38 页）端到跑通，
+888 节点，产物约 2 MB。
+
 

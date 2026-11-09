@@ -210,6 +210,11 @@ curl -X POST http://localhost:8412/process -F "file=@page_2_mineru.zip" -F "mode
 显存交给系统，下一个任务重新付一次冷启动，期间 API 一直服务（详见
 [api/README_zh.md](./api/README_zh.md#模型按需加载)）。
 
+文档是节选的也不算错误。OCR 输出里的页码是原书的页码，因此只含其中一部分的 PDF 页数会比 OCR 报的少：那些页
+会被渲染成一张写着页码的空白页，结构仍旧从文本里建，运行会跑完。任务那一行会说多少个对不上 ——
+`Processing completed (218 pages) · 179 page(s) not in this PDF (39-218)`（详见
+[api/README_zh.md](./api/README_zh.md#节选文档)）。
+
 接口、进度字段与任务队列见 [api/README_zh.md](./api/README_zh.md)；`web/` 是浏览器前端，`desktop/` 是 Tauri 桌面端，
 两者都会自己启动本服务。想让推理 Worker 作为独立进程与 API 一起跑起来：`bash scripts/start_popo_local.sh all`。
 
