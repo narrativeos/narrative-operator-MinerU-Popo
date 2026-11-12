@@ -126,6 +126,13 @@ recycle——worker 启动时会把这句提醒打出来。
 
 Markdown 渲染规则：标题节点（`1 <= level <= 6`）转为 ATX 标题，`<\|txt_split\|>` 分段、`<\|txt_contd\|>` 拼接续段，表格内容（HTML）原样嵌入，图片渲染为 `![说明](img_path)`，`page_number` / `header` / `footer` / `page_footnote` 节点跳过。
 
+**成果里的 Markdown（`markdown.md`，始终生成）**：建树阶段会把上面这套渲染写进成果目录的 `markdown.md`，与 `{doc_id}.json` 同目录同名——MinerU 自己的文件夹里本就带一份 `markdown.md`，这份按重排后的层级取代它：标题由节点的 `level` 决定，被降级或提升的标题落在树给出的那一级，而不是 OCR 的那一级。结果中以 `markdown_path` 记录该文件位置。早于本变更的产物（或被回填脚本改过的产物）不必重跑流水线即可就地补渲染：
+
+```bash
+python3 scripts/export_markdown.py ~/.TraceView/<project>          # 写 popo/markdown.md
+python3 scripts/export_markdown.py <path/to/popo_result.json> --stdout
+```
+
 **图片内档化（`embed_images`，默认 `false`）**：默认情况下树中的 `img_path` 是指向 MinerU 输出文件夹的相对引用（`images/xxx.jpg`）。传 `embed_images=true` 时，Worker 在建树完成后把树引用到的图片拷贝进 popo 成果目录（`<成果>/images/`，引用保持不变），成果自此自我完整；`both` 打包 ZIP 时这些图片一并放入包内 `images/` 目录。结果中另附 `image_dir`（档案目录路径）与 `images_archived` / `images_missing`（归档成功 / 缺失数量）字段。
 
 **EPUB 输出（`output_epub`，默认 `false`）**：开启后 Worker 在建树完成后把 `{doc_id}.epub` 渲染进成果目录——自我完整的 EPUB 3 包（按一级标题分章、带目录导航、内嵌全部引用到的图片），`both` 打包 ZIP 时一并放入；`output_format=epub` 时响应体直接返回该 EPUB 文件。图片优先取 `embed_images` 的归档副本，否则直接取 MinerU 文件夹；无法解析的引用会被跳过并记入结果统计。

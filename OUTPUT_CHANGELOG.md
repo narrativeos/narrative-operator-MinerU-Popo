@@ -1022,4 +1022,63 @@ JSON 来源本身也没有本地 MinerU 目录，图片引用只会记为 missin
 产物在 `{temp}/{task_id}/extracted/tree/`；同步 `/process/json` 的 `both` ZIP 里含 `{doc_id}.epub`，
 但事后再取就是 409 —— 它的工作目录已随响应一起删了。
 
+## 产物里的 Markdown：`tree/markdown.md`（始终生成）
 
+### 动机
+
+MinerU 自己的输出目录里就带一份 `markdown.md`（扁平、按 OCR 版式排布）。Popo 侧此前只有
+`output_format=markdown` 现渲染的响应体与 `both` ZIP 里的 `{doc_id}.md`，**产物目录里那份
+Markdown 一直不存在** —— 拿着 `popo_result.json` 的人看不到重新结构化之后的层级。
+
+现在树构建阶段顺手把它写出来，与树 JSON 同目录同名（对齐 MinerU 的命名）：
+
+```
+<产物目录>/
+├── {doc_id}.json      ← 树 + TOC（原有）
+├── markdown.md        ← 新增：按重排后的层级渲染
+└── images/            ← 仅 embed_images=true 时
+```
+
+### 以什么为准
+
+渲染只认树：`markdown_builder.tree_to_markdown()` 走节点 `level`（1–6 → `#`…`######`）、
+`title`、`content`（`<|txt_split|>` 断段、`<|txt_contd|>` 合并），`page_number` / `header` /
+`footer` / `page_footnote` 跳过。也就是说标题落在**重排后的那一级**，不是 OCR 原始 Markdown
+的那一级；与 `output_format=markdown` 的响应体逐字节相同，两条路不会给出不同结果。
+
+### 字段说明
+
+任务结果新增一个键（与 `epub_path` 同一类）：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `markdown_path` | `str` | 产物目录里 `markdown.md` 的绝对路径；树为空时也写出（空文件），故始终有值 |
+
+### 离线补生成
+
+早于本变更的产物、或被回填脚本（`split_clauses.py` / `backfill_back_matter_toc.py`）改过的产物，
+用 `scripts/export_markdown.py` 就地补一份，不必重跑推理：
+
+```bash
+python3 scripts/export_markdown.py ~/.TraceView/<project>            # 写 popo/markdown.md
+python3 scripts/export_markdown.py <path/to/popo_result.json>        # 写在 JSON 同目录
+python3 scripts/export_markdown.py <path/to/popo_result.json> --stdout
+python3 scripts/export_markdown.py <path/to/popo_result.json> --output /tmp/doc.md --dry-run
+```
+
+它接受四种形态：TraceView 项目目录、`popo_result.json`、`{"result": {...}}` 包一层的旧文件、
+以及 `build_tree` 写的树文件；只读 JSON，不碰模型。重复跑是幂等的（每次整份重写）。
+
+### 兼容性
+
+- **向后兼容**：只是在产物目录多写一个文件，树 JSON / `{doc_id}.md` / EPUB 的字节都不变；
+  不新增开关，也无从关闭 —— 产物从此始终带 Markdown。
+- 写在**产物目录**（folder 来源是 MinerU 目录旁的 `tree/`），MinerU 自带的 `markdown.md` 不受影响。
+- `markdown_path` 是新增键，旧客户端读不到也不受影响；temp 里的产物照旧随 TTL / 同步端点的
+  `rmtree` 一起消失，能长期取到的只有 folder 来源那份。
+
+回归测试：`api/services/test_tree_builder_markdown.py`（4 项：与树 JSON 同目录、内容与树一致、
+`build_tree_from_file` 也回报路径、空树仍出文件）、`api/services/test_markdown_builder.py` 的
+`TestArtifactMarkdown`（8 项：四种形态取树、无树返回 `None`、建父目录、幂等、空树写空文件）、
+`scripts/test_export_markdown.py`（10 项：项目目录 / 直接文件 / 树文件、`--output` / `--stdout` /
+`--dry-run`、幂等、**降级后的标题按新层级渲染**、缺文件与无树的报错）。

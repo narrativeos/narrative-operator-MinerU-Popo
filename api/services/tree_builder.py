@@ -19,9 +19,10 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
         doc_id: Document identifier.
 
     Returns:
-        Dict with ``tree`` (nested document tree) and ``toc`` (TOC data
-        including linked entries).  When no TOC data is available, ``toc``
-        contains empty ranges/entries.
+        Dict with ``tree`` (nested document tree), ``toc`` (TOC data
+        including linked entries) and ``markdown_path`` (the Markdown
+        rendering written next to the tree JSON).  When no TOC data is
+        available, ``toc`` contains empty ranges/entries.
     """
     # Add post_processing to path for imports. parents[2] is the repo (this file sits three levels below it), which
     # is where post_processing lives - api/services/../.. would land outside the checkout and import nothing.
@@ -66,6 +67,14 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     txt_path = Path(txt_dir) / f"{doc_id}.txt"
     txt_path.write_text("\n".join(_traverse(output["tree"])) + "\n", encoding="utf-8")
 
+    # Write the Markdown rendering of the restructured tree into the same
+    # artifact directory as the tree JSON (MinerU ships its own markdown.md
+    # in its own folder; this one follows the hierarchy we rebuilt, so the
+    # heading levels come from the tree, not from the OCR's flat Markdown).
+    from api.services.markdown_builder import MARKDOWN_FILENAME, write_markdown_file
+
+    markdown_path = write_markdown_file(output["tree"], Path(output_dir) / MARKDOWN_FILENAME)
+
     # Pass metadata through from inference output (if available).
     metadata = raw_data.get("metadata", {}) if isinstance(raw_data, dict) else {}
 
@@ -73,6 +82,7 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
         "tree": output["tree"],
         "toc": output.get("toc") or {},
         "metadata": metadata or output["tree"].get("doc_metadata", {}),
+        "markdown_path": str(markdown_path),
     }
 
 

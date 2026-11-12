@@ -344,6 +344,10 @@ def process_task(task_id: str, worker_id: str) -> None:
             # EPUB rendering (output_epub): path of the generated archive
             # inside the artifact; empty when EPUB output is off.
             "epub_path": epub_path,
+            # Markdown rendering of the restructured tree: always written
+            # beside the tree JSON in the artifact directory (markdown.md),
+            # so the artifact mirrors MinerU's own output layout.
+            "markdown_path": tree_data.get("markdown_path", ""),
         }
         # Debug: log toc data before saving
         print(f"  [worker] toc data type: {type(toc_data)}")

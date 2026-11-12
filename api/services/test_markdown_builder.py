@@ -11,7 +11,12 @@ import pytest
 # Make api/ importable when running pytest from the repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from api.services.markdown_builder import tree_to_markdown  # noqa: E402
+from api.services.markdown_builder import (  # noqa: E402
+    MARKDOWN_FILENAME,
+    extract_tree,
+    tree_to_markdown,
+    write_markdown_file,
+)
 
 
 def _node(**kw):
@@ -179,3 +184,51 @@ class TestResultZip:
             assert json.loads(zf.read("demo.json"))["doc_id"] == "demo"
             assert zf.read("demo.md").decode("utf-8") == md
 
+
+class TestArtifactMarkdown:
+    """The markdown.md that ships in the result artifact (and that the
+    offline script regenerates) comes from the tree, in every shape a
+    persisted result comes in."""
+
+    def test_extract_tree_from_task_result(self):
+        payload = {"doc_id": "demo", "status": "success", "tree": _root(_node(content="x")), "toc": {}}
+        assert extract_tree(payload)["type"] == "root"
+
+    def test_extract_tree_from_wrapped_result(self):
+        payload = {"result": {"tree": _root(_node(content="x"))}}
+        assert extract_tree(payload)["type"] == "root"
+
+    def test_extract_tree_from_tree_file(self):
+        payload = {"tree": _root(_node(content="x")), "toc": {"ranges": []}}
+        assert extract_tree(payload)["type"] == "root"
+
+    def test_extract_tree_from_bare_node(self):
+        assert extract_tree(_root(_node(content="x")))["type"] == "root"
+
+    def test_extract_tree_without_tree_is_none(self):
+        assert extract_tree({"doc_id": "demo"}) is None
+        assert extract_tree(None) is None
+        assert extract_tree([_root()]) is None
+
+    def test_write_markdown_file_creates_parent_and_renders_tree(self, tmp_path):
+        tree = _root(
+            _node(title="Chapter One", level=1, content="first"),
+            _node(title="Section 1.1", level=2, content="second"),
+        )
+        target = write_markdown_file(tree, tmp_path / "tree" / MARKDOWN_FILENAME)
+        assert target.name == "markdown.md"
+        assert target.parent.is_dir()
+        assert target.read_text(encoding="utf-8") == tree_to_markdown(tree)
+
+    def test_write_markdown_file_is_idempotent(self, tmp_path):
+        tree = _root(_node(title="Chapter", level=1, content="body"))
+        target = tmp_path / MARKDOWN_FILENAME
+        write_markdown_file(tree, target)
+        first = target.read_text(encoding="utf-8")
+        write_markdown_file(tree, target)
+        assert target.read_text(encoding="utf-8") == first
+
+    def test_write_markdown_file_of_empty_tree_writes_empty_file(self, tmp_path):
+        target = write_markdown_file(_root(), tmp_path / MARKDOWN_FILENAME)
+        assert target.exists()
+        assert target.read_text(encoding="utf-8") == ""

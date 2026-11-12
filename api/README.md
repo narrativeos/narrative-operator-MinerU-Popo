@@ -140,6 +140,20 @@ Markdown rendering rules: heading nodes (`1 <= level <= 6`) become ATX headings,
 content (HTML) is embedded verbatim, images render as `![caption](img_path)`, and
 `page_number` / `header` / `footer` / `page_footnote` nodes are skipped.
 
+**Artifact Markdown (`markdown.md`, always on):** tree building writes the same
+rendering into the artifact directory as `markdown.md`, next to `{doc_id}.json` —
+MinerU ships a `markdown.md` in its own folder, and this one replaces it with the
+restructured hierarchy: a node's `level` decides the heading, so demoted or
+promoted headings render where the tree put them, not where the OCR did. The
+stored result carries the file's location as `markdown_path`. An artifact that
+predates this (or one a backfill script edited) can be re-rendered without
+re-running the pipeline:
+
+```bash
+python3 scripts/export_markdown.py ~/.TraceView/<project>          # writes popo/markdown.md
+python3 scripts/export_markdown.py <path/to/popo_result.json> --stdout
+```
+
 **Image archiving (`embed_images`, default `false`):** by default the tree's
 `img_path` values are relative references (`images/<name>`) that resolve only
 inside the MinerU output folder. With `embed_images=true`, the worker copies
@@ -171,7 +185,7 @@ curl -s "http://localhost:8412/tasks/$TASK_ID/result?format=markdown" -o result.
 ```
 
 **How long the files live** - which decides whether an EPUB can still be fetched.
-`{doc_id}.epub` and the archived `images/` are files in the task's artifact directory, and
+`{doc_id}.epub`, `markdown.md` and the archived `images/` are files in the task's artifact directory, and
 where that is depends on how the document was submitted:
 
 | Entry point | Artifact directory | Fetchable later |

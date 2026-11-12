@@ -14,13 +14,26 @@ source of truth: every node carries ``type``, ``title``, ``level`` and
   otherwise fall back to an italic caption when a title exists.
 * ``page_number`` / ``header`` / ``footer`` / ``page_footnote`` nodes are
   layout noise and are skipped.
+
+Because the tree is the source of truth, the rendering always follows the
+hierarchy the restructuring produced (a node's ``level``), not the heading
+levels of whatever Markdown the OCR shipped.  :func:`write_markdown_file`
+writes that rendering into a result artifact, and :func:`extract_tree`
+finds the tree inside a persisted ``popo_result.json`` so an existing
+artifact can be re-rendered without re-running the pipeline.
 """
 
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
 
 # Separators used inside text node content (see get_json_tree.py).
 _SPLIT = "<|txt_split|>"
 _CONTD = "<|txt_contd|>"
+
+# Name of the Markdown file written into the result artifact next to the
+# tree JSON.  MinerU 4.x ships its own ``markdown.md`` in the same position,
+# so the restructured rendering keeps the name and replaces the content.
+MARKDOWN_FILENAME = "markdown.md"
 
 # Node types that never appear in the rendered document body.
 _SKIP_TYPES = {"page_number", "header", "footer", "page_footnote"}
@@ -131,4 +144,47 @@ def tree_to_markdown(tree: Dict[str, Any]) -> str:
             out.append(line)
     text = "\n".join(out).strip()
     return text + "\n" if text else ""
+
+
+def _is_node(value: Any) -> bool:
+    """A node dict (any tree level) carries a type and a children list."""
+    return isinstance(value, dict) and "type" in value and "children" in value
+
+
+def extract_tree(payload: Any) -> Optional[Dict[str, Any]]:
+    """Locate the document tree inside a persisted popo result payload.
+
+    Every shape a result artifact comes in is accepted:
+
+    * the task result / ``popo_result.json``: ``{"doc_id": ..., "tree": {...}}``
+    * the same wrapped one level down: ``{"result": {"tree": {...}}}``
+    * the tree file written by ``tree_builder``: ``{"tree": {...}, "toc": {...}}``
+    * a bare tree node: ``{"type": "root", "children": [...]}``
+
+    Returns ``None`` when no tree can be found, so callers can raise their
+    own error with the path in it.
+    """
+    if not isinstance(payload, dict):
+        return None
+    for candidate in (payload, payload.get("result")):
+        if not isinstance(candidate, dict):
+            continue
+        tree = candidate.get("tree")
+        if isinstance(tree, dict):
+            return tree
+        if _is_node(candidate):
+            return candidate
+    return None
+
+
+def write_markdown_file(tree: Dict[str, Any], path: Union[str, Path]) -> Path:
+    """Render ``tree`` to Markdown and write it to ``path`` (UTF-8).
+
+    The file is written even when the tree renders empty, so a result
+    artifact always carries the same set of files.  Returns the path written.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(tree_to_markdown(tree), encoding="utf-8")
+    return target
 
