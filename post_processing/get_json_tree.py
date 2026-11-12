@@ -2123,10 +2123,15 @@ def _build_toc_level_map(
 
     # Normalize: shift all depths so the minimum starts at 1.
     # (Safety net: if a document's TOC has no level-1 entries, the
-    # shallowest level is promoted to 1.)
+    # shallowest level is promoted to 1.)  The net applies ONLY when the
+    # top-level numbering family is UNCONFIRMED: with a confirmed top
+    # family, scheme/top-family anchoring already put real chapters at 1,
+    # so min_depth > 1 means the top-level entries simply failed to link
+    # and the shallowest linked entry is a genuine sub-level — shifting
+    # would mis-anchor the whole map one level up.
     if level_map:
         min_depth = min(level_map.values())
-        if min_depth > 1:
+        if min_depth > 1 and not model.get("top_family"):
             shift = min_depth - 1
             level_map = {k: v - shift for k, v in level_map.items()}
 

@@ -202,13 +202,46 @@ def test_fuse_no_signals_keeps_vlm():
 
 
 def test_fuse_multi_signal_confirmed():
-    """Two signals agreeing → 'confirmed by' in reason."""
+    """Two INDEPENDENT signals agreeing → 'confirmed by' in reason."""
+    toc_sig = LevelSignal("toc", 2, CONF_TOC)
+    pat_sig = LevelSignal("pattern", 2, CONF_PATTERN, "appendix")
+    decision = fuse_signals([pat_sig, toc_sig], vlm_level=2)
+    assert decision.final_level == 2
+    assert decision.corrected is False
+    assert "confirmed by" in decision.reason
+
+
+def test_fuse_toc_numbering_agreement_not_confirmed():
+    """toc + numbering agreeing is NOT independent confirmation.
+
+    A TOC entry's level is usually derived from the same numbering
+    heuristics, so counting it as 'confirmed by' would inflate the
+    VLM-accuracy metric.
+    """
     toc_sig = LevelSignal("toc", 2, CONF_TOC)
     num_sig = LevelSignal("numbering", 2, CONF_NUMBERING, "depth=2")
     decision = fuse_signals([num_sig, toc_sig], vlm_level=2)
     assert decision.final_level == 2
     assert decision.corrected is False
-    assert "confirmed by" in decision.reason
+    assert "confirmed by" not in decision.reason
+
+
+def test_validate_demotes_standard_number():
+    """A bare standard-number title node is demoted to plain text."""
+    node = _mk("Q/GDW 11651.1", level=1, page=2)
+    node["content"] = "本文件规定了…"
+    tree = _mk_root(node)
+    tree, decisions = validate_title_levels(tree, {}, {}, None)
+    assert len(decisions) == 1
+    d = decisions[0]
+    assert d.final_level == -1
+    assert d.corrected is True
+    # The node must no longer be a title node; its heading text is kept.
+    demoted = tree["children"][0]
+    assert demoted["title"] == ""
+    assert demoted["level"] == -1
+    assert demoted["content"].startswith("Q/GDW 11651.1")
+    assert "本文件规定了…" in demoted["content"]
 
 
 def test_fuse_vlm_level_matches_best():

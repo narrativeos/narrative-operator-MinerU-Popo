@@ -48,12 +48,12 @@ check("Section number only", not _is_valid_toc_entry("3.2"))
 
 # ── _infer_level_from_title ──────────────────────────────────
 print("\n_infer_level_from_title")
-check("篇", _infer_level_from_title("第1篇 液压技术基础") == 3)
-check("章", _infer_level_from_title("第1章 液压理论") == 4)
-check("节 X.X", _infer_level_from_title("1.1 流体力学") == 5)
-check("小节 X.X.X", _infer_level_from_title("1.1.1 静力学") == 6)
-check("编号 X.", _infer_level_from_title("1. 概述") == 7)
-check("无编号", _infer_level_from_title("液压技术基础") == 3)
+check("篇", _infer_level_from_title("第1篇 液压技术基础") == 1)
+check("章", _infer_level_from_title("第1章 液压理论") == 2)
+check("节 X.X", _infer_level_from_title("1.1 流体力学") == 3)
+check("小节 X.X.X", _infer_level_from_title("1.1.1 静力学") == 4)
+check("编号 X.", _infer_level_from_title("1. 概述") == 2)
+check("无编号", _infer_level_from_title("液压技术基础") == 1)
 
 # ── _extract_target_page ─────────────────────────────────────
 print("\n_extract_target_page")

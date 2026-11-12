@@ -11,7 +11,9 @@
 > - `post_processing/page_type_detect.py` — 页面类型与 TOC 页面检测
 >   （`cross_validate_toc_pages` 双源交叉验证 / `extract_toc_entries_from_blocks`）
 > - `post_processing/get_json_tree.py` — 建树 + TOC-正文对齐 + 级别修正
->   （`build_tree_from_raw` / `align_toc_and_body` / `correct_levels_by_toc`）
+>   （`build_tree_from_raw` / `align_toc_and_body`）
+> - `post_processing/vlm_validation.py` — 规则信号融合修正 VLM 标题级别
+>   （`validate_title_levels`，取代原 `correct_levels_by_toc`）
 > - `post_processing/test_toc_gdw11447.py` 等 — 回归测试
 >
 > **配套文档**：`docs/data_table_spec.md`（表格分解，本文表格节点部分引用）。
@@ -152,8 +154,11 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 > `promote_body_to_toc` 从正文标题**兜底建目录**。
 
 ### 4.4 级别修正与重平衡
-- `correct_levels_by_toc`：用 TOC 的编号层级（`1` / `1.1` / `第1篇` 等）
-  **纠正 VLM 误判的标题级别**；无可靠 TOC-正文链接时为 no-op。
+- `validate_title_levels`（`vlm_validation.py`，取代原 `correct_levels_by_toc`）：
+  按置信度融合规则信号纠正 VLM 草稿级别——S2 TOC 链接深度(0.95) >
+  S1 编号深度(0.90) > S3 文本模式(0.85，附录/尾缀/裸标准号；标准号**降级**为
+  正文文本) > S4 与最近已纠正祖先的偏移一致性(0.70) > S5 VLM 草稿(0.60)。
+  每条决策写入 `vlm_decisions`/`vlm_corrections.json` 供审计与 VLM 精度统计。
 - `apply_back_matter_toc`：用 back-matter 自带目录驱动「修订说明/条文说明」
   章节，链接其条目并纠正级别，使其与正文结构一致。
 - `rebalance_tree`：重平衡树，消除异常层级跳变。
@@ -210,7 +215,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 | 正文提升为目录 | `promote_body_to_toc` | `get_json_tree.py` |
 | 页码归一化 | `_normalize_toc_pages` | `get_json_tree.py` |
 | 节点分配 | `assign_nodes_to_entries` | `get_json_tree.py` |
-| 级别修正 | `correct_levels_by_toc` | `get_json_tree.py` |
+| 级别修正（信号融合） | `validate_title_levels` | `vlm_validation.py` |
 | back-matter 目录 | `apply_back_matter_toc` | `get_json_tree.py` |
 | 条文拆分 | `split_clauses_into_nodes` | `get_json_tree.py` |
 
@@ -223,7 +228,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 | 目录页被当正文 | MinerU 漏标 + 启发式未触发 | 检查 `cross_validate_toc_pages` 日志；确认 strong 页（标题+密集点线） |
 | 正文页被当目录 | MinerU 误标，密度不足未降级 | 检查 B2 降级日志；确认该页 TOC 行密度 |
 | 目录条目缺页码 | 点线/页码正则未命中 | 看 `extract_toc_entries_from_blocks` 的 `with_page` 计数 |
-| 标题层级错乱 | VLM 级别误判 | 看 `correct_levels_by_toc` 是否生效（需可靠 TOC-正文链接） |
+| 标题层级错乱 | VLM 级别误判 | 看 `vlm_corrections.json` 中该标题的 `reason`/`signals`（S2 需可靠 TOC-正文链接） |
 | 双页文档页码偏移 | 对开版式未识别 | 看 `toc.metadata.is_double_page` / `page_offset_k` |
 | 目录出现重复/翻译条目 | 双语目录未分离 | 看 `toc.secondary_toc` 是否承接了次语言条目 |
 

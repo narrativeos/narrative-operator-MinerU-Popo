@@ -165,6 +165,11 @@ def fuse_signals(signals: list[LevelSignal], vlm_level: int) -> LevelDecision:
     The highest-confidence signal wins.  When several signals agree on the
     winning level the decision is noted as multi-signal-confirmed (a useful
     VLM-accuracy metric).  With no signals the VLM draft is kept unchanged.
+
+    ``toc`` and ``numbering`` are NOT independent confirmations of each
+    other: a TOC entry's level is itself usually derived from the same
+    numbering heuristics, so their agreement is not counted as
+    multi-signal-confirmed (it would inflate the VLM-accuracy metric).
     """
     if not signals:
         return LevelDecision(
@@ -175,6 +180,10 @@ def fuse_signals(signals: list[LevelSignal], vlm_level: int) -> LevelDecision:
     ordered = sorted(signals, key=lambda s: s.confidence, reverse=True)
     best = ordered[0]
     agreeing = [s for s in ordered if s.level == best.level]
+    if best.source == "toc":
+        agreeing = [s for s in agreeing if s.source != "numbering"]
+    elif best.source == "numbering":
+        agreeing = [s for s in agreeing if s.source != "toc"]
     final_level = best.level
     corrected = final_level != vlm_level
     reason = f"{best.source} (confidence {best.confidence:.2f})"
@@ -261,9 +270,18 @@ def validate_title_levels(
 
             decisions.append(decision)
 
-            # Apply the correction (only positive levels; -1 = demote is
-            # handled by the caller's text-conversion pass, not here).
-            if decision.corrected and decision.final_level > 0:
+            # Apply the decision.  A demote signal (final_level < 0) means the
+            # "title" is metadata text (e.g. a bare standard number), not a
+            # heading: merge the heading text into the node's content and
+            # strip its title so every downstream pass (rebalance_tree, TOC
+            # promotion, rendering) treats it as plain body text.
+            if decision.final_level < 0:
+                head = node["title"]
+                body = node.get("content", "")
+                node["content"] = f"{head}<|txt_split|>{body}" if body else head
+                node["title"] = ""
+                node["level"] = -1
+            elif decision.corrected and decision.final_level > 0:
                 node["level"] = decision.final_level
 
             # Update the inherited context for descendants.

@@ -3387,33 +3387,20 @@ def _score_toc_entries(entries: list[dict]) -> None:
 
 
 def _infer_level_from_title(title: str) -> int:
-    """Infer hierarchy level from title numbering pattern.
+    """Infer the 1-based hierarchy level from a title's numbering pattern.
 
-    "第1篇 液压技术基础" → level 3 (篇)
-    "第1章 液压理论" → level 4 (章)
-    "1.1 流体力学" → level 5 (节)
-    "1.1.1 静力学" → level 6 (小节)
-    "1. 概述" → level 7
+    Delegates to :func:`_toc_level_fallback` so the TOC-extraction path and
+    :func:`resolve_toc_level` share ONE book-style scale (1-based):
+        "第1篇 液压技术基础" → 1   (篇)
+        "第1章 液压理论"     → 2   (章)
+        "1.1 流体力学"       → 3   (X.X)
+        "1.1.1 静力学"       → 4   (X.X.X)
+        "1. 概述"            → 2   (number + delimiter)
+    The legacy 3-7 scale this used to return was inconsistent with every
+    other level producer (numbering scheme / spatial / context / VLM) and
+    leaked into ``toc.entries[].level`` and the level-correction map.
     """
-    # 篇
-    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
-        return 3
-    # 章
-    if re.search(r"第[一二三四五六七八九十百千\d]+章", title):
-        return 4
-    # X.X.X 三级编号
-    if re.match(r"\d+\.\d+\.\d+", title):
-        return 6
-    # X.X 二级编号
-    if re.match(r"\d+\.\d+", title):
-        return 5
-    # X. 编号
-    if re.match(r"\d+[\.\)、．]", title):
-        return 7
-    # 数字开头
-    if re.match(r"\d+", title):
-        return 6
-    return 3  # default
+    return _toc_level_fallback(title)
 
 
 # ═══════════════════════════════════════════════════════════════

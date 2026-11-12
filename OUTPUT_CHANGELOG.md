@@ -1160,3 +1160,29 @@ secondary cover 也算、非封面页的图与非归一化 bbox 不猜、取不�
 与 `TestTableOfContents`（`nav` 在 spine 里、`nav.xhtml` / `toc.ncx` 按层级
 嵌套且 `dtb:depth` 是实际层数、无标题文档也有非空目录且 `#top` 可解析、按正文判定 `zh-CN` 且
 显式 `lang` 优先）。
+
+---
+
+## TOC 定级一致性修复（2026-11）
+
+三处修复，均影响输出：
+
+1. **S3 降级信号落地**（`vlm_validation.py`）：裸标准号标题（如
+   `Q/GDW 11651.1`）此前只被记进 `vlm_decisions` 却仍留在树里当标题；现在
+   `validate_title_levels` 会把它**降级为正文**——标题文本并入节点
+   `content`（`<|txt_split|>` 分隔）、`title` 清空、`level=-1`。
+2. **level 尺度统一为 1-based**（`page_type_detect.py`）：
+   `_infer_level_from_title` 原返回 3–7 尺度（篇=3…`X.`=7），与
+   scheme/spatial/context/VLM 各路径的 1-based 尺度混用，会漏进
+   `toc.entries[].level` 与级别修正映射。现委托 `_toc_level_fallback`
+   （篇=1、章=2、`X.X`=3、`X.X.X`=4、`X.`=2、无编号=1），两条兜底路径合一。
+3. **`_build_toc_level_map` 的 min-shift 安全网收紧**（`get_json_tree.py`）：
+   仅在顶层编号族**未确认**时才平移；顶层族已确认而 min>1 说明一级条目
+   链接失败，平移会把整表错误上提一级。
+
+另：`fuse_signals` 不再把 toc/numbering 同源一致记为 "confirmed by"
+（TOC 条目的 level 多由编号启发式派生，非独立确认），VLM 精度统计不再虚高。
+
+回归测试：`test_vlm_validation.py`（33 项，新增降级落地与同源确认 2 项）、
+`test_page_type_detect.py`（56 项，`_infer_level_from_title` 尺度断言更新为
+1-based）；其余 16 个 TOC 回归脚本全部通过。
