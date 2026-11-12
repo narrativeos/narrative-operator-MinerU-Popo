@@ -304,16 +304,25 @@ def process_task(task_id: str, worker_id: str) -> None:
         # otherwise straight from the MinerU folder.
         epub_path = ""
         if output_epub or output_format == "epub":
-            from api.services.epub_builder import build_epub
+            from api.services.epub_builder import build_epub, pick_cover_from_blocks
+            page_types = (tree_data.get("toc") or {}).get("page_types") or {}
             epub_stats = build_epub(
                 tree_data["tree"],
                 Path(image_dir).parent if image_dir else source_root,
                 tree_dir / f"{doc_id}.epub",
                 doc_id=doc_id,
+                # The cover judgement reads MinerU's page-type annotation:
+                # cover-page images are dropped before the tree is built, so
+                # the hint comes from the inference blocks and page_types
+                # covers the images that did make it into the tree.
+                page_types=page_types,
+                cover_src_hint=pick_cover_from_blocks(elements, page_types),
             )
             epub_path = str(tree_dir / f"{doc_id}.epub")
             print(
                 f"  [worker] epub: {epub_stats['chapters']} chapters, "
+                f"{epub_stats['toc_entries']} toc entries, "
+                f"cover {epub_stats['cover']}, "
                 f"{len(epub_stats['images_embedded'])} images embedded, "
                 f"{len(epub_stats['images_missing'])} missing"
             )

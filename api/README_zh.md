@@ -135,7 +135,7 @@ python3 scripts/export_markdown.py <path/to/popo_result.json> --stdout
 
 **图片内档化（`embed_images`，默认 `false`）**：默认情况下树中的 `img_path` 是指向 MinerU 输出文件夹的相对引用（`images/xxx.jpg`）。传 `embed_images=true` 时，Worker 在建树完成后把树引用到的图片拷贝进 popo 成果目录（`<成果>/images/`，引用保持不变），成果自此自我完整；`both` 打包 ZIP 时这些图片一并放入包内 `images/` 目录。结果中另附 `image_dir`（档案目录路径）与 `images_archived` / `images_missing`（归档成功 / 缺失数量）字段。
 
-**EPUB 输出（`output_epub`，默认 `false`）**：开启后 Worker 在建树完成后把 `{doc_id}.epub` 渲染进成果目录——自我完整的 EPUB 3 包（按一级标题分章、带目录导航、内嵌全部引用到的图片），`both` 打包 ZIP 时一并放入；`output_format=epub` 时响应体直接返回该 EPUB 文件。图片优先取 `embed_images` 的归档副本，否则直接取 MinerU 文件夹；无法解析的引用会被跳过并记入结果统计。
+**EPUB 输出（`output_epub`，默认 `false`）**：开启后 Worker 在建树完成后把 `{doc_id}.epub` 渲染进成果目录——自我完整的 EPUB 3 包（封面页：按 MinerU 的 page 类型标注取封面页上的图，取不到就用按书名生成的标题页；进入 spine 的分级目录；按一级标题分章；内嵌全部引用到的图片），`both` 打包 ZIP 时一并放入；`output_format=epub` 时响应体直接返回该 EPUB 文件。图片优先取 `embed_images` 的归档副本，否则直接取 MinerU 文件夹；无法解析的引用会被跳过并记入结果统计。
 
 异步任务的格式在**提交时（`POST /tasks`）确定**，任务完成后 `GET /tasks/{task_id}/result` 按该格式返回。非法取值返回 HTTP 400。
 

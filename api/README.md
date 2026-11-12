@@ -165,8 +165,10 @@ artifact becomes self-contained — and the `both` ZIP bundles those copies unde
 
 **EPUB output (`output_epub`, default `false`):** when enabled, the worker
 renders `{doc_id}.epub` into the artifact directory after tree building — a
-self-contained EPUB 3 package (chapters split at level-1 headings, TOC
-navigation, and every referenced image embedded) — and the `both` ZIP
+self-contained EPUB 3 package (a cover page - the document's own cover image
+when MinerU's page-type annotation places one on a cover page, otherwise a
+generated title page - a hierarchical TOC in the spine, chapters split at
+level-1 headings, and every referenced image embedded) — and the `both` ZIP
 includes it. With `output_format=epub` the EPUB binary itself is the
 response. Images resolve from the archived copies when `embed_images` is on,
 otherwise straight from the MinerU folder; unresolvable references are

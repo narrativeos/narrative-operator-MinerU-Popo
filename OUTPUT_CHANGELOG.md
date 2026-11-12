@@ -961,13 +961,14 @@ OCR 输出里的 `page` 是**原书**的页码，而上传的 PDF 可能只是�
 - 在产物目录里多渲染一个 EPUB 3 包 `{doc_id}.epub`：`mimetype`（stored、第一个 entry）、
   `META-INF/container.xml`、`OEBPS/content.opf`、`OEBPS/nav.xhtml` 与一份
   `OEBPS/toc.ncx`（给只认 EPUB 2 的阅读器），**每个一级小节一个 XHTML**，引用到的图片嵌进
-  `OEBPS/images/` —— 包自身完整，建完不再碰 MinerU 目录。
+  `OEBPS/images/` —— 包自身完整，建完不再碰 MinerU 目录。封面与目录见下一节
+  （`OEBPS/cover.xhtml` / `OEBPS/cover-image.svg`，`nav.xhtml` 在 spine 里）。
 - 渲染规则与 `markdown_builder` **同源**（共用 `_SKIP_TYPES` / `_heading_level` /
   `_is_real_title` / `_content_to_paragraphs`）：标题→h1..h6、`<|txt_split|>` 拆段、
   表格 HTML 原样嵌入、`image` 取 `img_path`、`page_number` / `header` / `footer` 等噪声跳过。
 - 图片优先取 `embed_images` 归档的那份，没有就直取 MinerU 目录；解析不到的引用就地跳过并
   计入 `images_missing`，不致命。
-- 每次渲染说一句：`[worker] epub: N chapters, M images embedded, K missing`。
+- 每次渲染说一句：`[worker] epub: N chapters, T toc entries, cover <path|generated>, M images embedded, K missing`。
 - `output_format=epub` **隐含**开启它，不必再传 `output_epub=true`。
 
 ### 第四档 `output_format=epub`
@@ -1082,3 +1083,80 @@ python3 scripts/export_markdown.py <path/to/popo_result.json> --output /tmp/doc.
 `TestArtifactMarkdown`（8 项：四种形态取树、无树返回 `None`、建父目录、幂等、空树写空文件）、
 `scripts/test_export_markdown.py`（10 项：项目目录 / 直接文件 / 树文件、`--output` / `--stdout` /
 `--dry-run`、幂等、**降级后的标题按新层级渲染**、缺文件与无树的报错）。
+
+## EPUB 补上封面与目录：`api/services/epub_builder.py`
+
+### 问题
+
+`{doc_id}.epub` 在阅读器里**没有封面、目录也是空的**。三处原因，都不在渲染正文的代码里：
+
+| 症状 | 原因 |
+|------|------|
+| 没有封面 | 包里根本没有封面页与封面图：spine 从 `chapter-1.xhtml` 起，manifest 里也没有任何带 `properties="cover-image"` 的条目，阅读器无从取封面 |
+| 目录是空的 | `nav.xhtml` 只在 manifest 里、**不在 spine 里**。EPUB 3 允许这样，但多数阅读器（含手机自带的那几个）只列 spine 里的导航文档 |
+| 目录是平的 | `nav.xhtml` 与 `toc.ncx` 把 h1..h6 拉平成一个列表，靠 `margin-left` 假装层级；阅读器读的是结构不是样式，于是只显示一层 |
+
+另外两处顺带修掉的规范问题：`dc:title` 取的是 `doc_id`（文件名）而不是文档标题；`xml:lang`
+恒为 `en`，中文书被阅读器按拉丁字体排版。
+
+### 封面
+
+封面**先判断、再兜底**，判断用的是 MinerU 的 page 类型标注（`inference.py` 读每块的
+`mineru_page_type` → 映射成 Popo 类型 → TOC 交叉校验 → 写回 `block["page_type"]`）：
+
+| 判断 | 依据 | 结果 |
+|------|------|------|
+| 封面页上的图 | inference 的 block 落在 `page_type == "cover"` 的页（含 `mineru_page_type_secondary` 为 cover 的混合页），且占页面积 ≥ 0.35 | 直接用它当封面 |
+| 树里的封面页图 | 树里某个 `image` 节点落在 `toc.page_types` 标为 `cover` 的页，占页面积 ≥ 0.35 | 直接用它当封面（不复制第二份，原图条上加 `properties="cover-image"`） |
+| 首页是整页扫描 | 没有任何 `cover` 标注时，第 1 页上占页面积 ≥ 0.6 的图 | 用它当封面 |
+| 都不成立 | 首页只有 logo、示意图（论文首页那种） | 用书名**现生成**的标题页封面（`OEBPS/cover-image.svg`） |
+
+第一行为什么是必需的：建树时 `add_special_elements` 会把 `page_type` 属于
+`cover`/`half_title`/`copyright`/`toc` 的视觉元素**整批跳过**（`get_json_tree.py:2905`），封面页上的图
+根本进不了树——只问树，MinerU 这条标注等于白读。所以 Worker 从 inference 的 blocks 上取封面图
+（`pick_cover_from_blocks`），作为 `cover_src_hint` 传给 `build_epub`；这张图不被正文引用，会单独
+打包进 `OEBPS/images/`，取不到时不算 `images_missing`（正文本来就没引用它）。
+
+判断宁可保守：拿错封面比没封面更糟，所以宁可用生成的标题页。`bbox` 归一化坐标缺失或不是
+0..1（认不出占页比例）时按“判不出来”处理，不猜。
+
+- `OEBPS/cover.xhtml`：**spine 的第一项**，整页只有封面图（`html, body { margin: 0 }`），带
+  `epub:type="cover"`；`<meta name="cover" content="…"/>`（EPUB 2 写法）指向那张封面图条目。
+- 生成的封面是 1200×1600 的 SVG（纯 stdlib，不引外部字体与图片）：标题按 CJK/拉丁的字宽分别
+  折行（拉丁整词、中日韩逐字），最多 8 行、超出加省略号。
+- 标题取值：显式 `title` → 树里第一个一级标题 → `doc_id` → `"Document"`。`dc:title`、封面、
+  `<docTitle>` 从此是同一个书名，不再是一个文件名。
+
+### 目录
+
+- `<itemref idref="nav" linear="no"/>` 进 spine（排在封面之后、正文之前）：`linear="no"`
+  表示它是导航页、不参与顺序阅读。
+- `nav.xhtml` 与 `toc.ncx` 都按 `level` **嵌套**生成：`<ol>` 套 `<ol>`、`<navPoint>` 套
+  `<navPoint>`，`playOrder` 按嵌套后的遍历顺序编号，`dtb:depth` 报实际层数（不再恒为 6）。
+- 一个字标题都没有的文档也必须有目录：`<nav><ol>` 与 `<navMap>` 为空是**不合法**的，
+  所以补一条指向 `chapter-1.xhtml#top` 的条目（每个章节文件现在都带 `id="top"`）。
+- 补 `<guide>` 的 `cover` / `toc` 两条引用，给还按 EPUB 2 找路的老阅读器兜底。
+- `dc:date` 补上；`xml:lang` 由正文文字判定（中日韩字符过半 → `zh-CN`，否则 `en`），
+  目录页标题随语言取「目录」/「Table of Contents」。显式传 `lang` 仍然优先。
+
+### 兼容性
+
+- **向后兼容**：`build_epub` 的签名只是把 `lang` 的默认值从 `"en"` 放宽为 `None`（判定）并新增
+  可选的 `page_types` / `cover_src_hint`（Worker 传 `toc.page_types` 与从 inference blocks 判出的
+  封面图），返回值多 `toc_entries` 与 `cover` 两个键；已有的 `chapters` / `images_embedded` /
+  `images_missing` 不变。新增公开函数 `pick_cover_from_blocks(blocks, page_types)`。
+- 包内多出 `OEBPS/cover.xhtml`（以及没有自带封面图时的 `OEBPS/cover-image.svg`）；用文档自己的
+  封面图时不新增 entry，只在该图条上加 `properties="cover-image"`。章节文件的划分与锚点编号
+  （`h1..hN`）一字未改；`toc_entries` 与原先的条目数一致。
+- 不新增开关：`output_epub` / `output_format=epub` 的语义不变。
+
+回归测试：`api/services/test_epub_builder.py`（27 项，原 9 项 + 新增 18 项）。新增部分分三组：
+`TestCover`（封面页与封面图都在包里且是合法 XML、`properties="cover-image"` 与
+`<meta name="cover">`、封面排 spine 第一项、封面与 `dc:title` 用树里的一级标题、
+超长标题折行不越界、中文标题逐字折行）、`TestCoverJudgement`（封面页上的图当封面且不复制第二份、
+无标签时整页首页图当封面、首页小图**不**当封面、封面页上的非整页图当封面、图取不到时退回生成页、
+非归一化 bbox 不猜、**blocks 上的 `page_type` 标注当封面（树里没有这张图）**、混合页的
+secondary cover 也算、非封面页的图与非归一化 bbox 不猜、取不到的 hint 不记进 `images_missing`）
+与 `TestTableOfContents`（`nav` 在 spine 里、`nav.xhtml` / `toc.ncx` 按层级
+嵌套且 `dtb:depth` 是实际层数、无标题文档也有非空目录且 `#top` 可解析、按正文判定 `zh-CN` 且
+显式 `lang` 优先）。
