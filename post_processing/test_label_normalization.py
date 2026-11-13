@@ -164,6 +164,60 @@ text_block = NormalizedBlock(block_index="doc:1", page=6, bbox=[50, 10, 550, 50]
                              type="text", content="正文", order=1, popo_type="text")
 check("non-table block passes through", split_polluted_table_blocks([text_block]) == [text_block])
 
+# ── MinerU 4.x index blocks keep one TOC entry per line ────────
+print("\nMineruReader index blocks - TOC line structure preserved")
+
+from label_normalization import MineruReader, normalize_multiline_text
+
+def _idx_line(t):
+    return {"type": "text", "content": [{"type": "text", "content": t}]}
+
+INDEX_BLOCK = {
+    "type": "index",
+    "bbox": [0, 0, 100, 100],
+    "content": [
+        _idx_line("第一章 出版与出版学知识体系...........12"),
+        _idx_line("  第一节 出版的内涵、属性与功能.......12"),
+        _idx_line("一、出版的内涵.......................13"),
+    ],
+}
+LIST_BLOCK = {
+    "type": "list",
+    "bbox": [0, 0, 100, 50],
+    "content": [_idx_line("第一项"), _idx_line("第二项")],
+}
+reader = MineruReader(".")
+idx_text = reader._new_block_text(INDEX_BLOCK)
+check("index children joined with newlines", idx_text.count("\n") == 2,
+      f"got {idx_text!r}")
+check("index children order kept",
+      idx_text.splitlines()[1].lstrip().startswith("第一节"), f"got {idx_text!r}")
+list_text = reader._new_block_text(LIST_BLOCK)
+check("list children stay space-joined", list_text == "第一项 第二项",
+      f"got {list_text!r}")
+
+blk = reader.make_block("doc", 0, 3, [0, 0, 1, 1], "text", idx_text, multiline=True)
+check("multiline make_block keeps line breaks", blk.content.count("\n") == 2,
+      f"got {blk.content!r}")
+blk_plain = reader.make_block("doc", 1, 3, [0, 0, 1, 1], "text", idx_text)
+check("default make_block still collapses newlines", "\n" not in blk_plain.content)
+check("normalize_multiline_text normalizes per line",
+      normalize_multiline_text("甲\u3000\n\n乙  丙") == "甲\n乙 丙".replace("  ", " "))
+
+# Emitted index blocks must survive the reader with line structure intact.
+_index_blocks = []
+reader._read_new_block("doc", 0, 3, INDEX_BLOCK, _index_blocks)
+check("emitted index block keeps TOC lines",
+      len(_index_blocks) == 1 and _index_blocks[0].content.count("\n") == 2,
+      f"got {[(b.content, b.content.count(chr(10))) for b in _index_blocks]}")
+_text_blocks = []
+reader._read_new_block("doc", 1, 3, {"type": "text", "bbox": [0, 0, 1, 1],
+                                     "content": [{"type": "text", "content": "普通 段落"}]},
+                       _text_blocks)
+check("emitted plain text block stays single-line",
+      len(_text_blocks) == 1 and "\n" not in _text_blocks[0].content)
+
+
 # ── Summary ────────────────────────────────────────────────────
 print(f"\n{'='*50}")
 print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")

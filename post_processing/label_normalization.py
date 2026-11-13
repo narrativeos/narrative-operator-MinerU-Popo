@@ -150,6 +150,7 @@ class BaseReader:
         mineru_page_type: str | None = None,
         mineru_page_type_secondary: str | None = None,
         meta: dict[str, Any] | None = None,
+        multiline: bool = False,
     ) -> NormalizedBlock:
         if canonical_type not in CANONICAL_TYPES:
             canonical_type = "text"
@@ -158,7 +159,7 @@ class BaseReader:
             page=int(page),
             bbox=convert_bbox(bbox, page_width, page_height, self.bbox_scale),
             type=canonical_type,
-            content=normalize_text(content),
+            content=normalize_multiline_text(content) if multiline else normalize_text(content),
             order=int(order),
             popo_type=popo_type or canonical_type,
             title_level=title_level,
@@ -191,6 +192,22 @@ def normalize_text(text: Any) -> str:
         text = text.replace(garbled, correct)
     text = text.replace("\u3000", " ").replace("\n", " ")
     return re.sub(r"\s+", " ", text).strip()
+
+
+def normalize_multiline_text(text: Any) -> str:
+    """Normalize each line of a multi-line block, keeping the line breaks.
+
+    Used for blocks whose line structure is semantic: MinerU 4.x ``index``
+    blocks hold one TOC entry per child line, and collapsing the newlines
+    into spaces would fuse a whole TOC page into one line that
+    ``extract_toc_entries_from_blocks`` can no longer split (its title
+    regex then matches across entry boundaries and produces entries whose
+    title is the previous line's page number plus the next line's title).
+    """
+    text = "" if text is None else str(text)
+    return "\n".join(
+        norm for norm in (normalize_text(line) for line in text.split("\n")) if norm
+    )
 
 
 def safe_json_load(path: str | Path) -> Any:
@@ -668,11 +685,18 @@ class MineruReader(BaseReader):
         return "".join(parts)
 
     def _new_block_text(self, item: dict[str, Any]) -> str:
-        """Extract plain text from a docvortex block (recurses into list/index)."""
+        """Extract plain text from a docvortex block (recurses into list/index).
+
+        ``index`` children are one line each (TOC/index pages), so they are
+        joined with newlines to keep the line structure for downstream TOC
+        entry parsing; ``list`` children stay space-joined as one flowing
+        paragraph, matching the previous behavior.
+        """
         btype = str(item.get("type", ""))
         if btype in {"list", "index"}:
             children = [c for c in (item.get("content") or []) if isinstance(c, dict)]
-            return " ".join(
+            joiner = "\n" if btype == "index" else " "
+            return joiner.join(
                 text for text in (self._new_block_text(child) for child in children) if text
             )
         return self._new_inline_text(item.get("content"))
@@ -870,6 +894,9 @@ class MineruReader(BaseReader):
                 block_id=block_id,
                 mineru_page_type=mineru_page_type,
                 meta={"source": "middle_json_v2"},
+                # Keep one TOC entry per line in index blocks (see
+                # normalize_multiline_text); every other block stays single-line.
+                multiline=(btype == "index"),
             )
         )
         return 1
