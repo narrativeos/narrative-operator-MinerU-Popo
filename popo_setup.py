@@ -65,7 +65,6 @@ ENV_HELP = """environment - ./setup.sh keeps whatever the shell already sets, so
   POPO_INFERENCE_BACKEND         transformers (default) or vllm (a model served over an URL)
   POPO_CHUNK_SIZE                pages per inference chunk (CUDA 50, MPS 8, CPU 5)
   POPO_QUANTIZATION              none / 8bit / 4bit (CUDA none, MPS and CPU 8bit)
-  POPO_WORKER_CONCURRENCY        documents at the same time (CUDA 4, otherwise 1)
   POPO_MODEL_IDLE_RELEASE_SECONDS  idle seconds after which the GPU goes back to the OS (0: keep it warm; the
                                 shortcut for it is ./setup.sh --model-idle SECONDS)
   CUDA_VISIBLE_DEVICES           which NVIDIA card to use (with more than one card the service takes the second one,
@@ -485,11 +484,9 @@ def step_settings(be, gpu=None):
         gpu_note(gpu)                                       # which card the worker will be told to use
         set_default("POPO_CHUNK_SIZE", 50)                # the throughput a data-center GPU wants
         set_default("POPO_QUANTIZATION", "none")          # its memory is big enough for the full weights
-        set_default("POPO_WORKER_CONCURRENCY", 4)
     elif be == "mps":
         set_default("POPO_CHUNK_SIZE", 8)                 # the unified memory is shared with the whole machine
         set_default("POPO_QUANTIZATION", "8bit")
-        set_default("POPO_WORKER_CONCURRENCY", 1)
         # The MPS allocator never hands a pool back in-process (pytorch/pytorch#145374): the worker recycles itself
         # when the pool grows, and these keep it inside the zone where macOS neither swaps nor throttles the GPU.
         set_default("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.9")
@@ -499,7 +496,6 @@ def step_settings(be, gpu=None):
     else:
         set_default("POPO_CHUNK_SIZE", 5)
         set_default("POPO_QUANTIZATION", "8bit")
-        set_default("POPO_WORKER_CONCURRENCY", 1)
     set_default("POPO_MAX_NEW_TOKENS", 2048)
     set_default("POPO_JPEG_QUALITY", "85")
 
@@ -516,7 +512,7 @@ def step_settings(be, gpu=None):
     say(f"  queue:   {os.environ['POPO_SQLITE_PATH']}")
     say(f"  listen:  {os.environ['POPO_API_HOST']}:{os.environ['POPO_API_PORT']}")
     say(f"  inference: {os.environ['POPO_INFERENCE_BACKEND']}, {os.environ['POPO_CHUNK_SIZE']} pages per chunk, "
-        f"{os.environ['POPO_QUANTIZATION']}, {os.environ['POPO_WORKER_CONCURRENCY']} document(s) at a time")
+        f"{os.environ['POPO_QUANTIZATION']}")
     idle = os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS", "0")
     say("  model:   " + ("stays loaded on the GPU" if idle == "0"
                          else f"loaded on demand, the GPU goes back to the OS after {idle}s idle"))

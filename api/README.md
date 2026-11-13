@@ -36,9 +36,8 @@ export POPO_SQLITE_PATH=./data/popo_tasks.db
 export POPO_API_HOST=0.0.0.0
 export POPO_API_PORT=8412
 
-# Worker settings (optional)
-export POPO_WORKER_CONCURRENCY=4
-export POPO_SYNC_TIMEOUT=300
+# Task queue settings (optional)
+export POPO_SYNC_WAIT_TIMEOUT=21600   # cap for a synchronous /process wait, in seconds
 export POPO_TASK_TTL=86400
 
 # On-demand model mode (optional)
