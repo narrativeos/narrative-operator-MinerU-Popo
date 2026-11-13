@@ -30,6 +30,8 @@ from api.config import (
     CORS_ORIGINS,
     CORS_ORIGIN_REGEX,
     DISABLE_PROCESS_RECYCLE,
+    MAX_EXTRACTED_SIZE,
+    MAX_FILE_SIZE,
     MODEL_IDLE_RELEASE_SECONDS,
     MPS_POOL_LIMIT_GB,
     OUTPUT_FORMATS,
@@ -39,7 +41,7 @@ from api.config import (
     get_temp_dir,
     HOST,
     PORT,
-    SYNC_TIMEOUT,
+    SYNC_WAIT_TIMEOUT,
 )
 from api.models import (
     HealthResponse,
@@ -66,11 +68,8 @@ from api.services.queue import (
 )
 
 
-# How long a synchronous request (POST /process, /process/json) waits for
-# its task to reach a terminal state. Generous on purpose: a single large
-# document can take a long time, and the worker may be busy with other
-# queued documents first.
-SYNC_WAIT_TIMEOUT = 6 * 3600  # 6 hours
+# SYNC_WAIT_TIMEOUT (how long a synchronous request waits for its task) lives
+# in api/config.py, next to the other POPO_* knobs.
 
 
 @asynccontextmanager
@@ -401,16 +400,46 @@ def _extract_and_prepare(file: UploadFile, doc_id: Optional[str] = None) -> tupl
     work_dir = get_temp_dir() / task_id
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    # Save and extract ZIP
+    # Stream the upload to disk under the configured size cap: reading the
+    # whole body into memory would let an oversized upload exhaust the API
+    # process before it ever reaches the queue.
     zip_path = work_dir / filename
-    content = file.file.read()
-    zip_path.write_bytes(content)
+    total = 0
+    with zip_path.open("wb") as out:
+        while chunk := file.file.read(1024 * 1024):
+            total += len(chunk)
+            if total > MAX_FILE_SIZE:
+                out.close()
+                shutil.rmtree(work_dir, ignore_errors=True)
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Upload exceeds the {MAX_FILE_SIZE // (1024 * 1024)} MB limit",
+                )
+            out.write(chunk)
 
     extract_dir = work_dir / "extracted"
     extract_dir.mkdir(parents=True, exist_ok=True)
 
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        zf.extractall(extract_dir)
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            # ZIP-bomb guard: the member headers declare their uncompressed
+            # size; refuse before extracting anything when the declared total
+            # is beyond what this service unpacks. (extractall itself already
+            # sanitizes traversal, e.g. "../" member names.)
+            declared = sum(info.file_size for info in zf.infolist())
+            if declared > MAX_EXTRACTED_SIZE:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Archive declares {declared} uncompressed bytes "
+                    f"(limit {MAX_EXTRACTED_SIZE})",
+                )
+            zf.extractall(extract_dir)
+    except zipfile.BadZipFile:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail="Uploaded file is not a valid ZIP archive")
+    except HTTPException:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise
 
     # Auto-detect doc_id from top-level directory inside the extracted ZIP
     # (prefer actual directory name over ZIP filename when they differ)

@@ -49,7 +49,11 @@ HOST = os.environ.get("POPO_API_HOST", "0.0.0.0")
 # 8412-8419 是 API 的扫描回退区间（桌面端与 start_popo_local.sh 都不抢占
 # 已被监听的端口）。
 PORT = int(os.environ.get("POPO_API_PORT", "8412"))
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB
+MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB (enforced while streaming the upload to disk)
+
+# ZIP-bomb guard: cap on the total UNCOMPRESSED size an uploaded archive
+# declares in its member headers, checked before anything is extracted.
+MAX_EXTRACTED_SIZE = 1024 * 1024 * 1024  # 1 GiB
 
 # API version (reported by GET /health, displayed by web/desktop clients)
 API_VERSION = "1.1.0"
@@ -66,9 +70,12 @@ CORS_ORIGIN_REGEX = os.environ.get(
     r"https?://(localhost|127\.0\.0\.1)(:\d+)?|tauri://localhost|http://tauri\.localhost",
 )
 
-# Worker settings
-WORKER_CONCURRENCY = int(os.environ.get("POPO_WORKER_CONCURRENCY", "4"))
-SYNC_TIMEOUT = int(os.environ.get("POPO_SYNC_TIMEOUT", "300"))  # 5 minutes
+# How long a synchronous request (POST /process, /process/json) waits for its
+# task to reach a terminal state. Generous on purpose: a single large document
+# can take a long time, and the worker may be busy with other queued documents
+# first. The worker processes one document at a time — there is no upload-time
+# concurrency knob.
+SYNC_WAIT_TIMEOUT = int(os.environ.get("POPO_SYNC_WAIT_TIMEOUT", "21600"))  # 6 hours
 
 # Process recycling (MPS backend only).
 #
