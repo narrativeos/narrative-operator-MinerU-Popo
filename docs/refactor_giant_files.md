@@ -1,6 +1,6 @@
 # 巨型文件拆分方案（page_type_detect / get_json_tree / inference）
 
-**状态**：设计稿（未实施）
+**状态**：已实施（Phase 0–3A，2026-11-13）；Phase 3B（main() 闭包→orchestrator）仍为可选后续项
 **日期**：2026-11-13
 **关联**：项目完整 review 项 #7
 
@@ -131,5 +131,16 @@ git commit
 | Phase 2 get_json_tree | 2–3 天 |
 | Phase 3A inference（不含 main） | 2–3 天 |
 | Phase 3B main()/orchestrator（可选） | 3–5 天 |
+
+
+## 8. 实施记录（2026-11-13）
+
+- **Phase 0**：`post_processing/test_compat_surface.py`（86 项，AST 扫描全仓 import 语句 + 属性访问生成）。
+- **Phase 1**：`page_type_detect/` 7 个子模块。与设计的偏差：
+  - `TOC_LINE_PATTERN(_EN)`、`_MAGAZINE_PAGE_PATTERN` 下沉到 `toc_lines`（行级图案），`_SECTION_PREFIX`、`_BODY_HEADING_PATTERN`、`_detect_body_start_from_headings` 下沉到 `page_types`（基础层）——为消除循环依赖；
+  - `page_types.detect_page_types` 对 `detect_toc_pages` 的引用改为函数内惰性导入（`_detect_toc_pages_lazy`），打破 page_types ↔ toc_pages 唯一残余环。
+- **Phase 2**：`get_json_tree/` 7 个子模块。`_toc_sort_key/_max_body_page/_compute_page_ranges` 归入 `toc_linking`（消除与 toc_align 的环）；跨包引用仍走 page_type_detect 兼容面。
+- **Phase 3A**：`inference/` 7 个子模块；`main()` **原样**（闭包未重构）移入 `pipeline.py`，即提前完成了 Phase 3B 的"搬家"部分，orchestrator 重构仍为可选项。`sys.path` 注入保留在 `__init__`（路径多一层 `..`）。
+- 验证：每阶段全量 `pytest api/ scripts/ post_processing/` → **392 passed**（306 + 86 兼容面）；`desktop/build.sh` 为整目录 staging，包目录自然包含。
 
 每阶段可独立停手：任何一步之后仓库都处于全绿可发布状态。
