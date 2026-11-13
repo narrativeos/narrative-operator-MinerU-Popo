@@ -186,5 +186,13 @@ print(f"\n{'='*50}")
 print(f"  RESULTS: {pass_count} passed, {fail_count} failed, {pass_count+fail_count} total")
 print(f"{'='*50}")
 
-if fail_count > 0:
-    sys.exit(1)
+
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert fail_count == 0, f"{fail_count} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    if fail_count > 0:
+        sys.exit(1)

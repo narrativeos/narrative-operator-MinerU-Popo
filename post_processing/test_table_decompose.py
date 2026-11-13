@@ -734,5 +734,12 @@ check("grid idempotent", ga == gb)
 
 # ── Summary ─────────────────────────────────────────────────────
 print(f"\n{'=' * 50}\n{PASS} passed, {FAIL} failed")
-sys.exit(1 if FAIL else 0)
 
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert FAIL == 0, f"{FAIL} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    sys.exit(1 if FAIL else 0)

@@ -297,7 +297,15 @@ check("附录 D numbering not fabricated", e35.get("numbering") is None,
 # ── Summary ──────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {passed} passed, {failed} failed, {passed + failed} total")
-if failed:
-    print("  FAILURES:", failed)
-    sys.exit(1)
-print("  All TOC order-alignment tests passed ✓")
+
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert failed == 0, f"{failed} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    if failed:
+        print("  FAILURES:", failed)
+        sys.exit(1)
+    print("  All TOC order-alignment tests passed ✓")

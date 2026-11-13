@@ -248,6 +248,14 @@ check("root title is the document title", e2e_tree.get("title") == DOC_TITLE,
 # ── Summary ─────────────────────────────────────────────────────
 print(f"\n{'='*50}")
 print(f"  {passed} passed, {failed} failed, {passed+failed} total")
-if failed > 0:
-    print(f"  FAILURES: {failed}")
-    sys.exit(1)
+
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert failed == 0, f"{failed} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    if failed > 0:
+        print(f"  FAILURES: {failed}")
+        sys.exit(1)

@@ -422,8 +422,15 @@ check("Following 附录 E line not absorbed into 附录 D",
 # ── Summary ──────────────────────────────────────────────────────
 print("\n" + "=" * 50)
 print(f"  {passed} passed, {failed} failed, {passed + failed} total")
-if failed:
-    print("  FAILURES:", failed)
-    sys.exit(1)
-print("  All Q/GDW 11447 TOC tests passed ✓")
 
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert failed == 0, f"{failed} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    if failed:
+        print("  FAILURES:", failed)
+        sys.exit(1)
+    print("  All Q/GDW 11447 TOC tests passed ✓")

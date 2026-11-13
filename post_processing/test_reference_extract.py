@@ -198,6 +198,14 @@ check("No ref pages", extract_reference_entries_from_blocks([
 # ═══════════════════════════════════════════════════════════════
 print(f"\n{'='*50}")
 print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")
-if FAIL > 0:
-    print(f"  FAILURES: {FAIL}")
-    sys.exit(1)
+
+
+def test_script_checks_passed():
+    """The checks above run at import; surface any failure to pytest."""
+    assert FAIL == 0, f"{FAIL} check(s) failed - see the printed output above"
+
+
+if __name__ == "__main__":
+    if FAIL > 0:
+        print(f"  FAILURES: {FAIL}")
+        sys.exit(1)
