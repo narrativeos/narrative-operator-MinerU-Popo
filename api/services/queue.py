@@ -4,7 +4,7 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -22,8 +22,21 @@ def _get_conn() -> sqlite3.Connection:
     return conn
 
 
+# Schema version (PRAGMA user_version). Bump by one and append the ALTER to
+# _MIGRATIONS whenever a column is added; fresh databases are created at the
+# current version, older ones step through the pending migrations.
+SCHEMA_VERSION = 4
+_MIGRATIONS = [
+    # migration i brings a version-(i-1) database to version i
+    "ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'",   # 1
+    "ALTER TABLE tasks ADD COLUMN source_folder TEXT DEFAULT ''",        # 2
+    "ALTER TABLE tasks ADD COLUMN embed_images INTEGER DEFAULT 0",       # 3
+    "ALTER TABLE tasks ADD COLUMN output_epub INTEGER DEFAULT 0",        # 4
+]
+
+
 def init_db() -> None:
-    """Initialize the database schema."""
+    """Initialize the database schema, migrating older schemas in place."""
     conn = _get_conn()
     try:
         conn.execute("""
@@ -47,30 +60,18 @@ def init_db() -> None:
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_updated ON tasks(updated_at)")
-        # Migrate databases created before output_format existed.
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'")
-        except sqlite3.OperationalError:
-            pass  # column already present
-        # Migrate databases created before source_folder existed.
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN source_folder TEXT DEFAULT ''")
-        except sqlite3.OperationalError:
-            pass  # column already present
-        # Migrate databases created before embed_images existed. When set,
-        # the worker archives the images the tree references into the result
-        # artifact so it is self-contained (see api/services/image_archiver).
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN embed_images INTEGER DEFAULT 0")
-        except sqlite3.OperationalError:
-            pass  # column already present
-        # Migrate databases created before output_epub existed. When set, the
-        # worker renders {doc_id}.epub into the artifact (see
-        # api/services/epub_builder).
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN output_epub INTEGER DEFAULT 0")
-        except sqlite3.OperationalError:
-            pass  # column already present
+        # Databases created before versioning report 0: the CREATE above made
+        # a current schema for a fresh file, and for a legacy file every
+        # pending ALTER below is either the missing column or a no-op.
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        for i, stmt in enumerate(_MIGRATIONS, start=1):
+            if version >= i:
+                continue
+            try:
+                conn.execute(stmt)
+            except sqlite3.OperationalError:
+                pass  # pre-versioning database that already has this column
+            conn.execute(f"PRAGMA user_version = {i}")
         conn.commit()
     finally:
         conn.close()
@@ -125,7 +126,7 @@ def create_task(
     """Create a new task."""
     conn = _get_conn()
     try:
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         conn.execute(
             """
             INSERT INTO tasks (task_id, doc_id, model, status, progress, file_name, work_dir, output_format, source_folder, embed_images, output_epub, created_at, updated_at)
@@ -200,7 +201,7 @@ def update_task_status(
     """Update the status of a task."""
     conn = _get_conn()
     try:
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         if error is not None:
             conn.execute(
                 """
@@ -254,25 +255,27 @@ def pop_task() -> Optional[str]:
     """
     Atomically claim the next pending task.
     Returns task_id or None if no task available.
+
+    A single UPDATE ... RETURNING: a SELECT-then-UPDATE would let two worker
+    processes claim the same document between the two statements.
     """
     conn = _get_conn()
     try:
+        now = datetime.now(timezone.utc).isoformat()
         row = conn.execute(
-            "SELECT task_id FROM tasks WHERE status = 'pending' ORDER BY created_at LIMIT 1"
-        ).fetchone()
-        if not row:
-            return None
-        task_id = row["task_id"]
-        now = datetime.utcnow().isoformat()
-        conn.execute(
             """
             UPDATE tasks SET status = 'processing', progress = 'Claimed by worker', updated_at = ?
-            WHERE task_id = ?
+            WHERE task_id = (
+                SELECT task_id FROM tasks WHERE status = 'pending'
+                ORDER BY created_at LIMIT 1
+            )
+            AND status = 'pending'
+            RETURNING task_id
             """,
-            (now, task_id),
-        )
+            (now,),
+        ).fetchone()
         conn.commit()
-        return task_id
+        return row["task_id"] if row else None
     finally:
         conn.close()
 
@@ -285,7 +288,7 @@ def reset_stale_processing_tasks() -> int:
     """
     conn = _get_conn()
     try:
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         cursor = conn.execute(
             """
             UPDATE tasks SET status = 'pending', progress = '', updated_at = ?
@@ -303,7 +306,7 @@ def cleanup_old_tasks() -> int:
     """Delete tasks older than TTL. Returns count of deleted tasks."""
     conn = _get_conn()
     try:
-        cutoff = datetime.utcnow().isoformat()
+        cutoff = datetime.now(timezone.utc).isoformat()
         # Keep completed/failed tasks for TTL, delete old ones
         cursor = conn.execute(
             """
