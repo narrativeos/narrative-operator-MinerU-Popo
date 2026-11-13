@@ -11,6 +11,7 @@ from page_type_detect import (
     _extract_target_page,
     _clean_toc_title,
     _is_toc_title_line,
+    _is_new_toc_line,
     _roman_to_int,
     _validate_toc_levels,
     detect_toc_pages,
@@ -74,6 +75,14 @@ check("第X章", _is_toc_title_line("第1章 液压理论"))
 check("X.X", _is_toc_title_line("1.1 流体力学"))
 check("X.X.X", _is_toc_title_line("1.1.1 静力学"))
 check("Not a title", not _is_toc_title_line("液压理论"))
+check("Chinese ordinal 一、", _is_toc_title_line("一、出版的内涵"))
+check("Chinese ordinal 十二．", _is_toc_title_line("十二．出版管理"))
+check("Chinese ordinal bare", not _is_toc_title_line("一、"))
+check("Paren ordinal （一）", _is_toc_title_line("（一）出版的属性"))
+check("Paren ordinal bare", not _is_toc_title_line("（一）"))
+check("Paren ordinal density", _count_toc_lines("（一）出版的属性 …… 16") == 1)
+check("Chinese ordinal new-line", _is_new_toc_line("一、出版的内涵 …… 13"))
+check("Chinese ordinal density", _count_toc_lines("一、出版的内涵 …… 13") == 1)
 
 # ── _roman_to_int ────────────────────────────────────────────
 print("\n_roman_to_int")
@@ -141,6 +150,37 @@ check("Correct entry count", len(entries) >= 2, f"got {len(entries)}")
 check("First entry title", entries[0]["title"] == "第1章 液压理论")
 check("First entry page", entries[0]["page"] == 25)
 check("Garbage filtered", all(len(e["title"]) >= 4 for e in entries))
+
+# 章/节/一、 book TOC: the Chinese-ordinal third level must survive extraction
+cn_toc_blocks = [
+    {"id": 0, "type": "text",
+     "content": "第一章 出版与出版学知识体系 …… 12\n第一节 出版的内涵、属性与功能 …… 12\n一、出版的内涵 …… 13\n二、出版的属性 …… 15",
+     "page": 1, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+]
+cn_entries = extract_toc_entries_from_blocks(cn_toc_blocks)
+check("Chinese ordinal entries kept", len(cn_entries) == 4, f"got {len(cn_entries)}")
+check("Chinese ordinal title", any(e["title"] == "一、出版的内涵" for e in cn_entries),
+      f"got {[e['title'] for e in cn_entries]}")
+check("Chinese ordinal page", any(e["title"] == "二、出版的属性" and e["page"] == 15
+                                  for e in cn_entries))
+
+# 章/节/一、/（一） four-level TOC: the parenthesized Chinese ordinal must be
+# kept and ranked below the bare 一、 style by the numbering-scheme discovery.
+cn4_blocks = [
+    {"id": 0, "type": "text",
+     "content": ("第一章 出版与出版学知识体系 …… 12\n第一节 出版的内涵、属性与功能 …… 12\n"
+                 "一、出版的内涵 …… 13\n（一）内涵的界定 …… 13\n（二）内涵的演进 …… 14\n"
+                 "二、出版的属性 …… 15\n（一）商品属性 …… 15"),
+     "page": 1, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+]
+cn4_entries = extract_toc_entries_from_blocks(cn4_blocks)
+check("Paren ordinal entries kept", len(cn4_entries) == 7, f"got {len(cn4_entries)}")
+_lv = {e["title"]: e["level"] for e in cn4_entries}
+check("Paren ordinal page", _lv.get("（一）内涵的界定") is not None
+      and any(e["title"] == "（二）内涵的演进" and e["page"] == 14 for e in cn4_entries))
+check("Paren ordinal below cnnum",
+      _lv.get("（一）内涵的界定", 0) > _lv.get("一、出版的内涵", 99) > 0,
+      f"got {[(e['title'], e['level']) for e in cn4_entries]}")
 
 # ── _validate_toc_levels (回归检验) ─────────────────────────
 print("\n_validate_toc_levels")

@@ -1186,3 +1186,66 @@ secondary cover 也算、非封面页的图与非归一化 bbox 不猜、取不�
 回归测试：`test_vlm_validation.py`（33 项，新增降级落地与同源确认 2 项）、
 `test_page_type_detect.py`（56 项，`_infer_level_from_title` 尺度断言更新为
 1-based）；其余 16 个 TOC 回归脚本全部通过。
+
+---
+
+## MinerU 4.x 目录页行结构保留（2026-11）
+
+MinerU 4.x `middle_json.json` 的目录页是**单个 `index` 块**（每行目录是一个嵌套
+child）。此前 reader 展平时用空格连接 children，且 `normalize_text` 会把换行折叠成
+空格——整页目录被压成一行，`extract_toc_entries_from_blocks` 的按行拆分失效，一个
+目录页块只产出 1 条 entry，且 `TOC_LINE_PATTERN` 在粘连文本上跨条目匹配，产出
+“上一条页码 + 下一条标题”的污染标题（如 `152 二、出版市场细分的依据与标准`），
+目录页信息几乎全部丢失、只能靠正文标题 supplement 补齐。
+
+- `label_normalization.py`：`_new_block_text` 对 `index` 块改用 `\n` 连接 children
+  （`list` 保持空格连接不变）；新增 `normalize_multiline_text`（逐行 normalize、
+  保留换行），`make_block` 增加 `multiline` 参数，仅 `index` 块使用。
+- 下游 `extract_toc_entries_from_blocks` 的多行拆分/跨块续行逻辑复用既有路径，
+  popo prompt 解析按 `\n<|id|>` 切分不受块内换行影响。
+- 效果（出版学基础教程-合稿3.0 实测）：目录页 original 条目 4 → 48，污染标题清零；
+  旧格式（content_list）路径行为不变。
+
+回归测试：`test_label_normalization.py`（38 项，新增 index 行结构 8 项）。
+
+---
+
+## 目录页中文序数行收录（2026-11）
+
+行结构修复后，目录页的 `一、` `二、` 中文序数行仍会被丢弃：编号基础设施
+（`_GENERIC_NUMBERING_RE`、`_numbering_family` 的 `cnnum` 族、scheme 定级）早已认识
+`一、`，但**行识别**两处没有接入——`TOC_LINE_PATTERN` 的前缀备选无中文序数，
+`_is_toc_title_line` 也无对应分支，这类行落入无编号兜底后被拒。
+
+- `TOC_LINE_PATTERN`：新增 `[一二三四五六七八九十]+[、．]` 前缀备选（置于裸数字
+  备选之前，与 `_GENERIC_NUMBERING_RE` 对齐）。
+- `_is_toc_title_line`：新增中文序数分支（要求前缀后必须有标题文字，裸 `一、`
+  碎片不算）；杂志式“2-3 字短标题/城市名”分支同步排除纯编号碎片。
+- `_is_new_toc_line` 经由 `_is_toc_title_line` 自动受益：换行拆开的序数行不再被
+  误当上一条目续行吸收；定级由既有 scheme discovery 完成（章/节/一、 → 1/2/3）。
+- 效果（出版学基础教程-合稿3.0 实测）：original 条目 48 → 173，level 分布
+  {1:5, 2:43, 3:125}，与 章/节/一、 结构一致；污染 0。
+- `（一）` 括注式中文序数同步接入（下一节）。
+
+回归测试：`test_page_type_detect.py`（64 项，新增中文序数 8 项）。
+
+---
+
+## 目录页括注式中文序数收录（2026-11）
+
+`（一）` 与 `一、` 同理：`_numbering_family` 的 `paren` 兜底分类早已覆盖，缺的仍是
+行识别与编号正则。
+
+- `_GENERIC_NUMBERING_RE`：新增 `[（(][一二三四五六七八九十]+[）)]` 备选；
+  `_structure_signature` 括注族新增 `p:c` 签名，与 `p:n`（（1））区分，避免两种
+  括注被 scheme 归为同一族。
+- `TOC_LINE_PATTERN` / `_is_toc_title_line`：同步新增括注中文序数备选/分支
+  （同样要求前缀后有标题文字）；杂志式碎片排除同步覆盖裸 `（一）`。
+- 定级仍由 scheme discovery 完成：章/节/一、/（一） → 1/2/3/4（合成 4 级目录
+  实测层级顺序正确）。
+- 《合稿3.0》无括注行，提取结果不变（173 条、污染 0），确认零扰动。
+
+回归测试：`test_page_type_detect.py`（70 项，新增括注序数 6 项，含 4 级定级顺序）。
+
+
+

@@ -63,8 +63,12 @@ class TocRange:
 # "附录 E（资料性） GB 2536《电工流体…》的标准要求 …… 47") would
 # otherwise match from the embedded digit and silently drop the "附录 X" prefix
 # from the extracted title (Q/GDW 11447—2024, Appendix D/E).
+# Chinese ordinal prefixes ("一、" / "一．" / "（一）") are listed before the
+# bare-digit alternative: they are the third level of 章/节/一、 book TOCs (and
+# the top level of 报告-style TOCs); the same tokens are already understood by
+# _GENERIC_NUMBERING_RE / _numbering_family ("cnnum" / "paren").
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|附\s*录\s*[A-Z0-9]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|附\s*录\s*[A-Z0-9]|[一二三四五六七八九十]+[、．]|[（(][一二三四五六七八九十]+[）)]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
 )
 
 # English fallback: "Chapter 1 Introduction ..... 25" or "1.1 Overview ... 30"
@@ -2450,6 +2454,15 @@ def _is_toc_title_line(text: str) -> bool:
         return True
     if re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text):
         return True
+    # Chinese ordinal numbering ("一、出版的内涵") — the 章/节/一、 third
+    # level and the 报告-style top level.  A title after the prefix is
+    # required so a bare "一、" fragment is not an entry.
+    if re.match(r"[一二三四五六七八九十]+[、．]\s*\S", text):
+        return True
+    # Parenthesized Chinese ordinal ("（一）出版的属性") — one level below
+    # the bare 一、 style.  Same title-required rule as above.
+    if re.match(r"[（(][一二三四五六七八九十]+[）)]\s*\S", text):
+        return True
     # Appendix with letter/number suffix: "附录 A 特殊试验项目", "Appendix A ..."
     # (the bare "附录"/"Appendix" is handled by _UNNUMBERED_HEADINGS below)
     if re.match(r"^(附录|Appendix)\s*[A-Z0-9]", text, re.IGNORECASE):
@@ -2472,7 +2485,11 @@ def _is_toc_title_line(text: str) -> bool:
     # Capped at 3 chars: magazine section headers (印象/专题/畅游) are very short,
     # while a 4+ char unnumbered phrase (e.g. "液压理论") is a body fragment, not
     # a TOC title — accepting it would inject false entries into standard TOCs.
-    if re.match(r'^[^\d]{2,3}$', text) and re.search(r'[\u4e00-\u9fff]', text):
+    # A bare numbering fragment ("一、" / "（一）") is a line-split artifact,
+    # not a 栏目.
+    if (re.match(r'^[^\d]{2,3}$', text) and re.search(r'[\u4e00-\u9fff]', text)
+            and not re.match(r'^(?:[一二三四五六七八九十]+[、．]|[（(][一二三四五六七八九十]+[）)])$',
+                             text)):
         return True
     # Magazine-style: page number prefix followed by title (e.g. "010京沪高铁...")
     if re.match(r'^\d{2,3}[^\d]', text):
@@ -2483,7 +2500,10 @@ def _is_toc_title_line(text: str) -> bool:
     # Magazine-style: city name as standalone line (e.g. "北京").
     # Capped at 3 chars: real city names are 2-3 chars (北京/曲阜/哈尔滨); a 4+
     # char unnumbered phrase (e.g. "液压理论") is a body fragment, not a city.
-    if re.match(r'^[\u4e00-\u9fff]{2,3}\s*$', text):
+    # Same bare-numbering exclusion as the 栏目 branch above.
+    if (re.match(r'^[\u4e00-\u9fff]{2,3}\s*$', text)
+            and not re.match(r'^(?:[一二三四五六七八九十]+[、．]|[（(][一二三四五六七八九十]+[）)])$',
+                             text)):
         return True
     # Magazine-style: title with decorative prefix (e.g. "… 多远都要在一起")
     if re.match(r'^[…○●◆■▪•]+\s*', text) and len(text.strip()) >= 4:
@@ -2607,6 +2627,7 @@ _GENERIC_NUMBERING_RE = re.compile(
     r"(?:[A-Z][\.\)](?!\d))|"                            # A. / A)
     r"(?:[a-z][\)\.](?!\d))|"                            # a) / a.
     r"(?:[一二三四五六七八九十]+[、．])|"                   # 一、
+    r"(?:[（(][一二三四五六七八九十]+[）)])|"               # （一）
     r"(?:[（(]\d+[）)])|"                                 # (1)
     r"(?:[（(][A-Za-z][）)])|"                            # (a)
     r"(?:[（(][IVXivx]+[）)])"                            # (i)
@@ -2653,14 +2674,16 @@ def _structure_signature(token: str) -> str:
     if m:
         return f"l:{'U' if m.group(1).isupper() else 'L'}"
 
-    # Parenthesized: (1) / (a) / (i)
-    m = re.match(r"^[（(](\d+|[A-Za-z]+|[IVXivx]+)[）)]$", token)
+    # Parenthesized: (1) / (a) / (i) / （一）
+    m = re.match(r"^[（(](\d+|[A-Za-z]+|[IVXivx]+|[一二三四五六七八九十]+)[）)]$", token)
     if m:
         inner = m.group(1)
         if inner.isdigit():
             return "p:n"
         elif re.match(r"^[IVXivx]+$", inner, re.IGNORECASE):
             return "p:r"
+        elif re.match(r"^[一二三四五六七八九十]+$", inner):
+            return "p:c"
         else:
             return "p:l"
 
