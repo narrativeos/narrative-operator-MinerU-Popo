@@ -68,6 +68,7 @@ would run a second service from this checkout is refused while one is running - 
 ```bash
 ./setup.sh --check        # only say what this machine has: nothing installed, nothing started
 ./setup.sh --no-start     # install everything, start nothing
+./setup.sh --background   # start detached: survives the terminal, its output: logs/service.log, ./stop.sh stops it
 ./update.sh               # the newest code (git pull) + the same checks; a running service restarts in the
                           # background with the new code, a stopped one stays stopped; Windows: update.bat
 ./setup.sh --help         # --port / --host / --model-path / --worker / --all, and the POPO_* variables

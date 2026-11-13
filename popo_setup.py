@@ -561,29 +561,42 @@ def spawn_detached(mod, label, log):
                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **kw)
 
 
-def restart_in_background(running):
-    """What --update --restart does with a service that was running: bring back what was there - the API
-    (which spawns its own worker), or a standalone worker when there was no API. What was not running stays
-    stopped; an update never starts a service nobody asked for."""
-    labels = {w for _, w in running}
+def start_detached(want):
+    """Bring the service up detached - --background and ./update.sh's restart share this: the terminal that
+    asked for it is usually SSH and must not become the parent. ``want`` is "api" (the API, with its own
+    spawned worker), "worker" (a standalone one) or "both" (--all: the API spawns none, the worker is its own
+    process)."""
     log_dir = ROOT / "logs"
     log_dir.mkdir(exist_ok=True)
     with open(log_dir / "service.log", "ab") as log:
         procs = []
-        if "the API" in labels:
-            procs.append(spawn_detached("api.main", "the API and its worker", log))
-        elif "the worker" in labels:
+        if want in ("api", "both"):
+            if want == "both":
+                os.environ["POPO_API_SPAWN_WORKER"] = "0"        # two workers would each load the model
+            procs.append(spawn_detached("api.main", "the API and its worker" if want == "api" else "the API", log))
+        if want in ("worker", "both"):
             procs.append(spawn_detached("api.services.worker", "the worker", log))
         deadline = time.time() + 5                    # a service that dies at once (a bad import of the new code
         while time.time() < deadline and all(p.poll() is None for p in procs):
             time.sleep(0.5)                           # say so here, not three SSH hops later)
         if any(p.poll() is not None for p in procs):
-            fail("the restarted service died at once",
+            fail("the service died at once",
                  f"the reason is in {log_dir / 'service.log'}; ./stop.sh sweeps away whatever is left")
-    say(f"  running again: {', '.join(w for _, w in running)} - detached, its output: logs/service.log")
+    say("  detached: the service runs without this terminal, its output: logs/service.log")
+    return 0
+
+
+def restart_in_background(running):
+    """What --update --restart does with a service that was running: bring back what was there - the API
+    (which spawns its own worker), or a standalone worker when there was no API. What was not running stays
+    stopped; an update never starts a service nobody asked for. A stopped --all comes back as the API with its
+    worker: service_pids cannot tell the two shapes apart and this is the safe one."""
+    labels = {w for _, w in running}
+    rc = start_detached("api" if "the API" in labels else "worker")
+    say(f"  running again: {', '.join(w for _, w in running)}")
     if "the API" in labels:
         say(f"      http://127.0.0.1:{os.environ['POPO_API_PORT']}/docs   stop it with ./stop.sh")
-    return 0
+    return rc
 
 
 # ------------------------------------------------------------------------------------------- stopping
@@ -766,6 +779,9 @@ def main():
                          "started again in the background with the new code; nothing running is nothing started")
     ap.add_argument("--check", action="store_true", help="only say what this machine has; install and start nothing")
     ap.add_argument("--no-start", action="store_true", help="install everything, start nothing")
+    ap.add_argument("--background", action="store_true",
+                    help="start detached: the service runs without this terminal, its output goes to "
+                         "logs/service.log and ./stop.sh stops it")
     ap.add_argument("--skip-deps", action="store_true", help="install nothing, only check the imports")
     ap.add_argument("--no-download", action="store_true", help="never download the model, only check it")
     ap.add_argument("--yes", action="store_true", help="accept the recommended answers")
@@ -781,6 +797,9 @@ def main():
     if a.restart and not a.update:
         fail("--restart goes with --update (./update.sh passes both): without new code there is nothing to restart "
              "over - ./stop.sh && ./setup.sh does that on its own")
+    if a.background and (a.update or a.check or a.no_start):
+        fail("--background starts the service detached; --update, --check and --no-start start nothing - "
+             "drop one of them")
 
     say("MinerU-Popo - the post-processing service")
     be = step_machine()
@@ -892,6 +911,8 @@ def main():
     say("  Next time: just ./setup.sh - Ctrl+C stops it, ./stop.sh stops a background one, ./update.sh pulls the newest code")
     say()
 
+    if a.background:
+        return start_detached("both" if a.all else ("worker" if a.worker else "api"))
     if a.all:
         # This mode owns the worker process, so the API must not spawn a second one: two workers would each load the
         # model and fight over the GPU (api/services/worker_supervisor.py).
