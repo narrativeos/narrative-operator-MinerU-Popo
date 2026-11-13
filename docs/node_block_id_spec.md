@@ -9,9 +9,9 @@
 > **原则**：不兼容旧格式，直接切换；命名一次改干净
 > **关联代码**：
 > - `post_processing/label_normalization.py` — MinerU 4.x reader（唯一输入路径）
-> - `post_processing/inference.py` — block 序号分配（`block_index`）、TOC 提取
-> - `post_processing/get_json_tree.py` — 建树、`node_id` 派生（`compute_node_id` / `finalize_node_ids`）
-> - `post_processing/page_type_detect.py` — TOC 条目提取（`block_index` 字段产出）
+> - `post_processing/inference/`（`pipeline.py`）— block 序号分配（`block_index`）、TOC 提取
+> - `post_processing/get_json_tree/`（`node_ids.py`）— 建树、`node_id` 派生（`compute_node_id` / `finalize_node_ids`）
+> - `post_processing/page_type_detect/` — TOC 条目提取（`block_index` 字段产出）
 > - `post_processing/table_merge_utils.py` — 跨页表格合并（`merged_block_ids`）
 > - `api/models.py` — `TreeNode` 输出模型
 >
@@ -30,7 +30,7 @@
 | 名字 | 层 | 类型 | 来源 | 语义 |
 |------|----|------|------|------|
 | `block_id` | MinerU 层 | string（v5 UUID） | `middle_json.json` 的 `block.block_id`，**直读透传，popo 不改写** | OCR 块身份，最细粒度，全局可回查 MinerU 产物 |
-| `block_index` | Popo 块层 | int（从 1 起） | `inference.py::main` 按阅读顺序分配（`block['id'] = idx`） | popo 内部管线用（VLM、表格合并），不出现在树节点字段名中 |
+| `block_index` | Popo 块层 | int（从 1 起） | `inference/pipeline.py::main` 按阅读顺序分配（`block['id'] = idx`） | popo 内部管线用（VLM、表格合并），不出现在树节点字段名中 |
 | `node_id` | Popo 节点层 | string（v5 UUID，popo 命名空间派生） | `compute_node_id` 由节点关联的 `block_ids` 集合派生 | 聚合身份；node 是 popo 对 1..N 个 block 的聚合，**node_id 永远 ≠ 任何 block_id**（不同命名空间派生，碰撞概率 ~2⁻¹²⁸） |
 
 ```
@@ -47,7 +47,7 @@ Popo node (node_id: v5 UUID, popo 命名空间派生; 字段 block_ids 列出全
 ## 2. node_id 派生规则
 
 ```python
-# post_processing/get_json_tree.py
+# post_processing/get_json_tree/node_ids.py
 NODE_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://narrativeos.dev/popo/node")
 
 def compute_node_id(node_type: str, block_ids, title: str = "", page: int = 0) -> str:
@@ -66,7 +66,7 @@ def compute_node_id(node_type: str, block_ids, title: str = "", page: int = 0) -
 2. **唯一性**：同块集不同 type 不碰撞（type 前缀）；极端碰撞由
    `finalize_node_ids` 的 `#k` 重哈希消歧（文档顺序，确定性）。
 3. **可追溯**：node → blocks 读节点 `block_ids` 字段；block → node 由下游
-   遍历树建反向索引（`get_json_tree.py` 内 `_link_clause_entries` 已有同款
+   遍历树建反向索引（`get_json_tree/toc_align.py` 的 `_link_clause_entries_to_tree` 已有同款
    `uuid_map` 实现）。
 4. **重算时机**：`cp_init` 创建时初算；`finalize_node_ids` 在树组装完成后
    （TOC 对齐引用 node_id 之前）按最终 `block_ids` 全量重算。

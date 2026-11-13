@@ -123,8 +123,13 @@ def main():
         #     a resume-after-recycle died with "name 'total' is not
         #     defined" before any chunk could replay.
         import re
-        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "inference.py"), encoding="utf-8").read()
+        # inference.py is now the inference/ package; the guards below scan
+        # the concatenated sources of its modules (pipeline.py holds main()).
+        _infer_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inference")
+        src = "".join(
+            open(os.path.join(_infer_dir, _fn), encoding="utf-8").read()
+            for _fn in sorted(os.listdir(_infer_dir)) if _fn.endswith(".py")
+        )
         refs = re.findall(r"Reusing cached chunk \{chunk_index\+1\}/(\S+) \(pages",
                           src)
         check("replay prints use governor.total (3 phases)",
