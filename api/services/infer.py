@@ -45,8 +45,10 @@ def run_inference(
                   Passed as input_label to inference.main(). If None,
                   falls back to doc_id (may cause inference failure
                   if the VLM needs page images).
-        progress_callback: Optional callable(phase, message) for progress reporting.
-            Called at each inference sub-phase boundary.
+        progress_callback: Optional callable(phase, message[, data]) for
+            progress reporting. Called at each inference sub-phase boundary;
+            a callback with a third parameter also receives the machine-
+            readable data dict (chunk events: current/total/tokens).
         
     Returns:
         List of processed elements with inference results

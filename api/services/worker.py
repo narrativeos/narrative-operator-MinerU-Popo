@@ -28,7 +28,6 @@ from api.config import (
     WORKER_RESTART_INTERVAL,
     get_model_path,
     get_temp_dir,
-    SYNC_TIMEOUT,
     TASK_TTL_SECONDS,
 )
 from api.services.queue import (
@@ -169,7 +168,8 @@ def process_task(task_id: str, worker_id: str) -> None:
         # before the next chunk's start report snaps forward.
         _TOKEN_PROGRESS_SCALE = 256.0
 
-        def _on_infer_progress(phase: str, message: str) -> None:
+        def _on_infer_progress(phase: str, message: str,
+                               data: Optional[Dict[str, Any]] = None) -> None:
             # Keep the monitor heartbeat fresh while the loop is blocked
             # in this document (writes are coalesced to ~1/s).
             _write_heartbeat(_worker_id)
@@ -179,13 +179,20 @@ def process_task(task_id: str, worker_id: str) -> None:
                 task_name = phase.replace("_chunk_token", "")
                 if task_name in _phase_ranges:
                     start_pct, end_pct = _phase_ranges[task_name]
-                    chunk_part, _, count_part = message.partition(":")
-                    try:
-                        current, total = chunk_part.split("/")
-                        current, total = int(current), int(total)
-                        count = int(count_part)
-                    except (ValueError, AttributeError):
-                        current, total, count = 1, 1, 0
+                    # Structured data first (see inference._report); the
+                    # "i/n:tok" parse is the fallback for two-parameter
+                    # callbacks that never see the data dict.
+                    if data and "current" in data and "total" in data:
+                        current, total = int(data["current"]), int(data["total"])
+                        count = int(data.get("tokens", 0))
+                    else:
+                        chunk_part, _, count_part = message.partition(":")
+                        try:
+                            current, total = chunk_part.split("/")
+                            current, total = int(current), int(total)
+                            count = int(count_part)
+                        except (ValueError, AttributeError):
+                            current, total, count = 1, 1, 0
                     if total <= 0:
                         total = 1
                     _phase_chunk_current[task_name] = current
@@ -208,17 +215,20 @@ def process_task(task_id: str, worker_id: str) -> None:
                 task_name = phase.replace("_chunk", "")
                 if task_name in _phase_ranges:
                     start_pct, end_pct = _phase_ranges[task_name]
-                    # Parse "current/total" from message
+                    # Structured data first, "current/total" parse as fallback
                     try:
-                        current, total = message.split("/")
-                        current, total = int(current), int(total)
+                        if data and "current" in data and "total" in data:
+                            current, total = int(data["current"]), int(data["total"])
+                        else:
+                            current, total = message.split("/")
+                            current, total = int(current), int(total)
                         _phase_chunk_current[task_name] = current
                         _phase_chunk_total[task_name] = total
                         # Report the chunk's START position so within-chunk
                         # token progress can fill the rest of its sub-range.
                         progress = (current - 1) / total if total > 0 else 1.0
                         pct = int(start_pct + progress * (end_pct - start_pct))
-                    except (ValueError, AttributeError):
+                    except (ValueError, AttributeError, TypeError):
                         pct = start_pct
                     update_task_status(
                         task_id, "processing",

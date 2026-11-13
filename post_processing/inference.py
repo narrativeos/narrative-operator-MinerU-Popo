@@ -1,6 +1,7 @@
 import copy
 import gc
 import hashlib
+import inspect
 import os
 import sys
 import json
@@ -1439,8 +1440,22 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         progress_callback: Optional callable(phase, message) for progress reporting.
             Called at each inference phase boundary with chunk counts.
     """
-    def _report(phase, message):
-        if progress_callback:
+    # Structured progress: when the callback takes a third parameter it gets a
+    # machine-readable data dict alongside the human-readable message (chunk
+    # events carry {"current", "total", "tokens"}), so it never has to parse
+    # the prose back. Two-parameter callbacks (older callers) keep receiving
+    # just phase and message.
+    try:
+        _callback_params = len(inspect.signature(progress_callback).parameters)
+    except (TypeError, ValueError):
+        _callback_params = 2
+
+    def _report(phase, message, data=None):
+        if not progress_callback:
+            return
+        if _callback_params >= 3:
+            progress_callback(phase, message, data)
+        else:
             progress_callback(phase, message)
     doc_stem = safe_doc_stem(input_label)
     raw_doc_dir = os.path.join(raw_output_dir, doc_stem) if raw_output_dir else None
@@ -1816,7 +1831,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _last_peak_tokens[0] = PEAK_TEMPLATE + actual_text_tokens + img_tokens + PEAK_OUTPUT["contd"]
 
         def _token_cb(count):
-            _report("contd_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
+            _report("contd_chunk_token", f"{chunk_index+1}/{governor.total}:{count}",
+                    {"current": chunk_index + 1, "total": governor.total, "tokens": count})
             # Mid-chunk pool check: a single chunk can grow the MPS pool
             # faster than the 4 GiB boundary margin (observed: +7 GiB in one
             # chunk), so the after-chunk check alone cannot catch a
@@ -1839,7 +1855,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
     for idx, (rng, chunk) in enumerate(chunk_iter):
         governor.total = max(governor.total, idx + 1)
-        _report("contd_chunk", f"{idx+1}/{governor.total}")
+        _report("contd_chunk", f"{idx+1}/{governor.total}",
+                {"current": idx + 1, "total": governor.total})
         print(f"  [contd] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_contd(idx, rng, chunk, input_label, results)
@@ -1914,7 +1931,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         _last_peak_tokens[0] = PEAK_TEMPLATE + actual_text_tokens + img_tokens + PEAK_OUTPUT["title"]
 
         def _token_cb(count):
-            _report("title_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
+            _report("title_chunk_token", f"{chunk_index+1}/{governor.total}:{count}",
+                    {"current": chunk_index + 1, "total": governor.total, "tokens": count})
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
@@ -1932,7 +1950,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
     for idx, (rng, chunk) in enumerate(chunk_iter):
         governor.total = max(governor.total, idx + 1)
-        _report("title_chunk", f"{idx+1}/{governor.total}")
+        _report("title_chunk", f"{idx+1}/{governor.total}",
+                {"current": idx + 1, "total": governor.total})
         print(f"  [title] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_title(idx, rng, chunk, input_label, order_res)
@@ -2013,7 +2032,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         base64_image = _chunk_image(pages, target_size=target_size)
 
         def _token_cb(count):
-            _report("image_chunk_token", f"{chunk_index+1}/{governor.total}:{count}")
+            _report("image_chunk_token", f"{chunk_index+1}/{governor.total}:{count}",
+                    {"current": chunk_index + 1, "total": governor.total, "tokens": count})
             # Mid-chunk pool check (see _process_chunk_contd): a single chunk
             # can push the MPS pool past the boundary margin mid-generation.
             _maybe_recycle_worker_process()
@@ -2033,7 +2053,8 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
     for idx, (rng, chunk) in enumerate(chunk_iter):
         governor.total = max(governor.total, idx + 1)
-        _report("image_chunk", f"{idx+1}/{governor.total}")
+        _report("image_chunk", f"{idx+1}/{governor.total}",
+                {"current": idx + 1, "total": governor.total})
         print(f"  [image] Processing chunk {idx+1} (pages {rng[0]}-{rng[1]})")
         t0 = time.monotonic()
         _process_chunk_image(idx, rng, chunk, input_label, results)
