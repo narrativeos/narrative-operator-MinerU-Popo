@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # MinerU-Popo for Linux/macOS: the first run makes the environment, installs the packages, fetches the model and
-# starts the API; every later run just starts it. Everything else (what is installed, which model, which port) is in
+# starts the API; every later run just starts it - a second service while one is running is refused (./stop.sh
+# stops it). Everything else (what is installed, which model, which port) is in
 # popo_setup.py, so this file only has to find a Python that can build a virtual environment.
 # Needs Python 3.10+ (apt/dnf/pacman install it when it is missing - sudo will ask for your password).
 # Run ./setup.sh --help for the options; ./update.sh pulls the new code and then runs this file; ./stop.sh stops a

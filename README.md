@@ -62,7 +62,8 @@ It constructs document tree structures with a 4B post-processing model that perf
 ./setup.sh
 ```
 The first run makes the project's own `.venv`, installs the packages, offers to fetch the model and starts the API on
-<http://127.0.0.1:8412>; every later run starts it right away (Ctrl+C stops it). Windows: `setup.bat`.
+<http://127.0.0.1:8412>; every later run starts it right away (Ctrl+C stops it). Windows: `setup.bat`. A start that
+would run a second service from this checkout is refused while one is running - `./stop.sh` stops the running one.
 
 ```bash
 ./setup.sh --check        # only say what this machine has: nothing installed, nothing started

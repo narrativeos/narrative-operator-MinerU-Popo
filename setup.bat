@@ -1,6 +1,7 @@
 @echo off
 rem MinerU-Popo for Windows: the first run makes the private .venv, installs the packages, fetches the model and
-rem starts the API; every later run just starts it. What the steps do is in popo_setup.py; run "setup.bat --help" for
+rem starts the API; every later run just starts it - a second service while one is running is refused (stop.bat
+rem stops it). What the steps do is in popo_setup.py; run "setup.bat --help" for
 rem the options (--port, --host, --model-path, --check, --update, ...). update.bat brings the newest code and then
 rem runs this file.
 setlocal enabledelayedexpansion

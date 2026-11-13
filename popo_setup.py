@@ -2,7 +2,8 @@
 """MinerU-Popo: set this copy up, then start the API.
 
 ./setup.sh runs this file with the project's own Python (.venv next to it). The first run installs the packages,
-fetches the model and starts the API server; every later run finds everything already done and starts right away.
+fetches the model and starts the API server; every later run finds everything already done and starts right away -
+unless a service of this checkout is already running, which is refused instead of started a second time.
 ./update.sh does a git pull and then runs ./setup.sh --update, so the same steps run again after new code arrives.
 
 The steps are idempotent by design: each one checks what it is about to do, keeps what is already there and says why
@@ -728,6 +729,18 @@ def _alive(pid):
     return True
 
 
+def refuse_double_start(running, worker_only=False):
+    """A second start of this checkout is the silent failure free_port was made for: it would answer on the next
+    free port while the first service keeps working - two model loads and two workers on one queue. The one
+    documented combination stays open: a standalone worker next to an API that spawns none
+    (POPO_API_SPAWN_WORKER=0) - then the API is running but no worker is, and --worker is what fits."""
+    if running and not (worker_only and not any(w == "the worker" for _, w in running)):
+        fail("the service of this checkout is already running: "
+             + ", ".join(f"{w} pid {pid}" for pid, w in running),
+             "./stop.sh stops it (Ctrl+C in the terminal that started it does the same); a second service of "
+             "its own wants a second checkout")
+
+
 # --------------------------------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(prog="./setup.sh", description=__doc__, epilog=ENV_HELP,
@@ -840,6 +853,7 @@ def main():
         return 0
 
     step(5, "start")
+    refuse_double_start(service_pids(), a.worker)
     host, wanted = os.environ["POPO_API_HOST"], int(os.environ["POPO_API_PORT"])
     port = free_port(host, wanted)
     if port is None:
