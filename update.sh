@@ -2,7 +2,9 @@
 # Update MinerU-Popo without starting the API: the newest code (git pull, when this folder is a git clone), then what
 # ./setup.sh does before a start - the packages (requirements*.txt of the new code), the model files (only when a
 # piece is missing) and the settings. The documents already processed, the task queue and the model weights are not
-# touched. Start the API later with ./setup.sh. Options are passed on to it.
+# touched. A service that was RUNNING is restarted with the new code: stopped, then started again in the background
+# (its output: logs/service.log, ./stop.sh stops it); a service that was not running stays stopped - start it with
+# ./setup.sh. Options are passed on to it.
 cd "$(dirname "$0")" || exit 1
 # All of it in a function, read before it runs: the git pull below can change this very file.
 main() {
@@ -25,6 +27,6 @@ main() {
     echo "and run ./setup.sh in it: it finds models/, outputs/ and data/ where they are - nothing big is downloaded"
     echo "again. Checking this copy's packages and model meanwhile ..."
   fi
-  exec sh ./setup.sh --update "$@"
+  exec sh ./setup.sh --update --restart "$@"
 }
 main "$@"

@@ -1,7 +1,8 @@
 @echo off
-rem Update MinerU-Popo without starting the API: the newest code (git pull, when this folder is a git clone), then
-rem what setup.bat does before a start - the packages, the model files and the settings. The documents already
-rem processed, the task queue and the model weights are not touched. Start the API later with setup.bat.
+rem Update MinerU-Popo: the newest code (git pull, when this folder is a git clone), then what setup.bat does before
+rem a start - the packages, the model files and the settings. The documents already processed, the task queue and
+rem the model weights are not touched. A service that was RUNNING is stopped and started again with the new code;
+rem a service that was not running stays stopped - start it with setup.bat.
 setlocal
 cd /d "%~dp0"
 
@@ -27,5 +28,5 @@ echo This copy was not made with git, so it cannot fetch new files itself. Downl
 echo anywhere and run setup.bat in it: it finds models\, outputs\ and data\ where they are. Checking this copy ...
 
 :setup
-call setup.bat --update %*
+call setup.bat --update --restart %*
 exit /b %ERRORLEVEL%

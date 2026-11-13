@@ -12,3 +12,4 @@ node_modules/
 .archify/
 .paperclip/
 .DS_Store
+logs/

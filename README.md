@@ -67,7 +67,8 @@ The first run makes the project's own `.venv`, installs the packages, offers to 
 ```bash
 ./setup.sh --check        # only say what this machine has: nothing installed, nothing started
 ./setup.sh --no-start     # install everything, start nothing
-./update.sh               # the newest code (git pull) + the same checks, without starting; Windows: update.bat
+./update.sh               # the newest code (git pull) + the same checks; a running service restarts in the
+                          # background with the new code, a stopped one stays stopped; Windows: update.bat
 ./setup.sh --help         # --port / --host / --model-path / --worker / --all, and the POPO_* variables
 ```
 

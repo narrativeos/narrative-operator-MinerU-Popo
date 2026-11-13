@@ -551,6 +551,40 @@ def wait(procs):
     return code
 
 
+def spawn_detached(mod, label, log):
+    """spawn() without a parent terminal: the SSH session that ran ./update.sh must not take the service down
+    when it ends. The console output goes to the log file instead."""
+    say(f"  $ {sys.executable} -m {mod}   ({label}, detached)")
+    kw = {"creationflags": 0x00000008} if sys.platform == "win32" else {"start_new_session": True}
+    return subprocess.Popen([sys.executable, "-m", mod], cwd=str(ROOT), env=os.environ.copy(),
+                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **kw)
+
+
+def restart_in_background(running):
+    """What --update --restart does with a service that was running: bring back what was there - the API
+    (which spawns its own worker), or a standalone worker when there was no API. What was not running stays
+    stopped; an update never starts a service nobody asked for."""
+    labels = {w for _, w in running}
+    log_dir = ROOT / "logs"
+    log_dir.mkdir(exist_ok=True)
+    with open(log_dir / "service.log", "ab") as log:
+        procs = []
+        if "the API" in labels:
+            procs.append(spawn_detached("api.main", "the API and its worker", log))
+        elif "the worker" in labels:
+            procs.append(spawn_detached("api.services.worker", "the worker", log))
+        deadline = time.time() + 5                    # a service that dies at once (a bad import of the new code
+        while time.time() < deadline and all(p.poll() is None for p in procs):
+            time.sleep(0.5)                           # say so here, not three SSH hops later)
+        if any(p.poll() is not None for p in procs):
+            fail("the restarted service died at once",
+                 f"the reason is in {log_dir / 'service.log'}; ./stop.sh sweeps away whatever is left")
+    say(f"  running again: {', '.join(w for _, w in running)} - detached, its output: logs/service.log")
+    if "the API" in labels:
+        say(f"      http://127.0.0.1:{os.environ['POPO_API_PORT']}/docs   stop it with ./stop.sh")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------- stopping
 SERVICE_MODULES = [("api.main", "the API"), ("api.services.worker", "the worker")]
 
@@ -644,7 +678,7 @@ def service_pids():
     return sorted(ours, key=lambda pw: order.index(pw[1]))
 
 
-def stop_service(grace=15):
+def stop_service(grace=15, announce=True):
     """Stop this checkout's service. Nothing running is not an error: a stop that fails for a quiet machine teaches
     people to add ``|| true`` to it, which then hides the times it mattered."""
     pids = service_pids()
@@ -677,7 +711,8 @@ def stop_service(grace=15):
         except OSError:
             pass
     say(f"  stopped: {', '.join(w for _, w in pids)}.")
-    say(f"  start it again with ./setup.sh")
+    if announce:                                        # a restart says this itself, one line later
+        say(f"  start it again with ./setup.sh")
     return 0
 
 
@@ -713,6 +748,9 @@ def main():
                                   "CUDA_VISIBLE_DEVICES for the API and its worker")
     ap.add_argument("--update", action="store_true",
                     help="what ./update.sh runs: check the packages and the model of the new code, start nothing")
+    ap.add_argument("--restart", action="store_true",
+                    help="with --update (what ./update.sh runs now): a service that was running is stopped and "
+                         "started again in the background with the new code; nothing running is nothing started")
     ap.add_argument("--check", action="store_true", help="only say what this machine has; install and start nothing")
     ap.add_argument("--no-start", action="store_true", help="install everything, start nothing")
     ap.add_argument("--skip-deps", action="store_true", help="install nothing, only check the imports")
@@ -727,6 +765,9 @@ def main():
         return stop_service()
     if a.worker and a.all:
         fail("--worker and --all mean different things: pick one")
+    if a.restart and not a.update:
+        fail("--restart goes with --update (./update.sh passes both): without new code there is nothing to restart "
+             "over - ./stop.sh && ./setup.sh does that on its own")
 
     say("MinerU-Popo - the post-processing service")
     be = step_machine()
@@ -773,6 +814,17 @@ def main():
         say()
         say("Updated. The model, the queue and the documents already processed were not touched.")
         running = service_pids()
+        if a.restart:
+            if running:
+                # The running process runs the code it was started with - so stop it, and bring it back detached
+                # with what is on disk now. Detached because the terminal that ran ./update.sh is usually SSH.
+                say(f"  a service of this checkout is running ({', '.join(w for _, w in running)}) - stopping it"
+                    f" and")
+                say("  starting it again in the background with the new code ...")
+                stop_service(announce=False)
+                return restart_in_background(running)
+            say("  nothing was running, so nothing is started:  ./setup.sh  starts the API")
+            return 0
         if running:
             # The running process runs the code it was started with, not what is on disk now. Saying this is the
             # point: an update that leaves the old server answering quietly is the kind of silence nobody wants.
