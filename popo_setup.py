@@ -552,9 +552,13 @@ def spawn_detached(mod, label, log):
     """spawn() without a parent terminal: the SSH session that ran ./update.sh must not take the service down
     when it ends. The console output goes to the log file instead."""
     say(f"  $ {sys.executable} -m {mod}   ({label}, detached)")
-    kw = {"creationflags": 0x00000008} if sys.platform == "win32" else {"start_new_session": True}
+    if sys.platform == "win32":
+        return subprocess.Popen([sys.executable, "-m", mod], cwd=str(ROOT), env=os.environ.copy(),
+                                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                creationflags=0x00000008)     # DETACHED_PROCESS
     return subprocess.Popen([sys.executable, "-m", mod], cwd=str(ROOT), env=os.environ.copy(),
-                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **kw)
+                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                            start_new_session=True)
 
 
 def start_detached(want):
@@ -722,7 +726,7 @@ def stop_service(grace=15, announce=True):
             pass
     say(f"  stopped: {', '.join(w for _, w in pids)}.")
     if announce:                                        # a restart says this itself, one line later
-        say(f"  start it again with ./setup.sh")
+        say("  start it again with ./setup.sh")
     return 0
 
 
