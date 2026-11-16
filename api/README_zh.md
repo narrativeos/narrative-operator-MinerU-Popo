@@ -39,11 +39,12 @@ export POPO_API_PORT=8412
 export POPO_SYNC_WAIT_TIMEOUT=21600   # 同步 /process 请求的等待上限（秒）
 export POPO_TASK_TTL=86400
 
-# 按需加载模型模式（可选）
-# 0（默认）：worker 在首个任务时加载模型并常驻。>0：文档完成后模型保持
-# 热驻 N 秒空闲，随后 worker 通过回收自身进程释放 GPU；下一个任务再懒加载
-#（等待加载期间任务状态显示 "loading model (cold start)"）。
-export POPO_MODEL_IDLE_RELEASE_SECONDS=0
+# 按需加载模型模式
+# 300（默认）：文档完成后模型保持热驻这么多秒的空闲，随后 worker 通过回收
+# 自身进程释放 GPU；下一个任务再懒加载（等待加载期间任务状态显示
+# "loading model (cold start)"）。0 则是加载后就常驻：worker 在首个任务时
+# 加载模型，之后永不交还。
+export POPO_MODEL_IDLE_RELEASE_SECONDS=300
 
 # Web/桌面端 CORS（可选）
 # 逗号分隔的显式 origin；留空则使用默认正则（允许任意 localhost/127.0.0.1 端口
@@ -90,16 +91,19 @@ POPO_API_SPAWN_WORKER=0 uvicorn api.main:app --host 0.0.0.0 --port 8412 --worker
 ### 模型按需加载
 
 权重是懒加载的：worker 在它接到的第一个任务的第一个 chunk 里才调 `from_pretrained`（此时任务进度会写着
-`loading model (cold start)...`），之后就一直常驻，下一份文档直接开始——这是默认行为。
+`loading model (cold start)...`）。一份文档完成后，worker 会把模型再热 `POPO_MODEL_IDLE_RELEASE_SECONDS` 秒——
+不说就是 300 秒，安静五分钟——这是默认行为；窗口到期且手上没有活时，它替换掉自己的进程镜像（`os.execv`）——
+只有这一条路能把 allocator pool 交给系统，进程内没有任何调用做得到。期间 API、队列与两个监控页一直服务；
+下一个任务重新付一次冷启动。
 
-`--model-idle SECONDS` 那么就是按需模式：一份文档完成后，worker 会把模型再热这份秒；窗口到期且手上没有活时，
-它替换掉自己的进程镜像（`os.execv`）——只有这一条路能把 allocator pool 交给系统，进程内没有任何调用做得到。
-期间 API、队列与两个监控页一直服务；下一个任务重新付一次冷启动。
+`--model-idle 0` 是另一种模式：权重常驻到 worker 结束，下一份文档直接开始。空闲时没有别的程序会来拿这张卡的
+机器就该这样——安静一阵子能买到的只有一次重加载。
 
 ```bash
-./setup.sh                                 # 默认：加载后就常驻
-./setup.sh --model-idle 300                # 空闲 5 分钟后把显存还给系统
-POPO_MODEL_IDLE_RELEASE_SECONDS=300 ./setup.sh    # 同样的事，用环境变量
+./setup.sh                                 # 默认：空闲 5 分钟后把显存还给系统
+./setup.sh --model-idle 0                  # 加载后就常驻
+./setup.sh --model-idle 60                 # 更短的窗口
+POPO_MODEL_IDLE_RELEASE_SECONDS=60 ./setup.sh    # 同样的事，用环境变量
 ```
 
 `/monitor` 会写明当前是哪种模式以及那个窗口。注意 `POPO_DISABLE_RECYCLE=1` 会把释放也一并关掉——释放本身就是一次

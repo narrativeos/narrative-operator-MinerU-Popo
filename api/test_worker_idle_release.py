@@ -13,6 +13,8 @@ No worker loop runs here. The globals the decision reads are set directly, the
 way test_monitor.py writes a fake heartbeat.
 """
 
+import importlib
+import os
 import sys
 import time
 from pathlib import Path
@@ -21,7 +23,25 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import api.config as config  # noqa: E402
 import api.services.worker as worker  # noqa: E402
+
+
+@pytest.fixture()
+def fresh_config():
+    """api.config the way an import would see it, with the env back afterwards."""
+    saved = os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS")
+    yield importlib.reload(config)
+    if saved is None:
+        os.environ.pop("POPO_MODEL_IDLE_RELEASE_SECONDS", None)
+    else:
+        os.environ["POPO_MODEL_IDLE_RELEASE_SECONDS"] = saved
+    importlib.reload(config)
+
+
+def test_the_shipped_default_is_the_five_minute_window(fresh_config):
+    """The service runs the on-demand mode unless told otherwise (popo_setup.py: MODEL_IDLE_DEFAULT)."""
+    assert fresh_config.MODEL_IDLE_RELEASE_SECONDS == 300
 
 
 @pytest.fixture()
@@ -34,7 +54,7 @@ def loaded(monkeypatch):
 
 
 def test_the_model_stays_when_the_mode_is_off(loaded):
-    """The default: a loaded model is a warm model, whatever the idle clock says."""
+    """--model-idle 0: a loaded model is a warm model, whatever the idle clock says."""
     loaded.setattr(worker, "MODEL_IDLE_RELEASE_SECONDS", 0)
     assert worker._idle_release_reason() is None
 

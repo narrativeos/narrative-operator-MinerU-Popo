@@ -208,9 +208,9 @@ A machine with more than one NVIDIA card gets its second card: card 0 is what a 
 device ends up on, and a document run holds a card for minutes, so this service steps aside instead of joining that
 queue. `./setup.sh --gpu 0` picks another, and the card the worker is on shows at `/monitor`.
 
-The weights load with the first task and then stay on the GPU. `./setup.sh --model-idle 300` is the on-demand mode
-instead: five quiet minutes and the worker hands the memory back to the OS, the next task pays a cold start, and
-the API keeps serving in between ([details](./api/README.md#the-model-on-demand)).
+The weights load with the first task. Five quiet minutes later the worker hands the memory back to the OS, the next
+task pays a cold start, and the API keeps serving in between; `./setup.sh --model-idle 0` keeps the weights on the
+GPU once they are loaded instead ([details](./api/README.md#the-model-on-demand)).
 
 An excerpt is not an error. The page numbers in the OCR output are the ones of the whole book, so a PDF holding only
 part of it has fewer pages than the OCR names: those pages are rendered as blank pages carrying their number, the

@@ -206,8 +206,8 @@ curl -X POST http://localhost:8412/process -F "file=@page_2_mineru.zip" -F "mode
 多张 NVIDIA 卡的机器默认用第二张：卡 0 是“什么都不说”的进程默认会落上的那张，而一份文档要占住卡几分钟，
 所以这个服务主动挪开。换一张用 `./setup.sh --gpu 0`，worker 当前在哪张卡上会在 `/monitor` 里显示。
 
-权重在第一个任务到来时加载，之后常驻显存。`./setup.sh --model-idle 300` 是按需模式：安静五分钟后 worker 就把
-显存交给系统，下一个任务重新付一次冷启动，期间 API 一直服务（详见
+权重在第一个任务到来时加载。安静五分钟后，worker 就把显存交给系统，下一个任务重新付一次冷启动，期间 API 一直
+服务；`./setup.sh --model-idle 0` 则让权重加载后就常驻（详见
 [api/README_zh.md](./api/README_zh.md#模型按需加载)）。
 
 文档是节选的也不算错误。OCR 输出里的页码是原书的页码，因此只含其中一部分的 PDF 页数会比 OCR 报的少：那些页

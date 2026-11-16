@@ -442,9 +442,9 @@ _current_work_dir: str = ""
 _worker_id: str = ""
 
 # When the last document finished in THIS process image (0.0 = none yet).
-# Drives the idle model release (POPO_MODEL_IDLE_RELEASE_SECONDS): the model
-# stays warm this long after the last task, then the process recycles itself
-# to hand the GPU back to the OS.
+# Drives the idle model release (POPO_MODEL_IDLE_RELEASE_SECONDS, 300 by
+# default): the model stays warm this long after the last task, then the
+# process recycles itself to hand the GPU back to the OS.
 _last_task_done = 0.0
 
 # Cached torch device name for the monitor heartbeat ("mps"/"cuda"/"cpu", plus the card when one was picked).

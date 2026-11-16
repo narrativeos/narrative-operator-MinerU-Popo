@@ -117,16 +117,19 @@ MAX_MID_DOC_RECYCLES = int(os.environ.get("POPO_MAX_MID_DOC_RECYCLES", "8"))
 
 # On-demand model mode (POPO_MODEL_IDLE_RELEASE_SECONDS; ./setup.sh --model-idle SECONDS is the shortcut).
 #
-# 0 (default) keeps the current behavior: the worker loads the model lazily
-# on the first task and then keeps it resident forever. Set > 0 for the
-# on-demand deployment mode: the model still loads lazily when a task arrives
-# (the task reports "[15%] ... loading model (cold start)..." while the first
-# chunk waits on from_pretrained), and once a document finishes, the worker
-# keeps the model warm for this many idle seconds; after that it recycles its
-# own process (os.execv) — the only reliable way to hand the MPS/GPU pool
-# back to the OS — so the machine is GPU-free until the next task triggers a
-# fresh lazy load. The API process and supervisor keep serving throughout.
-MODEL_IDLE_RELEASE_SECONDS = int(os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS", "0"))
+# 300 (default: five quiet minutes) is the on-demand deployment mode: the
+# model still loads lazily when a task arrives (the task reports "[15%] ...
+# loading model (cold start)..." while the first chunk waits on
+# from_pretrained), and once a document finishes, the worker keeps the model
+# warm for this many idle seconds; after that it recycles its own process
+# (os.execv) — the only reliable way to hand the MPS/GPU pool back to the OS —
+# so the machine is GPU-free until the next task triggers a fresh lazy load.
+# The API process and supervisor keep serving throughout. Set 0 for the
+# opposite: the worker loads the model on its first task and then keeps it
+# resident forever, so the next document starts at once — worth it on a
+# machine whose GPU nothing else wants, where the cold start is the only
+# thing a quiet spell would buy.
+MODEL_IDLE_RELEASE_SECONDS = int(os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS", "300"))
 
 # Efficient-zone ratio (layer 5): scales the MPS hard cap down to the
 # ceiling the algorithm targets. The hard cap is where torch refuses

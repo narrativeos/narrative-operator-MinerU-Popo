@@ -40,6 +40,11 @@ STAMP = DATA_DIR / "setup.json"           # what the last run installed (see don
 API_PORT = 8412
 PORT_SCAN_SPAN = int(os.environ.get("POPO_PORT_SCAN_SPAN", "7"))
 
+# Five quiet minutes and the worker hands the GPU back to the OS (api/config.py: MODEL_IDLE_RELEASE_SECONDS); 0 keeps
+# the weights resident once loaded. A default the service reads from the environment, so it is set here too and the
+# start line can say which of the two modes this service runs.
+MODEL_IDLE_DEFAULT = "300"
+
 # What a working install must import: the API server, its worker and the pipeline behind them. Checked instead of
 # running pip over requirements.txt at every start (api/requirements.txt + requirements.txt).
 CORE_IMPORTS = [
@@ -65,8 +70,8 @@ ENV_HELP = """environment - ./setup.sh keeps whatever the shell already sets, so
   POPO_INFERENCE_BACKEND         transformers (default) or vllm (a model served over an URL)
   POPO_CHUNK_SIZE                pages per inference chunk (CUDA 50, MPS 8, CPU 5)
   POPO_QUANTIZATION              none / 8bit / 4bit (CUDA none, MPS and CPU 8bit)
-  POPO_MODEL_IDLE_RELEASE_SECONDS  idle seconds after which the GPU goes back to the OS (0: keep it warm; the
-                                shortcut for it is ./setup.sh --model-idle SECONDS)
+  POPO_MODEL_IDLE_RELEASE_SECONDS  idle seconds after which the GPU goes back to the OS (default: 300; 0 keeps the
+                                weights resident once loaded; the shortcut for it is ./setup.sh --model-idle SECONDS)
   CUDA_VISIBLE_DEVICES           which NVIDIA card to use (with more than one card the service takes the second one,
                                 so the card everyone else reaches for stays theirs; --gpu says which one)
   POPO_API_MONITOR              0 turns the /api-monitor page off (default: on). On means the last calls, with their
@@ -513,7 +518,7 @@ def step_settings(be, gpu=None):
     say(f"  listen:  {os.environ['POPO_API_HOST']}:{os.environ['POPO_API_PORT']}")
     say(f"  inference: {os.environ['POPO_INFERENCE_BACKEND']}, {os.environ['POPO_CHUNK_SIZE']} pages per chunk, "
         f"{os.environ['POPO_QUANTIZATION']}")
-    idle = os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS", "0")
+    idle = os.environ.get("POPO_MODEL_IDLE_RELEASE_SECONDS", MODEL_IDLE_DEFAULT)
     say("  model:   " + ("stays loaded on the GPU" if idle == "0"
                          else f"loaded on demand, the GPU goes back to the OS after {idle}s idle"))
 
@@ -767,8 +772,9 @@ def main():
     ap.add_argument("--backend", choices=["transformers", "vllm"], default=None,
                     help="vllm: a server elsewhere runs the model, no local weights needed (default: transformers)")
     ap.add_argument("--model-idle", type=int, metavar="SECONDS", default=None,
-                    help="on-demand model mode: the weights load with the first task and the GPU goes back to the OS "
-                         "after this many idle seconds (default: 0, which keeps them loaded once loaded)")
+                    help="the on-demand model window: the weights load with the first task and the GPU goes back to "
+                         f"the OS after this many idle seconds (default: {MODEL_IDLE_DEFAULT}; 0 keeps them loaded "
+                         "once loaded, which is what a machine nothing else wants the GPU on wants)")
     ap.add_argument("--gpu", help="which NVIDIA card the local inference gets (default: with more than one card "
                                   "here, the second one - card 0 is what a process that says nothing gets); sets "
                                   "CUDA_VISIBLE_DEVICES for the API and its worker")
@@ -810,11 +816,12 @@ def main():
                        ("POPO_API_HOST", a.host), ("POPO_API_PORT", a.port),
                        ("POPO_INFERENCE_BACKEND", a.backend),
                        ("POPO_MODEL_IDLE_RELEASE_SECONDS", a.model_idle)]:
-        if value:
+        if value is not None:                      # --model-idle 0 is a word, not the absence of one
             os.environ[key] = str(value)
     set_default("POPO_MODEL_PATH", str(MODEL_DIR))
     set_default("POPO_SQLITE_PATH", str(DB_PATH))
     set_default("POPO_INFERENCE_BACKEND", "transformers")
+    set_default("POPO_MODEL_IDLE_RELEASE_SECONDS", MODEL_IDLE_DEFAULT)
 
     if a.check:                                           # nothing installed, nothing started
         step(2, "packages")

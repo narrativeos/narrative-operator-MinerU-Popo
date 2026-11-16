@@ -400,7 +400,7 @@ def _install_idle(monkeypatch, *, seconds=600, loaded=True,
     monkeypatch.setattr(worker, "_current_task_id", in_flight)
 
 
-def test_idle_release_disabled_by_default(monkeypatch):
+def test_idle_release_off_when_the_window_is_zero(monkeypatch):
     _install_idle(monkeypatch, seconds=0, loaded=True, task_done_ago=10 ** 6)
     assert worker._idle_release_reason() is None
 

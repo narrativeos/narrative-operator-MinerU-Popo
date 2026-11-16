@@ -40,13 +40,13 @@ export POPO_API_PORT=8412
 export POPO_SYNC_WAIT_TIMEOUT=21600   # cap for a synchronous /process wait, in seconds
 export POPO_TASK_TTL=86400
 
-# On-demand model mode (optional)
-# 0 (default): the worker loads the model on the first task and keeps it
-# resident. >0: after a document finishes, the worker keeps the model warm
-# for N idle seconds, then releases the GPU by recycling its own process;
-# the next task loads the model again (the task reports "loading model
-# (cold start)" while it waits).
-export POPO_MODEL_IDLE_RELEASE_SECONDS=0
+# On-demand model mode
+# 300 (default): after a document finishes, the worker keeps the model warm
+# for N idle seconds, then releases the GPU by recycling its own process; the
+# next task loads the model again (the task reports "loading model (cold
+# start)" while it waits). 0 keeps the weights resident once loaded: the
+# worker loads the model on the first task and never lets it go.
+export POPO_MODEL_IDLE_RELEASE_SECONDS=300
 
 # CORS for web/desktop clients (optional)
 # Comma-separated explicit origins; empty means use the default origin regex
@@ -96,18 +96,21 @@ process that says nothing about the device lands. `--gpu 0` picks another; by ha
 ### The Model, On Demand
 
 The weights load lazily: the worker calls `from_pretrained` inside the first chunk of the first task it takes (the
-task says `loading model (cold start)...` while it waits) and then keeps the model resident, so the next document
-starts at once. That is the default.
+task says `loading model (cold start)...` while it waits). After a document finishes, the worker keeps the model
+warm for `POPO_MODEL_IDLE_RELEASE_SECONDS` idle seconds - 300, five quiet minutes, unless told otherwise; that is
+the default. When the window expires with nothing in flight, it replaces its own process image (`os.execv`), which
+is the only call that returns the allocator pool to the OS - nothing in-process gives it back. The API, the queue
+and both monitor pages keep serving through it; the next task pays the cold start.
 
-`--model-idle SECONDS` asks for the on-demand mode instead. After a document finishes, the worker keeps the model
-warm for that many idle seconds; when the window expires with nothing in flight, it replaces its own process image
-(`os.execv`), which is the only call that returns the allocator pool to the OS - nothing in-process gives it back.
-The API, the queue and both monitor pages keep serving through it; the next task pays the cold start.
+`--model-idle 0` asks for the other mode: the weights stay resident for the life of the worker and the next
+document starts at once. That is what a machine wants when nothing else is going to take the GPU while it waits,
+so the only thing a quiet spell buys is the reload.
 
 ```bash
-./setup.sh                                 # default: the weights stay loaded once loaded
-./setup.sh --model-idle 300                # the GPU goes back to the OS after 5 min idle
-POPO_MODEL_IDLE_RELEASE_SECONDS=300 ./setup.sh    # the same thing by environment
+./setup.sh                                 # default: the GPU goes back to the OS after 5 min idle
+./setup.sh --model-idle 0                  # the weights stay loaded once loaded
+./setup.sh --model-idle 60                 # a shorter window
+POPO_MODEL_IDLE_RELEASE_SECONDS=60 ./setup.sh    # the same thing by environment
 ```
 
 `/monitor` says which of the two modes is running, with the window. `POPO_DISABLE_RECYCLE=1` switches the release
