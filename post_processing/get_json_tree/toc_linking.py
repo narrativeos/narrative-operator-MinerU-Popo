@@ -203,25 +203,88 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
 
 def _clean_garbage_toc_entries(entries: list[dict]) -> list[dict]:
     """Remove garbage TOC entries (header/footer/metadata incorrectly extracted).
-    
+
     Args:
         entries: TOC entries after link_toc_to_body.
-    
+
     Returns:
         Filtered list with garbage entries removed.
     """
+    year_run_drop = _find_year_table_row_runs(entries)
     cleaned = []
     removed_count = 0
-    for entry in entries:
+    year_count = 0
+    for i, entry in enumerate(entries):
         if _is_garbage_toc_entry(entry):
             removed_count += 1
+        elif i in year_run_drop:
+            year_count += 1
         else:
             cleaned.append(entry)
-    
+
     if removed_count > 0:
         print(f"[TOC Clean] Removed {removed_count} garbage entries")
-    
+    if year_count > 0:
+        print(f"[TOC Clean] Removed {year_count} year-table-row entries")
+
     return cleaned
+
+
+# Bare-year TOC titles ("1949 年") are usually year-column labels of yearly
+# data tables (情况表/一览表) that leaked into TOC extraction — a local
+# gazetteer TOC can carry dozens of them.  A single bare year CAN be a real
+# chronology heading, so garbage is judged on the run level: consecutive
+# unlinked year-row titles whose page numbers stay dense (|Δpage| <= 1)
+# belong to the rows of one table, not to the document's outline.
+_BARE_YEAR_TITLE_RE = re.compile(r'^\d{3,4}\s*年$')
+_YEAR_RANGE_TABLE_TITLE_RE = re.compile(r'^\d{3,4}\s*[—–\-~]\s*\d{3,4}\s*年.*表$')
+_YEAR_TABLE_RUN_MIN = 5
+
+
+def _is_year_table_row_title(title: str) -> bool:
+    """True for bare-year titles ('1949 年') and year-range table captions
+    ('1953—1955 年威海市区公房租金标准一览表') that sit between them."""
+    return bool(_BARE_YEAR_TITLE_RE.match(title) or _YEAR_RANGE_TABLE_TITLE_RE.match(title))
+
+
+def _find_year_table_row_runs(entries: list[dict]) -> set[int]:
+    """Indices of consecutive bare-year TOC entries that are table-row labels.
+
+    A run of >= _YEAR_TABLE_RUN_MIN candidate titles (bare year or year-range
+    table caption, unlinked, source 'original') with consecutive page deltas
+    <= 1 is year-column garbage.  Sparse page progression (a chronology) or a
+    linked entry breaks the run.  Only original TOC entries are candidates.
+    """
+    def _is_candidate(entry: dict) -> bool:
+        if entry.get("source", "original") != "original":
+            return False
+        if entry.get("linked_score") is not None and entry.get("linked_score") >= 0.7:
+            return False
+        return _is_year_table_row_title(entry.get("title", ""))
+
+    drop: set[int] = set()
+    run: list[int] = []
+
+    def _flush() -> None:
+        if len(run) >= _YEAR_TABLE_RUN_MIN:
+            drop.update(run)
+
+    for i, entry in enumerate(entries):
+        if not _is_candidate(entry):
+            _flush()
+            run = []
+            continue
+        page = entry.get("page")
+        prev_page = entries[run[-1]].get("page") if run else None
+        if run and (page is None or prev_page is None or abs(page - prev_page) > 1):
+            # Page jump: chronology-like sequence, not one table.
+            _flush()
+            run = [i]
+        else:
+            run.append(i)
+    _flush()
+
+    return drop
 
 
 def _toc_promotion_score(bn: dict, promoted_list: list, all_body_nodes: list,

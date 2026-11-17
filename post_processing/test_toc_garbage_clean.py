@@ -168,6 +168,73 @@ check("ejij_7: Removed merged garbage", not any("老字号的世纪坚守 纯白
 check("ejij_7: Removed company name", not any("中国国家铁路集团有限公司" in e["title"] for e in ejij_cleaned))
 check("ejij_7: Final count", len(ejij_cleaned) == 1, f"got {len(ejij_cleaned)}")
 
+# ── Year-table-row run rule (威海市志卷一 regression) ────────────
+print("\nYear-table-row run rule: bare-year entries with dense pages")
+
+def _year_entries(specs):
+    return [
+        {"title": t, "level": 4, "page": p, "source": "original", "linked_score": None}
+        for t, p in specs
+    ]
+
+# 7 consecutive bare years on pages 157-160 (delta <= 1): one table's rows.
+dense = _year_entries([
+    ("1949 年", 157), ("1951 年", 158), ("1952 年", 158), ("1953 年", 159),
+    ("1954 年", 159), ("1955 年", 160), ("1956 年", 160),
+])
+dense_cleaned = _clean_garbage_toc_entries(dense)
+check("dense year run (7 entries) removed", len(dense_cleaned) == 0, f"got {len(dense_cleaned)}")
+
+# Same years but only 3 in a row: too short to judge, keep (chronology-safe).
+short = _clean_garbage_toc_entries(dense[:3])
+check("short year run (3) kept", len(short) == 3, f"got {len(short)}")
+
+# 6 consecutive years but pages progress by 30 (大事记-style chronology): keep.
+sparse = _year_entries([
+    ("1949 年", 100), ("1950 年", 130), ("1951 年", 160), ("1952 年", 190),
+    ("1953 年", 220), ("1954 年", 250),
+])
+sparse_cleaned = _clean_garbage_toc_entries(sparse)
+check("sparse year run kept (chronology)", len(sparse_cleaned) == 6, f"got {len(sparse_cleaned)}")
+
+# Linked year entries (verified against body) break candidate runs.
+linked = _year_entries([
+    ("1949 年", 157), ("1951 年", 158), ("1952 年", 158), ("1953 年", 159),
+    ("1954 年", 159), ("1955 年", 160), ("1956 年", 160),
+])
+for e in linked:
+    e["linked_score"] = 0.9
+linked_cleaned = _clean_garbage_toc_entries(linked)
+check("linked year entries kept", len(linked_cleaned) == 7, f"got {len(linked_cleaned)}")
+
+# Year-range table captions interleaved with bare years extend the run
+# (real 威海市志 shape: years with 一览表情形表 captions between them).
+mixed = _year_entries([
+    ("1951 年", 158), ("1952 年", 158),
+    ("1953—1955 年威海市区公房租金标准一览表", 159),
+    ("1956 年", 160), ("1957 年", 160),
+]) + _year_entries([("1958 年", 160)])
+mixed_cleaned = _clean_garbage_toc_entries(mixed)
+check("caption-interleaved year run removed", len(mixed_cleaned) == 0, f"got {len(mixed_cleaned)}")
+
+# A real chapter title between year rows breaks the run; the chapter is kept.
+broken = _year_entries([("1949 年", 157), ("1950 年", 157), ("1951 年", 158)]) + [
+    {"title": "第三节 城市雕塑", "level": 2, "page": 158, "source": "original", "linked_score": None},
+] + _year_entries([("1952 年", 159), ("1953 年", 159), ("1954 年", 160)])
+broken_cleaned = _clean_garbage_toc_entries(broken)
+check("chapter title between year rows kept", any(e["title"] == "第三节 城市雕塑" for e in broken_cleaned))
+check("short year fragments on both sides kept", len(broken_cleaned) == 7, f"got {len(broken_cleaned)}")
+
+# Promoted (non-original) year entries are not candidates.
+promoted = _year_entries([
+    ("1949 年", 157), ("1951 年", 158), ("1952 年", 158), ("1953 年", 159),
+    ("1954 年", 159), ("1955 年", 160),
+])
+for e in promoted:
+    e["source"] = "body_promoted"
+promoted_cleaned = _clean_garbage_toc_entries(promoted)
+check("promoted year entries not touched by run rule", len(promoted_cleaned) == 6, f"got {len(promoted_cleaned)}")
+
 # ── Summary ────────────────────────────────────────────────────
 print(f"\n{'='*50}")
 print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")

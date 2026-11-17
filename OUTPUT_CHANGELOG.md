@@ -1266,3 +1266,29 @@ Caly 章节切分）都要各自过滤一遍。
 
 回归测试：`test_get_json_tree.py`（新增 `test_supplements_double_written`，
 断言双写两侧同源不漂移）。
+
+---
+
+## TOC 垃圾清洗：年份表格行 run 规则（2026-11）
+
+扫描志书的年度数据表（情况表/一览表）年份行被 TOC 提取误收为条目：
+《威海市志·卷一》300 条目录里一大半是 `1949 年`、`1950 年` … 这种表格行标签。
+单条裸年份可能是大事记的真标题，`_is_garbage_toc_entry` 的裸编号保护
+（`\d+\s+\S`）也会放行它们，故清洗在 **run 级别** 判定。
+
+- `get_json_tree.toc_linking._find_year_table_row_runs`：连续的未链接、
+  source=original 的候选标题（裸年份 `\d{3,4}年`，或夹在中间的年份区间表题
+  `1953—1955 年…一览表`），若相邻页码差 ≤1 且连续段 ≥5 条，判为同一张表的
+  年份列，整段剔除；页码稀疏推进（大事记式 chronology）或已链接条目断开 run。
+- `_clean_garbage_toc_entries` 应用该规则，日志新增
+  `[TOC Clean] Removed N year-table-row entries`。
+
+回归测试：`test_toc_garbage_clean.py`（新增 8 项：密集年份 run 剔除、短 run
+保留、稀疏年份（大事记）保留、已链接保留、表题夹断续 run、章节标题断开处两侧
+保留、promoted 条目不受影响）。
+
+已知边界（2026-11 用《威海市志·卷一》存量产物验证）：该产物里的年份条目
+`linked_score=1.0` —— TOC 年份行与正文里同样被误判为 title 的表格年份行互相
+匹配上了，按上面的安全边界（保护大事记）这些已链接条目不会被本规则删除。
+它们需要正文侧修复（表格行不应被判为 title block）或页码切片偏移修复后才能
+被链路整体消解；本规则只拦截未链接的表格行。
