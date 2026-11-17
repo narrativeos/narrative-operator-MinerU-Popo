@@ -6,17 +6,23 @@
 >
 > **关联代码**：
 > - `api/services/worker.py` — 三阶段管线编排（normalize → infer → tree）
-> - `post_processing/inference.py` — 页面类型识别 + TOC/条款/参考文献/版权
->   元数据提取（正则，无 VLM）+ VLM 各阶段（截断/标题级别/图片/表格合并）
-> - `post_processing/page_type_detect.py` — 页面类型与 TOC 页面检测
->   （`cross_validate_toc_pages` 双源交叉验证 / `extract_toc_entries_from_blocks`）
-> - `post_processing/get_json_tree.py` — 建树 + TOC-正文对齐 + 级别修正
->   （`build_tree_from_raw` / `align_toc_and_body`）
+> - `post_processing/inference/` — 页面类型识别 + TOC/条款/参考文献/版权
+>   元数据提取（正则，无 VLM）+ VLM 各阶段（截断/标题级别/图片/表格合并），
+>   主编排在 `inference/pipeline.py::main`
+> - `post_processing/page_type_detect/` — 页面类型与 TOC 页面检测
+>   （`toc_pages.py::cross_validate_toc_pages` 双源交叉验证 /
+>   `toc_entries.py::extract_toc_entries_from_blocks`）
+> - `post_processing/get_json_tree/` — 建树 + TOC-正文对齐 + 级别修正
+>   （`tree_build.py::build_tree_from_raw` / `toc_align.py::align_toc_and_body`）
 > - `post_processing/vlm_validation.py` — 规则信号融合修正 VLM 标题级别
 >   （`validate_title_levels`，取代原 `correct_levels_by_toc`）
 > - `post_processing/test_toc_gdw11447.py` 等 — 回归测试
 >
 > **配套文档**：`docs/data_table_spec.md`（表格分解，本文表格节点部分引用）。
+>
+> **路径同步**：本文中引用的模块路径由 `post_processing/test_architecture_diagram_sync.py`
+> 校验存在性；拆分/移动模块后若不同步更新本文，pytest 门禁会失败。
+> 全局分层与流水线阶段图见 `docs/architecture.md`。
 
 ---
 
@@ -33,14 +39,14 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
     把 OCR 原始输出归一化为 pages 结构
         │
         ▼
-[2] infer      api/services/infer.py → post_processing/inference.py
+[2] infer      api/services/infer.py → post_processing/inference/ (pipeline.main)
     ① 页面类型识别（MinerU 标注 × 启发式 双源交叉验证）
     ② TOC / 条款 / 参考文献 / 版权 / 标题 提取（正则，无 VLM）
     ③ VLM 阶段：文本截断、标题级别、图片判断、表格合并
     产物：{ blocks, toc, metadata, reference }
         │
         ▼
-[3] tree       api/services/tree_builder.py → post_processing/get_json_tree.py
+[3] tree       api/services/tree_builder.py → post_processing/get_json_tree/ (build_tree_from_raw)
     ① 由正文块建层级树（跳过 toc/copyright 页）
     ② TOC-正文对齐（link → promote → assign）
     ③ TOC 引导的级别修正 + 重平衡
@@ -59,13 +65,13 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 
 ---
 
-## 2. 阶段一：TOC 页面识别（inference.py）
+## 2. 阶段一：TOC 页面识别（inference 包）
 
 **问题**：MinerU 的 `page_type` 分类器会误标目录页——把真正的单页「目 次」
 标成 `half_title`/`cover`（漏检），又把表格密集的正文页标成 `toc`（误报）。
 早期管线盲信 MinerU 标注，启发式回退仅在「一个 toc 页都没标」时触发，条件过窄。
 
-**现状：双源交叉验证**（`page_type_detect.py::cross_validate_toc_pages`）：
+**现状：双源交叉验证**（`page_type_detect/toc_pages.py::cross_validate_toc_pages`）：
 
 | 情形 | 处理 |
 |------|------|
@@ -74,7 +80,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 | **B2** MinerU 把正文页误标为 toc | 无显式标题且平均 TOC 行密度 < 3 的连续区间降级为 `body` |
 | **安全网** | 绝不降级到 0 个 toc 页（宁可留可疑目录，不可无目录） |
 
-流程（`inference.py::main`）：
+流程（`inference/pipeline.py::main`）：
 1. 从块 0 的 `mineru_page_type` / `mineru_page_type_secondary` 采样每页类型
    （`_resolve_page_type` 处理混合页，如 toc+copyright）。
 2. `cross_validate_toc_pages(doc_blocks, page_types)` 精炼标注。
@@ -92,7 +98,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 
 ---
 
-## 3. 阶段二：TOC 条目提取（inference.py，正则无 VLM）
+## 3. 阶段二：TOC 条目提取（inference 包，正则无 VLM）
 
 在确定 toc 页后，用正则（非 VLM）从块文本抽取条目：
 
@@ -111,7 +117,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 
 ---
 
-## 4. 阶段三：建树（get_json_tree.py::build_tree_from_raw）
+## 4. 阶段三：建树（get_json_tree/tree_build.py::build_tree_from_raw）
 
 `build_tree_from_raw(raw_data)` 是 CLI 与 API 共用的核心建树逻辑，输入
 `{blocks, toc, metadata}`，输出 `{tree, toc}`。步骤：
@@ -204,20 +210,20 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 
 | 环节 | 函数 | 文件 |
 |------|------|------|
-| 页面类型交叉验证 | `cross_validate_toc_pages` | `page_type_detect.py` |
-| 启发式 TOC 页检测 | `detect_toc_pages` | `page_type_detect.py` |
-| 目录区间聚合 | `_build_toc_ranges_from_page_types` | `inference.py` |
-| 目录条目提取 | `extract_toc_entries_from_blocks` | `page_type_detect.py` |
-| 条款条目提取 | `extract_clause_entries_from_blocks` | `page_type_detect.py` |
-| 建树核心 | `build_tree_from_raw` | `get_json_tree.py` |
-| TOC-正文对齐 | `align_toc_and_body` | `get_json_tree.py` |
-| 目录→正文链接 | `link_toc_to_body` | `get_json_tree.py` |
-| 正文提升为目录 | `promote_body_to_toc` | `get_json_tree.py` |
-| 页码归一化 | `_normalize_toc_pages` | `get_json_tree.py` |
-| 节点分配 | `assign_nodes_to_entries` | `get_json_tree.py` |
+| 页面类型交叉验证 | `cross_validate_toc_pages` | `page_type_detect/toc_pages.py` |
+| 启发式 TOC 页检测 | `detect_toc_pages` | `page_type_detect/toc_pages.py` |
+| 目录区间聚合 | `_build_toc_ranges_from_page_types` | `inference/mineru_types.py` |
+| 目录条目提取 | `extract_toc_entries_from_blocks` | `page_type_detect/toc_entries.py` |
+| 条款条目提取 | `extract_clause_entries_from_blocks` | `page_type_detect/clause_rules.py` |
+| 建树核心 | `build_tree_from_raw` | `get_json_tree/tree_build.py` |
+| TOC-正文对齐 | `align_toc_and_body` | `get_json_tree/toc_align.py` |
+| 目录→正文链接 | `link_toc_to_body` | `get_json_tree/toc_linking.py` |
+| 正文提升为目录 | `promote_body_to_toc` | `get_json_tree/toc_linking.py` |
+| 页码归一化 | `_normalize_toc_pages` | `get_json_tree/toc_align.py` |
+| 节点分配 | `assign_nodes_to_entries` | `get_json_tree/toc_linking.py` |
 | 级别修正（信号融合） | `validate_title_levels` | `vlm_validation.py` |
-| back-matter 目录 | `apply_back_matter_toc` | `get_json_tree.py` |
-| 条文拆分 | `split_clauses_into_nodes` | `get_json_tree.py` |
+| back-matter 目录 | `apply_back_matter_toc` | `get_json_tree/back_matter.py` |
+| 条文拆分 | `split_clauses_into_nodes` | `get_json_tree/clause_split.py` |
 
 ---
 
