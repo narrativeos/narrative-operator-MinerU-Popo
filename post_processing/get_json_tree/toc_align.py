@@ -518,6 +518,77 @@ def _align_toc_order(entries: list[dict]) -> list[dict]:
     return [entries[i] for i in canonical]
 
 
+def _tree_page_range(tree: dict) -> tuple[int, int] | None:
+    """Min/max physical PDF page actually covered by the tree's locations."""
+    pages: list[int] = []
+
+    def _walk(node: dict) -> None:
+        for loc in node.get("location") or []:
+            p = loc.get("page")
+            if p:
+                pages.append(int(p))
+        for c in node.get("children") or []:
+            _walk(c)
+
+    _walk(tree)
+    if not pages:
+        return None
+    return min(pages), max(pages)
+
+
+# Margin (pages) around the tree's page range: cover/front pages can sit
+# outside the location-covered span without being "out of slice".
+_SLICE_PAGE_MARGIN = 10
+
+
+def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[dict], int, tuple[int, int] | None]:
+    """Drop original TOC entries that cannot exist in this PDF slice.
+
+    When a slice's TOC pages list the *whole book*'s contents (a volume of a
+    multi-volume work, e.g. 威海市志·卷一 whose TOC spans 3212 printed pages
+    while the slice has 827), entries for the other volumes are unlinkable
+    and pollute level-correction / promotion signals.  Only *unlinked*
+    originals are candidates (a link proves a real body node; mislinks are
+    handled by _correct_mislinked_chapters).  Removal requires BOTH the
+    offset-normalized ``page`` and the raw ``content_page`` to fall outside
+    the tree's page range (± _SLICE_PAGE_MARGIN), so a wrong global offset
+    can never drop in-slice entries.
+
+    Returns (kept_entries, removed_count, page_range).
+    """
+    rng = _tree_page_range(tree)
+    if rng is None:
+        return entries, 0, None
+    lo, hi = rng[0] - _SLICE_PAGE_MARGIN, rng[1] + _SLICE_PAGE_MARGIN
+
+    def _in_slice(p) -> bool:
+        try:
+            p = int(p)
+        except (TypeError, ValueError):
+            return True  # unknown page: cannot judge, keep
+        if p <= 0:
+            return True  # missing/unparsed page: cannot judge, keep
+        return lo <= p <= hi
+
+    kept: list[dict] = []
+    removed = 0
+    for e in entries:
+        if e.get("source", "original") != "original":
+            kept.append(e)
+            continue
+        score = e.get("linked_score") or 0
+        if score >= 0.7 and e.get("linked_body_page"):
+            kept.append(e)
+            continue
+        if _in_slice(e.get("page", 0)) or _in_slice(e.get("content_page", e.get("page", 0))):
+            kept.append(e)
+            continue
+        removed += 1
+    if removed == 0:
+        return entries, 0, rng
+    return kept, removed, rng
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -593,6 +664,13 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # ── 页码规范化: 统一所有条目的 page 为 PDF 页码 ──
     page_offset, is_double_page = _normalize_toc_pages(enriched_entries)
 
+    # ── 切片过滤: 剔除页码明显在本 PDF 之外的未链接原始条目 ──
+    # 全带式目录（多卷书只切了一卷）会带进其它卷的条目，无法链接且污染
+    # 定级/提升信号；双重越界判定（offset 估算 + 原始印刷页）防误删。
+    enriched_entries, out_of_slice_removed, slice_range = _filter_out_of_slice_entries(tree, enriched_entries)
+    if out_of_slice_removed:
+        print(f"[TOC Slice] Removed {out_of_slice_removed} out-of-slice entries (slice pages {slice_range})")
+
     final_entries, orphan_nodes = assign_nodes_to_entries(tree, enriched_entries)
 
     # Get layout orientation from metadata
@@ -605,6 +683,7 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
         "page_offset_k": page_offset,
         "layout_orientation": layout_orientation,
         "layout_vertical_ratio": layout_vertical_ratio,
+        "slice_page_range": list(slice_range) if slice_range else None,
     }
 
     # Propagate layout_orientation to top level for easy access

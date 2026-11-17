@@ -1292,3 +1292,33 @@ Caly 章节切分）都要各自过滤一遍。
 匹配上了，按上面的安全边界（保护大事记）这些已链接条目不会被本规则删除。
 它们需要正文侧修复（表格行不应被判为 title block）或页码切片偏移修复后才能
 被链路整体消解；本规则只拦截未链接的表格行。
+
+---
+
+## TOC 切片过滤：全书目录的越界条目（2026-11）
+
+多卷书只切了其中一卷时，切片里的目录页往往是**全书**目录：《威海市志·卷一》
+切片物理页 4–827，目录页（物理 68–118）却列到印刷页 3212。其它卷的条目在本
+切片内永远链接不到正文节点，却参与 offset 统计、定级修正和 promote 信号，
+最终作为幽灵条目混入结果 TOC（如 `第一章 综述` content_page=958、
+`第十一章 …` content_page=1611）。
+
+- `get_json_tree.toc_align._filter_out_of_slice_entries`：在
+  `align_toc_and_body` 的页码规范化之后、节点分配之前，剔除页码明显落在本
+  PDF 之外的**未链接原始条目**。删除要求 offset 归一化后的 `page` 与原始
+  `content_page` **双双**越出正文节点 location 覆盖的物理页范围 ±10 页，
+  全局 offset 估错也不会误删片内条目；页码缺失/解析失败（0 或非法）判为
+  无法判断，保留。
+- **安全边界**：已可靠链接（`linked_score ≥ 0.7` 且有 `linked_body_page`）的
+  条目永不删除（链接即证明正文存在，错链由 `_correct_mislinked_chapters`
+  处理）；promote/supplement 条目来自正文本身，天然在片内，不参与过滤。
+- `toc_data["metadata"]["slice_page_range"]` 新增字段：正文覆盖的物理页
+  `[min, max]`（无 location 页信息时为 `null`），下游可据此感知切片边界。
+- 日志：`[TOC Slice] Removed N out-of-slice entries (slice pages ...)`。
+
+回归测试：`test_toc_out_of_slice_regression.py`（12 项：页范围提取、删除判定
+矩阵（双越界删/单轴越界留/页码缺失留/链接与 promoted 保护）、全书目录端到端
+剔除、offset=0 文档端到端剔除、`slice_page_range` 元数据）。
+
+
+

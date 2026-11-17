@@ -47,8 +47,10 @@ from .toc_align import (  # noqa: F401
     _build_toc_level_map,
     _compute_page_offset,
     _correct_mislinked_chapters,
+    _filter_out_of_slice_entries,
     _link_clause_entries_to_tree,
     _normalize_toc_pages,
+    _tree_page_range,
     align_toc_and_body,
 )
 from .toc_linking import (  # noqa: F401
