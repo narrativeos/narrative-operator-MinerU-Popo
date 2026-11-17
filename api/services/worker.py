@@ -353,6 +353,9 @@ def process_task(task_id: str, worker_id: str) -> None:
             "message": "Document processed successfully",
             "tree": tree_data["tree"],
             "toc": toc_data,
+            # Flat page-furniture list double-written by the tree builder
+            # (header/footer/page_number nodes; see OUTPUT_CHANGELOG.md).
+            "supplements": tree_data.get("supplements", []),
             "metadata": metadata_data,
             # Image archiving (embed_images): directory of the archived
             # copies inside the artifact, plus per-reference statistics.

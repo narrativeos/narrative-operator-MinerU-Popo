@@ -81,6 +81,9 @@ def build_tree(elements: list[Dict[str, Any]], output_dir: str, txt_dir: str, do
     return {
         "tree": output["tree"],
         "toc": output.get("toc") or {},
+        # Flat page-furniture list (header/footer/page_number/...) double-written
+        # by the tree builder; see OUTPUT_CHANGELOG.md.
+        "supplements": output.get("supplements", []),
         "metadata": metadata or output["tree"].get("doc_metadata", {}),
         "markdown_path": str(markdown_path),
     }

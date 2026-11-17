@@ -1247,5 +1247,22 @@ child）。此前 reader 展平时用空格连接 children，且 `normalize_text
 
 回归测试：`test_page_type_detect.py`（70 项，新增括注序数 6 项，含 4 级定级顺序）。
 
+---
 
+## 页面附属节点双写：`supplements` 顶层数组（2026-11）
 
+页眉/页脚/页码/脚注（`header` / `footer` / `page_number` / `page_footnote` 等
+supplement 类型）挂在树根 children 下，在《威海市志·卷一》这类扫描志书里占根
+children 的 82%（774/943），下游每个消费者（Markdown 导出、知识平台推送、
+Caly 章节切分）都要各自过滤一遍。
+
+- `get_json_tree.tree_build.build_tree_from_raw`：新增顶层 `supplements` 数组，
+  按文档顺序平铺全部 supplement 节点（含 `page`/`bbox`/`content`/`block_index`）。
+- **双写、不迁移**：这些节点仍保留在 `tree.children` 原位，现有消费方零改动；
+  需要过滤噪音的消费方改读 `result.supplements`（同一节点对象，序列化两份）。
+- `api/services/tree_builder.build_tree` 与 `api/services/worker` 透传：
+  `popo_result.json` 的 `result` 中出现 `supplements`（旧任务无此字段，读方按
+  `get("supplements", [])` 兜底）。
+
+回归测试：`test_get_json_tree.py`（新增 `test_supplements_double_written`，
+断言双写两侧同源不漂移）。

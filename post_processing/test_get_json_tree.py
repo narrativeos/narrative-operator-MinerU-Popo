@@ -690,6 +690,40 @@ def test_document_title_not_leaked_as_body_node():
     print("  PASS: document title not leaked as a body node; chapters kept")
 
 
+def test_supplements_double_written():
+    """Supplement (header/footer/page_number) nodes are double-written:
+    kept under the tree children (backward compatibility) AND exposed as a
+    dedicated flat list ``supplements`` at the result top level.
+
+    Regression for the 威海市志 push flow: page furniture was 82% of the
+    root's children and every downstream consumer had to filter it itself.
+    """
+    from get_json_tree import build_tree_from_raw
+
+    elements = [
+        {"type": "title", "content": "第一章 总则", "level": 1, "bbox": [0.1, 0.1, 0.5, 0.2], "page": 3, "id": 0, "contd": -1, "image": -1},
+        {"type": "text", "content": "正文内容。", "bbox": [0.1, 0.25, 0.5, 0.4], "page": 3, "id": 1, "contd": -1, "image": -1},
+        {"type": "text", "content": "威海市志", "source_label": "header", "bbox": [0.1, 0.02, 0.3, 0.05], "page": 3, "id": 2, "contd": -1, "image": -1},
+        {"type": "text", "content": "3", "source_label": "page_number", "bbox": [0.45, 0.95, 0.55, 0.98], "page": 3, "id": 3, "contd": -1, "image": -1},
+        {"type": "text", "content": "· 3 ·", "source_label": "footer", "bbox": [0.4, 0.96, 0.6, 0.98], "page": 4, "id": 4, "contd": -1, "image": -1},
+    ]
+    out = build_tree_from_raw({"blocks": elements, "toc": {"ranges": [], "entries": []}})
+
+    supplements = out["supplements"]
+    assert len(supplements) == 3, f"expected 3 supplements, got {len(supplements)}"
+    types = sorted(s["type"] for s in supplements)
+    assert types == ["footer", "header", "page_number"], types
+    header = next(s for s in supplements if s["type"] == "header")
+    assert header["content"] == "威海市志", header
+    assert header["location"][0]["page"] == 3, header
+
+    # Double-write: the same nodes are still under the tree children.
+    tree_supp = [c for c in out["tree"]["children"] if c.get("type") in ("header", "footer", "page_number")]
+    assert len(tree_supp) == 3, f"tree children lost supplements: {tree_supp}"
+    tree_ids = {id(n) for n in tree_supp}
+    assert all(id(s) in tree_ids for s in supplements), "supplements list diverged from tree children"
+
+
 if __name__ == "__main__":
     print("Running get_json_tree tests...")
     test_orphan_image_footnote_not_lost()
@@ -704,4 +738,5 @@ if __name__ == "__main__":
     test_front_matter_excluded_from_body_tree()
     test_plain_chapter_not_merged_with_preceding_title()
     test_document_title_not_leaked_as_body_node()
+    test_supplements_double_written()
     print("All tests passed!")

@@ -484,6 +484,7 @@ def build_tree_from_raw(raw_data):
 
 
     def add_supplement(text_tree, elements):
+        supplements: list[dict] = []
         exist = []
         for element in elements:
             if element['type'] in supplement_types:
@@ -499,9 +500,11 @@ def build_tree_from_raw(raw_data):
                     location = [{'bbox':element['bbox'], 'page':element['page']}],
                     block_index = [element['id']],
                     block_ids = src_block_ids_list)
+                supplements.append(supp_component)
                 text_tree['children'].append(supp_component)
+        return supplements
 
-    add_supplement(text_tree, elements)
+    supplements = add_supplement(text_tree, elements)
 
     # ── Set root title from resolved metadata ──────────────────
     doc_metadata = raw_data.get("metadata", {}) if isinstance(raw_data, dict) else {}
@@ -560,6 +563,14 @@ def build_tree_from_raw(raw_data):
     output = {
         "tree": text_tree,
         "toc": toc_data if toc_data else {"ranges": [], "entries": [], "page_types": {}},
+        # ── Supplement double-write ───────────────────────────
+        # Header / footer / page-number / footnote nodes are page furniture,
+        # not body content.  They stay under tree children for backward
+        # compatibility, but are ALSO exposed here as a flat list so
+        # downstream consumers (Markdown exporters, knowledge-platform
+        # pushes) can skip them without walking the root's children.
+        # The entries are the very same node objects, serialized twice.
+        "supplements": supplements,
     }
     # VLM level-validation decisions (for VLM-accuracy measurement).  Stored
     # as plain dicts so the output stays JSON-serializable; the CLI writes
