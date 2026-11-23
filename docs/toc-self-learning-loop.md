@@ -1,0 +1,176 @@
+# TOC 自学习闭环架构(规则包 × gold 集 × 内建智能体)
+
+> **目标**:让 TOC 层级质量可以被持续、安全地改进——内置智能体或用户发现
+> 质量不佳时,**改规则而不是改代码**,只对当前文档重放 TOC/tree 阶段,
+> 并立刻用 gold 集验证"是否修好了这篇、是否弄坏了别的"。
+>
+> **关联代码**:
+> - `post_processing/toc_rules/` — 规则包(声明式 YAML,版本化,可覆盖)
+> - `post_processing/toc_eval/` — gold 集语料与打分器(回归门禁)
+> - `api/services/retoc.py` + `POST /tasks/{id}/retoc` — 单文档 TOC 重放端点
+> - `POST /toc/evaluate` — gold 集回归门禁端点
+> - TraceView `Caly.Core/Services/Agent/TocRuleTuningTools.cs`(call site
+>   `popo.toc-tune`)— 内建智能体的调参工具面
+> - 既有文档:`docs/toc_tree_pipeline.md`(五环节流程)
+>
+> 本文定义组件边界与数据契约;实现必须遵守 `AGENTS.md`(确定性优先、
+> `__all__` 显式导出、类型注解、无 import 期副作用)。
+
+---
+
+## 1. 为什么这条闭环在这里是"现成"的
+
+1. **tree 阶段是纯规则重放器**:`build_tree_from_raw(raw_data)` 不调 VLM,
+   输入只是 infer 阶段的 elements JSON(VLM 草稿 level 已烘在 `block["level"]`)。
+   规则变了只需要重跑它,秒级、可复现。
+2. **每条层级决策都有审计**:tree 输出携带 `vlm_decisions`(每标题的
+   signals/confidence/reason),`vlm_corrections.json` 汇总 correction_rate。
+   这是 gold 集打分与规则归因的原料。
+3. **TraceView 的 call-site 框架已就位**:`AgentCallSiteDefinitions` +
+   工具白名单 + deny-by-default 审批(`AgentCallSiteFactory`),新增智能体
+   只需注册一个站点与工具集。
+
+缺口由本架构补齐:规则外置(toc_rules)、质量度量与语料(toc_eval)、
+重放与门禁端点(retoc/evaluate)、智能体工具面(TocRuleTuningTools)。
+
+---
+
+## 2. 组件与契约
+
+### 2.1 规则包 RulePack(`post_processing/toc_rules/`)
+
+- 声明式 YAML。`default.yaml` 是唯一默认实现,**必须逐值等于外置前的
+  代码常量**——默认包下现有全部 `test_toc_*` 回归必须原样通过。
+- 每个可外部化规则有稳定 `rule_id`(dot-path),例如:
+  - `signals.confidence.toc|numbering|pattern|consistency|vlm|demote`
+  - `signals.pattern.appendix_re` / `back_matter_titles` / `standard_number_re`
+  - `alignment.linked_score_min`(0.85)/ `alignment.lcs_threshold`(0.70)/
+    `alignment.max_toc_depth`(5)/ `alignment.back_matter_page_tolerance`(10)
+  - `levels.top_level_unnumbered_re` / `levels.fallback_depth_table`
+  - `linking.garbage_keywords` / `linking.excluded_title_patterns`
+- 消费方**在调用期取值**(正则按 `(pack, rule_id)` 缓存编译),不得在
+  import 期固化——这是覆盖生效与避免 import 副作用的前提。
+- 作用域:进程默认 = `default.yaml`;单次运行可用
+  `toc_rules.use_pack(overrides)` 上下文注入。`build_tree_from_raw`
+  是全链路唯一注入点,所有信号/阈值都经它生效。
+- 规则包只**重排既有确定性规则的参数与词表**,不引入注册表/反射等动态机制。
+
+### 2.2 gold 集(`gold/`,gitignore 之外按需入库)
+
+- 一个 case = 目录 `gold/<case_id>/`:
+  - `input.json` — elements JSON(`{blocks, toc}`),即 infer 阶段产物;
+  - `expected.json` — 人工确认的期望 `{entries: [{title, level, page}]}`;
+  - `source.json` — 出处(doc_id/task、来源: capture | promoted-agent-patch
+    | curated),供语料溯源。
+- `gold/manifest.json` — case 列表 + 文档类别 + 阈值:
+  `{"schema": 1, "thresholds": {"level_accuracy_min": 0.9,
+  "max_regressions": 0}, "cases": [...]}`。
+- 语料增长来源(飞轮):
+  1. `toc_eval.capture` 从当前 `inferred/{doc_id}.json` 快照,人工确认后入库;
+  2. TraceView 内智能体经人审批的 `TocAlignmentPatch` / 规则调整,
+     其 input + 补丁产物由客户端回传入库;
+  3. 人工整理的疑难文档(即现有 `test_toc_*` 内联用例的语料化)。
+
+### 2.3 打分器(`post_processing/toc_eval/score.py`)
+
+- 对每个 case:用指定规则包跑 `build_tree_from_raw` → 从 tree/toc 提取
+  标题→level 序列 → 与 `expected` 对比(标题按 LCS ≥ 0.85 对齐)。
+- 指标:
+  - `level_accuracy` — 对齐命中标题的 level 正确率;
+  - `level_jump_violations` — 文档序相邻跳级(Δ>1)次数;
+  - `coverage` — 期望条目被 tree 覆盖的比例;
+  - `eds` — level 序列编辑距离 / max(len)(1−)归一。
+- 门禁语义:相对**基线包**逐 case 比较,任何 case 的 `level_accuracy`
+  下降即 `regressed=true`;报告 = 逐 case 指标 + diff + PASS/FAIL。
+  报告 JSON 同时落盘,供智能体与 UI 读取。
+
+### 2.4 重放与门禁端点(已实现)
+
+- `POST /tasks/{task_id}/retoc {rule_pack?, overrides?}` —
+  读任务留存 `inferred_path`(`api/services/queue.py` SCHEMA_VERSION=5,
+  tasks 表新增列;旧任务无该列时返回 409 "no stored inference product"),
+  在 `use_pack` 内重放 `build_tree_from_raw`,就地更新 DB result 与已存在的
+  tree JSON/markdown 工件,返回
+  `{task_id, doc_id, tree, toc, level_diff: [{block_index, title, old, new, reason?}],
+  rule_pack: {pack, schema_version, fingerprint}, artifacts: {tree_json, markdown, ...}}`。
+  有层级变化时 result 附 `retoc_note`(EPUB 工件**不**重渲染)。
+  错误映射经 `RetocError.status_code`:404 无任务 / 409 状态或产物不可用 /
+  400 override 校验失败。
+- `POST /toc/evaluate {rule_pack?, overrides?, baseline?}` — 对 gold 目录
+  全量打分,返回 `{gate: {passed, reasons}, thresholds, aggregate: {regressions, ...},
+  cases: [{case_id, baseline: {level_accuracy, ...}, candidate: {...}, regressed}],
+  fingerprint}`。**这是任何规则修改生效前的唯一通道。**
+
+### 2.5 TraceView 内建智能体(call site `popo.toc-tune`,已实现)
+
+工具面(全部经 `AgentCallSiteFactory` deny-by-default,
+`TocRuleTuningTools.Create` 工厂;`retoc_document` 在
+`ApprovalRequiredTools` 中,唯一写操作):
+1. `get_toc_quality` — 当前文档的跳级数/低置信条目/决策摘要(本地 + result);
+2. `propose_rule_override{patches}` — 确定性校验(`TocRuleOverrideValidator`,
+   与服务端 `RULE_SCHEMA` 同表):白名单 rule_id、类型/区间、正则可编译;
+   非法即拒绝并一次列全全部错误;
+3. `evaluate_rules{override?}` — 调 `/toc/evaluate`,返回门禁报告;
+4. `retoc_document{override?}` — 调 `/tasks/{id}/retoc`(写操作,**人审批**)。
+
+闭环次序(写进站点 instructions):
+**先 evaluate(带 override)→ 零回归才允许 retoc → 人确认后才落盘 override/
+补丁**。智能体无权修改全局规则包文件;全局包变更走代码评审。
+
+上下文接线(`AgentToolContext`,UI 入口填充,工具不碰 DI/设置):
+- `popo.toc_tune.base_url` — 来自 `CalySettings.PopoBaseUrl`(缺省回退
+  `PopoService.DefaultBaseUrl`);
+- `popo.toc_tune.task_id` — 由 `PopoJsonService.TryReadTaskId` 从项目
+  `popo/popo_result.json` 包装格式的顶层 `task_id` 读出;缺失时
+  `retoc_document` 拒绝、`get_toc_quality` 保持只读本地;
+- `popo.toc_tune.session` — 工厂回写的 `TocRuleTuningSession`,UI 运行后
+  读取 `AcceptedOverride` 展示。
+
+UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"按钮 →
+`AnalysisViewModel.RunTocTuneAgentCommand`,与 popo.toc-align 入口同区):
+- 只读三步(get_toc_quality / propose_rule_override / evaluate_rules)无弹窗直接运行;
+- `retoc_document` 触发时通过传给 `RunAsync` 的 approver 弹
+  `ConfirmationDialog`(标题"智能体重写目录",展示工具名、站点与参数摘要
+  含 override JSON);拒绝或缺少弹窗服务均 fail-closed,模型收到明确拒执结果;
+- 运行结束后"智能体执行轨迹"折叠面板逐行展示 ToolTrace,末行为
+  本轮 accepted override。
+
+---
+
+## 3. 写域与安全边界
+
+| 写域 | 谁能写 | 门禁 |
+|---|---|---|
+| MinerU 原始产物 | 无人(只读) | — |
+| 全局规则包 `default.yaml` | 仅代码评审 | 全套 pytest + gold 门禁报告 |
+| 单文档 overrides(临时) | 智能体/用户 | evaluate 零回归 |
+| 任务 result(tree/toc) | retoc 端点 | 人审批工具 |
+| gold case 入库 | 人确认(capture 只产出候选) | 人工确认 expected |
+
+## 4. 防退化机制(架构层保证)
+
+1. **默认包 == 现行为**,由现有回归套件证明;
+2. 任何 override 先过 `/toc/evaluate`,regression>0 直接 FAIL;
+3. 决策审计携带 `rule_id`/包版本,坏改动可归因、可回滚;
+4. 单文档 override 永不隐式变成全局规则(提升必须经人)。
+
+## 5. 分期
+
+- M1(本期,**已完成**):toc_rules + toc_eval + retoc/evaluate 端点 +
+  popo.toc-tune 站点(含 TraceView UI 入口与上下文接线)。
+- M2:全局约束推断(Viterbi)替换逐点 fuse,新信号 S6=PDF 书签/S7=正文几何
+  以规则包信号开关形式接入。
+- M3:corpus 蒸馏(聚合 per-doc override → 全局规则候选提案)。
+
+## 6. M1 实现状态与验证(2026-11-23)
+
+- 可覆盖 rule_id 共 22 个,以 `toc_rules/pack.py:RULE_SCHEMA` 为唯一真源;
+  TraceView `TocRuleOverrideValidator.Whitelist` 是它的本地镜像(仅作为
+  快速拒绝的前置门禁);服务端 `validate_overrides` 在 evaluate/retoc 时
+  始终为权威校验。两边同步靠约定,改 `RULE_SCHEMA` 时必须同步改 C# 镜像。
+- 验证:Popo `test_toc_rules`+`test_toc_eval` 28 passed;`api/test_retoc` 8 passed;
+  TOC/VLM 全套 123 passed;`api/` 全套 143 passed。TraceView
+  `dotnet build Caly.Core` 0 error;`TocRuleTuningTests` 18×2(TFM)passed;
+  Caly.Tests 全套 533 passed。
+- 默认包逐值等于外置前常量的不变量由 `test_toc_rules.py` 断言;
+  默认包下全套既有回归原样通过,即为"默认 == 现行为"的证明。
