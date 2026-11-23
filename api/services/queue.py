@@ -25,7 +25,7 @@ def _get_conn() -> sqlite3.Connection:
 # Schema version (PRAGMA user_version). Bump by one and append the ALTER to
 # _MIGRATIONS whenever a column is added; fresh databases are created at the
 # current version, older ones step through the pending migrations.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 _MIGRATIONS = [
     # migration i brings a version-(i-1) database to version i
     "ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'",   # 1
@@ -36,6 +36,19 @@ _MIGRATIONS = [
     # work dir (POST /tasks/{id}/retoc replays the tree stage from it until
     # the work dir's TTL removes it; docs/toc-self-learning-loop.md §2.4).
     "ALTER TABLE tasks ADD COLUMN inferred_path TEXT DEFAULT ''",        # 5
+    # 6: retoc override ledger — one row per retoc that actually changed a
+    # tree, holding the flattened overrides, the pack fingerprint and the
+    # level-change count. The M3 distiller reads it read-only
+    # (docs/toc-self-learning-loop.md §2.7).
+    """CREATE TABLE IF NOT EXISTS retoc_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id TEXT,
+        doc_id TEXT DEFAULT '',
+        overrides TEXT DEFAULT '{}',
+        fingerprint TEXT DEFAULT '',
+        level_changes INTEGER DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""",                                                                     # 6
 ]
 
 
@@ -64,6 +77,19 @@ def init_db() -> None:
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_updated ON tasks(updated_at)")
+        # The retoc override ledger (migration 6); stated here too so a
+        # fresh database has it without stepping through the migrations.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS retoc_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT,
+                doc_id TEXT DEFAULT '',
+                overrides TEXT DEFAULT '{}',
+                fingerprint TEXT DEFAULT '',
+                level_changes INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
         # Databases created before versioning report 0: the CREATE above made
         # a current schema for a fresh file, and for a legacy file every
         # pending ALTER below is either the missing column or a no-op.
@@ -256,6 +282,62 @@ def set_task_inferred_path(task_id: str, inferred_path: str) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def record_retoc_override(
+    task_id: str,
+    doc_id: str,
+    overrides: Dict[str, Any],
+    fingerprint: str,
+    level_changes: int,
+) -> None:
+    """Append one retoc override to the distillation ledger (§2.7).
+
+    *overrides* is the flattened rule-id -> value mapping (the retoc
+    service normalizes it before calling); rows are written only when a
+    replay actually changed the tree. The distiller reads this ledger
+    read-only — nothing here reads it back into a running pack.
+    """
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO retoc_history (task_id, doc_id, overrides, fingerprint, level_changes)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                task_id,
+                doc_id,
+                json.dumps(overrides, ensure_ascii=False, sort_keys=True),
+                fingerprint,
+                level_changes,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def list_retoc_history(limit: int = 500) -> List[Dict[str, Any]]:
+    """Most recent retoc overrides, oldest first within the returned slice."""
+    conn = _get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT task_id, doc_id, overrides, fingerprint, level_changes, created_at"
+            " FROM retoc_history ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "task_id": row["task_id"],
+            "doc_id": row["doc_id"],
+            "overrides": json.loads(row["overrides"] or "{}"),
+            "fingerprint": row["fingerprint"],
+            "level_changes": row["level_changes"],
+            "created_at": row["created_at"],
+        }
+        for row in reversed(rows)
+    ]
 
 
 def get_task_result(task_id: str) -> Optional[Dict[str, Any]]:

@@ -23,7 +23,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from api.services.queue import get_task_result, get_task_status, save_task_result
+from api.services.queue import (
+    get_task_result,
+    get_task_status,
+    record_retoc_override,
+    save_task_result,
+)
 
 
 class RetocError(Exception):
@@ -176,7 +181,7 @@ def retoc_task(
 
     _add_post_processing_path()
     from get_json_tree import build_tree_from_raw
-    from toc_rules import active_pack, pack_info, use_pack, validate_overrides
+    from toc_rules import active_pack, flatten_overrides, pack_info, use_pack, validate_overrides
 
     errors = validate_overrides(overrides or {})
     if errors:
@@ -218,12 +223,20 @@ def retoc_task(
             if result.get("epub_path")
             else f"{len(diff)} level change(s)"
         )
-    artifacts = _replay_artifacts(result, output, str(task.get("doc_id") or result.get("doc_id") or ""))
+    doc_id = str(task.get("doc_id") or result.get("doc_id") or "")
+    artifacts = _replay_artifacts(result, output, doc_id)
     save_task_result(task_id, result)
+
+    # Distillation ledger (§2.7): a replay that actually adopted rule
+    # overrides is recorded (flattened, with the pack fingerprint and the
+    # level-change count) as read-only input for the corpus distiller.
+    flat_overrides = flatten_overrides(overrides)
+    if flat_overrides:
+        record_retoc_override(task_id, doc_id, flat_overrides, info["fingerprint"], len(diff))
 
     return {
         "task_id": task_id,
-        "doc_id": task.get("doc_id") or result.get("doc_id") or "",
+        "doc_id": doc_id,
         "tree": output["tree"],
         "toc": result["toc"],
         "level_diff": diff,

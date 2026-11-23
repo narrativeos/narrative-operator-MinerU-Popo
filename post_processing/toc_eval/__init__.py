@@ -7,11 +7,15 @@ Contract: docs/toc-self-learning-loop.md §2.2–2.3.  Public surface:
 - :func:`score_case` / :func:`evaluate_gold` — replay + metrics + the
   zero-regression gate that every rule change must pass before it can take
   effect anywhere.
+- :func:`distill` / :func:`approved_gold_doc_ids` — read-only corpus
+  distillation of the retoc override ledger into rule-pack candidate
+  proposals (docs contract §2.7); promotion stays a human code review.
 """
 
 from __future__ import annotations
 
 from .capture import approve_case, capture_case, list_cases
+from .distill import OverrideRecord, approved_gold_doc_ids, distill
 from .score import (
     ALIGN_TITLE_LCS_MIN,
     DEFAULT_MANIFEST,
@@ -28,10 +32,13 @@ from .score import (
 __all__ = [
     "ALIGN_TITLE_LCS_MIN",
     "DEFAULT_MANIFEST",
+    "OverrideRecord",
     "align_and_score",
     "approve_case",
+    "approved_gold_doc_ids",
     "capture_case",
     "default_gold_dir",
+    "distill",
     "evaluate_gold",
     "extract_title_sequence",
     "list_cases",

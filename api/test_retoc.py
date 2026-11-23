@@ -52,22 +52,24 @@ def client():
 # ── Helpers ───────────────────────────────────────────────────────────
 
 
-def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=True):
+def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=True,
+                        task_id=None, doc_id="doc-x"):
     """A completed task whose stored tree is the default-pack replay."""
+    task_id = task_id or "t-" + case
     task_id = queue.create_task(
-        task_id="t-" + case, doc_id="doc-x", model="mineru",
+        task_id=task_id, doc_id=doc_id, model="mineru",
         file_name="x.zip", work_dir=str(tmp_path),
     )["task_id"]
     raw = build_case(case)
     inferred_dir = tmp_path / "inferred"
     inferred_dir.mkdir(exist_ok=True)
-    inferred_path = inferred_dir / "doc-x.json"
+    inferred_path = inferred_dir / f"{doc_id}.json"
     inferred_path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     if with_inferred:
         queue.set_task_inferred_path(task_id, str(inferred_path))
-    tree_data = build_tree(raw, str(tmp_path / "tree"), str(tmp_path / "txt"), "doc-x")
+    tree_data = build_tree(raw, str(tmp_path / "tree"), str(tmp_path / "txt"), doc_id)
     queue.save_task_result(task_id, {
-        "doc_id": "doc-x",
+        "doc_id": doc_id,
         "status": "success",
         "message": "ok",
         "tree": tree_data["tree"],
@@ -239,3 +241,55 @@ def test_evaluate_endpoint_rejects_bad_overrides(tmp_db, client, tmp_path):
     resp = client.post("/toc/evaluate", json={"overrides": {"levels": {"fallback_default_level": 99}}})
     assert resp.status_code == 400
     assert "outside" in resp.json()["detail"]
+
+
+# ── M3: retoc ledger + /toc/distill ─────────────────────────────────────────
+
+
+def test_retoc_records_one_ledger_row_per_adopted_override(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={"overrides": FLIP})
+    assert resp.status_code == 200
+
+    rows = queue.list_retoc_history()
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["task_id"] == task_id
+    assert row["doc_id"] == "doc-x"
+    # Flattened rule-id -> value, whatever nesting the caller used.
+    assert row["overrides"] == {"signals.confidence.pattern": 0.97}
+    assert row["fingerprint"] == resp.json()["rule_pack"]["fingerprint"]
+    assert row["level_changes"] == 1
+
+
+def test_retoc_without_overrides_records_nothing(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    assert client.post(f"/tasks/{task_id}/retoc", json={}).status_code == 200
+    assert client.post(f"/tasks/{task_id}/retoc", json={"overrides": {}}).status_code == 200
+    assert queue.list_retoc_history() == []
+
+
+def test_distill_endpoint_aggregates_and_gates(tmp_db, client, tmp_path):
+    for name in ("a", "b", "c"):
+        task_id, _ = _seed_completed_task(tmp_path, task_id=f"t-doc-{name}", doc_id=f"doc-{name}")
+        assert client.post(f"/tasks/{task_id}/retoc", json={"overrides": FLIP}).status_code == 200
+
+    gold = _make_gold(tmp_path)
+    resp = client.post("/toc/distill", json={"gold_dir": str(gold), "top": 3})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["ledger_size"] == 3 and body["docs"] == 3
+    cand = body["candidates"][0]
+    assert cand["rule_id"] == "signals.confidence.pattern"
+    assert cand["value"] == 0.97 and cand["support"] == 3 and cand["promotable"]
+    assert cand["docs"] == ["doc-a", "doc-b", "doc-c"]
+    assert cand["mean_level_changes"] == 1.0
+    # The gate reruns the gold corpus under exactly this one-rule override:
+    # the known FLIP regression fails it.
+    assert cand["gate"]["passed"] is False
+    assert cand["gate"]["regressions"] == ["back-matter-precedence"]
+
+    # top=0 skips the gate reruns entirely.
+    resp2 = client.post("/toc/distill", json={"gold_dir": str(gold), "top": 0})
+    assert resp2.status_code == 200
+    assert "gate" not in resp2.json()["candidates"][0]

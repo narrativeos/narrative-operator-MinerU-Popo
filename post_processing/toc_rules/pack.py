@@ -216,6 +216,36 @@ def validate_overrides(overrides: dict[str, Any]) -> list[str]:
     return errors
 
 
+def flatten_overrides(overrides: dict[str, Any] | None) -> dict[str, Any]:
+    """Public normalizer: rule-id -> value for a nested or flat-dotted dict.
+
+    The retoc ledger stores every override set in this flattened form so a
+    later distillation pass can group records by rule id without re-walking
+    trees.
+    """
+    return _flatten(overrides or {})
+
+
+def nest_overrides(flat: dict[str, Any]) -> dict[str, Any]:
+    """Inverse of :func:`flatten_overrides` for dotted rule ids.
+
+    :func:`use_pack` merges nested dicts; a dotted key must be expanded
+    before merging or it would sit beside the group instead of inside it.
+    """
+    nested: dict[str, Any] = {}
+    for rule_id, value in flat.items():
+        node = nested
+        parts = rule_id.split(".")
+        for part in parts[:-1]:
+            child = node.get(part)
+            if not isinstance(child, dict):
+                child = {}
+                node[part] = child
+            node = child
+        node[parts[-1]] = value
+    return nested
+
+
 def _flatten(node: dict[str, Any], prefix: str = "") -> dict[str, Any]:
     flat: dict[str, Any] = {}
     for key, value in node.items():

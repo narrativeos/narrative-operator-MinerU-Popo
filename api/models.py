@@ -125,6 +125,18 @@ class TocEvaluateRequest(BaseModel):
     gold_dir: Optional[str] = Field(None, description="Gold-set directory (default: <repo>/gold)")
 
 
+class TocDistillRequest(BaseModel):
+    """Request for POST /toc/distill (corpus distillation, contract §2.7).
+
+    Read-only: the endpoint proposes rule-pack candidates from the retoc
+    override ledger and never changes any pack. ``top`` caps how many of
+    the highest-support promotable candidates are replayed through the
+    gold gate in the same call (clamped server-side to 0..5).
+    """
+    gold_dir: Optional[str] = Field(None, description="Gold-set directory (default: <repo>/gold)")
+    top: int = Field(3, description="Run the gold gate for this many top promotable candidates (0..5)")
+
+
 class HealthResponse(BaseModel):
     """Health check response."""
     status: str = "ok"

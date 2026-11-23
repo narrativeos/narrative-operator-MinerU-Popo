@@ -51,6 +51,7 @@ from api.models import (
     TaskCreateResponse,
     TaskResultResponse,
     TaskStatusResponse,
+    TocDistillRequest,
     TocEvaluateRequest,
     TreeNode,
 )
@@ -65,6 +66,7 @@ from api.services.queue import (
     init_db,
     is_db_available,
     list_recent_tasks,
+    list_retoc_history,
     pop_task,
     save_task_result,
     update_task_status,
@@ -1076,6 +1078,61 @@ async def evaluate_toc_rules(request: TocEvaluateRequest):
         raise HTTPException(status_code=404, detail=f"gold corpus unreadable: {exc}")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/toc/distill", summary="Distill the retoc override ledger into rule-pack candidates")
+async def distill_toc_rules(request: TocDistillRequest):
+    """
+    Aggregate per-document retoc overrides into global rule candidates and
+    run the gold gate over the top promotable ones. This endpoint is a
+    read-only proposal machine: it never writes the rule pack, and a
+    candidate reaches documents only through a human code review that
+    edits the pack and passes the gate (docs contract §2.7/§4).
+
+    Returns ``{ledger_size, docs, candidates}``; the first ``top``
+    promotable candidates additionally carry a compact ``gate`` block
+    (passed / reasons / regressions / level_accuracy) from replaying the
+    gold corpus under that single-rule override.
+    """
+    if not is_db_available():
+        raise HTTPException(status_code=503, detail="Database connection failed.")
+    post_processing_dir = PROJECT_ROOT / "post_processing"
+    if str(post_processing_dir) not in sys.path:
+        sys.path.insert(0, str(post_processing_dir))
+    from toc_eval import OverrideRecord, approved_gold_doc_ids, distill, evaluate_gold
+    from toc_rules import nest_overrides
+
+    records = [
+        OverrideRecord(
+            doc_id=str(row.get("doc_id") or ""),
+            overrides=row.get("overrides") or {},
+            level_changes=int(row.get("level_changes") or 0),
+        )
+        for row in list_retoc_history()
+    ]
+    gold_dir = Path(request.gold_dir) if request.gold_dir else None
+    report = distill(records, approved_gold_doc_ids(gold_dir))
+
+    gate_runs = 0
+    for candidate in report["candidates"]:
+        if gate_runs >= max(0, min(request.top, 5)) or not candidate["promotable"]:
+            continue
+        gate_runs += 1
+        try:
+            gate_report = evaluate_gold(
+                gold_dir, nest_overrides({candidate["rule_id"]: candidate["value"]}), None
+            )
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=f"gold corpus unreadable: {exc}")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        candidate["gate"] = {
+            "passed": gate_report["gate"]["passed"],
+            "reasons": gate_report["gate"]["reasons"],
+            "regressions": gate_report["aggregate"]["regressions"],
+            "level_accuracy": gate_report["aggregate"]["level_accuracy"],
+        }
+    return report
 
 
 # ========================
