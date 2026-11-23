@@ -1,6 +1,7 @@
 """Single-document TOC replay service (retoc).
 
-Contract: docs/toc-self-learning-loop.md §2.4.
+Contract: docs/toc-self-learning-loop.md §2.4 and docs/toc-metadata-schema.md
+(M4-A: every replay also appends the document's revision lineage sidecar).
 
 The tree stage is a pure rule replayer: it consumes the elements JSON the
 inference stage persisted under the task's work dir and rebuilds tree/toc
@@ -145,6 +146,73 @@ def _replay_artifacts(result: Dict[str, Any], output: Dict[str, Any], doc_id: st
     return info
 
 
+def _artifact_dir(result: Dict[str, Any]) -> Optional[Path]:
+    """The artifact directory beside which tree outputs live, when it exists."""
+    md_path_str = str(result.get("markdown_path") or "")
+    if not md_path_str:
+        return None
+    md_path = Path(md_path_str)
+    if not md_path.name or not md_path.parent.is_dir():
+        return None
+    return md_path.parent
+
+
+def _record_sidecars(
+    result: Dict[str, Any],
+    output: Dict[str, Any],
+    info: Dict[str, Any],
+    flat_overrides: Dict[str, Any],
+    doc_id: str,
+    source: str,
+    old_seq: List[Dict[str, Any]],
+    new_seq: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Append this replay to the document's revision lineage (M4-A sidecars).
+
+    docs/toc-metadata-schema.md: the structure file is rebuilt from the
+    replayed tree, and one revision is appended for the replay regardless of
+    whether it changed anything (A4 append-only; the ledger is truthful).
+    Both files live beside the tree artifacts; when the artifact directory
+    is gone (work-dir TTL) the revision still rides in the response so the
+    caller can archive it, with the flags saying nothing was persisted.
+    A sidecar failure never fails the replay — the DB result stays the
+    authoritative copy, exactly as for the tree/markdown artifacts.
+    """
+    from toc_structure import (
+        append_revision,
+        build_structure,
+        id_level_diff,
+        init_revisions,
+        load_revisions,
+        revisions_filename,
+        structure_filename,
+        structure_metrics,
+        write_json,
+    )
+
+    tree_dir = _artifact_dir(result)
+    rev_doc = (
+        load_revisions(tree_dir / revisions_filename(doc_id), doc_id)
+        if tree_dir is not None
+        else init_revisions(doc_id)
+    )
+    rev = append_revision(
+        rev_doc,
+        source=source,
+        rule_pack=info,
+        overrides=flat_overrides,
+        level_diff=id_level_diff(old_seq, new_seq),
+        metrics=structure_metrics(new_seq),
+    )
+    flags: Dict[str, Any] = {"structure": False, "revisions": False}
+    if tree_dir is not None:
+        structure = build_structure(doc_id, output["tree"], output.get("toc"), head=rev["rev"])
+        write_json(tree_dir / structure_filename(doc_id), structure)
+        write_json(tree_dir / revisions_filename(doc_id), rev_doc)
+        flags = {"structure": True, "revisions": True}
+    return {**flags, "revision": rev}
+
+
 # ── The one entry point ───────────────────────────────────────────────
 
 
@@ -152,6 +220,7 @@ def retoc_task(
     task_id: str,
     overrides: Optional[Dict[str, Any]] = None,
     rule_pack: Optional[str] = None,
+    source: str = "user",
 ) -> Dict[str, Any]:
     """Replay the tree stage for one completed task and update its result.
 
@@ -159,9 +228,12 @@ def retoc_task(
     ``toc_rules.RULE_SCHEMA`` before anything runs). *rule_pack* is the
     named-pack slot of the contract; only the default pack exists so far,
     so anything else fails with 400 instead of silently ignoring it.
+    *source* attributes the appended revision (``user`` | ``agent``).
 
     Returns ``{task_id, doc_id, tree, toc, level_diff, rule_pack,
-    artifacts}`` per the contract; raises :class:`RetocError`.
+    artifacts}`` per the contract — since M4-A the artifacts dict also
+    carries the sidecar flags and the appended ``revision``; raising
+    :class:`RetocError`.
     """
     if rule_pack not in (None, "", "default"):
         raise RetocError(
@@ -207,7 +279,8 @@ def retoc_task(
         info = pack_info(active_pack())
 
     new_seq = _title_sequence(output.get("tree"))
-    diff = _level_diff(_title_sequence(stored.get("tree")), new_seq, output.get("vlm_decisions") or [])
+    old_seq = _title_sequence(stored.get("tree"))
+    diff = _level_diff(old_seq, new_seq, output.get("vlm_decisions") or [])
 
     result: Dict[str, Any] = dict(stored)
     result["tree"] = output["tree"]
@@ -225,12 +298,18 @@ def retoc_task(
         )
     doc_id = str(task.get("doc_id") or result.get("doc_id") or "")
     artifacts = _replay_artifacts(result, output, doc_id)
+    flat_overrides = flatten_overrides(overrides)
+    try:
+        artifacts.update(_record_sidecars(
+            result, output, info, flat_overrides, doc_id, source, old_seq, new_seq
+        ))
+    except Exception as exc:  # noqa: BLE001 - a lineage failure must not fail the replay
+        print(f"  [retoc] toc structure sidecar skipped: {exc}")
     save_task_result(task_id, result)
 
     # Distillation ledger (§2.7): a replay that actually adopted rule
     # overrides is recorded (flattened, with the pack fingerprint and the
     # level-change count) as read-only input for the corpus distiller.
-    flat_overrides = flatten_overrides(overrides)
     if flat_overrides:
         record_retoc_override(task_id, doc_id, flat_overrides, info["fingerprint"], len(diff))
 

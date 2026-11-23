@@ -113,7 +113,8 @@ def test_retoc_flip_updates_result_and_artifacts(tmp_db, client, tmp_path):
 
     assert _levels(body["tree"])["条文说明"] == 1
     assert body["rule_pack"]["fingerprint"] != DEFAULT_FP
-    assert body["artifacts"] == {"tree_json": True, "markdown": True}
+    # M4-A grew artifacts past the two original flags (sidecar flags + revision).
+    assert {k: body["artifacts"][k] for k in ("tree_json", "markdown")} == {"tree_json": True, "markdown": True}
 
     # The DB result and both on-disk artifacts now carry the new tree.
     saved = queue.get_task_result(task_id)
@@ -152,7 +153,9 @@ def test_retoc_viterbi_mode_round_trips(tmp_db, client, tmp_path):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["rule_pack"]["fingerprint"] != DEFAULT_FP
-    assert body["artifacts"] == {"tree_json": True, "markdown": True}
+    arts = body["artifacts"]
+    assert {k: arts[k] for k in ("tree_json", "markdown")} == {"tree_json": True, "markdown": True}
+    assert arts["structure"] and arts["revisions"]  # the M4-A sidecars ride along
     saved = queue.get_task_result(task_id)
     assert saved["rule_pack"]["fingerprint"] == body["rule_pack"]["fingerprint"]
     # Every recorded decision is attributable to the global pass.
@@ -293,3 +296,58 @@ def test_distill_endpoint_aggregates_and_gates(tmp_db, client, tmp_path):
     resp2 = client.post("/toc/distill", json={"gold_dir": str(gold), "top": 0})
     assert resp2.status_code == 200
     assert "gate" not in resp2.json()["candidates"][0]
+
+
+# ── M4-A: structure + revision lineage sidecars (docs/toc-metadata-schema.md) ──
+
+
+def test_retoc_writes_structure_and_appends_revisions(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    tree_dir = tmp_path / "tree"
+    structure_path = tree_dir / "doc-x.structure.json"
+    revisions_path = tree_dir / "doc-x.revisions.json"
+    # The seeded task came from build_tree, not the worker completion path:
+    # no sidecars exist until a replay starts the lineage.
+    assert not structure_path.exists() and not revisions_path.exists()
+
+    resp = client.post(f"/tasks/{task_id}/retoc", json={"overrides": FLIP, "source": "agent"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    arts = body["artifacts"]
+    assert arts["structure"] is True and arts["revisions"] is True
+    rev = arts["revision"]
+    assert rev["rev"] == 1 and rev["source"] == "agent" and "at" in rev
+    assert rev["rule_pack"]["fingerprint"] == body["rule_pack"]["fingerprint"]
+
+    structure = json.loads(structure_path.read_text(encoding="utf-8"))
+    revisions = json.loads(revisions_path.read_text(encoding="utf-8"))
+    assert structure["schema"] == "popo.structure" and structure["head"] == 1
+    assert structure["doc_id"] == "doc-x"
+    titles = {n["title"] for n in structure["nodes"]}
+    assert "条文说明" in titles and any("总则" in t for t in titles)
+    assert all(n["node_id"] for n in structure["nodes"])  # ids ride from the tree
+
+    # The revision's level diff is node-id aligned: the flip names the node,
+    # not the title, and carries the node's deterministic id.
+    rev_diff = revisions["revisions"][0]["level_diff"]
+    assert {d["title"] for d in rev_diff} == {"条文说明"}
+    flipped = rev_diff[0]
+    assert flipped["old"] == 2 and flipped["new"] == 1 and flipped["node_id"]
+    assert flipped["node_id"] in {n["node_id"] for n in structure["nodes"]}
+
+    # A second replay appends onto the lineage; rev 1 is untouched (A4).
+    resp2 = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp2.status_code == 200, resp2.text
+    revisions2 = json.loads(revisions_path.read_text(encoding="utf-8"))
+    assert [r["rev"] for r in revisions2["revisions"]] == [1, 2]
+    assert revisions2["revisions"][0] == revisions["revisions"][0]
+    assert revisions2["revisions"][1]["source"] == "user"  # default attribution
+    assert revisions2["revisions"][1]["overrides"] == {}
+    assert revisions2["revisions"][1]["metrics"]["level_jump_violations"] >= 0
+    assert json.loads(structure_path.read_text(encoding="utf-8"))["head"] == 2
+
+
+def test_retoc_bad_source_is_rejected(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={"source": "distill"})
+    assert resp.status_code == 422  # revisions are attributed to user or agent only

@@ -89,10 +89,13 @@ def load_case_expected(case_dir: Path) -> list[dict[str, Any]]:
 
 
 def extract_title_sequence(tree: dict[str, Any]) -> list[dict[str, Any]]:
-    """Text-title nodes in tree order: {title, level, page}.
+    """Text-title nodes in tree order: {title, level, page, node_id}.
 
     Same filter as ``rebalance_tree``: ``type == "text"`` with a title,
-    skipping the synthetic "Default Title" container headings.
+    skipping the synthetic "Default Title" container headings. The
+    deterministic ``node_id`` rides along so alignment (and the revision
+    lineage in toc_structure) can speak in node identity; entries built
+    without a tree (handcrafted expectations) simply carry None.
     """
     seq: list[dict[str, Any]] = []
 
@@ -108,7 +111,10 @@ def extract_title_sequence(tree: dict[str, Any]) -> list[dict[str, Any]]:
                             break
                     if page is None:
                         page = child.get("page")
-                    seq.append({"title": title, "level": child.get("level"), "page": page})
+                    item = {"title": title, "level": child.get("level"), "page": page}
+                    if child.get("node_id"):
+                        item["node_id"] = child["node_id"]
+                    seq.append(item)
             _walk(child)
 
     _walk(tree)
@@ -127,6 +133,22 @@ def _titles_match(a: str, b: str) -> bool:
     return _lcs_ratio(na, nb) >= ALIGN_TITLE_LCS_MIN
 
 
+def _entries_match(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Alignment predicate: node identity when both sides carry it.
+
+    When both entries have a deterministic ``node_id`` the ids decide and
+    decide alone — the same blocks re-levelled are the same node, and two
+    nodes that merely share a title are not. Otherwise fall back to the
+    title LCS match (handcrafted expectations and every corpus written
+    before node ids carry none, so their behaviour is byte-for-byte the
+    old one).
+    """
+    na, nb = a.get("node_id"), b.get("node_id")
+    if na and nb:
+        return na == nb
+    return _titles_match(str(a.get("title") or ""), str(b.get("title") or ""))
+
+
 def align_and_score(
     expected: list[dict[str, Any]],
     produced: list[dict[str, Any]],
@@ -138,7 +160,7 @@ def align_and_score(
     dp = [[0] * (p_len + 1) for _ in range(e_len + 1)]
     for i in range(1, e_len + 1):
         for j in range(1, p_len + 1):
-            if _titles_match(expected[i - 1]["title"], produced[j - 1]["title"]):
+            if _entries_match(expected[i - 1], produced[j - 1]):
                 dp[i][j] = dp[i - 1][j - 1] + 1
             else:
                 dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
@@ -146,7 +168,7 @@ def align_and_score(
     matched_pairs: list[tuple[int, int]] = []
     i, j = e_len, p_len
     while i > 0 and j > 0:
-        if _titles_match(expected[i - 1]["title"], produced[j - 1]["title"]):
+        if _entries_match(expected[i - 1], produced[j - 1]):
             matched_pairs.append((i - 1, j - 1))
             i -= 1
             j -= 1

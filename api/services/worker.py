@@ -51,6 +51,41 @@ def _completion_message(total_pages: int, missing: str = "") -> str:
     return f"[100%] Processing completed ({total_pages} pages)" + (f" · {missing}" if missing else "")
 
 
+def _write_structure_sidecars(tree_dir, doc_id: str, tree_data: Dict[str, Any]) -> None:
+    """Write the M4-A sidecars: structure spine + rev-1 baseline lineage.
+
+    docs/toc-metadata-schema.md: the baseline run is revision 1 so retoc
+    replays append onto a numbered history instead of starting one. Called
+    right after build_tree, when the artifact directory and tree are fresh
+    on disk.
+    """
+    from toc_rules import default_pack, pack_info
+    from toc_eval.score import extract_title_sequence
+    from toc_structure import (
+        append_revision,
+        build_structure,
+        init_revisions,
+        revisions_filename,
+        structure_filename,
+        structure_metrics,
+        write_json,
+    )
+
+    seq = extract_title_sequence(tree_data["tree"])
+    rev_doc = init_revisions(doc_id)
+    rev = append_revision(
+        rev_doc,
+        source="baseline",
+        rule_pack=pack_info(default_pack()),
+        overrides={},
+        level_diff=[],
+        metrics=structure_metrics(seq),
+    )
+    structure = build_structure(doc_id, tree_data["tree"], tree_data.get("toc") or {}, head=rev["rev"])
+    write_json(Path(tree_dir) / structure_filename(doc_id), structure)
+    write_json(Path(tree_dir) / revisions_filename(doc_id), rev_doc)
+
+
 def process_task(task_id: str, worker_id: str) -> None:
     """
     Process a single task from the queue.
@@ -296,6 +331,16 @@ def process_task(task_id: str, worker_id: str) -> None:
         tree_dir = stage_dir / "tree"
         txt_dir = stage_dir / "txt"
         tree_data = build_tree(elements, str(tree_dir), str(txt_dir), doc_id)
+
+        # TOC metadata standard structure (docs/toc-metadata-schema.md M4-A):
+        # the structure spine + a baseline revision ride beside the tree
+        # artifact so later retoc replays extend a lineage instead of
+        # overwriting history. A sidecar failure is I/O noise and never
+        # fails an otherwise completed document.
+        try:
+            _write_structure_sidecars(tree_dir, doc_id, tree_data)
+        except Exception as e:
+            print(f"  [worker] toc structure sidecar skipped: {e}")
 
         # Optional image archiving (embed_images): copy the images the tree
         # references out of the MinerU folder into the artifact directory so

@@ -1,6 +1,6 @@
 """Pydantic models for MinerU-Popo API request/response."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -108,9 +108,12 @@ class RetocRequest(BaseModel):
     validated against the rule schema before anything runs.
     ``rule_pack`` is the named-pack slot of the contract — only the
     default pack exists so far.
+    ``source`` attributes the revision appended to the document's lineage
+    sidecar (docs/toc-metadata-schema.md M4-A); it defaults to ``user``.
     """
     overrides: Optional[Dict[str, Any]] = Field(None, description="TOC rule pack overrides (validated against toc_rules.RULE_SCHEMA)")
     rule_pack: Optional[str] = Field(None, description="Named pack; only 'default' exists so far")
+    source: Optional[Literal["user", "agent"]] = Field(None, description="Who drove this replay; recorded on the appended revision (default 'user')")
 
 
 class TocEvaluateRequest(BaseModel):

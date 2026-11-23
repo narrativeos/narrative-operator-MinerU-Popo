@@ -1037,11 +1037,20 @@ async def retoc_stored_task(task_id: str, request: RetocRequest):
     has removed it the endpoint answers 409 (re-process the document).
     Override rule ids are validated against the rule schema before the
     replay runs; unknown ids or out-of-range values answer 400.
+
+    Since M4-A every replay also appends a revision to the document's
+    lineage sidecar (``<doc_id>.revisions.json``) and refreshes
+    ``<doc_id>.structure.json`` beside the tree artifacts; the appended
+    revision and the persistence flags ride in ``artifacts``
+    (docs/toc-metadata-schema.md).
     """
-    if not is_db_available():
-        raise HTTPException(status_code=503, detail="Database connection failed.")
     try:
-        report = retoc_task(task_id, overrides=request.overrides, rule_pack=request.rule_pack)
+        report = retoc_task(
+            task_id,
+            overrides=request.overrides,
+            rule_pack=request.rule_pack,
+            source=request.source or "user",
+        )
     except RetocError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc))
     monitor.annotate(task_id=task_id, doc_id=report["doc_id"],
