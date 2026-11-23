@@ -1059,6 +1059,36 @@ async def retoc_stored_task(task_id: str, request: RetocRequest):
     return report
 
 
+@app.get("/tasks/{task_id}/inferred", summary="Download a task's stored inference product")
+async def get_task_inferred(task_id: str):
+    """
+    Serve the persisted inference product — the exact input ``retoc`` replays.
+
+    The gold-set capture flywheel (docs/toc-self-learning-loop.md §2.2)
+    snapshots this file to ``gold/<case_id>/input.json``, so a captured case
+    re-scores byte-identically to the task it came from.  404 for unknown
+    tasks; 409 when the product is missing (processed before retoc existed,
+    or the work dir's TTL has passed).
+    """
+    task = get_task_status(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"unknown task: {task_id}")
+    inferred = str(task.get("inferred_path") or "").strip()
+    if not inferred:
+        raise HTTPException(
+            status_code=409,
+            detail="task has no stored inference product "
+            "(processed before retoc existed; re-process the document)",
+        )
+    input_path = Path(inferred)
+    if not input_path.exists():
+        raise HTTPException(
+            status_code=409,
+            detail=f"inference product no longer readable ({input_path.name}): the work dir's TTL has passed",
+        )
+    return FileResponse(str(input_path), media_type="application/json")
+
+
 @app.post("/toc/evaluate", summary="Gold-set regression gate for a TOC rule override")
 async def evaluate_toc_rules(request: TocEvaluateRequest):
     """

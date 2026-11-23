@@ -6,6 +6,13 @@ from page_type_detect import detect_layout_orientation, _extract_clause_number, 
 
 # ─── Unified numbering parsing ───
 
+# Calendar tails: a 日/月/年 unit directly after the digit run (not glued
+# into a word such as 日光灯/年猪/日月潭) marks a DATE, not a chapter number.
+_CALENDAR_TAIL_RE = re.compile(r'\s*(?:日|月|年)(?![\u4e00-\u9fff])')
+# Spaced digit runs ("2 0 1 8") are OCR year markers, not numbering.
+_SPACED_DIGITS_RE = re.compile(r'\s*\d(?:\s+\d)+\s*$')
+
+
 def _parse_numbering(title: str) -> tuple[str, int]:
     """Parse title numbering. Returns (numbering_string, level_count).
 
@@ -20,6 +27,16 @@ def _parse_numbering(title: str) -> tuple[str, int]:
     normalized = _normalize_numbering(title)
     match = re.match(r'(\d+(?:\.\d+)*)', normalized)
     if not match:
+        return ('', 0)
+    # Calendar guard: "8 日" / "12月26日" / "2018 年，…" are chronology
+    # dates and spaced runs like "2 0 1 8" are year markers — neither is a
+    # chapter number, and parsing them as one makes dates collide with real
+    # chapter 8 and fall back to L1 when filtered at the linking stage.
+    # The CJK negative lookahead keeps word-initial units ("1 日光灯",
+    # "4 年猪养殖", "2.3 日月潭") numbered; 月份 forms stay parseable here
+    # and are dropped by sequence/pattern rules instead.
+    rest = normalized[match.end():]
+    if _CALENDAR_TAIL_RE.match(rest) or _SPACED_DIGITS_RE.match(rest):
         return ('', 0)
     numbering = match.group(1)
     level = len(numbering.split('.'))

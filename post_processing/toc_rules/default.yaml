@@ -68,6 +68,11 @@ levels:
     - {mode: match, pattern: '[一二三四五六七八九十]+[、．]', level: 2}
     - {mode: match, pattern: '\d+', level: 2}
   fallback_default_level: 1
+  sequence_excluded_patterns: []
+  # 序列级目录排除: 默认空表 ⇒ 默认行为零变化。override 打开时,命中的标题降级为
+  # 正文(内容并入当前节点、不参与层级上下文),不再成为结构节点——正文来源的
+  # 编年条目(大事记"N 日"、隔空数字年份)只有这一层能过滤住(linking.* 只守
+  # 对齐/promote)。见 docs/toc-self-learning-loop.md §9。
 
 linking:
   # 不提升为 TOC 的标题模式。

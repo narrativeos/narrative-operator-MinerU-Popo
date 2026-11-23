@@ -8,6 +8,7 @@ from table_merge_utils import merge_cross_page_tables
 from table_decompose import decompose_table_html, extract_table_grid, extract_table_toc
 from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
 from extract_ordered_lists import extract_ordered_lists
+from toc_rules import get_list
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
@@ -197,7 +198,25 @@ def build_tree_from_raw(raw_data):
     # title blocks appear without intervening body content they
     # are almost certainly fragments of the same heading.
     elements = _merge_adjacent_titles(elements)
-    
+
+    # ── Sequence-level TOC exclusion (levels.sequence_excluded_patterns) ──
+    # The only knob that can remove BODY-derived headings from the tree:
+    # linking-stage exclusion rules guard only TOC alignment/promotion, so
+    # chronology date headings ("8 日", spaced years) otherwise stay in the
+    # structure sequence.  Off by default (empty list ⇒ zero behavior
+    # change); when overridden, matching titles are demoted to plain text —
+    # the same mechanism get_text_components uses for negative-level titles
+    # — so their content flows into the surrounding node and they never
+    # enter the level context either (docs/toc-self-learning-loop.md §9).
+    seq_excluded = get_list("levels.sequence_excluded_patterns")
+    if seq_excluded:
+        for element in elements:
+            if element["type"] == "title":
+                text = (element.get("content") or "").strip()
+                if text and any(re.search(p, text) for p in seq_excluded):
+                    element["type"] = "text"
+                    element.setdefault("contd", -1)
+
     # ── Detect layout orientation (horizontal vs vertical) ────
     # Used to filter vertical calligraphy/OCR noise from TOC promotion
     layout_result = detect_layout_orientation(elements)

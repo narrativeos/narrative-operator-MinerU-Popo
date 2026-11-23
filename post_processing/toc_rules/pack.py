@@ -55,6 +55,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "levels.top_level_unnumbered_flags": {"type": "string_list"},
     "levels.fallback_depth_table": {"type": "fallback_table"},
     "levels.fallback_default_level": {"type": "int", "min": 1, "max": 12},
+    "levels.sequence_excluded_patterns": {"type": "regex_list"},
     "linking.excluded_title_patterns": {"type": "regex_list"},
     "linking.garbage_keywords": {"type": "string_list"},
     "linking.structural_headings": {"type": "string_list"},

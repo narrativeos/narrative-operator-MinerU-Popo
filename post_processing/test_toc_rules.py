@@ -62,6 +62,15 @@ def test_linking_constants_match_pack():
     assert toc_linking._STRUCTURAL_HEADINGS == get_set("linking.structural_headings")
 
 
+def test_sequence_exclusion_defaults_and_validation():
+    # R8: 默认空表(零行为变化), regex_list 合法, 非法正则拒绝。
+    assert get_list("levels.sequence_excluded_patterns") == []
+    assert validate_overrides({
+        "levels": {"sequence_excluded_patterns": [r"^\d{1,2}\s*日"]},
+    }) == []
+    assert validate_overrides({"levels": {"sequence_excluded_patterns": ["[unclosed"]}})
+
+
 def test_max_toc_depth_constant_matches_pack():
     assert toc_linking.MAX_TOC_DEPTH == get_rule("alignment.max_toc_depth")
 

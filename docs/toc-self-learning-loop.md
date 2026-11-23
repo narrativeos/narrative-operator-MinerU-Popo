@@ -69,7 +69,10 @@
   1. `toc_eval.capture` 从当前 `inferred/{doc_id}.json` 快照,人工确认后入库;
   2. TraceView 内智能体经人审批的 `TocAlignmentPatch` / 规则调整,
      其 input + 补丁产物由客户端回传入库;
-  3. 人工整理的疑难文档(即现有 `test_toc_*` 内联用例的语料化)。
+  3. 人工整理的疑难文档（即现有 `test_toc_*` 内联用例的语料化）。
+     真实任务的 capture 入口是 `GET /tasks/{id}/inferred`：它直接回传
+     retoc 重放所用的同一份推理产物，capture 下来的 `input.json` 与
+     源任务逐字节同形；未知任务 404，产物缺失或工作目录 TTL 过期 409。
 
 ### 2.3 打分器(`post_processing/toc_eval/score.py`)
 
@@ -94,8 +97,10 @@
   `{task_id, doc_id, tree, toc, level_diff: [{block_index, title, old, new, reason?}],
   rule_pack: {pack, schema_version, fingerprint}, artifacts: {tree_json, markdown, ...}}`。
   有层级变化时 result 附 `retoc_note`(EPUB 工件**不**重渲染)。
-  错误映射经 `RetocError.status_code`:404 无任务 / 409 状态或产物不可用 /
-  400 override 校验失败。
+  错误映射经 `RetocError.status_code`：404 无任务 / 409 状态或产物不可用 /
+  400 override 校验失败。M4-A 起，`artifacts` 额外携带 `structure`/
+  `revisions`/`revision`（sidecar 产物与本次 revision，见元数据结构文档 §9），
+  每次重放在 tree_dir 谱系中追加一条 revision，失败不影响重放本身。
 - `POST /toc/evaluate {rule_pack?, overrides?, baseline?}` — 对 gold 目录
   全量打分,返回 `{gate: {passed, reasons}, thresholds, aggregate: {regressions, ...},
   cases: [{case_id, baseline: {level_accuracy, ...}, candidate: {...}, regressed}],
@@ -264,8 +269,44 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
 - 提升路径不变:候选→人代码评审改 `default.yaml`→全套回归 + gold
   门禁。corpus 级回放联动(把高 support 候选自动 capture 为 gold
   候选用例)留给后续分期。
-- 验证:Popo `test_toc_distill` 19 passed;`api/test_retoc` 12 passed
-  (含台账行形态、空 override 不留行、`/toc/distill` 端到端聚合 +
-  门禁附挂);`post_processing/`+`api/` 全套 457 passed,默认包既有
-  回归零改动通过。TraceView `dotnet build Caly.Core` 0 error;
-  `TocRuleTuningTests` 22×2(TFM)passed;Caly.Tests 全套 537×2 passed。
+- 验证：Popo `test_toc_distill` 19 passed；`api/test_retoc` 12 passed
+  （含台账行形态、空 override 不留行、`/toc/distill` 端到端聚合 +
+  门禁附挂）；`post_processing/`+`api/` 全套 457 passed，默认包既有
+  回归零改动通过。TraceView `dotnet build Caly.Core` 0 error；
+  `TocRuleTuningTests` 22×2（TFM）passed；Caly.Tests 全套 537×2 passed。
+
+## 9. R7/R8 —— 正文来源条目的序列级过滤（2026-11-25）
+
+背景：山东年鉴 2019（task `b6981e8ab89b4401`）树内 1170 节点，其中约
+1100 条是正文大事记的日期条目（"N 日" ×175、隔空年份 ×92、"N 月"日期
+×9）；威海市志卷一（task `f8d695e996ec4cf4`）同型。这类条目是**正文
+标题直接成节点**，不走 TOC 对齐路径。
+
+- **R7 结论（在 192.168.1.100 实机回放验证）**：把日期模式加进
+  `linking.excluded_title_patterns` 后 removed=0 —— linking 层的排除只守
+  TOC 对齐/promote，对正文来源节点无效；而在 linking 层强行过滤后，
+  被降级日期又经 numbering 回退重新漏进 L1（L1 421/429），净退化为负。
+  维特比侧 disagree 2.5 对大事记日期仍优于 1.5（R6 配置丢失后未复现，
+  纪律：**每轮 override 必须落盘**）。另：R5==R6 树仅 2 条目差异，R5
+  是接受的基线；服务器 DB 当前回置为 R5 树。
+- **R8 规则设计**：新增 `levels.sequence_excluded_patterns`（regex_list，
+  默认空表⇒默认行为零变化）。命中在 `tree_build` 序列层将标题降级为
+  正文（同 negative-level 标题机制：内容并入当前节点、不进层级上下文、
+  alignment 也无法 promote），这是唯一能拦住正文来源条目的旋钮。配套
+  `numbering._parse_numbering` 日历护栏："N 日/月/年"（单位未与词粘连，
+  负向前瞻保日光灯/年猪/日月潭）与隔空数字年份（"2 0 1 8"）不再解析
+  为编号，消除编号回退漏进 L1 的通道；"N 月…"粘连形态仍可按编号解析，
+  由序列模式兑底。
+- **R8 回放包**（待持久化为 override 文件）：
+  ```json
+  {"levels":{"inference":{"mode":"viterbi"},"viterbi":{"transition":{"deeper_one":0.35,"deep_jump":-1.5},"disagree_penalty":2.5},"sequence_excluded_patterns":["^\\d{1,2}\\s*日","^\\d{1,2}\\s*月","^(?:\\d\\s*){2,4}$","^(?:\\d\\s*){2,4}\\s*年\\s*[，,]","^(?:\\d\\s*){2,4}\\s*年\\s*\\d{1,2}\\s*月"]}}
+  ```
+- 新端点 `GET /tasks/{id}/inferred`（§2.2 capture 入口，404/409 语义）。
+- 验证：`test_sequence_exclusion` 4（默认保留日期/空 override==默认/
+  降级后内容保留/真标题不受影响）、`test_numbering_calendar_guard` 2
+  （6 拒 6 留）、`test_inferred_endpoint` 4、`test_toc_rules` 新增 1；
+  `post_processing/`+`api/` 全套 **477 passed**，默认包既有回归零改动通过。
+- 待办：服务器（192.168.1.100）重新部署含 R8 的代码后，在山东年鉴/
+  威海市志上跑 R8 实机轮（预期 removed>0、L1≈233、日期出树、内容留在
+  大事记节点）；然后经 `GET /inferred` capture 两本入 gold（expected 取
+  自人工审阅后的 R8 树，capture→approve 飞轮，不手写）。
