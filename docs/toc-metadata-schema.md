@@ -175,9 +175,9 @@ schema 定义归属按架构规则走: 若未来要进统一文档协议再上�
 - **M4-B（挂接，本期完成）**： L2 派生函数与 L3 切面 key 规则实现；chunk_record
   记录上补 `node_id` 标注；capture 流程同时产出 structure+revisions，
   gold case 获得按节点 diff。详见 §10。
-- **M4-C(消费)**: TraceView 目录面板显示当前 rev 与质量徽章
+- **M4-C(消费，本期完成)**: TraceView 目录面板显示当前 rev 与质量徽章
   (来自 L4 `metrics`),revision 历史可浏览,一键"按此 rev 重放";
-  `get_toc_quality` 改读 revisions。
+  `get_toc_quality` 改读 revisions。详见 §11。
 
 分期纪律同闭环文档: 每期默认包/默认行为零改动,新增字段纯增量,门禁
 报告字段名与打分器同源。
@@ -267,3 +267,35 @@ schema 定义归属按架构规则走: 若未来要进统一文档协议再上�
   含自身索引的边界）；retoc/toc_eval 补 sidecar 与
   `chunks_annotated`/`node_diff` 断言。
 - `post_processing`+`api` 全量 **498 passed**（M4-A 基线 466）。
+
+## 11. M4-C 实现状态与验证（2026-11-25）
+
+消费端落地，服务端只新增两个只读端点，写路径与门禁一字未动。
+
+### 11.1 新增/改动文件
+
+| 文件 | 内容 |
+|---|---|
+| `api/main.py` | `GET /tasks/{task_id}/toc/revisions`（谱系账本原文）与 `GET /tasks/{task_id}/toc/structure`（骨架原文）；404=任务未知，409=sidecar 缺失（任务早于 M4-B 或工作目录已过 TTL），500=账本损坏（绝不重新初始化） |
+| `api/services/retoc.py` | `read_lineage(task_id)`：定位并校验 revisions sidecar，损坏即抛，不静默降级 |
+| TraceView `Caly.Core/Services/PopoService.cs` | `FetchTocLineageAsync`（404/409→null）、`RetocTaskAsync`（面板重放）、纯函数 `ParseTocLineage`（head=最大 rev；扁平 dotted overrides 展成嵌套树）、`NestRuleOverrides`；模型 `PopoTocLineage`/`PopoTocRevision` |
+| TraceView `PopoAnalysisViewModel` + `TocRevisionEntryViewModel` + `PopoAnalysisView.axaml` | TOC 面板头部谱系徽章（rev · 指纹 · 跳变 · 编号 · 重放次数）+ 历史列表（新→旧）+「按此 rev 重放」确认式按钮；页内树不可变，重放只改服务端并刷新谱系 |
+| TraceView `TocRuleTuningTools` | `get_toc_quality` 输出增 `lineage`：revisions_total/head + 最近 5 次重放（rev/at/source/fingerprint/level_diff 计数/紧凑 metrics）；numbering 只回 `violations_count`，绝不回抄 violations 数组 |
+
+### 11.2 语义要点
+
+- 重放即谱系追加：面板与 agent 走同一 `/retoc`，`source` 分别为 user/agent；
+  重放本身成为新的 head rev（append-only，无覆盖语义）。
+- 无谱系是正常状态（任务早于 sidecar 或已过期），消费端显示"谱系未开账"，
+  不作为错误；账本损坏才是错误，且服务端拒绝带病出账。
+- 质量徽章直接读 head revision 的 `metrics`（level_jump_violations /
+  numbering.violations_count），与门禁同源；REPORT 指标只提示、不拦截。
+
+### 11.3 测试
+
+- 服务端 `api/test_retoc.py` 新增 4 例（端点往返、404/409、损坏账本 500
+  且不重写文件）；`api`+`post_processing` 全量 **502 passed**（M4-B 基线 498）。
+- TraceView `Caly.Tests` 新增 `PopoTocLineageTests`（7 例：字段映射、head 取
+  最大 rev、dotted→嵌套、编号违规独立触发关注、空/缺账本、坏 JSON、行模型
+  截断）与 2 例 `RenderLineageSummary`（recent 上限 5、violations 数组不回抄）；
+  全量 **546 passed**。
