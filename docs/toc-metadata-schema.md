@@ -74,7 +74,7 @@ L0 身份 Identity ──► L1 结构树 Structure ──► L2 内容归属(�
       "level": 1,
       "parent_id": null,
       "anchors": {
-        "page": 12,                    // 标题所在页（覆盖范围是 M4-B 派生函数）
+        "page": 12,                    // 标题所在页（覆盖范围由 derive_page_ranges 派生，M4-B 已落地）
         "block_ids": ["…"],            // 标题块的 MinerU block id，证据可追溯
         "toc_entry": {"origin": "大 事 记 …", "page_system": "arabic", "page": 3}
       }
@@ -88,7 +88,7 @@ L0 身份 Identity ──► L1 结构树 Structure ──► L2 内容归属(�
   page_system` + tree 节点的层级/父子关系；新增的只有 `node_id`、
   `parent_id`、结构化 `anchors`。决策置信/信号详情仍留在 tree 阶段的
   `vlm_decisions`，由 revision 的 diff `reason` 携带，不在结构里存第二份
-  （M4-B 评估后再决定是否入结构）。
+  （M4-B 评估结论：暂不入结构，维持由 diff reason 承载）。
 - 与 MiddleJson 的关系是**并列引用**，不是嵌入（见 §5）。
 
 ### L2 内容归属 — 派生视图,不另存
@@ -170,11 +170,11 @@ schema 定义归属按架构规则走: 若未来要进统一文档协议再上�
 
 ## 6. 分期
 
-- **M4-A（契约落地，本期完成）**： 两个 sidecar schema + node_id 进结构
+- **M4-A（契约落地，已完成）**： 两个 sidecar schema + node_id 进结构
   产物；retoc 追加 revision；打分器在双方都携带 id 时按 id 对齐。详见 §9。
-- **M4-B（挂接）**： L2 派生函数与 L3 切面 key 规则实现；chunk_record
+- **M4-B（挂接，本期完成）**： L2 派生函数与 L3 切面 key 规则实现；chunk_record
   记录上补 `node_id` 标注；capture 流程同时产出 structure+revisions，
-  gold case 获得按节点 diff。
+  gold case 获得按节点 diff。详见 §10。
 - **M4-C(消费)**: TraceView 目录面板显示当前 rev 与质量徽章
   (来自 L4 `metrics`),revision 历史可浏览,一键"按此 rev 重放";
   `get_toc_quality` 改读 revisions。
@@ -233,3 +233,37 @@ schema 定义归属按架构规则走: 若未来要进统一文档协议再上�
   非法 `source` 422。既有 artifacts 全等断言两处改为子集断言。
 - 定向 `test_toc_structure`+`test_toc_eval`+`test_retoc` **29 passed**；
   `post_processing`+`api` 全量 **466 passed**（M3 基线 457，+9）。
+
+## 10. M4-B 实现状态与验证（2026-11-25）
+
+挂接完成，默认包/默认行为零改动，全部字段纯增量；node_id 两轴分工（回放轴
+不变、结构地址轴新增）按 §3 L3 执行。
+
+### 10.1 新增/改动文件
+
+| 文件 | 内容 |
+|---|---|
+| `post_processing/toc_structure.py` | L2 派生函数：`derive_page_ranges(structure)`（前序遍历，父先于子；无后继则末端开口；page 取 `anchors.page`）、`page_attribution(structure)`（page→node_id，最深节点按序列序胜出，开口末端钉在谱系最大页）、`node_id_for_page(structure, page)`。仍是纯 stdlib |
+| `post_processing/chunk_record.py` | `annotate_chunk_records(raw_doc_dir, structure)`：给 chunk 记录补 `node_ids`（阅读序去重，落在谱系观察页内；幂等）。content-addressed key 回放轴一字未动 |
+| `api/services/retoc.py` | `_record_sidecars()` 增 chunk 回填：经 `_chunk_records_dir(inferred, doc_id)`（`<inferred dir>/raw/<stem>`，inferred 为空短路）调 `annotate_chunk_records`；artifacts 新增 `chunks_annotated`（整数计数）；revision `metrics` 现为 `{**structure_metrics, "numbering": numbering_report(new_seq)}`——toc-standard §6 的挂入建议落地 |
+| `post_processing/toc_eval/capture.py` | capture 同时产出 `structure.json`（spine_id=doc_id，缺省退 case_id；head=1）+ `revisions.json`（单条 baseline rev：`rule_pack` 取默认包 `pack_info`，`level_diff=[]`，`metrics` 含 numbering）；含 patch 路径在内一律在默认包下 replay（结构产物是确定性管线的产品，patch 只活在 expected.json） |
+| `post_processing/toc_eval/score.py` | `score_case` 新增 `node_diff`：expected 非空且全部带 node_id 时按 `id_level_diff(expected, produced)` 逐节点对齐；否则 `None`（R10 时代 gold 无 id，不能假装对齐） |
+
+### 10.2 语义要点
+
+- 派生不另存：page 归属只在需要时由 structure 重算，不新增第二份真值（§3 L2）。
+- 标注失败（目录缺失/损坏）不影响 chunk 记录本体：回填失败记 0，重放链路照常。
+- gold 无 id 的旧 case：`node_diff=null`，报告层区分“无 id 不对齐”与“零差异”；
+  新 capture 的 expected 携 id，`node_diff` 生效。
+- 每次 retoc 都重新标注（幂等），不新增文件：node_ids 直接写回既有 chunk 记录。
+
+### 10.3 测试
+
+- 新增 `post_processing/test_chunk_record_nodes.py`（5 例：pages/range 两种页字段
+  形态下的标注往返、幂等、标注后记录仍可回放（回放轴不变）、缺页字段与
+  非记录文件不动、空目录/缺 spine 短路）；`test_toc_structure.py` 新增 6 例
+  L2 派生（兄区间与开口末端、最深覆盖胜出、开口钉在 spine 最大页、
+  无页节点跳过、真实 build_structure 产物、空结构；含 `next_page[i]`
+  含自身索引的边界）；retoc/toc_eval 补 sidecar 与
+  `chunks_annotated`/`node_diff` 断言。
+- `post_processing`+`api` 全量 **498 passed**（M4-A 基线 466）。

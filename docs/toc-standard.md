@@ -158,7 +158,8 @@ report = validate_entries(entries)   # ok/errors + 校准报告
   **刻画一棵已定型的序列**（发布前检查、TraceView 徽章、revision metrics 的
   补充观察）。jump 语义两边同源，读数必须一致。
 - `structure_metrics` 已进 revisions 的 `metrics`；validator 的 numbering 报告
-  建议随 M4-B 一并挂入。
+  已随 M4-B 挂入每条 revision 的 `metrics.numbering`（retoc 重放时生成，
+  见 toc-metadata-schema §10）。
 
 ## 7. 与 metadata schema 开放问题的对账
 
