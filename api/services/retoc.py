@@ -157,6 +157,25 @@ def _artifact_dir(result: Dict[str, Any]) -> Optional[Path]:
     return md_path.parent
 
 
+def _chunk_records_dir(inferred: str, doc_id: str) -> "Path | None":
+    """Locate a task's per-chunk raw records beside its inference product.
+
+    ``inference.main()`` writes records under ``<inferred dir>/raw/`` with
+    the stem it gave the JSON itself, so the product's own stem is the
+    primary candidate; the task's doc_id stem is the fallback for products
+    resolved only by ``resolve_inference_output``'s alt naming. A vanished
+    dir (work-dir TTL) just means there is nothing to annotate.
+    """
+    if not inferred:
+        return None
+    for stem in (str(Path(inferred).stem), str(doc_id or "")):
+        if stem:
+            cand = Path(inferred).parent / "raw" / stem
+            if cand.is_dir():
+                return cand
+    return None
+
+
 def _record_sidecars(
     result: Dict[str, Any],
     output: Dict[str, Any],
@@ -166,6 +185,7 @@ def _record_sidecars(
     source: str,
     old_seq: List[Dict[str, Any]],
     new_seq: List[Dict[str, Any]],
+    inferred: str = "",
 ) -> Dict[str, Any]:
     """Append this replay to the document's revision lineage (M4-A sidecars).
 
@@ -189,6 +209,7 @@ def _record_sidecars(
         structure_metrics,
         write_json,
     )
+    from toc_standard import numbering_report
 
     tree_dir = _artifact_dir(result)
     rev_doc = (
@@ -202,14 +223,29 @@ def _record_sidecars(
         rule_pack=info,
         overrides=flat_overrides,
         level_diff=id_level_diff(old_seq, new_seq),
-        metrics=structure_metrics(new_seq),
+        # The standard's numbering report rides into the lineage with the
+        # structural metrics (toc-standard §6, M4-B): a rev's shape
+        # observations live next to its level diff, not in a second place.
+        metrics={**structure_metrics(new_seq), "numbering": numbering_report(new_seq)},
     )
-    flags: Dict[str, Any] = {"structure": False, "revisions": False}
+    flags: Dict[str, Any] = {"structure": False, "revisions": False, "chunks_annotated": 0}
     if tree_dir is not None:
         structure = build_structure(doc_id, output["tree"], output.get("toc"), head=rev["rev"])
         write_json(tree_dir / structure_filename(doc_id), structure)
         write_json(tree_dir / revisions_filename(doc_id), rev_doc)
-        flags = {"structure": True, "revisions": True}
+        flags = {"structure": True, "revisions": True, "chunks_annotated": 0}
+        # L3 hookup: the chunk records of THIS task gain the node_ids they
+        # cover. The replay axis (task+prompt hash) is untouched; only the
+        # structural address is added. A failure here must not fail the
+        # replay or the lineage, so it degrades to a zero flag.
+        records_dir = _chunk_records_dir(inferred, doc_id)
+        if records_dir is not None:
+            try:
+                from chunk_record import annotate_chunk_records
+
+                flags["chunks_annotated"] = annotate_chunk_records(str(records_dir), structure)
+            except Exception as exc:  # noqa: BLE001 - annotation is a convenience, not a gate
+                print(f"  [retoc] chunk node annotation skipped: {exc}")
     return {**flags, "revision": rev}
 
 
@@ -301,7 +337,7 @@ def retoc_task(
     flat_overrides = flatten_overrides(overrides)
     try:
         artifacts.update(_record_sidecars(
-            result, output, info, flat_overrides, doc_id, source, old_seq, new_seq
+            result, output, info, flat_overrides, doc_id, source, old_seq, new_seq, inferred
         ))
     except Exception as exc:  # noqa: BLE001 - a lineage failure must not fail the replay
         print(f"  [retoc] toc structure sidecar skipped: {exc}")

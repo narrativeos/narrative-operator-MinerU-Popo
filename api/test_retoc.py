@@ -370,6 +370,7 @@ def test_retoc_writes_structure_and_appends_revisions(tmp_db, client, tmp_path):
     body = resp.json()
     arts = body["artifacts"]
     assert arts["structure"] is True and arts["revisions"] is True
+    assert arts["chunks_annotated"] == 0  # fixture has no raw record dir
     rev = arts["revision"]
     assert rev["rev"] == 1 and rev["source"] == "agent" and "at" in rev
     assert rev["rule_pack"]["fingerprint"] == body["rule_pack"]["fingerprint"]
@@ -400,6 +401,37 @@ def test_retoc_writes_structure_and_appends_revisions(tmp_db, client, tmp_path):
     assert revisions2["revisions"][1]["overrides"] == {}
     assert revisions2["revisions"][1]["metrics"]["level_jump_violations"] >= 0
     assert json.loads(structure_path.read_text(encoding="utf-8"))["head"] == 2
+
+
+def test_retoc_backfills_chunk_records_with_node_ids(tmp_db, client, tmp_path):
+    task_id, inferred_path = _seed_completed_task(tmp_path)
+    # The worker's layout: records live under the inference product's raw/.
+    raw_dir = inferred_path.parent / "raw" / "doc-x"
+    raw_dir.mkdir(parents=True)
+    prompt = "Title Level Analysis: <|id|>b1<|page|>1…"
+    record = raw_dir / "title_deadbeef.json"
+    record.write_text(json.dumps(
+        {"task": "title", "prompt": prompt, "raw_response": "ok", "parsed": [],
+         "range": [1, 12], "pages": [1, 2, 3]}, ensure_ascii=False, indent=4),
+        encoding="utf-8",
+    )
+
+    resp = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["artifacts"]["chunks_annotated"] == 1
+
+    annotated = json.loads(record.read_text(encoding="utf-8"))
+    structure = json.loads(
+        (tmp_path / "tree" / "doc-x.structure.json").read_text(encoding="utf-8"))
+    spine_ids = {n["node_id"] for n in structure["nodes"]}
+    assert annotated["node_ids"]  # a 12-page chunk covers at least one node
+    assert set(annotated["node_ids"]) <= spine_ids
+    # The replay axis is untouched: prompt and task still agree byte-for-byte.
+    assert annotated["task"] == "title" and annotated["prompt"] == prompt
+    # The lineage gains the standard's numbering report with the metrics.
+    revisions = json.loads(
+        (tmp_path / "tree" / "doc-x.revisions.json").read_text(encoding="utf-8"))
+    assert "numbering" in revisions["revisions"][0]["metrics"]
 
 
 def test_retoc_bad_source_is_rejected(tmp_db, client, tmp_path):

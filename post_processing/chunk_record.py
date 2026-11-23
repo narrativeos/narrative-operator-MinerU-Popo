@@ -45,6 +45,8 @@ import hashlib
 import json
 import os
 
+from toc_structure import page_attribution
+
 DEFAULT_RECORD_CAP = 48
 
 
@@ -122,6 +124,65 @@ def load_chunk_record(raw_doc_dir, task, chash, prompt):
     return rec
 
 
+def _record_pages(rec, lo, hi):
+    """The chunk's in-spine pages: the recorded page list if it carries one,
+    otherwise its page-range field, clamped to the spine's observed pages."""
+    pages = rec.get("pages")
+    if isinstance(pages, list) and pages and all(isinstance(p, int) for p in pages):
+        return [p for p in sorted(set(pages)) if lo <= p <= hi]
+    rng = rec.get("range")
+    if isinstance(rng, list) and len(rng) == 2 and all(isinstance(p, int) for p in rng):
+        return [p for p in range(max(rng[0], lo), min(rng[1], hi) + 1)]
+    return []
+
+
+def annotate_chunk_records(raw_doc_dir, structure):
+    """Attach to every chunk record the node_ids it covers (M4-B, L3).
+
+    Two axes stay apart (docs/toc-metadata-schema.md §3 L3): the record's
+    identity - (task, prompt hash) - is the cache-replay axis and is NOT
+    touched here, so annotated records still replay exactly as before;
+    what is added is the structural address: the node_ids of the spine
+    nodes whose L2 coverage overlaps the chunk's pages. Purely additive -
+    :func:`load_chunk_record` ignores the field. Idempotent: a record whose
+    annotation already agrees is not rewritten. Returns the number of
+    record files rewritten.
+    """
+    if not raw_doc_dir or not os.path.isdir(raw_doc_dir):
+        return 0
+    attribution = page_attribution(structure)
+    if not attribution:
+        return 0
+    lo, hi = min(attribution), max(attribution)
+    updated = 0
+    for name in os.listdir(raw_doc_dir):
+        if not name.endswith(".json") or name == "summary.json":
+            continue
+        path = os.path.join(raw_doc_dir, name)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                rec = json.load(f)
+        except Exception:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        node_ids = []
+        for page in _record_pages(rec, lo, hi):
+            nid = attribution.get(page)
+            if nid and nid not in node_ids:
+                node_ids.append(nid)
+        if rec.get("node_ids") == node_ids:
+            continue
+        rec["node_ids"] = node_ids
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(rec, f, ensure_ascii=False, indent=4)
+            updated += 1
+        except OSError:
+            pass
+    return updated
+
+
 def prune_raw_records(raw_doc_dir, cap=None):
     """Bound each task's raw record files in `raw_doc_dir` to `cap`.
 
@@ -167,4 +228,3 @@ def prune_raw_records(raw_doc_dir, cap=None):
         except OSError:
             pass
     return removed
-    return min(free or range(1, n), key=lambda i: stamps[i])
