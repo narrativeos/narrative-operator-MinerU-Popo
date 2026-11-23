@@ -534,11 +534,24 @@ def build_tree_from_raw(raw_data):
         # measurement.  Replaces the old correct_levels_by_toc (a strict
         # superset: it also applies numbering-depth and text-pattern signals).
         from vlm_validation import validate_title_levels
+        from toc_rules import get_rule
         toc_level_map = _build_toc_level_map(linked_entries)
         toc_canonical_pages = _build_toc_canonical_pages(linked_entries)
         toc_model = build_toc_level_model(linked_entries)
-        text_tree, vlm_decisions = validate_title_levels(
-            text_tree, toc_level_map, toc_canonical_pages, toc_model)
+        # S6 data source: PDF outline persisted by the inference stage into
+        # the elements JSON (empty for JSON-source / pre-M2 documents).
+        bookmarks = raw_data.get("bookmarks") if isinstance(raw_data, dict) else None
+        if get_rule("levels.inference.mode") == "viterbi":
+            # M2 global path inference (toc-self-learning-loop §2.5); the
+            # default pack keeps the M1 pointwise fusion above.
+            from vlm_viterbi import infer_levels_viterbi
+            text_tree, vlm_decisions = infer_levels_viterbi(
+                text_tree, toc_level_map, toc_canonical_pages, toc_model,
+                bookmarks=bookmarks)
+        else:
+            text_tree, vlm_decisions = validate_title_levels(
+                text_tree, toc_level_map, toc_canonical_pages, toc_model,
+                bookmarks=bookmarks)
         # Drive the back-matter section (修订说明 / 条文说明) from its own
         # TOC: link its entries to the sub-chapter nodes and correct their
         # levels, so the section is structured consistently with the main
@@ -548,6 +561,18 @@ def build_tree_from_raw(raw_data):
     else:
         # No TOC at all — try to build one from body
         toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
+        from toc_rules import get_rule
+        if get_rule("levels.inference.mode") == "viterbi":
+            # Without a TOC the global pass still helps with S1/S3/S5(+S6/S7)
+            # and the nesting transitions; the default pack never runs it
+            # here, exactly as before M2.  The tree was already nested by the
+            # draft levels, so the rewritten levels need a rebalance (the TOC
+            # branch rebalances below its validation for the same reason).
+            from vlm_viterbi import infer_levels_viterbi
+            bookmarks = raw_data.get("bookmarks") if isinstance(raw_data, dict) else None
+            text_tree, vlm_decisions = infer_levels_viterbi(
+                text_tree, {}, {}, None, bookmarks=bookmarks)
+            text_tree = rebalance_tree(text_tree)
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────

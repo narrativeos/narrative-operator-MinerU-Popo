@@ -43,6 +43,40 @@ def _maybe_recycle_worker_process() -> None:
         pass
 
 
+def _extract_pdf_bookmarks(input_label) -> list[dict]:
+    """S6 data source: persist the PDF outline into the elements JSON.
+
+    The tree stage (and every retoc replay of this product) reads bookmarks
+    from ``raw_data["bookmarks"]`` — one dict per outline entry with the
+    title, 1-based destination page and outline level.  Returns [] for
+    JSON-source tasks, missing files and PDFs without an outline, so the
+    output contract is unchanged when there is nothing to add
+    (docs/toc-self-learning-loop.md §2.5).
+    """
+    path = str(input_label or "")
+    if not path.lower().endswith(".pdf") or not os.path.isfile(path):
+        return []
+    try:
+        with fitz.open(path) as doc:
+            raw_toc = doc.get_toc(simple=True)
+    except Exception:
+        return []
+    entries: list[dict] = []
+    for level, title, page in raw_toc:
+        text = str(title).strip()
+        if not text:
+            continue
+        try:
+            page_no = int(page)
+            level_no = int(level)
+        except (TypeError, ValueError):
+            continue
+        if page_no < 1 or level_no < 1:
+            continue
+        entries.append({"title": text, "page": page_no, "level": level_no})
+    return entries
+
+
 def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callback=None):
     """
     Post-Processing the OCR result of each document
@@ -940,6 +974,9 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         output_data["reference"] = {"entries": ref_entries}
     if copyright_metadata:
         output_data["metadata"] = copyright_metadata
+    pdf_bookmarks = _extract_pdf_bookmarks(input_label)
+    if pdf_bookmarks:
+        output_data["bookmarks"] = pdf_bookmarks
 
     write_raw_summary(
         raw_doc_dir,

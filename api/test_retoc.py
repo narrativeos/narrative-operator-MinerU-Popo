@@ -137,7 +137,26 @@ def test_retoc_no_override_is_a_noop(tmp_db, client, tmp_path):
     assert _levels(queue.get_task_result(task_id)["tree"])["条文说明"] == 2
 
 
-# ── retoc: error mapping ──────────────────────────────────────────────
+# ── retoc: error mapping ────────────────────────────────────────────────
+
+
+def test_retoc_viterbi_mode_round_trips(tmp_db, client, tmp_path):
+    # M2: the global-inference switch is a plain rule override, so it replays
+    # through retoc and its fingerprint lands in the stored result like any
+    # other override.
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc",
+                       json={"overrides": {"levels": {"inference": {"mode": "viterbi"}}}})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["rule_pack"]["fingerprint"] != DEFAULT_FP
+    assert body["artifacts"] == {"tree_json": True, "markdown": True}
+    saved = queue.get_task_result(task_id)
+    assert saved["rule_pack"]["fingerprint"] == body["rule_pack"]["fingerprint"]
+    # Every recorded decision is attributable to the global pass.
+    assert body["level_diff"] == [] or all(
+        "viterbi" in d["reason"] for d in body["level_diff"]
+    )
 
 
 def test_retoc_unknown_task_is_404(tmp_db, client):
@@ -176,6 +195,13 @@ def test_retoc_rejects_bad_overrides_and_packs(tmp_db, client, tmp_path):
 
     resp2 = client.post(f"/tasks/{task_id}/retoc", json={"rule_pack": "custom-v2"})
     assert resp2.status_code == 400
+
+    # M2 enum rules are validated too: a mode outside the enum never runs.
+    resp3 = client.post(f"/tasks/{task_id}/retoc",
+                        json={"overrides": {"levels": {"inference": {"mode": "global"}}}})
+    assert resp3.status_code == 400
+    assert "levels.inference.mode" in resp3.json()["detail"]
+    assert _levels(queue.get_task_result(task_id)["tree"])["条文说明"] == 2
 
 
 # ── evaluate: the gate over the whole corpus ──────────────────────────

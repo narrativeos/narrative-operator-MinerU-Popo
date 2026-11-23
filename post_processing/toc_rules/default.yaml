@@ -19,6 +19,14 @@ signals:
     consistency: 0.70
     vlm: 0.60
     demote: 0.90
+    # M2 新信号(S6 PDF 书签 / S7 文字几何)。默认包下均为关闭态,
+    # 置信度仅为接通时的取值,不进入默认融合。
+    bookmarks: 0.92
+    geometry: 0.60
+  bookmarks:
+    enabled: false
+  geometry:
+    enabled: false
   # S3 文本模式信号。
   pattern:
     appendix_re: '附\s*录\s*[A-Z0-9]'
@@ -35,6 +43,17 @@ alignment:
   back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
 
 levels:
+  # 层级推理方式:pointwise = M1 逐点信号融合(默认,基线);
+  # viterbi = 全局维特比路径推断(经 gold 集验证后再考虑切默认)。
+  inference:
+    mode: pointwise
+  viterbi:
+    # 候选层级上限;信号给出的更深层级会动态拓宽候选。
+    max_depth: 5
+    transition:
+      deeper_one: 0.10   # 相邻标题恰好下沉一级(+1)的奖励
+      deep_jump: -0.50   # 一次下沉两级及以上的惩罚;上升任意级不罚
+    disagree_penalty: 1.0 # 发射分中信号与候选层级不一致时的折减系数
   # 层级模型:典型顶层前后件(单一事实源;flags 与代码一致为 IGNORECASE)。
   top_level_unnumbered_re: >-
     ^(附\s*录|前\s*言|序\s*言|引\s*言|编\s*制\s*说\s*明|参\s*考\s*文\s*献|索\s*引|后\s*记|跋|致\s*谢|Abstract|Foreword|Preface|Introduction|Index|Appendix|References|Acknowledgments)

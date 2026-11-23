@@ -30,6 +30,13 @@ Signals (in order of confidence)
 - S4 ``consistency`` preserve VLM offset from corrected ancestor (0.70)
 - S5 ``vlm``        the VLM draft itself        (0.60, fallback)
 
+M2 adds two more signals that are wired but **disabled in the default
+pack** (toc_rules switches), so the fused behaviour is unchanged until an
+override turns them on:
+
+- S6 ``bookmarks``  PDF outline depth           (0.92, when enabled)
+- S7 ``geometry``   title-block height rank     (0.60, when enabled)
+
 Only *title levels* are validated here.  Other VLM tasks (contd / image /
 table_merge) are not covered because rule-based signals are weak for them.
 """
@@ -161,6 +168,100 @@ def _is_standard_number(t: str) -> bool:
     return bool(get_regex("signals.pattern.standard_number_re").match(t))
 
 
+# ── M2 signal extractors: S6 bookmarks / S7 geometry ─────────────
+
+
+def build_bookmark_level_map(bookmarks: list | None) -> dict:
+    """Normalised title → outline level, from raw ``raw_data["bookmarks"]``.
+
+    Each entry is ``{"title", "page", "level"}`` (persisted by the inference
+    stage from the PDF outline).  The first occurrence of a duplicated title
+    wins, and levels are clamped to >= 1.
+    """
+    level_map: dict[str, int] = {}
+    for entry in bookmarks or []:
+        if not isinstance(entry, dict):
+            continue
+        title = str(entry.get("title") or "").strip()
+        if not title:
+            continue
+        try:
+            level = int(entry.get("level", 0))
+        except (TypeError, ValueError):
+            continue
+        if level < 1:
+            continue
+        norm = _normalize_title(title)
+        if norm and norm not in level_map:
+            level_map[norm] = level
+    return level_map
+
+
+def extract_bookmark_signal(title: str, bookmark_level_map: dict) -> Optional[LevelSignal]:
+    """S6: PDF outline entry for *title* → its outline level.
+
+    Disabled by default (``signals.bookmarks.enabled``); returns None when
+    off or when the outline does not mention the title.
+    """
+    if not get_rule("signals.bookmarks.enabled") or not bookmark_level_map:
+        return None
+    level = bookmark_level_map.get(_normalize_title(title))
+    if level is None:
+        return None
+    return LevelSignal("bookmark", level, get_rule("signals.confidence.bookmarks"), "outline")
+
+
+def _title_block_height(node: dict) -> float | None:
+    """Tallest rendered line of a text node (its blocks' bbox height).
+
+    A proxy for the title's font size: bigger height -> shallower level.
+    Bboxes are in source coordinates (label_normalization ``bbox_scale=
+    source``), so heights are comparable across the whole document when the
+    page size is stable, which is the normal case.
+    """
+    best: float | None = None
+    for loc in node.get("location") or []:
+        bbox = loc.get("bbox") if isinstance(loc, dict) else None
+        if not isinstance(bbox, (list, tuple)) or len(bbox) < 4:
+            continue
+        try:
+            height = float(bbox[3]) - float(bbox[1])
+        except (TypeError, ValueError):
+            continue
+        if height > 0 and (best is None or height > best):
+            best = height
+    return best
+
+
+def build_geometry_level_map(heights: list[float]) -> dict[float, int]:
+    """Distinct title heights → level, biggest font at the shallowest level.
+
+    Heights are clustered with a 15% relative tolerance (same cluster ==
+    same rendered style) and clusters ranked by descending size.  Pure
+    function of the input list; deterministic.
+    """
+    unique = sorted({round(h, 4) for h in heights if h and h > 0}, reverse=True)
+    level_map: dict[float, int] = {}
+    level = 0
+    ref: float | None = None
+    for h in unique:
+        if ref is None or h < ref * 0.85:
+            level += 1
+            ref = h
+        level_map[h] = level
+    return level_map
+
+
+def extract_geometry_signal(height: float | None, geometry_level_map: dict) -> Optional[LevelSignal]:
+    """S7: title-block height rank → level.  Disabled by default."""
+    if not get_rule("signals.geometry.enabled") or not geometry_level_map or height is None:
+        return None
+    level = geometry_level_map.get(round(height, 4))
+    if level is None:
+        return None
+    return LevelSignal("geometry", level, get_rule("signals.confidence.geometry"), f"h={height:.2f}")
+
+
 # ── Signal fusion ──────────────────────────────────────────────
 
 
@@ -213,6 +314,7 @@ def validate_title_levels(
     toc_level_map: dict,
     canonical_pages: dict,
     level_model: dict | None,
+    bookmarks: list | None = None,
 ) -> tuple[dict, list[LevelDecision]]:
     """Validate and remediate every title node's level in the tree.
 
@@ -221,18 +323,41 @@ def validate_title_levels(
     when a signal wins.  Nodes with no deterministic signal fall back to S4
     (preserve the VLM's relative offset from the nearest corrected ancestor).
 
+    The M2 signals S6/S7 are consulted only when their rule-pack switches are
+    on; in the default pack they contribute nothing and the fusion reduces
+    exactly to the M1 behaviour.
+
     Args:
         tree: The document tree (root node), mutated in place.
         toc_level_map: normalized title → TOC depth (from ``_build_toc_level_map``).
         canonical_pages: normalized title → canonical body page
             (from ``_build_toc_canonical_pages``).
         level_model: TOC level model (from ``build_toc_level_model``), or None.
+        bookmarks: optional ``raw_data["bookmarks"]`` outline entries for S6.
 
     Returns:
         ``(tree, decisions)`` — the (mutated) tree and one LevelDecision per
         title node, in document order.
     """
     decisions: list[LevelDecision] = []
+
+    bookmark_level_map = (
+        build_bookmark_level_map(bookmarks) if get_rule("signals.bookmarks.enabled") else {}
+    )
+    geometry_level_map: dict[float, int] = {}
+    if get_rule("signals.geometry.enabled"):
+        heights: list[float] = []
+
+        def collect_heights(node: dict) -> None:
+            if node.get("type") == "text" and node.get("title"):
+                h = _title_block_height(node)
+                if h is not None:
+                    heights.append(h)
+            for child in node.get("children", []):
+                collect_heights(child)
+
+        collect_heights(tree)
+        geometry_level_map = build_geometry_level_map(heights)
 
     def walk(node: dict, inherited_depth: int = 0, inherited_vlm_level: int = 0) -> None:
         if node.get("type") == "text" and node.get("title"):
@@ -249,6 +374,13 @@ def validate_title_levels(
             if s:
                 signals.append(s)
             s = extract_pattern_signal(node["title"])
+            if s:
+                signals.append(s)
+            # M2 signals — no-ops unless their pack switches are on.
+            s = extract_bookmark_signal(node["title"], bookmark_level_map)
+            if s:
+                signals.append(s)
+            s = extract_geometry_signal(_title_block_height(node), geometry_level_map)
             if s:
                 signals.append(s)
 

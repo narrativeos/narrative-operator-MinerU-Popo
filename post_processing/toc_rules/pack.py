@@ -58,6 +58,19 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "linking.excluded_title_patterns": {"type": "regex_list"},
     "linking.garbage_keywords": {"type": "string_list"},
     "linking.structural_headings": {"type": "string_list"},
+    # ── M2: global (Viterbi) level inference and S6/S7 signal switches ──
+    # The default pack must reproduce M1 pointwise fusion exactly; Viterbi
+    # and the new signals are off in the default and only take effect via
+    # overrides gated by the gold-set evaluator (docs/toc-self-learning-loop.md §2.5).
+    "levels.inference.mode": {"type": "enum", "values": ["pointwise", "viterbi"]},
+    "levels.viterbi.max_depth": {"type": "int", "min": 1, "max": 8},
+    "levels.viterbi.transition.deeper_one": {"type": "number", "min": -5.0, "max": 5.0},
+    "levels.viterbi.transition.deep_jump": {"type": "number", "min": -5.0, "max": 5.0},
+    "levels.viterbi.disagree_penalty": {"type": "number", "min": 0.0, "max": 5.0},
+    "signals.bookmarks.enabled": {"type": "bool"},
+    "signals.confidence.bookmarks": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.geometry.enabled": {"type": "bool"},
+    "signals.confidence.geometry": {"type": "number", "min": 0.0, "max": 1.0},
 }
 
 _DEFAULT: dict[str, Any] | None = None
@@ -246,6 +259,13 @@ def _validate_value(rule_id: str, value: Any, spec: dict[str, Any]) -> list[str]
                 for exc in _compile_errors(item)
             ]
         return [] if all(isinstance(x, str) for x in value) else [f"{rule_id}: all items must be strings"]
+    if kind == "bool":
+        return [] if isinstance(value, bool) else [f"{rule_id}: expected bool, got {type(value).__name__}"]
+    if kind == "enum":
+        allowed = spec["values"]
+        if not isinstance(value, str) or value not in allowed:
+            return [f"{rule_id}: {value!r} not one of {allowed}"]
+        return []
     if kind == "fallback_table":
         if not isinstance(value, list) or not value:
             return [f"{rule_id}: expected non-empty list"]
