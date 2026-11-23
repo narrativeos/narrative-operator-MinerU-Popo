@@ -26,7 +26,7 @@ def compute_node_id(node_type: str, block_ids, title: str = "", page: int = 0) -
     return str(uuid.uuid5(NODE_ID_NAMESPACE, f"{node_type}:|{title}:|{page}"))
 
 
-def finalize_node_ids(tree: dict) -> None:
+def finalize_node_ids(tree: dict) -> dict[str, str]:
     """Recompute every node's node_id from its final block_ids, in place.
 
     Text nodes accumulate blocks after cp_init, so the id computed at
@@ -34,12 +34,17 @@ def finalize_node_ids(tree: dict) -> None:
     (before TOC alignment, which references node_ids).  Colliding ids
     (e.g. several sub-tables inheriting the same parent block ids) are
     disambiguated with a deterministic ``#k`` re-hash in document order.
+
+    Returns the old-id -> new-id map so callers that stored id references
+    (TOC entries' ``node_ids``) can remap them after a later re-finalize.
     """
     used: dict[str, int] = {}
+    remap: dict[str, str] = {}
 
     def _walk(node: dict) -> None:
         loc = node.get("location") or []
         page = loc[0].get("page", 0) if loc else 0
+        old = node.get("node_id")
         base = compute_node_id(node.get("type", ""), node.get("block_ids", []),
                                node.get("title", ""), page)
         if base in used:
@@ -48,10 +53,13 @@ def finalize_node_ids(tree: dict) -> None:
         else:
             used[base] = 0
             node["node_id"] = base
+        if isinstance(old, str) and old:
+            remap.setdefault(old, node["node_id"])
         for child in node.get("children", []):
             _walk(child)
 
     _walk(tree)
+    return remap
 
 
 def cp_init(cp_type="",title="",metadata="",content="",level=-1,location=None,block_index=None,block_ids=None):

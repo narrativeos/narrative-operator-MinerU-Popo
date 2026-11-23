@@ -607,6 +607,19 @@ def build_tree_from_raw(raw_data):
     # Extract ordered lists from leaf text nodes (purely additive)
     extract_ordered_lists(text_tree)
 
+    # ── Re-finalize node ids after post-alignment mutations ──────
+    # clause_split / extract_ordered_lists add nodes after the finalize
+    # above; children created there inherit their parent's block ids, so
+    # their creation-time ids collide with it.  A second finalize resolves
+    # every collision against the FINAL tree so each node carries a unique
+    # id (docs/toc-standard.md invariant V2); already-unique ids are
+    # recomputed to the same value.  TOC entries that referenced ids the
+    # re-hash changed ride along via the returned remap.
+    remap = finalize_node_ids(text_tree)
+    for entry in (toc_data or {}).get("entries", []):
+        if entry.get("node_ids"):
+            entry["node_ids"] = [remap.get(str(n), str(n)) for n in entry["node_ids"]]
+
     # Build output: always wrap with tree+toc for consistency
     output = {
         "tree": text_tree,
