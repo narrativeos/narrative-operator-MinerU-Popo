@@ -161,6 +161,43 @@ UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"�
 - 运行结束后"智能体执行轨迹"折叠面板逐行展示 ToolTrace,末行为
   本轮 accepted override。
 
+### 2.7 corpus 蒸馏(retoc 台账 → 全局规则候选,M3,已实现)
+
+把"多份文档反复出现的 per-doc override"聚合为**只读的全局规则包候选
+提案**,供人评审;蒸馏器永远不写规则包、不自动提升(§3/§4 写域承诺不变)。
+
+**台账(`api/services/queue.py`,`retoc_history` 表,SCHEMA_VERSION 6)**:
+`retoc_task` 在 overrides 展平后非空时写一行
+`{task_id, doc_id, overrides(展平 rule_id→value), fingerprint(包指纹),
+level_changes, created_at}`;无 override 的重放不留行。展平形式由
+`toc_rules.flatten_overrides` 规范化(嵌套/点号入、点号出),`nest_overrides`
+为其逆变换(门禁重放前把候选还原为 use_pack 可合并的嵌套形)。存储结果
+形状不变(§2.4 钉死),台账是旁路。
+
+**蒸馏器(`post_processing/toc_eval/distill.py`,纯函数)**:
+`distill(records, gold_doc_ids) -> {ledger_size, docs, candidates[]}`。
+每 (doc, rule) 取**最后一条**记录的取值;按**精确值**分组计数
+(不做容差聚类,保证同台账必得同结果;平票:数值取小、enum 取 schema
+序前、bool 取 False、其余按 JSON 键序)。候选字段:
+`{rule_id, value, support(支持的去重文档数), docs(≤10 证据),
+conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中已
+入 gold 的文档数), promotable, notes}`。阈值是蒸馏侧策略、不入规则包:
+`MIN_SUPPORT=3`、`MAX_CONFLICT=0.4`、`EVIDENCE_DOCS_CAP=10`;
+`promotable = support≥3 且 conflict≤0.4 且值≠默认包现值`。
+`approved_gold_doc_ids(gold_dir)` 从 approved 用例的 `source.json.doc_id`
+取 gold 文档集,仅作证据标注。
+
+**端点(`POST /toc/distill`)**:`{gold_dir?, top?=3}` →
+`{ledger_size, docs, candidates}`;对前 `min(top,5)` 个 promotable 候选逐个
+以单规则 override 跑一遍 `evaluate_gold`,附紧凑 `gate =
+{passed, reasons, regressions, level_accuracy}`。只读端点,无审批。
+
+**TraceView**:工具面(§2.6)追加第 5 个只读工具
+`distill_rule_candidates{top?}`(不在 `ApprovalRequiredTools`),instructions
+第 (6) 步声明其提案性质;提升(把候选值改进 `default.yaml`)仍只经人
+工代码评审 + gold 门禁。per-doc 台账到 corpus 语料的进一步回放(gold
+候选捕获联动)留给后续分期。
+
 ---
 
 ## 3. 写域与安全边界
@@ -184,10 +221,11 @@ UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"�
 
 - M1(已完成):toc_rules + toc_eval + retoc/evaluate 端点 +
   popo.toc-tune 站点(含 TraceView UI 入口与上下文接线)。
-- M2(本期,**已完成**):全局约束推断(Viterbi)与逐点 fuse 共存,
+- M2(已完成):全局约束推断(Viterbi)与逐点 fuse 共存,
   由 `levels.inference.mode` 开关选择;新信号 S6=PDF 书签/S7=正文几何
   以规则包信号开关形式接入(默认 off,开启经 gold 门禁)。
-- M3:corpus 蒸馏(聚合 per-doc override → 全局规则候选提案)。
+- M3(本期,**已完成**):corpus 蒸馏(retoc 台账 + 只读候选提案端点 +
+  智能体 `distill_rule_candidates` 工具)。
 
 ## 6. M1 实现状态与验证(2026-11-23)
 
@@ -215,3 +253,19 @@ UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"�
   435 passed,默认包既有回归零改动通过。TraceView `dotnet build
   Caly.Core` 0 error;`TocRuleTuningTests` 21×2(TFM)passed;
   Caly.Tests 全套 536 passed。
+
+## 8. M3 实现状态与验证(2026-11-24)
+
+- 规则包 rule_id 集合不变(31 个);新增的是旁路:retoc 台账
+  (`retoc_history`,SCHEMA_VERSION 6)、纯函数蒸馏器与只读
+  `/toc/distill` 端点。存储结果形状(§2.4)与默认包逐字节不变。
+- 蒸馏阈值(`MIN_SUPPORT=3`/`MAX_CONFLICT=0.4`/`EVIDENCE_DOCS_CAP=10`)
+  在 `distill.py` 模块级,与打分器阈值同理**不入规则包**。
+- 提升路径不变:候选→人代码评审改 `default.yaml`→全套回归 + gold
+  门禁。corpus 级回放联动(把高 support 候选自动 capture 为 gold
+  候选用例)留给后续分期。
+- 验证:Popo `test_toc_distill` 19 passed;`api/test_retoc` 12 passed
+  (含台账行形态、空 override 不留行、`/toc/distill` 端到端聚合 +
+  门禁附挂);`post_processing/`+`api/` 全套 457 passed,默认包既有
+  回归零改动通过。TraceView `dotnet build Caly.Core` 0 error;
+  `TocRuleTuningTests` 22×2(TFM)passed;Caly.Tests 全套 537×2 passed。
