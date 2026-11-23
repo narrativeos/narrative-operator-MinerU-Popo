@@ -153,6 +153,19 @@ def test_capture_approve_roundtrip(tmp_path):
     case_dir = gold / "bmp-1"
     assert (case_dir / "input.json").exists()
     assert (case_dir / "expected.json").exists()
+    # M4-B: the case carries the same sidecars a processed task does.
+    structure = json.loads((case_dir / "structure.json").read_text(encoding="utf-8"))
+    revisions = json.loads((case_dir / "revisions.json").read_text(encoding="utf-8"))
+    assert structure["schema"] == "popo.structure" and structure["doc_id"] == "doc-1"
+    assert structure["head"] == 1 and len(structure["nodes"]) == 2
+    assert all(n["node_id"] for n in structure["nodes"])
+    rev = revisions["revisions"][0]
+    assert revisions["schema"] == "popo.revisions" and len(revisions["revisions"]) == 1
+    assert rev["rev"] == 1 and rev["source"] == "baseline" and rev["overrides"] == {}
+    assert rev["level_diff"] == []  # a baseline captures, it compares nothing
+    assert rev["rule_pack"]["fingerprint"] and "numbering" in rev["metrics"]
+    # Default pack vs its own capture: the node view sees nothing to change.
+    assert score_case(case_dir)["node_diff"] == []
     source = json.loads((case_dir / "source.json").read_text(encoding="utf-8"))
     assert source == {"origin": "capture", "doc_id": "doc-1",
                       "captured_by": "toc_eval.capture"}
@@ -188,6 +201,13 @@ def test_capture_with_agent_expected_entries(tmp_path):
     # until a rule change makes the gold reachable: the flywheel in numbers.
     metrics = score_case(gold / "bmp-patch")
     assert metrics["level_accuracy"] == 0.5
+    # The patched expectations carry no node ids: the node view abstains
+    # rather than inventing a diff against the replay's ids.
+    assert metrics["node_diff"] is None
+    # ...while the captured spine still stands: it is the pipeline product,
+    # the patch lives only in expected.json.
+    structure = json.loads((gold / "bmp-patch" / "structure.json").read_text(encoding="utf-8"))
+    assert structure["doc_id"] == "bmp-patch"  # spine_id falls back to the case id
 
 
 def test_missing_case_directory_counts_as_regression(tmp_path):

@@ -34,6 +34,7 @@ from typing import Any
 
 from get_json_tree import _lcs_ratio, _normalize_title, build_tree_from_raw
 from toc_rules import pack_info, use_pack
+from toc_structure import id_level_diff
 
 # Scoring-side title-alignment threshold. Independent of the TOC rule pack.
 ALIGN_TITLE_LCS_MIN: float = 0.85
@@ -261,6 +262,12 @@ def score_case(case_dir: Path, overrides: dict[str, Any] | None = None) -> dict[
     output = replay_case(case_dir, overrides)
     produced = extract_title_sequence(output["tree"])
     result = align_and_score(expected, produced)
+    # M4-B: the same comparison in node identity, on the same precondition
+    # the scorer's id alignment has (M4-A): both sides carry ids. A patch
+    # case whose expected entries predate ids gets None, not a diff that
+    # claims every node is new or gone.
+    both_ids = bool(expected) and all(e.get("node_id") for e in expected)
+    result["node_diff"] = id_level_diff(expected, produced) if both_ids else None
     result["vlm_decisions"] = len(output.get("vlm_decisions") or [])
     return result
 
