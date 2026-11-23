@@ -1,0 +1,4906 @@
+{
+  "entries": [
+    {
+      "title": "序 言",
+      "level": 2,
+      "page": 3,
+      "node_id": "77bfbde9-b51e-5bb5-98de-c2f4a6582850"
+    },
+    {
+      "title": "∗ 本章知识点提要",
+      "level": 3,
+      "page": 11,
+      "node_id": "4eea70cb-00e4-5843-a877-c5fdbfc28416"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 3,
+      "page": 11,
+      "node_id": "01129857-38ad-579a-8644-b7e2dde99e6b"
+    },
+    {
+      "title": "一、 我国社会主义出版业简史①",
+      "level": 2,
+      "page": 11,
+      "node_id": "cc45845e-5b1e-5c44-a5de-34ef9da68b32"
+    },
+    {
+      "title": "1. 苏区出版业",
+      "level": 2,
+      "page": 12,
+      "node_id": "5780110c-fbc2-5dce-9ab0-653620a7156b"
+    },
+    {
+      "title": "2. 抗日根据地出版业",
+      "level": 2,
+      "page": 12,
+      "node_id": "ffa76eef-6ce5-5b1d-a692-2c467b36aca0"
+    },
+    {
+      "title": "3. 解放区出版业",
+      "level": 2,
+      "page": 13,
+      "node_id": "eb7d8588-1edd-5b2a-897e-0e4187cdf80e"
+    },
+    {
+      "title": "4. 中华人民共和国出版业",
+      "level": 2,
+      "page": 13,
+      "node_id": "7b9da34e-fdca-5878-9c5d-47c4a136f683"
+    },
+    {
+      "title": "二、 我国社会主义出版管理",
+      "level": 2,
+      "page": 14,
+      "node_id": "376a9cd0-b29b-59e9-a85e-06f977de812c"
+    },
+    {
+      "title": "1. 坚持党对出版工作的领导",
+      "level": 2,
+      "page": 14,
+      "node_id": "b248c765-06f5-56af-bd12-ad37e31e7c5c"
+    },
+    {
+      "title": "2. 出版业的“二为”方针",
+      "level": 2,
+      "page": 15,
+      "node_id": "9930674a-ddba-5532-9c3b-5b0b5d0ccafc"
+    },
+    {
+      "title": "3. 出版业的“双效统一”原则①",
+      "level": 2,
+      "page": 18,
+      "node_id": "7e23a4c5-765d-551d-a953-95b0fe2f6939"
+    },
+    {
+      "title": "第一章 出版学的核心概念 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 23,
+      "node_id": "ef04a010-05fa-5291-9ecf-129cbe9c0fb8"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 23,
+      "node_id": "9b905fc5-3a02-596a-a452-2ea7da146207"
+    },
+    {
+      "title": "第一节 出版物",
+      "level": 2,
+      "page": 23,
+      "node_id": "731ae802-67ba-59e2-8f6a-70e6afa7ce60"
+    },
+    {
+      "title": "一、 出版物的概念",
+      "level": 3,
+      "page": 24,
+      "node_id": "05e21446-d3fb-59a2-adde-af57277250e8"
+    },
+    {
+      "title": "二、 出版物的属性",
+      "level": 3,
+      "page": 25,
+      "node_id": "b6586320-5bc5-5457-820c-a4c0f635b050"
+    },
+    {
+      "title": "1. 外在属性， 即出版物的商品属性",
+      "level": 2,
+      "page": 26,
+      "node_id": "f121ac26-0e13-5fea-8e1c-8e2e1d0d009b"
+    },
+    {
+      "title": "2. 内在属性， 或称本质属性， 即出版物的精神文化属性",
+      "level": 2,
+      "page": 26,
+      "node_id": "0b929975-f0c5-5674-b378-863666aae595"
+    },
+    {
+      "title": "3. 外在属性和内在属性的统一， 即出版物的商品属性与精神文化属性的统一",
+      "level": 2,
+      "page": 26,
+      "node_id": "a9a3ef2f-934b-5bd3-85e1-6a29d262a84e"
+    },
+    {
+      "title": "三、 出版物的类型",
+      "level": 3,
+      "page": 26,
+      "node_id": "82371aaa-53b7-5de7-87b7-21dbbe06f235"
+    },
+    {
+      "title": "1. 报纸",
+      "level": 1,
+      "page": 27,
+      "node_id": "022f1bf9-a830-53ed-9da8-c5267f8a8b07"
+    },
+    {
+      "title": "2. 期刊",
+      "level": 1,
+      "page": 28,
+      "node_id": "57930f06-2de6-5b33-8c1f-18de612a8cb8"
+    },
+    {
+      "title": "3. 图书",
+      "level": 1,
+      "page": 29,
+      "node_id": "1ea026c0-7b47-5ba3-8508-849ba1420c5a"
+    },
+    {
+      "title": "那么， 到底什么是图书呢?",
+      "level": 2,
+      "page": 29,
+      "node_id": "2a2c31b3-bfdc-5aad-910d-d064f4f0aa6c"
+    },
+    {
+      "title": "4. 音像制品",
+      "level": 2,
+      "page": 30,
+      "node_id": "d8f112eb-8966-5039-9b68-ef2b5e81246b"
+    },
+    {
+      "title": "5. 电子出版物",
+      "level": 2,
+      "page": 31,
+      "node_id": "02163867-8f20-57f3-9386-21a467f1868f"
+    },
+    {
+      "title": "6. 网络出版物",
+      "level": 2,
+      "page": 33,
+      "node_id": "e7383ebc-3a96-5e60-9f34-36792c19eda0"
+    },
+    {
+      "title": "第二节 出版活动",
+      "level": 2,
+      "page": 34,
+      "node_id": "edaed76f-3bf0-54a7-9c7d-b0281425a11f"
+    },
+    {
+      "title": "一、 出版",
+      "level": 3,
+      "page": 34,
+      "node_id": "8a73da49-dfc9-5bbf-81bf-7519cf6d33dd"
+    },
+    {
+      "title": "二、 编辑",
+      "level": 3,
+      "page": 35,
+      "node_id": "2ba71256-2b3d-504d-a3d5-9c1171c62a79"
+    },
+    {
+      "title": "三、 复制",
+      "level": 3,
+      "page": 37,
+      "node_id": "bb6232c3-80b8-5939-aad8-694c2daa3e75"
+    },
+    {
+      "title": "四、 发行",
+      "level": 3,
+      "page": 38,
+      "node_id": "1643bcb7-0336-5ba2-819c-2442102a911c"
+    },
+    {
+      "title": "第三节 出版物市场",
+      "level": 2,
+      "page": 38,
+      "node_id": "a1bd4695-b40f-5681-9bf8-0f3e67b10986"
+    },
+    {
+      "title": "一、 出版物市场",
+      "level": 3,
+      "page": 38,
+      "node_id": "9ade9fdf-7162-5b29-a497-639b90702dcb"
+    },
+    {
+      "title": "1. 个人消费市场",
+      "level": 2,
+      "page": 39,
+      "node_id": "d7695459-00be-55e2-82cc-922e74898655"
+    },
+    {
+      "title": "2. 机构或团体市场",
+      "level": 2,
+      "page": 39,
+      "node_id": "0319afbe-251f-5e0c-839a-4b638fb7d182"
+    },
+    {
+      "title": "3. 转卖者市场",
+      "level": 2,
+      "page": 40,
+      "node_id": "af6391a7-3ae7-567a-b181-5d7406a2d2e1"
+    },
+    {
+      "title": "二、 出版发行单位",
+      "level": 3,
+      "page": 40,
+      "node_id": "37a671ea-925c-5f04-9308-6c32d1045902"
+    },
+    {
+      "title": "三、 读者",
+      "level": 3,
+      "page": 40,
+      "node_id": "b65b0bea-6b1a-5b00-bdfb-8197e8f00cc6"
+    },
+    {
+      "title": "四、 出版市场信息",
+      "level": 3,
+      "page": 41,
+      "node_id": "3979514c-7d83-5d51-9628-b912328bee40"
+    },
+    {
+      "title": "∗ 本章知识点提要",
+      "level": 1,
+      "page": 42,
+      "node_id": "82b61b68-740e-5136-b393-8795d251a579"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 1,
+      "page": 42,
+      "node_id": "8aa8a314-5731-5241-a883-ed498ab03a9a"
+    },
+    {
+      "title": "第一节 出版功能",
+      "level": 1,
+      "page": 43,
+      "node_id": "150d3670-05e8-5818-bc67-f2ff8929c93f"
+    },
+    {
+      "title": "一、 出版功能的界定",
+      "level": 2,
+      "page": 43,
+      "node_id": "37aaf76c-5ff7-557a-ac95-1ad8590e3234"
+    },
+    {
+      "title": "1. 出版功能的含义",
+      "level": 2,
+      "page": 44,
+      "node_id": "01b1e05f-fbf5-5099-bb06-d3b44ba6c7d2"
+    },
+    {
+      "title": "2. 出版功能的组成要素",
+      "level": 2,
+      "page": 44,
+      "node_id": "f67cbffc-5322-5853-9eed-daf4c0e32a81"
+    },
+    {
+      "title": "(1)出版功能的主体",
+      "level": 3,
+      "page": 44,
+      "node_id": "81f321e0-2b3b-510d-8d31-f28f2ac5a6eb"
+    },
+    {
+      "title": "(2)出版功能的中介",
+      "level": 3,
+      "page": 45,
+      "node_id": "ef40a3b3-754e-52d0-8f1c-4a7f6fc27ebf"
+    },
+    {
+      "title": "(3)出版功能的客体",
+      "level": 3,
+      "page": 45,
+      "node_id": "adc24ae2-0ef8-5cc6-9fce-00d0fa06f87a"
+    },
+    {
+      "title": "二、 出版功能的内容构成",
+      "level": 2,
+      "page": 45,
+      "node_id": "57ef08aa-bd3c-5f35-a8c5-3c478a3b4ed5"
+    },
+    {
+      "title": "1. 传播信息的文本功能",
+      "level": 2,
+      "page": 46,
+      "node_id": "1f2b711a-ad2c-5782-9d6f-46009333f825"
+    },
+    {
+      "title": "2. 宣扬主张的理念功能",
+      "level": 2,
+      "page": 46,
+      "node_id": "34d92eb3-d1b0-50ed-b591-0f6c605ab5bb"
+    },
+    {
+      "title": "3. 服务社会的社会功能",
+      "level": 2,
+      "page": 47,
+      "node_id": "dcf85d23-9207-5c11-9aa0-00818e82d981"
+    },
+    {
+      "title": "(2)经济功能",
+      "level": 3,
+      "page": 48,
+      "node_id": "b7572e17-c765-5dd0-89e3-bc42d7c2a1a9"
+    },
+    {
+      "title": "(3)文化功能",
+      "level": 3,
+      "page": 49,
+      "node_id": "87e26a20-58de-5bf3-a827-8539584f09c9"
+    },
+    {
+      "title": "三、 中国特色社会主义出版业",
+      "level": 2,
+      "page": 50,
+      "node_id": "4a492cc1-6b3f-57cc-8f64-776057e6ee1e"
+    },
+    {
+      "title": "1. 出版业的“二为”方针",
+      "level": 1,
+      "page": 50,
+      "node_id": "fa639300-f788-54f0-904d-d1d201d8f57b"
+    },
+    {
+      "title": "2. 社会效益与经济效益的关系",
+      "level": 2,
+      "page": 52,
+      "node_id": "6bf40131-28ff-5ac3-8cbe-b8a1e24a30a2"
+    },
+    {
+      "title": "第二节 出版业务",
+      "level": 2,
+      "page": 53,
+      "node_id": "2152ec50-1f35-523d-9d6e-49e9eb8d0ad2"
+    },
+    {
+      "title": "一、 出版业务概述",
+      "level": 3,
+      "page": 53,
+      "node_id": "6eef0e3a-eb50-5e6b-8b04-014511cb3170"
+    },
+    {
+      "title": "1. 出版业务的内容与规范要求",
+      "level": 2,
+      "page": 54,
+      "node_id": "a915ca71-2a31-56ef-bb06-38eeb087d09a"
+    },
+    {
+      "title": "2. 三大业务环节之间的关系",
+      "level": 2,
+      "page": 54,
+      "node_id": "eec1d4da-39e4-5945-83b3-1011f965a8dd"
+    },
+    {
+      "title": "二、 出版业务的价值链分析",
+      "level": 3,
+      "page": 56,
+      "node_id": "dd8cddc0-5dbd-5ad1-ade3-01cf6668bcf0"
+    },
+    {
+      "title": "三、 出版业务流程再造",
+      "level": 3,
+      "page": 57,
+      "node_id": "fd714207-8fca-5edf-9cc8-c98554a13839"
+    },
+    {
+      "title": "第三章 出版学科基础理论 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 60,
+      "node_id": "fdf57db8-d9be-5e74-99bd-00f704953f05"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 60,
+      "node_id": "fe2f7358-34f3-523b-9d97-e17fc9bf7d56"
+    },
+    {
+      "title": "第一节 出版学的研究对象与研究内容",
+      "level": 2,
+      "page": 61,
+      "node_id": "bf319eac-6236-53d3-8c48-d138c80d9e7c"
+    },
+    {
+      "title": "一、 出版学的研究对象",
+      "level": 3,
+      "page": 61,
+      "node_id": "19b8f663-153a-5cd1-a6fe-0cb17ecfb8c0"
+    },
+    {
+      "title": "1. 学科研究对象的重要性",
+      "level": 2,
+      "page": 61,
+      "node_id": "a6c0860a-5b81-5129-93ae-f9f53a25ffe3"
+    },
+    {
+      "title": "2. 出版学的研究对象",
+      "level": 2,
+      "page": 63,
+      "node_id": "c71c4b9d-8c15-57cf-8df4-8398641ef60c"
+    },
+    {
+      "title": "3. 定义研究对象的两个要求",
+      "level": 2,
+      "page": 66,
+      "node_id": "c3ef4615-c269-5cc0-99ea-52fe4741a5f3"
+    },
+    {
+      "title": "(1)基于研究对象的规定性",
+      "level": 3,
+      "page": 66,
+      "node_id": "bc50d160-09b2-55f5-ba70-5b35b9790acf"
+    },
+    {
+      "title": "(2)基于学科自身的主体性",
+      "level": 3,
+      "page": 67,
+      "node_id": "54babd04-cc40-5ead-b24b-3dd3dd5b8094"
+    },
+    {
+      "title": "4. 界定出版学研究对象的尝试",
+      "level": 2,
+      "page": 68,
+      "node_id": "1aed8f09-c94c-53dd-932c-42f754bf0882"
+    },
+    {
+      "title": "(1)出版学研究对象的界定",
+      "level": 3,
+      "page": 68,
+      "node_id": "9d6da850-8665-5a34-998f-763172b9f227"
+    },
+    {
+      "title": "(2)出版学学科边界的界定",
+      "level": 3,
+      "page": 70,
+      "node_id": "74587ade-eef8-58c6-ae77-29ca23cb23aa"
+    },
+    {
+      "title": "(3)出版学科学术共同体的认同",
+      "level": 3,
+      "page": 72,
+      "node_id": "3405b4d4-fcd2-592e-b33d-a4c924d89130"
+    },
+    {
+      "title": "二、 出版学的研究内容",
+      "level": 3,
+      "page": 73,
+      "node_id": "80c422c6-2e3a-5c65-80a9-edc0924ac366"
+    },
+    {
+      "title": "1. 出版现象的价值维度",
+      "level": 2,
+      "page": 73,
+      "node_id": "ad9ac799-032f-57da-b8fc-63a2f5784499"
+    },
+    {
+      "title": "2. 出版现象的要素维度",
+      "level": 2,
+      "page": 73,
+      "node_id": "bdb02612-57df-5fd1-a830-8e0af05c0fd1"
+    },
+    {
+      "title": "3. 出版现象的作业维度",
+      "level": 2,
+      "page": 73,
+      "node_id": "ddd0e98c-54a8-5c8d-84ac-6d9910829be3"
+    },
+    {
+      "title": "4. 出版现象的管理维度",
+      "level": 2,
+      "page": 73,
+      "node_id": "324a547e-4d7d-5d7b-9b3a-c8987445701d"
+    },
+    {
+      "title": "5. 出版现象的时空维度",
+      "level": 2,
+      "page": 74,
+      "node_id": "747eff6a-eb8c-51bd-a7ed-ba5c8eb5f1e1"
+    },
+    {
+      "title": "第二节 学科性质与相关学科",
+      "level": 2,
+      "page": 74,
+      "node_id": "037e7c59-6feb-5a49-91a4-46ae0da27a71"
+    },
+    {
+      "title": "一、 学科性质",
+      "level": 3,
+      "page": 74,
+      "node_id": "84301623-8710-5f38-8006-d5bfaa4b9b44"
+    },
+    {
+      "title": "1. 学科的分类标准与分类体系",
+      "level": 2,
+      "page": 75,
+      "node_id": "47c506eb-f135-5965-8c48-a9ab4124adaf"
+    },
+    {
+      "title": "2. 出版学学科性质",
+      "level": 2,
+      "page": 75,
+      "node_id": "39efe761-4d06-5b7c-b280-db745d49e921"
+    },
+    {
+      "title": "(1)出版学学科性质研究成果综述",
+      "level": 3,
+      "page": 75,
+      "node_id": "7fb40b7a-3263-5dcb-9c83-16fc2a46fb26"
+    },
+    {
+      "title": "(2)出版学学科性质研究成果的评析",
+      "level": 3,
+      "page": 77,
+      "node_id": "8c7d5492-ca68-56ec-82ff-112c6dacfcc8"
+    },
+    {
+      "title": "(3)出版学学科性质的界定",
+      "level": 3,
+      "page": 80,
+      "node_id": "f4612956-c9ce-58e8-82e3-d0cfec8de42a"
+    },
+    {
+      "title": "①基于“研究对象”视角的分析",
+      "level": 4,
+      "page": 80,
+      "node_id": "f61f6c79-0f4b-5c66-88bd-e46b73155867"
+    },
+    {
+      "title": "③ 基于方法论视角的分析",
+      "level": 4,
+      "page": 83,
+      "node_id": "9823ce3e-c7b4-533f-8f68-587f32944baf"
+    },
+    {
+      "title": "二、 出版学的相关学科",
+      "level": 3,
+      "page": 85,
+      "node_id": "866d6c75-87c9-516c-8ed7-2254f0c4af84"
+    },
+    {
+      "title": "1. 出版学的理论基础学科",
+      "level": 2,
+      "page": 86,
+      "node_id": "d028c7bc-5ee3-50a7-b0bf-188d801542e4"
+    },
+    {
+      "title": "2. 出版学的亲缘关系学科",
+      "level": 2,
+      "page": 87,
+      "node_id": "4483ad81-ee95-57ab-87da-8699b0366c32"
+    },
+    {
+      "title": "3. 出版学的方法论学科",
+      "level": 2,
+      "page": 88,
+      "node_id": "2b06dde6-669a-5915-b02d-b8648c202950"
+    },
+    {
+      "title": "第三节 学科范式与研究方法",
+      "level": 2,
+      "page": 89,
+      "node_id": "87991f33-f2f5-5c71-b6cd-ce5541e0b0b3"
+    },
+    {
+      "title": "一、 学科范式",
+      "level": 3,
+      "page": 89,
+      "node_id": "e79da87d-da45-53e7-86f7-2e624b64cab0"
+    },
+    {
+      "title": "1. “范式”的含义、 应用及其对出版学的启示",
+      "level": 2,
+      "page": 89,
+      "node_id": "20a18db5-35cf-5af2-9afe-9d9aef017976"
+    },
+    {
+      "title": "(1)“范式”的含义",
+      "level": 3,
+      "page": 89,
+      "node_id": "e50e9dbd-3046-52f0-ad5e-5921f40cfe23"
+    },
+    {
+      "title": "(2)范式的应用",
+      "level": 3,
+      "page": 90,
+      "node_id": "1643d713-1942-5390-85cc-ba061b2d0600"
+    },
+    {
+      "title": "2. 出版学“学科范式”的学理基础",
+      "level": 2,
+      "page": 92,
+      "node_id": "67ed62e0-939f-5cb8-afc6-b5bca4004310"
+    },
+    {
+      "title": "(1)出版学的学科独立性",
+      "level": 3,
+      "page": 92,
+      "node_id": "cf8c8ce3-7694-5ea4-8704-d51f07ad58e3"
+    },
+    {
+      "title": "(2)出版学的学科共同体",
+      "level": 3,
+      "page": 93,
+      "node_id": "764d5bb9-6d37-5c90-8493-b055b81a8874"
+    },
+    {
+      "title": "(3)出版学“学科范式”的内容构成",
+      "level": 3,
+      "page": 94,
+      "node_id": "204527d5-e899-5a66-8beb-2861e9b0497e"
+    },
+    {
+      "title": "③ 内容要素之三: 经典范例",
+      "level": 4,
+      "page": 98,
+      "node_id": "68c1cdff-14b0-59c5-9c69-8f022faa7d50"
+    },
+    {
+      "title": "④ 内容要素之四: 方法论",
+      "level": 4,
+      "page": 99,
+      "node_id": "11ea9554-d9dc-5a06-81ff-395bf89fad9c"
+    },
+    {
+      "title": "二、 研究方法",
+      "level": 3,
+      "page": 100,
+      "node_id": "6e62f6db-cefe-59db-a507-f8adb4f90484"
+    },
+    {
+      "title": "1. 出版学方法论",
+      "level": 2,
+      "page": 101,
+      "node_id": "64d8503e-2c53-5c57-b434-988fbd4b4e86"
+    },
+    {
+      "title": "(1)方法论的重要性",
+      "level": 3,
+      "page": 101,
+      "node_id": "72c40019-ea94-5edd-b870-a68598b6f8eb"
+    },
+    {
+      "title": "(2)方法论的学科差异性",
+      "level": 3,
+      "page": 102,
+      "node_id": "3b438d9d-53dc-518a-a814-03ac2581faff"
+    },
+    {
+      "title": "2. 出版学的研究方法",
+      "level": 2,
+      "page": 104,
+      "node_id": "acabffd9-bae8-5092-ab46-c863f69e7636"
+    },
+    {
+      "title": "(1)哲学方法",
+      "level": 3,
+      "page": 104,
+      "node_id": "731a2f33-eb9b-559c-898e-bb772a6197ca"
+    },
+    {
+      "title": "(2)一般研究方法",
+      "level": 3,
+      "page": 106,
+      "node_id": "badc0468-0ee1-54c8-bfee-6906453db915"
+    },
+    {
+      "title": "第一， 关于一般方法的适用性问题。",
+      "level": 4,
+      "page": 106,
+      "node_id": "fa534fee-b821-5190-b8af-e8d9bd82b113"
+    },
+    {
+      "title": "(3)特殊研究方法",
+      "level": 3,
+      "page": 108,
+      "node_id": "59d93421-9499-57a6-9471-3c8d4e0c38ee"
+    },
+    {
+      "title": "第四章 出版宏观管理 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 113,
+      "node_id": "4c2cbf6f-6c01-582e-b17a-79e961ed68a1"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 113,
+      "node_id": "5f9864a4-2466-54b7-9b3a-27c4e9bfca4c"
+    },
+    {
+      "title": "第一节 出版宏观管理概述",
+      "level": 2,
+      "page": 113,
+      "node_id": "ee8a5afd-0e5a-5124-ba05-d0e9a6f56853"
+    },
+    {
+      "title": "一、 出版宏观管理的内涵",
+      "level": 3,
+      "page": 114,
+      "node_id": "98b0bb6a-8ec8-5dc7-b97e-65e369ec708f"
+    },
+    {
+      "title": "二、 出版宏观管理的必要性",
+      "level": 3,
+      "page": 116,
+      "node_id": "99dc03bd-eb38-5d95-9d35-ac04ee496d5f"
+    },
+    {
+      "title": "1. 意识形态安全建设的需求",
+      "level": 2,
+      "page": 116,
+      "node_id": "ec110728-6659-5e33-9787-f94a20ad33e9"
+    },
+    {
+      "title": "2. 出版行业发展的需要",
+      "level": 2,
+      "page": 117,
+      "node_id": "4389b698-5337-517d-becc-173eb1ce2119"
+    },
+    {
+      "title": "3. 市场经济的内在要求",
+      "level": 2,
+      "page": 117,
+      "node_id": "3edfe7ea-9808-5a4c-892e-f5d1b62f59c5"
+    },
+    {
+      "title": "三、 出版宏观管理的任务和目标",
+      "level": 3,
+      "page": 118,
+      "node_id": "3d9b1b45-19da-5155-b2ee-58e5628d53fd"
+    },
+    {
+      "title": "1. 出版宏观管理的任务",
+      "level": 2,
+      "page": 118,
+      "node_id": "3401939b-1024-5522-908b-52fd2bd98352"
+    },
+    {
+      "title": "2. 出版宏观管理的目标",
+      "level": 2,
+      "page": 118,
+      "node_id": "cd154aad-29ca-5386-8315-bf0e2a7a899a"
+    },
+    {
+      "title": "第二节 出版宏观管理体系",
+      "level": 2,
+      "page": 119,
+      "node_id": "b4a521ae-6f8a-57a1-aba8-661e38c48142"
+    },
+    {
+      "title": "一、 出版宏观管理体系的基本内涵",
+      "level": 3,
+      "page": 119,
+      "node_id": "e69b30f6-e886-5214-b229-2721085cb252"
+    },
+    {
+      "title": "二、 出版宏观管理体系的要素",
+      "level": 3,
+      "page": 120,
+      "node_id": "e19cdff1-e705-55e6-bbae-6b7906e14c21"
+    },
+    {
+      "title": "1. 出版宏观管理主体及特性",
+      "level": 2,
+      "page": 120,
+      "node_id": "d0a67229-5b30-5a67-9608-dff17eae30c5"
+    },
+    {
+      "title": "2. 出版宏观管理客体及特性",
+      "level": 2,
+      "page": 121,
+      "node_id": "79f462e7-f222-5f63-8148-47934a50f84d"
+    },
+    {
+      "title": "3. 出版宏观管理体系中的主客体关系",
+      "level": 2,
+      "page": 123,
+      "node_id": "22ca3902-e6f8-5a1a-998b-3c1ac554e5f9"
+    },
+    {
+      "title": "三、 出版宏观管理体系的结构",
+      "level": 3,
+      "page": 124,
+      "node_id": "e628bfa6-2a3b-5b54-aa33-5506aa2ccb46"
+    },
+    {
+      "title": "1. 出版宏观管理体系的纵向结构",
+      "level": 2,
+      "page": 125,
+      "node_id": "d94179f9-b131-5d4b-8b47-a67ff58b25cc"
+    },
+    {
+      "title": "2. 出版宏观管理体系的横向结构",
+      "level": 1,
+      "page": 125,
+      "node_id": "5ee4b87e-6c0a-56ba-9cab-8c2d013f4d57"
+    },
+    {
+      "title": "第三节 出版宏观管理内容",
+      "level": 2,
+      "page": 126,
+      "node_id": "92b7eecb-1f04-5ead-9900-b44e1ee7702f"
+    },
+    {
+      "title": "一、 出版导向管理",
+      "level": 3,
+      "page": 126,
+      "node_id": "d207a551-9f4c-513c-9523-d98c4b2c0cf6"
+    },
+    {
+      "title": "二、 出版产业管理",
+      "level": 3,
+      "page": 127,
+      "node_id": "904f8900-a42e-5296-805a-20db50b8dce3"
+    },
+    {
+      "title": "1. 出版产业结构管理",
+      "level": 2,
+      "page": 128,
+      "node_id": "8282baa7-5ca1-5d91-bc53-298b9006b925"
+    },
+    {
+      "title": "2. 出版产业布局管理",
+      "level": 2,
+      "page": 128,
+      "node_id": "3eb8572d-e1bf-5107-a84b-1c7fdba8125d"
+    },
+    {
+      "title": "3. 出版产业外贸管理",
+      "level": 2,
+      "page": 128,
+      "node_id": "02a2caae-4361-5be5-9ca5-3b85bd2e05a3"
+    },
+    {
+      "title": "三、 出版人才管理",
+      "level": 3,
+      "page": 129,
+      "node_id": "c0a1cba8-f733-57e4-b4a1-18958f8880d2"
+    },
+    {
+      "title": "四、 出版资产管理",
+      "level": 3,
+      "page": 130,
+      "node_id": "4d40fbba-3ff2-53bc-94fc-f80c2935d55e"
+    },
+    {
+      "title": "1. 无形资产管理",
+      "level": 2,
+      "page": 130,
+      "node_id": "4393c1f3-8f85-5227-ad97-af5a5f8ef8ca"
+    },
+    {
+      "title": "2. 有形资产管理",
+      "level": 2,
+      "page": 131,
+      "node_id": "24df92e0-7930-56b6-ace3-71d252610dde"
+    },
+    {
+      "title": "第四节 出版宏观管理保障机制",
+      "level": 2,
+      "page": 131,
+      "node_id": "035b3322-6401-51e7-b1e1-34af89452994"
+    },
+    {
+      "title": "一、 法律保障机制",
+      "level": 3,
+      "page": 131,
+      "node_id": "3df2dfb9-8d48-5aa7-babc-a961ddc5c617"
+    },
+    {
+      "title": "二、 行政保障机制",
+      "level": 3,
+      "page": 132,
+      "node_id": "49cd4185-c906-59ec-a9f0-0d0656b6e44b"
+    },
+    {
+      "title": "三、 经济保障机制",
+      "level": 3,
+      "page": 132,
+      "node_id": "1fff0a32-fd1a-5c45-abfb-9118d5294dc3"
+    },
+    {
+      "title": "四、 行业协会保障机制",
+      "level": 3,
+      "page": 133,
+      "node_id": "9847429e-49f4-575b-a239-ea1d8b173b7c"
+    },
+    {
+      "title": "五、 技术保障机制",
+      "level": 3,
+      "page": 133,
+      "node_id": "d9ed80cb-c5da-5548-8d13-e29a7d70d428"
+    },
+    {
+      "title": "第五节 中外出版宏观管理比较",
+      "level": 2,
+      "page": 134,
+      "node_id": "97f88e94-1752-5387-9416-8db04b7c9dce"
+    },
+    {
+      "title": "一、 中外出版宏观管理主体比较",
+      "level": 3,
+      "page": 134,
+      "node_id": "4f22f939-06a0-5815-bd0a-43a6f6bbc3e5"
+    },
+    {
+      "title": "二、 中外出版宏观管理客体比较",
+      "level": 3,
+      "page": 135,
+      "node_id": "ac0f6ff9-42f0-5656-a96a-95cbc9862355"
+    },
+    {
+      "title": "三、 中外出版宏观管理保障机制比较",
+      "level": 3,
+      "page": 136,
+      "node_id": "f44c89a4-6c42-5de5-af2f-115a2e486f15"
+    },
+    {
+      "title": "1. 法律保障机制比较",
+      "level": 2,
+      "page": 136,
+      "node_id": "d38e275f-9895-5355-88e5-6ef146291bb7"
+    },
+    {
+      "title": "2. 行政保障机制比较",
+      "level": 2,
+      "page": 138,
+      "node_id": "231353a7-5d23-5d4c-bd47-574d6a011e34"
+    },
+    {
+      "title": "3. 经济保障机制比较",
+      "level": 2,
+      "page": 138,
+      "node_id": "3581daad-01e8-53dc-803b-ea8d1f19ec9f"
+    },
+    {
+      "title": "4. 行业协会保障机制比较",
+      "level": 2,
+      "page": 140,
+      "node_id": "6c779493-4148-51b0-892e-410f85648828"
+    },
+    {
+      "title": "5. 技术保障机制比较",
+      "level": 2,
+      "page": 141,
+      "node_id": "1f0c0935-b73b-526b-96d3-f290e71db6ee"
+    },
+    {
+      "title": "第五章 出版微观管理 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 143,
+      "node_id": "b783a725-d17f-5bc6-96e1-6e0f52299647"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 143,
+      "node_id": "6855ef92-9851-536e-aba5-1ca56795b406"
+    },
+    {
+      "title": "第一节 出版微观管理的概念和内容",
+      "level": 2,
+      "page": 143,
+      "node_id": "da56282a-19ff-51a0-b7e0-5e0feddfced6"
+    },
+    {
+      "title": "一、 出版微观管理的基本概念",
+      "level": 3,
+      "page": 144,
+      "node_id": "e951377f-7fa7-5cea-a347-ac9a870a1e4a"
+    },
+    {
+      "title": "1. 科学管理理论",
+      "level": 2,
+      "page": 144,
+      "node_id": "d4ff3cc8-9b81-5268-9998-10713c1b9ec7"
+    },
+    {
+      "title": "2. 组织管理理论",
+      "level": 2,
+      "page": 145,
+      "node_id": "41236476-deed-5536-92bf-f3fc65841ccb"
+    },
+    {
+      "title": "3. 行为管理理论",
+      "level": 2,
+      "page": 146,
+      "node_id": "3110585f-59f7-5d6d-aed8-4959bf30b057"
+    },
+    {
+      "title": "(1)马斯洛需求层次理论",
+      "level": 3,
+      "page": 147,
+      "node_id": "94f74c0b-f8e9-5827-9d26-3b67ad68bd43"
+    },
+    {
+      "title": "(2)双因素激励理论",
+      "level": 3,
+      "page": 147,
+      "node_id": "83a32e45-e730-5a40-9a46-e1a9737556c1"
+    },
+    {
+      "title": "(3)“X￣Y”理论",
+      "level": 3,
+      "page": 147,
+      "node_id": "3e4488ff-32be-51cd-8333-0a49055124b6"
+    },
+    {
+      "title": "(4)超 Y 理论、 Z 理论",
+      "level": 3,
+      "page": 147,
+      "node_id": "2bd72cc6-1d1d-5009-939f-10b528ff4784"
+    },
+    {
+      "title": "4. 战略管理理论",
+      "level": 2,
+      "page": 148,
+      "node_id": "de66985c-edbd-501a-b5bd-815e670cdec2"
+    },
+    {
+      "title": "5. 出版微观管理的理论概念体系",
+      "level": 2,
+      "page": 148,
+      "node_id": "78132631-fb16-522d-a0d5-07e291420b2f"
+    },
+    {
+      "title": "① 出版微观管理的主体",
+      "level": 3,
+      "page": 149,
+      "node_id": "b53b0128-564e-565d-95f3-8df8b9fbe3ec"
+    },
+    {
+      "title": "② 出版微观管理的管理对象",
+      "level": 3,
+      "page": 149,
+      "node_id": "0e13f9cc-4582-56ba-a5c8-e6e92c5e9fc5"
+    },
+    {
+      "title": "③ 出版微观管理的手段",
+      "level": 3,
+      "page": 149,
+      "node_id": "27cbb40b-1f05-536d-841b-f51977d9eaea"
+    },
+    {
+      "title": "④ 出版微观管理的内容",
+      "level": 3,
+      "page": 150,
+      "node_id": "e2665dde-679c-5695-9557-a52183457e76"
+    },
+    {
+      "title": "⑤ 出版微观管理的目标",
+      "level": 3,
+      "page": 150,
+      "node_id": "6ed9bcd3-7e99-5e7e-890e-9eb48887d047"
+    },
+    {
+      "title": "二、 出版微观管理的主要内容",
+      "level": 3,
+      "page": 150,
+      "node_id": "8cd918cc-3699-519a-b578-2594f075ff11"
+    },
+    {
+      "title": "1. 人力资源管理",
+      "level": 2,
+      "page": 150,
+      "node_id": "90a1a16e-8479-57d3-8d6c-ff6139a8e66b"
+    },
+    {
+      "title": "(1)人力资源规划",
+      "level": 3,
+      "page": 151,
+      "node_id": "7faed2d7-8227-570d-be00-fbd2d5f5f45a"
+    },
+    {
+      "title": "(2)人员选聘",
+      "level": 3,
+      "page": 151,
+      "node_id": "072ebb24-ec7d-548e-8fc9-874319b2b567"
+    },
+    {
+      "title": "(3)人员培训",
+      "level": 3,
+      "page": 151,
+      "node_id": "615c7555-d22f-538a-b35f-bfae70243cd7"
+    },
+    {
+      "title": "(4)绩效管理与薪酬管理",
+      "level": 4,
+      "page": 152,
+      "node_id": "fdcf6c3d-feec-563b-855b-7b8f9050c7f4"
+    },
+    {
+      "title": "2. 生产经营管理",
+      "level": 2,
+      "page": 152,
+      "node_id": "ec79cee7-1366-5cdb-8c25-871ae21a7731"
+    },
+    {
+      "title": "3. 财务资产管理",
+      "level": 2,
+      "page": 153,
+      "node_id": "49ff8f25-b827-5cfd-af92-19fbf7f06776"
+    },
+    {
+      "title": "(1)资金的融通即筹资管理",
+      "level": 3,
+      "page": 153,
+      "node_id": "88f44e5b-e836-51f5-b92c-4116def27300"
+    },
+    {
+      "title": "(2)资产的购置即投资管理",
+      "level": 3,
+      "page": 153,
+      "node_id": "9c3973ad-0a11-5102-8c86-a3bbcef1b9b9"
+    },
+    {
+      "title": "(3)资金的日常运转即营运管理",
+      "level": 3,
+      "page": 154,
+      "node_id": "c222ab8a-f38d-5a62-bbcb-6bbea43a5ab7"
+    },
+    {
+      "title": "(4)利润的分配即盈余资金管理",
+      "level": 3,
+      "page": 154,
+      "node_id": "868cab22-e54e-5138-8c40-9a842881f928"
+    },
+    {
+      "title": "4. 内容导向管理",
+      "level": 2,
+      "page": 154,
+      "node_id": "824cd0a5-d8d9-53f1-b139-431a288cf11b"
+    },
+    {
+      "title": "第二节 出版微观管理机制的演变",
+      "level": 2,
+      "page": 155,
+      "node_id": "3db528c3-8c58-564b-9cff-383c605f6f46"
+    },
+    {
+      "title": "一、 计划经济体制下事业单位的管理机制",
+      "level": 3,
+      "page": 155,
+      "node_id": "5329a00f-4e54-5f20-b699-1e50df341308"
+    },
+    {
+      "title": "二、 社会主义市场经济建设时期事业单位、 企业化管理的管理机制",
+      "level": 3,
+      "page": 156,
+      "node_id": "978150db-c73d-57f2-b987-7449d137c861"
+    },
+    {
+      "title": "①资金来源方面",
+      "level": 4,
+      "page": 157,
+      "node_id": "c1cded0d-7a95-552e-83d9-ecfff67805c5"
+    },
+    {
+      "title": "②生产经营模式方面",
+      "level": 4,
+      "page": 157,
+      "node_id": "986097e1-6c89-59f7-bacf-cc2f8d48a630"
+    },
+    {
+      "title": "③经营方针方面",
+      "level": 4,
+      "page": 158,
+      "node_id": "e016b014-fd4f-59cb-9e23-bfd07fa5df03"
+    },
+    {
+      "title": "④内部管理方面",
+      "level": 4,
+      "page": 158,
+      "node_id": "00d511e2-6246-52d6-a97b-4728aaafba81"
+    },
+    {
+      "title": "三、 转企改制后建立现代企业制度的管理机制",
+      "level": 3,
+      "page": 158,
+      "node_id": "49c6b354-e803-5a09-bd49-41be122009be"
+    },
+    {
+      "title": "第三节 出版微观管理创新",
+      "level": 2,
+      "page": 161,
+      "node_id": "6cc7a509-9336-5651-87ff-6a20a509ca56"
+    },
+    {
+      "title": "一、 出版微观管理创新的动因",
+      "level": 3,
+      "page": 161,
+      "node_id": "93e80475-3b57-56de-b6e7-422e66337f59"
+    },
+    {
+      "title": "二、 出版微观管理创新的目标定位",
+      "level": 3,
+      "page": 163,
+      "node_id": "74e3c211-5dc7-50aa-b157-9b3f49902d4c"
+    },
+    {
+      "title": "三、 出版微观管理创新的实现方式",
+      "level": 3,
+      "page": 164,
+      "node_id": "3b826c52-7aca-5404-ba54-457516ef0879"
+    },
+    {
+      "title": "1. 管理理念创新",
+      "level": 2,
+      "page": 165,
+      "node_id": "efe336e7-250d-57f4-a696-4ef9d7eb4e79"
+    },
+    {
+      "title": "2. 管理方法创新",
+      "level": 2,
+      "page": 166,
+      "node_id": "18324ec6-9942-5231-ae92-b7801f36cb0e"
+    },
+    {
+      "title": "3. 管理制度创新",
+      "level": 2,
+      "page": 168,
+      "node_id": "43d0cfcc-1b8d-5d4d-b75c-5a32fcc90502"
+    },
+    {
+      "title": "第六章 出版人 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 173,
+      "node_id": "f31d013b-cad1-5fc5-81e1-79852527b63a"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 173,
+      "node_id": "6970f794-071e-5eda-9efa-5e09e14b08b8"
+    },
+    {
+      "title": "第一节 出版人的内涵与外延 一、 出版人的定义",
+      "level": 2,
+      "page": 173,
+      "node_id": "342cb9b5-df41-566e-bd0b-829a30623a9a"
+    },
+    {
+      "title": "二、 出版人的分类",
+      "level": 3,
+      "page": 174,
+      "node_id": "d0547122-2021-598b-8ab0-b6297e16bd71"
+    },
+    {
+      "title": "第二节 出版人的使命与角色定位",
+      "level": 2,
+      "page": 175,
+      "node_id": "20b17d6d-1706-54d1-83d6-068b4a9eff3f"
+    },
+    {
+      "title": "一、 出版人的使命",
+      "level": 3,
+      "page": 175,
+      "node_id": "e133bde7-df56-594e-96df-7b2d0d104045"
+    },
+    {
+      "title": "1. 发挥出版工作的思想引导作用",
+      "level": 2,
+      "page": 176,
+      "node_id": "25fd3c12-392b-51f4-bee4-75a7311f8753"
+    },
+    {
+      "title": "2. 实现社会效益和经济效益相统一、 共增长",
+      "level": 2,
+      "page": 176,
+      "node_id": "566fe8cd-7004-5b3f-870c-237608781c9e"
+    },
+    {
+      "title": "3. 做精品， 创品牌， 提供优质文化产品与服务",
+      "level": 2,
+      "page": 177,
+      "node_id": "c542c2ed-4b59-50b7-96c4-e06d3f39c0db"
+    },
+    {
+      "title": "4. 做好中华优秀传统文化的出版与传承",
+      "level": 2,
+      "page": 177,
+      "node_id": "39209150-ad72-5ce7-97ea-2a80425297c3"
+    },
+    {
+      "title": "5. 讲好中国故事， 传播中国声音",
+      "level": 2,
+      "page": 177,
+      "node_id": "97be3ce2-651b-54eb-b9a6-0e15a6478c7b"
+    },
+    {
+      "title": "二、 出版人的角色定位",
+      "level": 3,
+      "page": 178,
+      "node_id": "955e2b40-0679-562d-9969-949f69db5602"
+    },
+    {
+      "title": "1. 文化生产的组织者和传播者",
+      "level": 2,
+      "page": 179,
+      "node_id": "d5ca422b-39b5-53de-a086-d35b3bfda4b4"
+    },
+    {
+      "title": "2. 文化生产与文化消费的沟通者",
+      "level": 2,
+      "page": 180,
+      "node_id": "c82bf8cb-c79e-5a99-b261-9925db5b8007"
+    },
+    {
+      "title": "3. 文化产品的搜猎者、 鉴审者和优化者",
+      "level": 2,
+      "page": 181,
+      "node_id": "635eb150-89c5-5ae1-b4df-d323a5e5e53c"
+    },
+    {
+      "title": "第三节 出版人的素养",
+      "level": 2,
+      "page": 183,
+      "node_id": "660db285-27ea-5ca7-90e3-4fcf2c712886"
+    },
+    {
+      "title": "一、 出版人的政治素质",
+      "level": 3,
+      "page": 183,
+      "node_id": "cdb6e6f7-360f-58d6-b2b5-5d02c09ebb1f"
+    },
+    {
+      "title": "二、 出版人的知识素养",
+      "level": 3,
+      "page": 185,
+      "node_id": "cef1ffcc-2b42-5c89-b169-87f65b86a48b"
+    },
+    {
+      "title": "三、 出版人的业务素养",
+      "level": 3,
+      "page": 186,
+      "node_id": "0e573ab5-7545-50a3-b627-149908fafa63"
+    },
+    {
+      "title": "1. 学习能力",
+      "level": 2,
+      "page": 186,
+      "node_id": "64719dcd-cc21-57d4-b386-98682730221f"
+    },
+    {
+      "title": "2. 数据素养",
+      "level": 2,
+      "page": 186,
+      "node_id": "f3142d27-ecc1-520f-9894-1dc107bab33a"
+    },
+    {
+      "title": "3. 创新能力",
+      "level": 2,
+      "page": 187,
+      "node_id": "ee922ea6-47fb-5a12-abaa-66ccf601b3f7"
+    },
+    {
+      "title": "4. 组织协调与沟通能力",
+      "level": 2,
+      "page": 188,
+      "node_id": "3f51b675-0c6c-52f2-8f79-6b6cd15b5944"
+    },
+    {
+      "title": "5. 市场分析能力",
+      "level": 2,
+      "page": 188,
+      "node_id": "b845045f-a450-5da1-b3c1-a99d6b06c55c"
+    },
+    {
+      "title": "6. 运营能力",
+      "level": 2,
+      "page": 188,
+      "node_id": "08b24363-69c9-5de8-a097-a91c955a7f27"
+    },
+    {
+      "title": "四、 出版人的个性品质",
+      "level": 3,
+      "page": 189,
+      "node_id": "dca86f8c-f574-503e-b01b-6e84e2c01c80"
+    },
+    {
+      "title": "五、 出版人的职业道德修养",
+      "level": 3,
+      "page": 189,
+      "node_id": "cd7ab185-9556-5056-9c9f-58872dff2d73"
+    },
+    {
+      "title": "第四节 出版人的培养",
+      "level": 2,
+      "page": 190,
+      "node_id": "b64a996f-2e56-5ee9-8a8f-62b24ed26e82"
+    },
+    {
+      "title": "一、 出版人的职业生涯管理",
+      "level": 3,
+      "page": 191,
+      "node_id": "700af15d-a3a1-5dc4-a781-1b50fa9bd22d"
+    },
+    {
+      "title": "二、 出版人才队伍建设",
+      "level": 3,
+      "page": 192,
+      "node_id": "137e4a2d-c153-573e-a218-03fb610f2469"
+    },
+    {
+      "title": "1. 制定出版人才规划",
+      "level": 2,
+      "page": 192,
+      "node_id": "bf6e7851-2ca7-5f15-97ac-b3fbb866d4ba"
+    },
+    {
+      "title": "2. 完善出版企业人才制度建设， 优化出版企业人力资源管理机制",
+      "level": 2,
+      "page": 193,
+      "node_id": "51c48f8d-3492-5def-a8cc-1011ad99bc64"
+    },
+    {
+      "title": "第七章 客户资源 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 195,
+      "node_id": "49da61a3-0b16-58ac-9975-8aa987a146db"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 195,
+      "node_id": "1d5cbf2d-c8e4-5dc0-a5ab-23d28b260dd0"
+    },
+    {
+      "title": "第一节 客户资源概述 一、 客户定义",
+      "level": 2,
+      "page": 195,
+      "node_id": "f672d87d-6ced-521f-bce0-ff5372e2bb96"
+    },
+    {
+      "title": "二、 出版客户资源的内涵",
+      "level": 3,
+      "page": 196,
+      "node_id": "c9d58aee-46ad-52f8-8d27-78a66ca24739"
+    },
+    {
+      "title": "三、 出版客户资源的价值",
+      "level": 3,
+      "page": 197,
+      "node_id": "1f8fccf6-2b19-5557-a33c-9ec679771749"
+    },
+    {
+      "title": "1. 市场价值",
+      "level": 2,
+      "page": 197,
+      "node_id": "70d72129-4aa7-54f2-9f03-6ea6abb9a030"
+    },
+    {
+      "title": "2. 客户规模优势",
+      "level": 2,
+      "page": 197,
+      "node_id": "8d946df6-c21a-59ec-967d-51a66bbddaf6"
+    },
+    {
+      "title": "3. 品牌宣传优势",
+      "level": 2,
+      "page": 197,
+      "node_id": "7571cf35-a315-5df2-92c6-5e5dcef217d1"
+    },
+    {
+      "title": "4. 信息价值优势",
+      "level": 2,
+      "page": 198,
+      "node_id": "b4d783e5-e207-55ec-9140-5dc2c4693603"
+    },
+    {
+      "title": "第二节 网络时代出版用户资源",
+      "level": 2,
+      "page": 198,
+      "node_id": "03cc865a-4fa3-5226-ac8b-c5801c6c2daa"
+    },
+    {
+      "title": "一、 网络时代用户的特点",
+      "level": 3,
+      "page": 198,
+      "node_id": "fabb16f0-1387-59e8-9871-22c06aa3a733"
+    },
+    {
+      "title": "二、 作为内容消费者的用户",
+      "level": 3,
+      "page": 199,
+      "node_id": "af2660a0-b95f-50ec-904b-b5d3650f5758"
+    },
+    {
+      "title": "1. “个性化”与“社会化”并存的用户",
+      "level": 2,
+      "page": 199,
+      "node_id": "e292780b-3eb3-5e5e-9ac2-1eac327eafc8"
+    },
+    {
+      "title": "2. 主动性与被动性并存的用户",
+      "level": 2,
+      "page": 199,
+      "node_id": "9124c85f-4480-51b4-8d2c-c413058917d0"
+    },
+    {
+      "title": "三、 作为内容生产者的用户",
+      "level": 3,
+      "page": 200,
+      "node_id": "3811b39d-c5a1-5fd0-92c5-b431ab103535"
+    },
+    {
+      "title": "1. 从生产者来看",
+      "level": 2,
+      "page": 200,
+      "node_id": "86775e01-2049-547b-aa7d-808fef859fea"
+    },
+    {
+      "title": "2. 从产品特点来看",
+      "level": 2,
+      "page": 200,
+      "node_id": "3867ebc2-d0c8-57ac-870a-eab82c0c8980"
+    },
+    {
+      "title": "3. 从目标用户来看",
+      "level": 2,
+      "page": 200,
+      "node_id": "adc553f2-cb55-52b1-b0fe-a56ef0f96b64"
+    },
+    {
+      "title": "4. 从生产过程来看",
+      "level": 2,
+      "page": 201,
+      "node_id": "18e993c2-bd39-5b7b-924d-ebfcbfedb7f6"
+    },
+    {
+      "title": "5. 从传播过程来看",
+      "level": 2,
+      "page": 201,
+      "node_id": "0380bf16-f96b-550e-a7e4-3e425a4504be"
+    },
+    {
+      "title": "第三节 出版客户运营服务",
+      "level": 2,
+      "page": 202,
+      "node_id": "97527fd7-dea2-511d-9823-6d6353821f0a"
+    },
+    {
+      "title": "一、 出版客户运营服务的意义",
+      "level": 3,
+      "page": 202,
+      "node_id": "b91240c4-68b0-5075-8469-fd1911244d39"
+    },
+    {
+      "title": "二、 出版客户运营服务策略",
+      "level": 3,
+      "page": 202,
+      "node_id": "eb80f271-f933-57f2-ade0-d7b3188bdba8"
+    },
+    {
+      "title": "1. 出版客户资源开发策略",
+      "level": 2,
+      "page": 203,
+      "node_id": "fe17dbff-5614-5858-a529-755c5b571792"
+    },
+    {
+      "title": "2. 出版客户关系管理策略",
+      "level": 2,
+      "page": 203,
+      "node_id": "4020faea-a59e-5485-920c-14c9c8fbe4d5"
+    },
+    {
+      "title": "3. 传统出版客户资源开发 (1)图书展览会",
+      "level": 2,
+      "page": 204,
+      "node_id": "d0c1bb96-f31a-50d1-9de0-2fd9f3c2a7fc"
+    },
+    {
+      "title": "(2)图书订货会",
+      "level": 3,
+      "page": 204,
+      "node_id": "f27610a6-6106-55ca-9ef7-c69874860115"
+    },
+    {
+      "title": "(3)读者俱乐部",
+      "level": 3,
+      "page": 205,
+      "node_id": "9c4912f7-17e3-5eea-8adc-70342f5aba6b"
+    },
+    {
+      "title": "(4)读者服务",
+      "level": 3,
+      "page": 205,
+      "node_id": "984a6ec8-04dd-52f8-80d1-07fc49151e73"
+    },
+    {
+      "title": "(5)其他",
+      "level": 3,
+      "page": 205,
+      "node_id": "ccb61d5e-fbbd-5b5d-95b8-80bcbf7a26a0"
+    },
+    {
+      "title": "4. 网络时代出版用户服务",
+      "level": 2,
+      "page": 206,
+      "node_id": "a8ffd1f6-0d6b-5a18-bc34-f07c4047cdcb"
+    },
+    {
+      "title": "(1)出版企业门户网站运营",
+      "level": 3,
+      "page": 206,
+      "node_id": "492038a0-6c64-5899-b1ce-6de6153221ee"
+    },
+    {
+      "title": "(2)在线学术平台科技服务",
+      "level": 3,
+      "page": 206,
+      "node_id": "18f5ca7f-c5a7-5f46-92b7-ae4044417573"
+    },
+    {
+      "title": "(3)网络文学平台用户参与",
+      "level": 3,
+      "page": 208,
+      "node_id": "9c306fd5-2925-5b6c-87d5-03e24673a2d6"
+    },
+    {
+      "title": "(4)新媒体用户知识服务 ① 移动阅读应用",
+      "level": 3,
+      "page": 208,
+      "node_id": "a5df20f1-6403-56f8-adde-4ba544f347d0"
+    },
+    {
+      "title": "② 知识付费平台",
+      "level": 4,
+      "page": 209,
+      "node_id": "ccb5712c-7c8b-53ee-89bf-f24806e62dae"
+    },
+    {
+      "title": "③ 网络直播平台",
+      "level": 4,
+      "page": 210,
+      "node_id": "0b6dc50d-bf17-5aba-b733-c57c734f3b97"
+    },
+    {
+      "title": "第八章 内容资源 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 212,
+      "node_id": "60fdc7c1-f01a-5555-8fa1-10e4f3816181"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 212,
+      "node_id": "c474fb05-74ac-5464-b4dc-a67890e40511"
+    },
+    {
+      "title": "第一节 内容资源概述 一、 内容资源的概念",
+      "level": 2,
+      "page": 213,
+      "node_id": "d36a177e-1153-5c63-97ce-b33440e23d29"
+    },
+    {
+      "title": "二、 数字内容资源",
+      "level": 3,
+      "page": 213,
+      "node_id": "46bd6c1f-5d4e-58b1-9084-4f01db462e21"
+    },
+    {
+      "title": "三、 数字内容资源的类型",
+      "level": 3,
+      "page": 213,
+      "node_id": "113e11ee-3168-5a6b-b1ae-4634d3188de3"
+    },
+    {
+      "title": "1. 按表现形式分类",
+      "level": 2,
+      "page": 213,
+      "node_id": "090c803a-7d53-577b-91ca-8d0f49af10a9"
+    },
+    {
+      "title": "(2)文本",
+      "level": 3,
+      "page": 214,
+      "node_id": "c9b5a0ea-7c2e-51ef-b4ad-ed8c9ff99628"
+    },
+    {
+      "title": "(3)图像",
+      "level": 3,
+      "page": 214,
+      "node_id": "1cba61c5-02a1-5fcf-a6d1-50292f77cd00"
+    },
+    {
+      "title": "(4)音频",
+      "level": 3,
+      "page": 214,
+      "node_id": "695cbdc6-bbd2-59ab-8978-8be80063394c"
+    },
+    {
+      "title": "(5)视频",
+      "level": 3,
+      "page": 214,
+      "node_id": "42772ba2-9f6e-5ae8-a083-876879adae9f"
+    },
+    {
+      "title": "(6)软件",
+      "level": 3,
+      "page": 214,
+      "node_id": "5d00011c-cf38-56f4-9a41-5c80673e1474"
+    },
+    {
+      "title": "(7)复合数字对象",
+      "level": 3,
+      "page": 214,
+      "node_id": "54b25bbe-b1a5-55c6-b36d-4d021eee3603"
+    },
+    {
+      "title": "2. 按生产流程分类的内容",
+      "level": 2,
+      "page": 215,
+      "node_id": "dd9b5e92-dfe4-5083-bf79-dc9f53e70f90"
+    },
+    {
+      "title": "(1)原生数字内容资源",
+      "level": 3,
+      "page": 215,
+      "node_id": "4b45d424-f9c6-5e6a-8322-8c0979892909"
+    },
+    {
+      "title": "(2)非原生数字内容",
+      "level": 3,
+      "page": 215,
+      "node_id": "b012370e-2eb8-5da1-8bc7-dca095d93d2b"
+    },
+    {
+      "title": "(3)素材型内容资源",
+      "level": 3,
+      "page": 215,
+      "node_id": "056c31e6-2330-5dc1-9478-ede59af323ff"
+    },
+    {
+      "title": "(4)产品型内容资源",
+      "level": 3,
+      "page": 215,
+      "node_id": "b50d4fc7-bb72-506a-a86e-d28454acf1f1"
+    },
+    {
+      "title": "3. 按不同标准划分的元数据",
+      "level": 2,
+      "page": 215,
+      "node_id": "357fde82-e23a-5f90-a331-c8cd6f68c965"
+    },
+    {
+      "title": "4. 内容资源的粒度",
+      "level": 2,
+      "page": 216,
+      "node_id": "b4b85529-7dda-5690-9d2f-ca605527ade6"
+    },
+    {
+      "title": "第二节 内容资源管理",
+      "level": 2,
+      "page": 216,
+      "node_id": "c6de3dd3-9ff7-5c9d-bcd0-7ba85378b507"
+    },
+    {
+      "title": "一、 内容资源管理的概念",
+      "level": 3,
+      "page": 217,
+      "node_id": "98acf7fb-205a-558d-8dc5-8a9702885391"
+    },
+    {
+      "title": "二、 内容资源管理活动",
+      "level": 3,
+      "page": 217,
+      "node_id": "db1e2ee0-8918-5f6a-89ac-f6eda4cc796f"
+    },
+    {
+      "title": "1. 数字内容管理平台建设",
+      "level": 2,
+      "page": 217,
+      "node_id": "f4f29890-0ed9-5d2e-8093-6398647510ac"
+    },
+    {
+      "title": "2. 内容资源标准体系建设",
+      "level": 2,
+      "page": 217,
+      "node_id": "965a5d80-2b7a-5d6b-97db-691a8bcf3247"
+    },
+    {
+      "title": "3. 内容资源管理制度和专业队伍建设",
+      "level": 2,
+      "page": 218,
+      "node_id": "70cdc5ef-8f97-5c4c-b6e0-6fca81aab576"
+    },
+    {
+      "title": "4. 内容资源的全生命周期管理",
+      "level": 2,
+      "page": 218,
+      "node_id": "5d71a684-5615-5003-acc4-ee528ae67871"
+    },
+    {
+      "title": "三、 内容资源管理面临的挑战",
+      "level": 3,
+      "page": 219,
+      "node_id": "13495f90-0f15-5567-ab26-e873a02b051d"
+    },
+    {
+      "title": "1. 内容资源的海量异构特性带来技术挑战",
+      "level": 2,
+      "page": 219,
+      "node_id": "4475c816-3054-5b7e-b61b-7b12ad426491"
+    },
+    {
+      "title": "2. 数字内容资源价值与权利管理体系尚未成熟",
+      "level": 2,
+      "page": 219,
+      "node_id": "eab71094-fb90-585f-9232-cb5c12f8d16e"
+    },
+    {
+      "title": "第三节 内容资源管理的生命周期",
+      "level": 2,
+      "page": 219,
+      "node_id": "801d3a6e-1dd1-500d-ab59-ef90a9356eb2"
+    },
+    {
+      "title": "一、 内容资源的采集",
+      "level": 3,
+      "page": 219,
+      "node_id": "3ab844e3-35d3-5d36-ba8f-0e4e24e23753"
+    },
+    {
+      "title": "二、 内容资源的处理",
+      "level": 3,
+      "page": 220,
+      "node_id": "a24f0a49-7d2b-5698-abe1-132e09b77df4"
+    },
+    {
+      "title": "1. 非数字化内容资源的数字化加工",
+      "level": 2,
+      "page": 220,
+      "node_id": "b839e803-9c1d-5078-b4af-7bd2514b14f4"
+    },
+    {
+      "title": "2. 数字内容的序化组织",
+      "level": 2,
+      "page": 220,
+      "node_id": "2077904c-647e-57f6-947d-4b0c6fff5018"
+    },
+    {
+      "title": "(1)基于形式特征的序化方法",
+      "level": 3,
+      "page": 221,
+      "node_id": "fccaede4-48c8-559c-8c10-95311e6812dd"
+    },
+    {
+      "title": "(2)基于主题特征的序化方法",
+      "level": 3,
+      "page": 221,
+      "node_id": "54ea7d52-b327-533e-8543-b2a1cea6cd40"
+    },
+    {
+      "title": "① 分类组织法",
+      "level": 4,
+      "page": 221,
+      "node_id": "620dfa1a-95c5-559c-b9f8-e9f5e7fc019e"
+    },
+    {
+      "title": "② 主题组织法",
+      "level": 4,
+      "page": 222,
+      "node_id": "9bfaf24b-c756-5e32-8198-27519f1ef404"
+    },
+    {
+      "title": "③ 大众分类法",
+      "level": 4,
+      "page": 222,
+      "node_id": "2df467be-82cb-534b-b4c0-ec91bcf7cb30"
+    },
+    {
+      "title": "(3)基于内容效用的序化方法",
+      "level": 3,
+      "page": 222,
+      "node_id": "8f17945d-0ad4-53f3-9f6e-c7f5d23be538"
+    },
+    {
+      "title": "3. 内容标引",
+      "level": 2,
+      "page": 222,
+      "node_id": "b2cc3f33-9335-5bdb-8295-42fa10872f2d"
+    },
+    {
+      "title": "(1)分类标引和主题标引",
+      "level": 3,
+      "page": 222,
+      "node_id": "f7336928-3295-5a6d-95ba-6774048cf951"
+    },
+    {
+      "title": "(2)受控标引和自由标引",
+      "level": 3,
+      "page": 222,
+      "node_id": "ed09eb14-31a6-547c-bcb8-0ffa648d222e"
+    },
+    {
+      "title": "4. 元数据著录",
+      "level": 2,
+      "page": 223,
+      "node_id": "e7578300-7bfa-5eea-bff0-fafe82d8bdec"
+    },
+    {
+      "title": "(1)DC 核心集",
+      "level": 3,
+      "page": 223,
+      "node_id": "3274995e-52fe-55ca-b687-ac3b1bb7fefe"
+    },
+    {
+      "title": "(3)MARC",
+      "level": 3,
+      "page": 224,
+      "node_id": "46c272fd-cd13-504e-8f2a-8622a482b302"
+    },
+    {
+      "title": "三、 内容资源的存储",
+      "level": 3,
+      "page": 224,
+      "node_id": "e7938c73-561d-5c0f-a258-a9eed1024172"
+    },
+    {
+      "title": "1. 内容分级存储",
+      "level": 2,
+      "page": 224,
+      "node_id": "9cf22606-f1a7-5620-a895-6deb545aa743"
+    },
+    {
+      "title": "(1)在线存储",
+      "level": 3,
+      "page": 224,
+      "node_id": "668ffc45-8323-50a2-b218-e1d5987809c2"
+    },
+    {
+      "title": "(2)云存储",
+      "level": 3,
+      "page": 224,
+      "node_id": "caa423f1-4911-5062-9a52-e50b46689d94"
+    },
+    {
+      "title": "(3)离线存储",
+      "level": 3,
+      "page": 225,
+      "node_id": "4ebfac91-13eb-5795-9609-a6c872dd5017"
+    },
+    {
+      "title": "(4)近线存储",
+      "level": 3,
+      "page": 225,
+      "node_id": "2c31e731-eaa0-5342-973e-736862435d38"
+    },
+    {
+      "title": "2. 内容资源备份",
+      "level": 2,
+      "page": 225,
+      "node_id": "5341a316-14c8-522e-adae-b8e3348a3da9"
+    },
+    {
+      "title": "(1)根据备份的粒度， 可将备份分为全量备份、 差异备份和增量备份三种方式",
+      "level": 3,
+      "page": 225,
+      "node_id": "ea36ab1e-d69b-536c-9455-95aa2909cf09"
+    },
+    {
+      "title": "(2)根据备份的存储介质， 分为硬盘备份、 光盘备份和磁带备份",
+      "level": 3,
+      "page": 225,
+      "node_id": "f96b9052-6dd1-5fed-b046-128add2a6fe4"
+    },
+    {
+      "title": "(3)根据备份时间间隔， 分为在线实时备份和离线定期备份",
+      "level": 3,
+      "page": 225,
+      "node_id": "f5f35f8c-5f7f-51d3-8fe2-92ab0d59e1a7"
+    },
+    {
+      "title": "(4)按照备份系统的准备程度， 分为冷备份和热备份两类",
+      "level": 3,
+      "page": 225,
+      "node_id": "dbb3c140-3eed-5f7f-a4d9-21b835312245"
+    },
+    {
+      "title": "四、 内容资源的利用",
+      "level": 3,
+      "page": 226,
+      "node_id": "f54c8e14-7d02-58ec-ae50-149aa045bc5a"
+    },
+    {
+      "title": "(1)手工检索",
+      "level": 4,
+      "page": 226,
+      "node_id": "3e9447d6-eeb9-552c-a2a3-b2e3689521eb"
+    },
+    {
+      "title": "(2)自动化检索",
+      "level": 4,
+      "page": 226,
+      "node_id": "51b65d28-0d69-521a-9036-ab8a58ac5b05"
+    },
+    {
+      "title": "① 基于关键词的检索方法",
+      "level": 5,
+      "page": 226,
+      "node_id": "a755087d-4cff-5986-ad86-c8e4a564478f"
+    },
+    {
+      "title": "② 基于元数据的检索方法",
+      "level": 5,
+      "page": 226,
+      "node_id": "bf5bd606-820e-50dc-a619-f225e13841fc"
+    },
+    {
+      "title": "③ 基于内容的检索方法",
+      "level": 5,
+      "page": 226,
+      "node_id": "f5236a55-e589-5044-a493-4e1efeea7b33"
+    },
+    {
+      "title": "五、 内容资源的长期保存与迁移",
+      "level": 3,
+      "page": 227,
+      "node_id": "aa9f6836-db45-5177-88ca-38d3ece88bb8"
+    },
+    {
+      "title": "1. 内容资源迁移的概念和类型",
+      "level": 2,
+      "page": 227,
+      "node_id": "24aec14c-43d6-5474-9168-90d2ce4da8b2"
+    },
+    {
+      "title": "2. 内容资源迁移的风险评估和效果评估",
+      "level": 2,
+      "page": 228,
+      "node_id": "61900d97-4b30-5085-8b03-7175ad269f99"
+    },
+    {
+      "title": "(1)内容完整性",
+      "level": 3,
+      "page": 228,
+      "node_id": "a935c714-3664-5536-a552-4af17f770043"
+    },
+    {
+      "title": "(2)参考完整性",
+      "level": 3,
+      "page": 228,
+      "node_id": "bea001e7-a972-5193-a37b-495383998649"
+    },
+    {
+      "title": "(3)功能完整性",
+      "level": 3,
+      "page": 228,
+      "node_id": "664c0e2d-e08c-5528-bc25-299a14a991f9"
+    },
+    {
+      "title": "(3)迁移活动的完整记录",
+      "level": 3,
+      "page": 228,
+      "node_id": "b9ad3e0f-9b17-5c3e-948b-fcfe061bdf06"
+    },
+    {
+      "title": "第四节 内容资源的开发与利用",
+      "level": 2,
+      "page": 228,
+      "node_id": "7fd334f2-d281-56da-96c8-8631a394a1ba"
+    },
+    {
+      "title": "一、 内容资源价值的影响因素",
+      "level": 3,
+      "page": 229,
+      "node_id": "de65625e-e9b8-515d-9061-4fb1f1ebfc22"
+    },
+    {
+      "title": "1. 成本要素",
+      "level": 2,
+      "page": 229,
+      "node_id": "40440ed0-2247-5caf-8355-b2c890e20323"
+    },
+    {
+      "title": "2. 版权要素",
+      "level": 2,
+      "page": 229,
+      "node_id": "a0a390fd-9c90-529c-8b3c-3f3a7aed16e7"
+    },
+    {
+      "title": "3. 市场要素",
+      "level": 2,
+      "page": 230,
+      "node_id": "544f78a5-6209-544a-9528-d98fefb591c0"
+    },
+    {
+      "title": "(1)流行性",
+      "level": 3,
+      "page": 230,
+      "node_id": "56ff563b-97cc-5e4d-aad1-90ac0c907df4"
+    },
+    {
+      "title": "(2)垄断性",
+      "level": 3,
+      "page": 230,
+      "node_id": "c3bee297-e0b4-5541-a553-d653b98c41d1"
+    },
+    {
+      "title": "(3)稳定性",
+      "level": 3,
+      "page": 230,
+      "node_id": "80857bd6-404b-54a1-8e38-93e36178a8d8"
+    },
+    {
+      "title": "4. 服务要素",
+      "level": 2,
+      "page": 230,
+      "node_id": "7653e493-40d4-5fae-973d-4fcccb527a5f"
+    },
+    {
+      "title": "(1)交互性",
+      "level": 3,
+      "page": 231,
+      "node_id": "27edcf8f-5be6-52cb-b2eb-79768123a58a"
+    },
+    {
+      "title": "(2)便捷性",
+      "level": 3,
+      "page": 231,
+      "node_id": "1baf78b7-b5eb-5ae7-b9be-21831533c188"
+    },
+    {
+      "title": "(3)安全性",
+      "level": 3,
+      "page": 231,
+      "node_id": "c1ab49d8-179d-5f32-a354-7de9e432e8c7"
+    },
+    {
+      "title": "(4)易获得性",
+      "level": 3,
+      "page": 231,
+      "node_id": "e09b3ccf-cb80-5ea6-ace2-cd5d96474768"
+    },
+    {
+      "title": "(5)易操作性",
+      "level": 3,
+      "page": 231,
+      "node_id": "6e7eb25c-7ee1-5c9e-b787-4c2f3779c9e3"
+    },
+    {
+      "title": "二、 内容资源的权利与风险管理",
+      "level": 3,
+      "page": 231,
+      "node_id": "74e05ce3-9c48-5c66-8b6c-4fa51004a1a8"
+    },
+    {
+      "title": "1. 权利管理",
+      "level": 2,
+      "page": 231,
+      "node_id": "94a1bb50-a530-56cf-a84c-1610f137063b"
+    },
+    {
+      "title": "(1)所有权管理",
+      "level": 3,
+      "page": 231,
+      "node_id": "46247586-9a5c-5d43-b97e-f692e9ede968"
+    },
+    {
+      "title": "(2)经营管理",
+      "level": 3,
+      "page": 232,
+      "node_id": "0fc6825d-2d33-5b35-a99b-13c1c9c6b4a7"
+    },
+    {
+      "title": "(3)收益管理",
+      "level": 3,
+      "page": 232,
+      "node_id": "6c63c652-46cf-5ceb-a6ee-a33a2dd4212c"
+    },
+    {
+      "title": "2. 风险管理",
+      "level": 2,
+      "page": 232,
+      "node_id": "dccf2cc7-c0f7-58c1-a9c7-1575987d4f52"
+    },
+    {
+      "title": "(1)国家政策的调整",
+      "level": 3,
+      "page": 232,
+      "node_id": "2d734b45-c09e-544f-9dd9-437f70f72d92"
+    },
+    {
+      "title": "(2)版权侵权",
+      "level": 3,
+      "page": 232,
+      "node_id": "af90a537-69f6-5b2b-8165-023efec82232"
+    },
+    {
+      "title": "(3)技术带来的内容稳定性问题",
+      "level": 3,
+      "page": 233,
+      "node_id": "8b676d2d-9a20-5cb8-a154-5deac3282178"
+    },
+    {
+      "title": "第九章 出版技术",
+      "level": 1,
+      "page": 234,
+      "node_id": "5ebeeb10-aad4-504f-8174-d242badc0694"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 234,
+      "node_id": "3e4829d5-7307-50d9-92b7-0c18ed5605d4"
+    },
+    {
+      "title": "第一节 内容、 读者和传输技术",
+      "level": 2,
+      "page": 235,
+      "node_id": "f48b5dbb-2380-52ba-abea-db2ed956e398"
+    },
+    {
+      "title": "第二节 出版物生产技术",
+      "level": 2,
+      "page": 237,
+      "node_id": "77b4bed9-f505-545a-a801-f90867cf9617"
+    },
+    {
+      "title": "一、 出版内容形态",
+      "level": 3,
+      "page": 237,
+      "node_id": "73acf31a-9538-5558-a5f7-68a55d90cbc3"
+    },
+    {
+      "title": "二、 内容数字化",
+      "level": 3,
+      "page": 239,
+      "node_id": "957b5499-270d-58e6-95e1-fc5b928982da"
+    },
+    {
+      "title": "三、 数字内容组织语言标准",
+      "level": 3,
+      "page": 242,
+      "node_id": "1ac6a166-3bd6-57c8-be5c-2ca406450c0d"
+    },
+    {
+      "title": "1. HTML 与 XML",
+      "level": 2,
+      "page": 242,
+      "node_id": "886dc1b4-f22d-5c66-9a4e-64820e6ab8f5"
+    },
+    {
+      "title": "2. PostScript 和 PDF",
+      "level": 2,
+      "page": 245,
+      "node_id": "095863d2-ed76-5ece-9f75-6839162e2168"
+    },
+    {
+      "title": "第三节 用户消费技术",
+      "level": 2,
+      "page": 246,
+      "node_id": "68dfe38e-bf8b-541b-a39c-b5e4f87adf15"
+    },
+    {
+      "title": "一、 数据挖掘",
+      "level": 3,
+      "page": 246,
+      "node_id": "a071dc9b-af08-5687-86c8-4c1231fb2632"
+    },
+    {
+      "title": "二、 用户建模",
+      "level": 3,
+      "page": 247,
+      "node_id": "ac5806c3-b1cc-5e80-960c-f64cf540c865"
+    },
+    {
+      "title": "三、 内容推荐",
+      "level": 3,
+      "page": 250,
+      "node_id": "e1300af8-161b-50d9-a64a-20b527dd1bba"
+    },
+    {
+      "title": "第四节 出版管理技术",
+      "level": 2,
+      "page": 253,
+      "node_id": "91d030bb-507a-5993-9f35-80a4de162677"
+    },
+    {
+      "title": "一、 条形码",
+      "level": 3,
+      "page": 253,
+      "node_id": "ad3664d2-9703-53be-be6d-6d5425bb1bf9"
+    },
+    {
+      "title": "二、 二维码",
+      "level": 3,
+      "page": 254,
+      "node_id": "a98d2bd0-931b-560a-a3ee-c8c3daaef424"
+    },
+    {
+      "title": "三、 数字水印",
+      "level": 3,
+      "page": 256,
+      "node_id": "664fecd4-6464-58d5-8fe0-6b21dc3e9aab"
+    },
+    {
+      "title": "四、 区块链",
+      "level": 3,
+      "page": 257,
+      "node_id": "75574623-7946-54ce-b280-7272848ccf51"
+    },
+    {
+      "title": "第十章 编 辑 ∗ 本章知识点提要",
+      "level": 2,
+      "page": 265,
+      "node_id": "9b37536b-2646-5a78-86d9-6634eea91c3b"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 3,
+      "page": 265,
+      "node_id": "723f251d-7661-5aad-9d08-d3673d16c95a"
+    },
+    {
+      "title": "第一节 编辑理论",
+      "level": 2,
+      "page": 265,
+      "node_id": "f18228a0-d86a-506e-a52d-877ea3abb2ee"
+    },
+    {
+      "title": "一、 我国编辑历史",
+      "level": 3,
+      "page": 266,
+      "node_id": "4cc2908a-5c73-51e1-8e93-d8cfe333dc70"
+    },
+    {
+      "title": "二、 编辑的本质与特点",
+      "level": 3,
+      "page": 267,
+      "node_id": "83250842-084a-5a3c-bb2f-72b678272bbe"
+    },
+    {
+      "title": "1. 编辑活动的本质",
+      "level": 2,
+      "page": 268,
+      "node_id": "b711a1ef-d584-579b-a988-4ae247762835"
+    },
+    {
+      "title": "(1)编辑活动是一种文化活动",
+      "level": 3,
+      "page": 268,
+      "node_id": "969f883e-7b42-5710-9d9a-64728a908524"
+    },
+    {
+      "title": "(2)编辑活动是对文化产品进行选择、 优化的活动",
+      "level": 3,
+      "page": 268,
+      "node_id": "90baace4-b2f4-5a3a-9d32-883d4e3f06ba"
+    },
+    {
+      "title": "(3)编辑活动是对文化产品的再创造活动",
+      "level": 3,
+      "page": 268,
+      "node_id": "65f99c25-d878-5f8d-853e-e7f6777f2579"
+    },
+    {
+      "title": "2. 编辑工作的特点",
+      "level": 2,
+      "page": 269,
+      "node_id": "bed1b104-10d6-52a1-ac91-c909ad6041a9"
+    },
+    {
+      "title": "(1)思想性",
+      "level": 3,
+      "page": 269,
+      "node_id": "944765a4-124e-5b71-89a4-d56fac9d9144"
+    },
+    {
+      "title": "(2)科学性",
+      "level": 3,
+      "page": 269,
+      "node_id": "44311345-8d75-5091-bc45-206fa42ffb2a"
+    },
+    {
+      "title": "(3)创造性",
+      "level": 3,
+      "page": 269,
+      "node_id": "c53492d1-8981-5d6b-a08d-b901b1230e56"
+    },
+    {
+      "title": "(4)专业性",
+      "level": 3,
+      "page": 270,
+      "node_id": "b810b317-1587-5da7-b6ca-c5b1f3a7c836"
+    },
+    {
+      "title": "三、 编辑的主体与客体",
+      "level": 3,
+      "page": 270,
+      "node_id": "c0ac8e7c-9e31-54a2-9a1e-ebd4442ab3b4"
+    },
+    {
+      "title": "1. 编辑的主体",
+      "level": 2,
+      "page": 270,
+      "node_id": "fd764a2f-e54b-5628-be90-cb0bccddb193"
+    },
+    {
+      "title": "(1)能动性",
+      "level": 3,
+      "page": 271,
+      "node_id": "abad1f90-d6dd-5d5b-9fa5-b7b63b66a495"
+    },
+    {
+      "title": "(2)创造性",
+      "level": 3,
+      "page": 271,
+      "node_id": "930544dd-9cc9-5fac-ba82-945c96c0a8d8"
+    },
+    {
+      "title": "(3)选择性",
+      "level": 3,
+      "page": 271,
+      "node_id": "8b963bb1-2674-56e9-aa21-6499268eda9f"
+    },
+    {
+      "title": "2. 编辑的客体",
+      "level": 2,
+      "page": 271,
+      "node_id": "af47a3c5-dd9b-50fe-9900-0a6d1cf93dc4"
+    },
+    {
+      "title": "第二节 编辑实务 一、 编辑工作流程",
+      "level": 2,
+      "page": 272,
+      "node_id": "5454cf80-2e13-573b-b84f-c61bcdebd288"
+    },
+    {
+      "title": "1. 信息收集与分析",
+      "level": 2,
+      "page": 272,
+      "node_id": "e35dcbcf-b108-5c66-9ca5-4621d1feff71"
+    },
+    {
+      "title": "(1)社会信息",
+      "level": 3,
+      "page": 272,
+      "node_id": "ef873084-574c-5a3b-b5f4-82fde5054ac9"
+    },
+    {
+      "title": "(2)行业信息",
+      "level": 4,
+      "page": 273,
+      "node_id": "8f85dd82-d73f-526f-9dbc-9a98b20adfef"
+    },
+    {
+      "title": "(3)作者信息",
+      "level": 5,
+      "page": 274,
+      "node_id": "5651ce4b-d235-58b9-a403-e2fb8b175cd4"
+    },
+    {
+      "title": "(4)读者信息",
+      "level": 5,
+      "page": 274,
+      "node_id": "c73be6f3-6825-5991-b019-346928a4d99c"
+    },
+    {
+      "title": "2. 选题策划",
+      "level": 2,
+      "page": 275,
+      "node_id": "5c70c550-2e9f-577c-9e03-ff19ed361a66"
+    },
+    {
+      "title": "3. 组稿",
+      "level": 1,
+      "page": 275,
+      "node_id": "69b0cbea-02fb-5792-aba8-e6fb0179d71c"
+    },
+    {
+      "title": "(1)组稿的方式",
+      "level": 2,
+      "page": 275,
+      "node_id": "954be6b7-875e-51b2-980e-3a0a95e7e9d1"
+    },
+    {
+      "title": "(2)组稿的步骤",
+      "level": 2,
+      "page": 276,
+      "node_id": "b23751b6-eebe-5927-929a-50825167401c"
+    },
+    {
+      "title": "4. 审稿",
+      "level": 1,
+      "page": 276,
+      "node_id": "16bb2763-8331-537b-a3cc-6cba06796341"
+    },
+    {
+      "title": "(1)审稿标准",
+      "level": 2,
+      "page": 276,
+      "node_id": "44c00caa-0e98-5387-8cb1-126ec2a2adf0"
+    },
+    {
+      "title": "(2)审稿制度",
+      "level": 2,
+      "page": 277,
+      "node_id": "87925ec3-232a-55b7-ad37-a17b861713cf"
+    },
+    {
+      "title": "5. 编辑加工",
+      "level": 2,
+      "page": 277,
+      "node_id": "92077a16-601c-5c6e-bdd9-910b01f90f14"
+    },
+    {
+      "title": "6. 校对",
+      "level": 1,
+      "page": 278,
+      "node_id": "49f4d14e-be92-5692-90bd-dfd440c272f8"
+    },
+    {
+      "title": "(1)校对方法",
+      "level": 2,
+      "page": 278,
+      "node_id": "8e0016a3-6763-5eb7-ba3d-56f78a60015a"
+    },
+    {
+      "title": "(2)校对流程",
+      "level": 2,
+      "page": 279,
+      "node_id": "83a89add-dd0a-5c0b-9482-7bec5e8c26f1"
+    },
+    {
+      "title": "7. 装帧设计",
+      "level": 2,
+      "page": 279,
+      "node_id": "055d9112-c6a8-55e7-9aa0-e9e8d5c7e381"
+    },
+    {
+      "title": "8. 营销宣传",
+      "level": 2,
+      "page": 279,
+      "node_id": "b33cb8b8-475c-53ff-afe8-10e23b63eaf0"
+    },
+    {
+      "title": "二、 编辑人员构成",
+      "level": 4,
+      "page": 280,
+      "node_id": "03ea484a-a5be-546b-bd02-a39d20823641"
+    },
+    {
+      "title": "1. 文字编辑和美术编辑",
+      "level": 2,
+      "page": 280,
+      "node_id": "620a554e-4e59-5d55-9b3a-98da15a6b29d"
+    },
+    {
+      "title": "2. 总编辑和责任编辑",
+      "level": 2,
+      "page": 280,
+      "node_id": "2430fa22-e91d-507a-a167-52e958eb68b5"
+    },
+    {
+      "title": "3. 策划编辑、 组稿编辑和特约编辑",
+      "level": 2,
+      "page": 281,
+      "node_id": "283cfe13-fec1-55e5-9323-4279e9ff56b1"
+    },
+    {
+      "title": "4. 编辑委员会",
+      "level": 2,
+      "page": 281,
+      "node_id": "316984fd-dc97-5b78-8e71-fb03543888d4"
+    },
+    {
+      "title": "第十一章 复制与印刷 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 283,
+      "node_id": "05322fbf-a5f6-59ff-8d66-fcb15eeb1e6a"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 283,
+      "node_id": "38e688d6-e7dc-5648-b2b5-9388890b2415"
+    },
+    {
+      "title": "第一节 传统印刷技术",
+      "level": 2,
+      "page": 283,
+      "node_id": "b34e2227-fefc-5746-b1af-2ddfe77a1c75"
+    },
+    {
+      "title": "一、 印刷的概念",
+      "level": 3,
+      "page": 284,
+      "node_id": "ae5600ba-a6bb-5fd7-b7af-24004fa69b62"
+    },
+    {
+      "title": "1. 印刷的定义",
+      "level": 2,
+      "page": 284,
+      "node_id": "ee5be203-c55a-57ab-ac45-8445fcddaa4f"
+    },
+    {
+      "title": "2. 印刷的要素",
+      "level": 2,
+      "page": 285,
+      "node_id": "8451ab6d-bfbd-5a11-bc51-33e5a0eebfe6"
+    },
+    {
+      "title": "(1)原稿",
+      "level": 3,
+      "page": 285,
+      "node_id": "c5a7f376-dbb2-5da1-8034-bb11b4f88169"
+    },
+    {
+      "title": "(2)印版",
+      "level": 3,
+      "page": 286,
+      "node_id": "0533dfcc-5efb-5610-8f2d-8d0558b8d509"
+    },
+    {
+      "title": "(3)油墨",
+      "level": 3,
+      "page": 286,
+      "node_id": "7d00ef8c-c33d-556c-b369-8f1ffd883f68"
+    },
+    {
+      "title": "(4)承印物",
+      "level": 3,
+      "page": 286,
+      "node_id": "2d3bb3ee-9897-52d2-b2f8-7f5dbd42b4a2"
+    },
+    {
+      "title": "(5)印刷设备",
+      "level": 3,
+      "page": 287,
+      "node_id": "58782f23-3836-5695-a0e2-1e0fb0190a63"
+    },
+    {
+      "title": "3. 印刷的分类",
+      "level": 2,
+      "page": 287,
+      "node_id": "444acc5b-e855-50a3-8aae-dd02011dc67e"
+    },
+    {
+      "title": "二、 印前设计",
+      "level": 3,
+      "page": 288,
+      "node_id": "4848bad7-cebf-5224-96fd-86618bfce483"
+    },
+    {
+      "title": "1. 书籍装帧设计的要素",
+      "level": 2,
+      "page": 288,
+      "node_id": "7eb4fcf4-d183-5ec5-ba0e-19a6e02484ee"
+    },
+    {
+      "title": "2. 书籍装帧设计的内容",
+      "level": 2,
+      "page": 290,
+      "node_id": "ceae9d7d-d95b-5a9a-b583-ab50c25e99b5"
+    },
+    {
+      "title": "(1)开本设计",
+      "level": 3,
+      "page": 290,
+      "node_id": "f0bb322c-376b-5a30-bbcf-03cef8f361cf"
+    },
+    {
+      "title": "(2)封面封底设计",
+      "level": 3,
+      "page": 291,
+      "node_id": "29acb566-4819-5e51-bfea-4322c9aa14b9"
+    },
+    {
+      "title": "(3)版式设计",
+      "level": 3,
+      "page": 291,
+      "node_id": "52c2ae77-c148-571a-8cdd-489a927701a6"
+    },
+    {
+      "title": "三、 印前处理",
+      "level": 3,
+      "page": 292,
+      "node_id": "1de08350-8fb2-55e3-8c99-eeb150f9c0d1"
+    },
+    {
+      "title": "1. 图文输入",
+      "level": 2,
+      "page": 292,
+      "node_id": "62503cbb-c883-57f4-ab46-64a5b527405e"
+    },
+    {
+      "title": "2. 图文处理",
+      "level": 2,
+      "page": 292,
+      "node_id": "ec3a23d0-914e-55b9-a973-eced8131e5ed"
+    },
+    {
+      "title": "3. 图文输出",
+      "level": 2,
+      "page": 293,
+      "node_id": "6a822070-0d1d-5621-998a-f94cda3b2cdf"
+    },
+    {
+      "title": "四、 印刷",
+      "level": 3,
+      "page": 293,
+      "node_id": "a0be2826-8906-56b4-8662-bd49d3c25730"
+    },
+    {
+      "title": "1. 印刷的基本原理与基本计量单位",
+      "level": 2,
+      "page": 293,
+      "node_id": "4b80b9ab-2ff7-57b1-893a-4a922d3b91d9"
+    },
+    {
+      "title": "2. 印刷的主要方式",
+      "level": 2,
+      "page": 294,
+      "node_id": "0eb401b3-8fe6-5dd5-80b7-215d5cbd7ee6"
+    },
+    {
+      "title": "(1)平版印刷",
+      "level": 3,
+      "page": 294,
+      "node_id": "9dd444cf-4649-5266-bc97-acdceab50ad8"
+    },
+    {
+      "title": "(2)凸版印刷",
+      "level": 3,
+      "page": 295,
+      "node_id": "7b3f35db-d8f6-5b4d-8377-81ef42cff007"
+    },
+    {
+      "title": "(3)凹版印刷",
+      "level": 3,
+      "page": 295,
+      "node_id": "5feda56b-1cf3-54fc-83ad-d24d8923eecc"
+    },
+    {
+      "title": "(4)孔版印刷",
+      "level": 3,
+      "page": 295,
+      "node_id": "621322b6-d810-5945-9ae2-607f8807a585"
+    },
+    {
+      "title": "五、 印后加工",
+      "level": 3,
+      "page": 296,
+      "node_id": "08eb44c2-f01a-5ade-b0ed-067b25d74eea"
+    },
+    {
+      "title": "1. 书刊装订工艺",
+      "level": 2,
+      "page": 296,
+      "node_id": "a10ff868-3261-5cc2-9649-e1a8d957be68"
+    },
+    {
+      "title": "(1)平装装订",
+      "level": 3,
+      "page": 296,
+      "node_id": "7dac5657-f7b9-5b0d-b04e-6bcaa0bc49b6"
+    },
+    {
+      "title": "①胶背装订",
+      "level": 4,
+      "page": 297,
+      "node_id": "8d356b0c-abf8-53e4-8bb7-8901d87e5ca2"
+    },
+    {
+      "title": "②锁线订",
+      "level": 4,
+      "page": 297,
+      "node_id": "954abc8c-894a-55f3-b42b-b893579dfbfc"
+    },
+    {
+      "title": "③锁线胶背订",
+      "level": 4,
+      "page": 297,
+      "node_id": "00a02ddf-59c6-5cc6-8ab7-a61a982f11ca"
+    },
+    {
+      "title": "④无线胶背订",
+      "level": 4,
+      "page": 297,
+      "node_id": "ced7b865-a84e-5342-998b-65e5bf18a0cd"
+    },
+    {
+      "title": "⑤骑马订",
+      "level": 4,
+      "page": 297,
+      "node_id": "e9a15df4-b7e8-58b2-93a2-d18e44fbfd7d"
+    },
+    {
+      "title": "(2)精装装订",
+      "level": 3,
+      "page": 297,
+      "node_id": "487fd11b-f8b9-5ff2-8cf7-c64703b9e268"
+    },
+    {
+      "title": "①圆背精装",
+      "level": 4,
+      "page": 297,
+      "node_id": "be6e8c01-88e9-55e0-9d45-ddfe71de9e8e"
+    },
+    {
+      "title": "②平背精装",
+      "level": 4,
+      "page": 298,
+      "node_id": "94d61cc2-5da8-59d6-80ea-aeea12b65c92"
+    },
+    {
+      "title": "③软面精装",
+      "level": 4,
+      "page": 298,
+      "node_id": "35888c3f-3b71-5d0a-a1b5-90e712da88f6"
+    },
+    {
+      "title": "2. 书刊装订工艺的流程",
+      "level": 2,
+      "page": 298,
+      "node_id": "c877beb4-8b94-50da-a977-3d1ae8361602"
+    },
+    {
+      "title": "3. 书刊表面装饰加工",
+      "level": 2,
+      "page": 298,
+      "node_id": "f268b1c3-2360-5429-99d2-c556afac03c9"
+    },
+    {
+      "title": "第二节 数字印刷技术",
+      "level": 2,
+      "page": 299,
+      "node_id": "80656cb0-2598-58f1-b6ec-1e81637f3543"
+    },
+    {
+      "title": "一、 数字印刷概述",
+      "level": 3,
+      "page": 299,
+      "node_id": "c3d01124-1a3a-55d9-9a25-f98450adb8d2"
+    },
+    {
+      "title": "1. 数字印刷的概念",
+      "level": 2,
+      "page": 300,
+      "node_id": "f28a8201-6877-5a55-b97b-d9bd4a4d6379"
+    },
+    {
+      "title": "2. 其他新型印刷方式",
+      "level": 2,
+      "page": 301,
+      "node_id": "3a53797d-024d-5328-9cd5-53862da92c7c"
+    },
+    {
+      "title": "(1)数码印刷",
+      "level": 3,
+      "page": 301,
+      "node_id": "2b08c4ef-ff9b-5343-a6b1-0b015d6d4ca7"
+    },
+    {
+      "title": "(2)绿色印刷",
+      "level": 3,
+      "page": 302,
+      "node_id": "05cc44bc-ebb8-5ece-bcce-0f08e6fcd2a1"
+    },
+    {
+      "title": "(3)按需印刷",
+      "level": 3,
+      "page": 302,
+      "node_id": "9e9be21c-0170-5a14-908b-37988bf08848"
+    },
+    {
+      "title": "(4)可变数据印刷",
+      "level": 3,
+      "page": 303,
+      "node_id": "4894b19c-41fe-51a2-be08-839331bd622b"
+    },
+    {
+      "title": "3. 数字印刷的基本原理",
+      "level": 2,
+      "page": 303,
+      "node_id": "781fa51f-8e40-5727-a1b9-02a117d49851"
+    },
+    {
+      "title": "(1)静电成像数字印刷",
+      "level": 3,
+      "page": 303,
+      "node_id": "97d8aad1-f8a9-545f-8c5d-acc14fd3dec5"
+    },
+    {
+      "title": "①充电",
+      "level": 4,
+      "page": 304,
+      "node_id": "60abad68-8cf0-550f-8d5d-ff3eb53dd861"
+    },
+    {
+      "title": "②曝光成像",
+      "level": 4,
+      "page": 304,
+      "node_id": "00153b26-7720-52b5-92f6-f23c74ec364f"
+    },
+    {
+      "title": "③着墨(显影)",
+      "level": 4,
+      "page": 304,
+      "node_id": "31c77991-6a9c-5b97-af25-35c49dd52de8"
+    },
+    {
+      "title": "④转印(呈色剂的转移)",
+      "level": 4,
+      "page": 304,
+      "node_id": "4b4244d5-3d7c-5000-b0fc-390c2d33663f"
+    },
+    {
+      "title": "⑤呈色剂定影",
+      "level": 4,
+      "page": 304,
+      "node_id": "06082ba3-34b5-5b83-baa2-567b5804ed1e"
+    },
+    {
+      "title": "(2)喷墨成像印刷",
+      "level": 3,
+      "page": 304,
+      "node_id": "22ae55fe-ed00-50f6-ad52-f7cdc4ba5589"
+    },
+    {
+      "title": "二、 数字印刷流程",
+      "level": 3,
+      "page": 305,
+      "node_id": "aef82ca6-343b-54df-bc69-060557d58295"
+    },
+    {
+      "title": "1. 数字印前处理",
+      "level": 2,
+      "page": 305,
+      "node_id": "8660823c-ff90-5637-a386-3d70d2646079"
+    },
+    {
+      "title": "2. 数字打样",
+      "level": 2,
+      "page": 306,
+      "node_id": "936f33cd-7ac1-53c3-bf75-09653a2f1f22"
+    },
+    {
+      "title": "3. 数字印刷",
+      "level": 2,
+      "page": 307,
+      "node_id": "2e6e509d-7b1c-5fbd-b58a-6c376c026ee2"
+    },
+    {
+      "title": "4. 印后加工",
+      "level": 2,
+      "page": 307,
+      "node_id": "6b208733-4bd6-59fb-952e-0c8492a10845"
+    },
+    {
+      "title": "5. 数字印刷工作流程管理",
+      "level": 2,
+      "page": 307,
+      "node_id": "dfd56f84-ce0a-54d8-9fad-19c67b2d19b9"
+    },
+    {
+      "title": "6. 数字印刷质量检测与控制",
+      "level": 2,
+      "page": 308,
+      "node_id": "16bc47e4-f673-57ba-8f46-307e3a07521a"
+    },
+    {
+      "title": "三、 数字印刷的应用与发展",
+      "level": 3,
+      "page": 309,
+      "node_id": "e71e357a-7505-5ac0-ba53-efca08094fd3"
+    },
+    {
+      "title": "1. 云印刷",
+      "level": 2,
+      "page": 309,
+      "node_id": "8ef03f5b-614d-5df0-afe2-799423e7528e"
+    },
+    {
+      "title": "2. 印刷电商",
+      "level": 2,
+      "page": 310,
+      "node_id": "08975a60-292b-5329-ba59-feac01f6fb94"
+    },
+    {
+      "title": "3. 合版印刷",
+      "level": 2,
+      "page": 310,
+      "node_id": "3f1cee58-4404-5d55-b313-0f8ded7d906a"
+    },
+    {
+      "title": "4. 印刷智能化",
+      "level": 2,
+      "page": 310,
+      "node_id": "fadb4b89-3f5f-560a-90c6-5ce1d20a522c"
+    },
+    {
+      "title": "第十二章 发 行 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 312,
+      "node_id": "e9497e09-ac8c-5ada-a656-e7213f7c5255"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 312,
+      "node_id": "618be334-653b-53ab-9500-b3f45fb12d2a"
+    },
+    {
+      "title": "第一节 出版物发行的功能与意义",
+      "level": 2,
+      "page": 313,
+      "node_id": "2e059b13-0868-5aae-a58a-e2c9cef5648f"
+    },
+    {
+      "title": "一、 出版物发行的功能",
+      "level": 3,
+      "page": 313,
+      "node_id": "d8188f29-6308-50c3-a818-f791876369c6"
+    },
+    {
+      "title": "1. 组织商品",
+      "level": 2,
+      "page": 313,
+      "node_id": "dd69f031-9fcb-591e-a3b7-6aa2abcbb7f9"
+    },
+    {
+      "title": "2. 销售和宣传",
+      "level": 2,
+      "page": 313,
+      "node_id": "64390ce8-8da9-5d9a-9873-64da4b4e9a40"
+    },
+    {
+      "title": "3. 仓储",
+      "level": 1,
+      "page": 313,
+      "node_id": "97065a7f-b06f-5d50-b6ef-93f3566bb70b"
+    },
+    {
+      "title": "4. 运输",
+      "level": 1,
+      "page": 314,
+      "node_id": "e0d82f5e-5989-5f73-b48a-3e02e6775ebe"
+    },
+    {
+      "title": "5. 服务出版单位和读者",
+      "level": 2,
+      "page": 314,
+      "node_id": "5c554003-0da6-57d2-82d2-ab60666f664d"
+    },
+    {
+      "title": "二、 出版物发行的意义",
+      "level": 3,
+      "page": 314,
+      "node_id": "d87d39fa-3e85-575e-bb9f-23ff06cba217"
+    },
+    {
+      "title": "三、 不同出版物的发行",
+      "level": 3,
+      "page": 315,
+      "node_id": "2f47076b-31ca-514d-b6f1-526ccfd0635f"
+    },
+    {
+      "title": "1. 图书发行",
+      "level": 2,
+      "page": 315,
+      "node_id": "ba89546a-11e4-5056-bba1-113b2b220c57"
+    },
+    {
+      "title": "(1)总发行",
+      "level": 3,
+      "page": 315,
+      "node_id": "53ea1768-647e-5865-acb9-45826de46b14"
+    },
+    {
+      "title": "(2)公开发行",
+      "level": 3,
+      "page": 316,
+      "node_id": "7103b158-eb4a-5126-9eba-2be7a2e55490"
+    },
+    {
+      "title": "(3)系统发行",
+      "level": 3,
+      "page": 316,
+      "node_id": "4a00d161-88d2-5ffe-8921-79fc8a47dd79"
+    },
+    {
+      "title": "(4)内部发行",
+      "level": 3,
+      "page": 316,
+      "node_id": "fb40439b-297e-5bc1-88b5-81c32b1784ed"
+    },
+    {
+      "title": "(5)报刊发行",
+      "level": 3,
+      "page": 317,
+      "node_id": "456cb66b-00fa-5f6f-ab79-7589f6db59df"
+    },
+    {
+      "title": "第二节 发行渠道成员与管理",
+      "level": 2,
+      "page": 318,
+      "node_id": "a8302329-9340-570d-8301-6a020f3e5092"
+    },
+    {
+      "title": "一、 渠道成员",
+      "level": 3,
+      "page": 318,
+      "node_id": "91a7a6f4-c583-5367-8bf7-8c4afdc281b3"
+    },
+    {
+      "title": "1. 批发商",
+      "level": 2,
+      "page": 318,
+      "node_id": "c94507e3-9612-53c8-86f3-624654e34932"
+    },
+    {
+      "title": "2. 零售商",
+      "level": 2,
+      "page": 319,
+      "node_id": "bdf43dcf-d261-5374-8243-5d1572dacdb6"
+    },
+    {
+      "title": "(1)连锁书店",
+      "level": 3,
+      "page": 320,
+      "node_id": "a031d66d-70ad-54b5-a9c3-9c1226477606"
+    },
+    {
+      "title": "(2)独立书店",
+      "level": 3,
+      "page": 321,
+      "node_id": "9ea29212-caa3-5e89-9ed9-12e7134e9aa3"
+    },
+    {
+      "title": "(3)网上书店",
+      "level": 3,
+      "page": 321,
+      "node_id": "4fc875c9-8193-5551-b26e-9c2c55e26382"
+    },
+    {
+      "title": "(4)其他书店",
+      "level": 3,
+      "page": 322,
+      "node_id": "01689962-a9fa-5a71-b54f-491b0e4bbabb"
+    },
+    {
+      "title": "二、 目标读者",
+      "level": 3,
+      "page": 323,
+      "node_id": "6376618d-0b93-540c-99c0-8aad9326f30a"
+    },
+    {
+      "title": "1. 现实读者",
+      "level": 2,
+      "page": 323,
+      "node_id": "3ab2ca27-5493-5043-ac13-c29a4faebb8f"
+    },
+    {
+      "title": "2. 潜在读者",
+      "level": 2,
+      "page": 323,
+      "node_id": "0eb533a4-d7e9-55bd-955d-56b4cd51ab77"
+    },
+    {
+      "title": "3. 老年读者",
+      "level": 2,
+      "page": 324,
+      "node_id": "497010db-1c57-55e0-829d-c2636bcae51d"
+    },
+    {
+      "title": "4. 儿童读者",
+      "level": 2,
+      "page": 324,
+      "node_id": "9eaf4529-f739-5760-acca-1fde5a2925ed"
+    },
+    {
+      "title": "三、 渠道冲突与管理",
+      "level": 3,
+      "page": 325,
+      "node_id": "e21dfecb-4a0d-5c2c-83db-d625c40f41e1"
+    },
+    {
+      "title": "1. 发行渠道冲突",
+      "level": 2,
+      "page": 325,
+      "node_id": "161dca6e-d5e1-5118-a758-2cf639ae5bf0"
+    },
+    {
+      "title": "2. 发行渠道管理",
+      "level": 2,
+      "page": 325,
+      "node_id": "291c7662-b780-5a18-86d5-60d886d4cec1"
+    },
+    {
+      "title": "(1)渠道成员的选择",
+      "level": 3,
+      "page": 325,
+      "node_id": "5351ff15-eff9-5dd6-ab84-1a97b7918ee8"
+    },
+    {
+      "title": "(2)渠道激励",
+      "level": 3,
+      "page": 326,
+      "node_id": "6f5215e6-48b3-5e92-b210-e6a0e13dc2f0"
+    },
+    {
+      "title": "(3)渠道评估与调整",
+      "level": 3,
+      "page": 326,
+      "node_id": "5e54e74f-8af9-583f-bd6f-976526e79fb3"
+    },
+    {
+      "title": "(4)合理分配产销利润",
+      "level": 3,
+      "page": 326,
+      "node_id": "2eabd82e-e484-56bf-a5ef-d679bf38b91d"
+    },
+    {
+      "title": "(5)与发行渠道商签订协议， 以明确双方的权利义务",
+      "level": 3,
+      "page": 326,
+      "node_id": "86affe5e-ee9d-5860-8501-f4f3e0e989ed"
+    },
+    {
+      "title": "第三节 我国图书发行体系",
+      "level": 2,
+      "page": 327,
+      "node_id": "54f39ca7-625e-506b-ad7c-dc35d398834a"
+    },
+    {
+      "title": "一、 图书发行体系",
+      "level": 3,
+      "page": 327,
+      "node_id": "3517ffcd-f6d7-557f-8a33-d278bffa8947"
+    },
+    {
+      "title": "1. 我国图书发行体制的演变",
+      "level": 2,
+      "page": 327,
+      "node_id": "4faf23e2-c0c2-5618-b4f3-b87742459049"
+    },
+    {
+      "title": "2. 我国图书发行渠道的划分 (1)图书发行主渠道",
+      "level": 2,
+      "page": 329,
+      "node_id": "79da6ab7-f4e1-5b56-aab5-70296ec51d6e"
+    },
+    {
+      "title": "(2)民营发行渠道",
+      "level": 3,
+      "page": 330,
+      "node_id": "769f177a-6667-56ed-b8e9-ada4867a5fe7"
+    },
+    {
+      "title": "3. 我国图书发行购销形式 (1)经销包退",
+      "level": 2,
+      "page": 330,
+      "node_id": "4af893fb-83b6-5f54-a8ef-2ccb3e08c11e"
+    },
+    {
+      "title": "(2)征订包销",
+      "level": 3,
+      "page": 330,
+      "node_id": "64a7088b-48cf-5c0d-830b-a2a334b924f1"
+    },
+    {
+      "title": "(3)图书试销",
+      "level": 3,
+      "page": 331,
+      "node_id": "a5b454ed-396a-52e5-881c-c02fe85ab506"
+    },
+    {
+      "title": "(4)图书寄销",
+      "level": 3,
+      "page": 331,
+      "node_id": "fc0a21cf-f0ce-581f-8bc7-a807b533c2d6"
+    },
+    {
+      "title": "二、 电子与网络发行渠道",
+      "level": 4,
+      "page": 332,
+      "node_id": "915aa9b7-f10e-5ce7-a548-2cc9429bc461"
+    },
+    {
+      "title": "1. 数字出版物发行",
+      "level": 2,
+      "page": 332,
+      "node_id": "720d77e5-7741-5fa2-94ad-fb70200dcf69"
+    },
+    {
+      "title": "2. 网上书店",
+      "level": 2,
+      "page": 333,
+      "node_id": "9c48328c-3d42-58ae-be85-9cecaa65aea0"
+    },
+    {
+      "title": "第十三章 大众出版 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 337,
+      "node_id": "ddeab227-b49b-525d-a57b-42892db5de8e"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 337,
+      "node_id": "4e160fc5-6600-5655-83cc-c64b11f44553"
+    },
+    {
+      "title": "第一节 目标市场",
+      "level": 2,
+      "page": 338,
+      "node_id": "43dca85c-b9ab-50d3-b1fd-24274595bcd7"
+    },
+    {
+      "title": "一、 市场环境",
+      "level": 3,
+      "page": 338,
+      "node_id": "45ee32fb-0498-58fd-bda1-3999110089c0"
+    },
+    {
+      "title": "1. 政治环境",
+      "level": 2,
+      "page": 338,
+      "node_id": "b4f88c2a-2e64-538e-a6a3-8937310e8423"
+    },
+    {
+      "title": "2. 经济环境",
+      "level": 2,
+      "page": 339,
+      "node_id": "ba433a02-4e8b-58ca-b6a9-aa168bcb2015"
+    },
+    {
+      "title": "3. 社会文化环境",
+      "level": 2,
+      "page": 339,
+      "node_id": "33a97bc7-2c34-5d3f-9e3c-e6b0e79ad2fe"
+    },
+    {
+      "title": "4. 技术环境",
+      "level": 2,
+      "page": 339,
+      "node_id": "0c21ead9-0f1d-5f1c-9540-a6942ca0bfa3"
+    },
+    {
+      "title": "二、 市场规模与市场特征",
+      "level": 3,
+      "page": 340,
+      "node_id": "5be4cd76-4b43-51e7-9ff5-c37de8864349"
+    },
+    {
+      "title": "1. 市场规模",
+      "level": 2,
+      "page": 340,
+      "node_id": "8bf48f75-096e-5da7-a8f0-9970cf1186b3"
+    },
+    {
+      "title": "2. 市场特征",
+      "level": 2,
+      "page": 340,
+      "node_id": "868931c6-4e37-520a-9477-ef50de389084"
+    },
+    {
+      "title": "(1)市场进入壁垒低",
+      "level": 3,
+      "page": 340,
+      "node_id": "1a5dbd75-7d70-50ec-8dc6-dd826bb4ea17"
+    },
+    {
+      "title": "(2)市场集中度低",
+      "level": 3,
+      "page": 341,
+      "node_id": "c9a94f64-bf7c-568e-8d8b-1feabe5ddcd3"
+    },
+    {
+      "title": "(3)市场竞争激烈， 以价格竞争为主",
+      "level": 3,
+      "page": 341,
+      "node_id": "0a213192-e9da-583a-a9af-7b1b0eaa44e5"
+    },
+    {
+      "title": "(4)读者的弹性需求",
+      "level": 3,
+      "page": 341,
+      "node_id": "cc8167f2-3396-54c0-acce-d6cf1bc780be"
+    },
+    {
+      "title": "(5)读者的可诱导性需求",
+      "level": 3,
+      "page": 341,
+      "node_id": "c86b74a4-6db4-5df9-b778-5889c8842beb"
+    },
+    {
+      "title": "(6)读者的多样化、 层次化、 个性化需求",
+      "level": 3,
+      "page": 342,
+      "node_id": "8f2faa96-84d7-50ff-a2bb-d0aa025d82c2"
+    },
+    {
+      "title": "三、 市场主体",
+      "level": 3,
+      "page": 342,
+      "node_id": "fa4512f2-7d09-5b6d-912c-b16285814883"
+    },
+    {
+      "title": "1. 作者",
+      "level": 1,
+      "page": 342,
+      "node_id": "2ef197b6-273b-5463-8f3d-58ea3db73ae2"
+    },
+    {
+      "title": "(1)作者数量众多",
+      "level": 2,
+      "page": 342,
+      "node_id": "179213e5-0a3c-5134-93dd-91c0f9169206"
+    },
+    {
+      "title": "(2)作者重视知名度",
+      "level": 2,
+      "page": 342,
+      "node_id": "c57fb57a-5b3f-53bc-bea8-95e6495d0e25"
+    },
+    {
+      "title": "(3)网文作者能力参差不齐， 头部作者较少",
+      "level": 2,
+      "page": 343,
+      "node_id": "ff0fd540-1c1d-53d5-8039-8e5a79b2945a"
+    },
+    {
+      "title": "2. 出版企业",
+      "level": 2,
+      "page": 343,
+      "node_id": "3eb30822-fed8-5f6f-bca2-3c1993c131bf"
+    },
+    {
+      "title": "(1)大众出版领域百花齐放、 百家争鸣",
+      "level": 3,
+      "page": 343,
+      "node_id": "597037b6-326f-55c3-b39c-4c9dd18826c1"
+    },
+    {
+      "title": "(2)传统文艺出版社与社科类出版社独领风骚",
+      "level": 3,
+      "page": 343,
+      "node_id": "236f3490-1183-5d0d-8d55-20c2f1b4f3d9"
+    },
+    {
+      "title": "(3)民营出版企业成为业界新秀",
+      "level": 3,
+      "page": 343,
+      "node_id": "4b4d6f56-69d7-5973-a6c6-b4f1954b7f22"
+    },
+    {
+      "title": "3. 发行单位",
+      "level": 2,
+      "page": 344,
+      "node_id": "fa485c5e-a788-5a52-bd5b-fb2efca12014"
+    },
+    {
+      "title": "四、 大众出版细分市场",
+      "level": 3,
+      "page": 345,
+      "node_id": "5691e65d-97ec-5c20-84a7-12d2cc74bd04"
+    },
+    {
+      "title": "1. 文学出版市场",
+      "level": 2,
+      "page": 345,
+      "node_id": "ac03c803-2449-5956-9f8c-d51356113f7c"
+    },
+    {
+      "title": "2. 少儿出版市场",
+      "level": 2,
+      "page": 345,
+      "node_id": "550a8966-a0d2-5603-a1a5-c0b000138869"
+    },
+    {
+      "title": "3. 生活类图书出版市场",
+      "level": 2,
+      "page": 346,
+      "node_id": "fd0e119c-0cd6-5562-9625-fe149b74ca32"
+    },
+    {
+      "title": "4. 主题出版",
+      "level": 2,
+      "page": 347,
+      "node_id": "0f7463fb-db6c-5220-88f0-e5117c2cfd8a"
+    },
+    {
+      "title": "第二节 商业模式",
+      "level": 2,
+      "page": 347,
+      "node_id": "448f0e51-a2d0-51cd-875e-3d291f7fee05"
+    },
+    {
+      "title": "一、 薄利多销模式",
+      "level": 3,
+      "page": 348,
+      "node_id": "f428c97b-46ff-5a23-a964-df41d0df43eb"
+    },
+    {
+      "title": "二、 版权盈利模式",
+      "level": 3,
+      "page": 350,
+      "node_id": "9d48a52c-6e16-5741-874e-261206f6e2fb"
+    },
+    {
+      "title": "三、 社群服务模式",
+      "level": 3,
+      "page": 352,
+      "node_id": "175a8b45-5c6e-5074-98ab-925a6b21da4e"
+    },
+    {
+      "title": "1. 出版企业自建社群的服务模式",
+      "level": 2,
+      "page": 352,
+      "node_id": "a93a25de-f311-5b8f-adac-6d8eab021f11"
+    },
+    {
+      "title": "2. 第三方服务平台垂直经营的社群服务模式",
+      "level": 2,
+      "page": 353,
+      "node_id": "9c74d724-ded9-54bd-b5a6-574220e164bd"
+    },
+    {
+      "title": "3. 网络大 V 推荐服务模式",
+      "level": 2,
+      "page": 353,
+      "node_id": "cdc52209-7f92-526b-8bf2-2e48344b3ef4"
+    },
+    {
+      "title": "四、 增值服务模式",
+      "level": 3,
+      "page": 354,
+      "node_id": "df7856d3-661f-5d7f-a8b6-522f63d0f629"
+    },
+    {
+      "title": "1. 数字化增值服务",
+      "level": 2,
+      "page": 354,
+      "node_id": "95059ed2-4413-5cff-9f63-791c22e53e82"
+    },
+    {
+      "title": "2. 非数字化增值服务",
+      "level": 2,
+      "page": 355,
+      "node_id": "947397f0-134a-50b9-a151-6262e2316730"
+    },
+    {
+      "title": "第三节 产品与服务",
+      "level": 2,
+      "page": 356,
+      "node_id": "f330b4e9-e4c8-533a-ab9b-97e2eb8bdd71"
+    },
+    {
+      "title": "一、 大众图书",
+      "level": 3,
+      "page": 357,
+      "node_id": "34584b2f-86b8-5918-9d23-44db4cc23c34"
+    },
+    {
+      "title": "二、 大众报刊",
+      "level": 3,
+      "page": 358,
+      "node_id": "9bdda886-fe0a-579d-9596-74db53789452"
+    },
+    {
+      "title": "三、 电子书",
+      "level": 3,
+      "page": 361,
+      "node_id": "b361e305-a1b2-5e0a-9195-90f48ec35e77"
+    },
+    {
+      "title": "(1)侵权盗版现象严重",
+      "level": 4,
+      "page": 362,
+      "node_id": "7fee3894-ccc6-5184-baf7-abbfacbf0a52"
+    },
+    {
+      "title": "(2)用户付费意愿偏低",
+      "level": 4,
+      "page": 362,
+      "node_id": "6f8c3f84-07bb-513e-8453-8559ec52e1ff"
+    },
+    {
+      "title": "(3)同质化内容泛滥",
+      "level": 4,
+      "page": 362,
+      "node_id": "94d8a1a9-0ada-5d30-91a8-f5f65c151eb5"
+    },
+    {
+      "title": "(4)传统出版单位参与度不足",
+      "level": 4,
+      "page": 362,
+      "node_id": "dafec2ff-0250-56d6-a52b-80349bec09b4"
+    },
+    {
+      "title": "四、 网络文学",
+      "level": 3,
+      "page": 363,
+      "node_id": "576a2376-7097-53ed-909e-fba8d260b615"
+    },
+    {
+      "title": "五、 知识服务",
+      "level": 3,
+      "page": 364,
+      "node_id": "611ca400-84db-56f2-9afe-ee02f1a52703"
+    },
+    {
+      "title": "第十四章 专业与学术出版 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 366,
+      "node_id": "b920f3f2-d52f-533c-a5ed-72dbe100c873"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 366,
+      "node_id": "c497a9ce-be7b-596e-b294-e603a35dc236"
+    },
+    {
+      "title": "第一节 科学交流与学术出版 一、 科学交流与学术出版",
+      "level": 2,
+      "page": 367,
+      "node_id": "0563d5aa-d102-54c7-8a78-5ed41dfabaa5"
+    },
+    {
+      "title": "二、 学术出版价值链分析",
+      "level": 3,
+      "page": 370,
+      "node_id": "a9c55970-d36b-58ed-b8b6-b7778b436833"
+    },
+    {
+      "title": "1. 同行评议",
+      "level": 2,
+      "page": 371,
+      "node_id": "6514e993-6399-514d-8b2f-66df5326c478"
+    },
+    {
+      "title": "(1)同行评议的类型",
+      "level": 3,
+      "page": 371,
+      "node_id": "574f6d9a-f282-584c-8dca-daedd9c86b1f"
+    },
+    {
+      "title": "① 审稿人和作者身份是否公开",
+      "level": 4,
+      "page": 372,
+      "node_id": "ce6ad53a-da84-589a-a310-b5f1eaf83771"
+    },
+    {
+      "title": "② 审稿结论是否通用",
+      "level": 4,
+      "page": 372,
+      "node_id": "cf7627be-2dd9-5ff6-8f22-ea9051dd9ded"
+    },
+    {
+      "title": "③ 作者和审稿人是否有必要互动",
+      "level": 4,
+      "page": 373,
+      "node_id": "561a6b36-01ea-581e-b4d1-9de4f2bb2a23"
+    },
+    {
+      "title": "④ 审稿人的意见是否应该发表",
+      "level": 4,
+      "page": 373,
+      "node_id": "24946ebf-83ae-517f-9307-f0c0f687a12c"
+    },
+    {
+      "title": "⑤ 是否有必要完全开放同行评议",
+      "level": 4,
+      "page": 373,
+      "node_id": "4e65cf91-24e1-53e0-be38-ef64c1202961"
+    },
+    {
+      "title": "(2)出版商在同行评议中的作用",
+      "level": 3,
+      "page": 374,
+      "node_id": "cbe15b85-bc8a-5dc4-bf0e-2814fc932aa1"
+    },
+    {
+      "title": "(3)同行评议存在的争议及问题",
+      "level": 3,
+      "page": 374,
+      "node_id": "bb33797e-35da-5845-afc5-77bd8942fadd"
+    },
+    {
+      "title": "① 时滞长、 效率低",
+      "level": 4,
+      "page": 375,
+      "node_id": "9f4a46e3-2793-5af0-8d14-71373874f0e2"
+    },
+    {
+      "title": "② 存在偏见、 有失公平",
+      "level": 4,
+      "page": 375,
+      "node_id": "804d9905-e211-5892-b60e-9cbb3ffbf166"
+    },
+    {
+      "title": "③ 审稿人存在巨大缺口",
+      "level": 4,
+      "page": 375,
+      "node_id": "d48899f1-c8b2-5e7a-9337-7c64bd98fbed"
+    },
+    {
+      "title": "④ 无效评议",
+      "level": 4,
+      "page": 375,
+      "node_id": "c0d0cf5e-c319-5c5e-9b79-d4da025202e5"
+    },
+    {
+      "title": "⑤ 虚假评议",
+      "level": 4,
+      "page": 376,
+      "node_id": "e7e42316-ef02-5ff9-874f-16aac48ab619"
+    },
+    {
+      "title": "2. 编辑加工",
+      "level": 2,
+      "page": 376,
+      "node_id": "f1d9cd1e-6595-5a96-b038-1415a338bd01"
+    },
+    {
+      "title": "(1)审读",
+      "level": 3,
+      "page": 376,
+      "node_id": "33b53434-f7f4-55b6-bdf4-54e57af6f082"
+    },
+    {
+      "title": "(2)文字加工",
+      "level": 3,
+      "page": 377,
+      "node_id": "a800f32f-b71a-5765-8076-825529ab8d64"
+    },
+    {
+      "title": "(3)语言润色",
+      "level": 3,
+      "page": 377,
+      "node_id": "5a2ea77f-1fa6-54b8-a0a8-996ac069a1a6"
+    },
+    {
+      "title": "(4)图表、 公式检查",
+      "level": 3,
+      "page": 377,
+      "node_id": "d373e7a8-bc83-57ee-a8d4-a5a5680d1b53"
+    },
+    {
+      "title": "(5)参考文献复核",
+      "level": 3,
+      "page": 377,
+      "node_id": "19a7f775-db5b-5e4f-ad3e-f35ff8269bb2"
+    },
+    {
+      "title": "(6)排版和校对",
+      "level": 3,
+      "page": 378,
+      "node_id": "4fc7ccc3-8cee-5c21-b941-43d73755eb5e"
+    },
+    {
+      "title": "3. 内容发布",
+      "level": 2,
+      "page": 378,
+      "node_id": "611c28e3-8b80-57f7-ae31-fcb3b81d6708"
+    },
+    {
+      "title": "第二节 出版物类型与载体介质",
+      "level": 2,
+      "page": 379,
+      "node_id": "022bdc3a-4b62-520d-a10f-8f62f0dca9b4"
+    },
+    {
+      "title": "一、 期刊",
+      "level": 3,
+      "page": 379,
+      "node_id": "d8820327-0da5-515c-b643-840f53a454ec"
+    },
+    {
+      "title": "1. 出版流程",
+      "level": 2,
+      "page": 380,
+      "node_id": "12a4675e-0255-5196-bdef-d7d5a25c3fdd"
+    },
+    {
+      "title": "2. 盈利模式",
+      "level": 2,
+      "page": 381,
+      "node_id": "41fdb957-53d0-5830-b54c-ec7c1ffdf985"
+    },
+    {
+      "title": "(1)订阅模式",
+      "level": 3,
+      "page": 381,
+      "node_id": "5ef9c0e1-eb42-57a6-98a4-5ef6d27d14d1"
+    },
+    {
+      "title": "(2)开放获取模式",
+      "level": 3,
+      "page": 382,
+      "node_id": "0b29c97d-8bfe-5bcf-82bb-a02b5b84d0c3"
+    },
+    {
+      "title": "3. 新型期刊",
+      "level": 2,
+      "page": 382,
+      "node_id": "5f3ddb00-a058-5490-bdcd-fce76b03bff5"
+    },
+    {
+      "title": "(1)增强型期刊",
+      "level": 3,
+      "page": 382,
+      "node_id": "e1ba787f-c04c-5705-b5f1-b46df29373a6"
+    },
+    {
+      "title": "(2)创新型期刊",
+      "level": 3,
+      "page": 383,
+      "node_id": "a9e12d35-f0d5-5c07-9bf3-348b8f5fa5ea"
+    },
+    {
+      "title": "(3)替代型期刊",
+      "level": 3,
+      "page": 384,
+      "node_id": "26c696ae-89d1-5a9b-8469-b832b624af98"
+    },
+    {
+      "title": "二、 图书",
+      "level": 4,
+      "page": 384,
+      "node_id": "809f00f7-a216-5ed3-81e5-6aadc1a661e2"
+    },
+    {
+      "title": "第三节 学科差异与开放获取",
+      "level": 2,
+      "page": 385,
+      "node_id": "e1debc33-bd29-5100-a07b-1aa979720c65"
+    },
+    {
+      "title": "一、 学科差异",
+      "level": 3,
+      "page": 385,
+      "node_id": "7003b8cb-f24a-5fce-ac84-ee5e533aaa08"
+    },
+    {
+      "title": "二、 开放获取",
+      "level": 3,
+      "page": 388,
+      "node_id": "15f830a1-7239-57d5-8324-532d49ec31f6"
+    },
+    {
+      "title": "第四节 技术创新与未来发展",
+      "level": 2,
+      "page": 390,
+      "node_id": "66b08d26-c938-588a-b0b0-ac2b584a7c67"
+    },
+    {
+      "title": "一、 新技术应用",
+      "level": 3,
+      "page": 391,
+      "node_id": "dbb8e3d9-74b8-5643-9d36-ab69094e6785"
+    },
+    {
+      "title": "1. 人工智能",
+      "level": 2,
+      "page": 391,
+      "node_id": "4d288e4a-4e95-53a6-95da-8feb5ece8216"
+    },
+    {
+      "title": "2. 区块链技术",
+      "level": 2,
+      "page": 391,
+      "node_id": "beca9a28-6e9f-5385-8dcc-ea7f987f7229"
+    },
+    {
+      "title": "3. 语义技术",
+      "level": 2,
+      "page": 392,
+      "node_id": "b75534f6-5f7e-5b12-b3e4-02f988588b56"
+    },
+    {
+      "title": "4. 文本与数据挖掘技术",
+      "level": 2,
+      "page": 392,
+      "node_id": "400c9a83-20b9-59ab-8579-23b97b86844f"
+    },
+    {
+      "title": "二、 未来发展趋势",
+      "level": 3,
+      "page": 393,
+      "node_id": "118e1390-800a-593f-bad1-25fe4807278f"
+    },
+    {
+      "title": "1. 数据出版",
+      "level": 2,
+      "page": 393,
+      "node_id": "9916450e-d217-57ee-87b3-485878d54a8d"
+    },
+    {
+      "title": "2. 学术社交平台",
+      "level": 2,
+      "page": 394,
+      "node_id": "6fc2b5a9-e37e-54c3-a5eb-d642423e34a5"
+    },
+    {
+      "title": "3. 开放科学",
+      "level": 2,
+      "page": 394,
+      "node_id": "603f24e0-b797-5f01-9031-c8b76ac0b92d"
+    },
+    {
+      "title": "第十五章 教育出版 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 396,
+      "node_id": "284f5ffc-dd04-59c6-8ba4-a7078e20b7e1"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 396,
+      "node_id": "ebd50a0f-f9df-576e-9a91-6f9e496fd24d"
+    },
+    {
+      "title": "第一节 教育出版概述",
+      "level": 2,
+      "page": 397,
+      "node_id": "b6913766-e3ec-54aa-8582-d71df97d0a34"
+    },
+    {
+      "title": "一、 基本概念",
+      "level": 3,
+      "page": 397,
+      "node_id": "c59bde67-32f2-5824-bd70-8c5d52b6f6b1"
+    },
+    {
+      "title": "1. 教育",
+      "level": 1,
+      "page": 397,
+      "node_id": "4300cd08-12ea-5062-bd6b-faec2652175c"
+    },
+    {
+      "title": "2. 教育出版",
+      "level": 2,
+      "page": 398,
+      "node_id": "6f195c4d-0522-5ff5-b81a-e3740a0e75d4"
+    },
+    {
+      "title": "3. 数字教育出版",
+      "level": 2,
+      "page": 400,
+      "node_id": "7b3ddaae-68cf-5c14-9ed1-29038911915a"
+    },
+    {
+      "title": "二、 功能与特征",
+      "level": 3,
+      "page": 400,
+      "node_id": "529aa1a9-66ae-5190-b89b-2a5a7477e1ea"
+    },
+    {
+      "title": "1. 教育出版的功能",
+      "level": 2,
+      "page": 400,
+      "node_id": "4e16c5e0-ad1a-5116-a481-64010326931d"
+    },
+    {
+      "title": "2. 教育出版的特征",
+      "level": 2,
+      "page": 401,
+      "node_id": "e97f3ad9-1b70-5342-ae7b-2f78308c1f97"
+    },
+    {
+      "title": "第二节 教育出版目标市场",
+      "level": 2,
+      "page": 402,
+      "node_id": "d7a24d1e-8ddc-54c1-927b-1dd199267d04"
+    },
+    {
+      "title": "一、 学前教育出版市场",
+      "level": 3,
+      "page": 403,
+      "node_id": "8969fd8e-8fa1-5187-bc34-331e28408b5a"
+    },
+    {
+      "title": "1. 学前教育出版市场的特点",
+      "level": 2,
+      "page": 403,
+      "node_id": "54da2970-3505-5537-b4d2-e4249a3315ed"
+    },
+    {
+      "title": "2. 学前教育出版的市场状况",
+      "level": 2,
+      "page": 404,
+      "node_id": "ddc0cc8e-49b2-5616-97a2-76d3c15ba8e2"
+    },
+    {
+      "title": "二、 义务教育出版市场",
+      "level": 3,
+      "page": 406,
+      "node_id": "b73a7c53-3d67-5504-a636-b6aa593a4378"
+    },
+    {
+      "title": "1. 义务教育出版市场的内涵和外延",
+      "level": 2,
+      "page": 406,
+      "node_id": "beda0254-18a1-5ab6-907d-257b0b7dea4a"
+    },
+    {
+      "title": "2. 义务教育出版市场特点",
+      "level": 2,
+      "page": 409,
+      "node_id": "0961cc7e-e22f-5e18-b4f2-26995206d5dd"
+    },
+    {
+      "title": "3. 义务教育出版市场管理制度",
+      "level": 2,
+      "page": 410,
+      "node_id": "d44b7a07-4336-5cb5-a671-28e9dfc6a168"
+    },
+    {
+      "title": "三、 高中教育出版市场",
+      "level": 3,
+      "page": 410,
+      "node_id": "6b7c1ce9-5536-5d6a-b8aa-d877090ee5a2"
+    },
+    {
+      "title": "1. 高中教育出版市场的内涵和特点",
+      "level": 2,
+      "page": 411,
+      "node_id": "3c1988b0-533e-5541-b162-b669f64fafd1"
+    },
+    {
+      "title": "2. 高中教育出版市场的状况",
+      "level": 2,
+      "page": 412,
+      "node_id": "747d4848-f6cd-55f9-bb8c-17df95ebd030"
+    },
+    {
+      "title": "四、 高等教育出版市场",
+      "level": 3,
+      "page": 413,
+      "node_id": "2eecaf33-c3b3-5f8a-b9ea-9e103c108538"
+    },
+    {
+      "title": "五、 职业教育出版市场",
+      "level": 3,
+      "page": 414,
+      "node_id": "fad3215b-2ccc-5b68-8571-277794a432e9"
+    },
+    {
+      "title": "1. 职业教育出版市场的概念特征",
+      "level": 2,
+      "page": 415,
+      "node_id": "7936f498-4371-5f1b-ac84-c14ce76daa07"
+    },
+    {
+      "title": "2. 职业教育出版市场的类型",
+      "level": 2,
+      "page": 416,
+      "node_id": "2a2b01e5-5709-563d-8151-3ac2aa022d99"
+    },
+    {
+      "title": "六、 继续教育出版市场",
+      "level": 3,
+      "page": 417,
+      "node_id": "ee28d115-5c60-5777-b4e4-9697e70efaf3"
+    },
+    {
+      "title": "七、 特殊教育出版市场",
+      "level": 3,
+      "page": 418,
+      "node_id": "df358ca4-b950-532f-8d78-8f48cc7c18df"
+    },
+    {
+      "title": "第三节 教育出版产品与服务",
+      "level": 2,
+      "page": 419,
+      "node_id": "40b4a974-66f9-5a7a-b6f3-38996fe353fd"
+    },
+    {
+      "title": "一、 教材",
+      "level": 3,
+      "page": 419,
+      "node_id": "ced2c8b5-177c-5067-98d6-6c33ea80c9ef"
+    },
+    {
+      "title": "1. 教材的概念",
+      "level": 2,
+      "page": 420,
+      "node_id": "aa3d786f-0928-55b4-af12-9e1f6d28a863"
+    },
+    {
+      "title": "2. 教材出版的过程",
+      "level": 2,
+      "page": 421,
+      "node_id": "fa8a29b9-eb73-559b-8409-b682dfbadc35"
+    },
+    {
+      "title": "3. 教材出版的管理",
+      "level": 2,
+      "page": 424,
+      "node_id": "17a0440b-c3c1-5afa-9d99-2222253adeb6"
+    },
+    {
+      "title": "二、 教辅",
+      "level": 3,
+      "page": 424,
+      "node_id": "6094e3c1-dc9f-5339-921e-ab0490d145cd"
+    },
+    {
+      "title": "1. 教辅的概念特征",
+      "level": 2,
+      "page": 424,
+      "node_id": "68de9115-0037-5535-9938-b20a7cb3412f"
+    },
+    {
+      "title": "2. 教辅出版管理",
+      "level": 2,
+      "page": 425,
+      "node_id": "2097afea-47a6-5d29-ad15-9a69cb87fe61"
+    },
+    {
+      "title": "3. 教辅出版市场的发展状况",
+      "level": 2,
+      "page": 426,
+      "node_id": "5513483c-4361-59ff-bdcf-0c81e99dcff0"
+    },
+    {
+      "title": "三、 数字教育出版产品与服务",
+      "level": 3,
+      "page": 426,
+      "node_id": "6f657e1e-21bb-5e63-8e18-e7ce2b812fc2"
+    },
+    {
+      "title": "1. 数字教材",
+      "level": 2,
+      "page": 428,
+      "node_id": "d53842e6-24ad-5083-96ab-44f26493d4c7"
+    },
+    {
+      "title": "2. 在线教育资源产品与服务",
+      "level": 2,
+      "page": 429,
+      "node_id": "f369114c-cb76-545f-af73-748815ca621e"
+    },
+    {
+      "title": "3. 数字教育出版平台产品",
+      "level": 2,
+      "page": 431,
+      "node_id": "2948f988-b4b9-5e5a-b9b6-0a799d65ba28"
+    },
+    {
+      "title": "四、 教育装备与服务",
+      "level": 3,
+      "page": 432,
+      "node_id": "e2f2ac7c-fe94-585c-ba90-d05cb86e1908"
+    },
+    {
+      "title": "1. 教育装备产品",
+      "level": 2,
+      "page": 432,
+      "node_id": "4d6ade02-bbfb-500f-9c61-c9abc153828e"
+    },
+    {
+      "title": "2. 教育服务",
+      "level": 2,
+      "page": 433,
+      "node_id": "37a0e40d-c68f-5871-86cf-c127bfe1f315"
+    },
+    {
+      "title": "第十六章 中国出版简史 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 437,
+      "node_id": "0063175e-5769-598f-a0bf-a39e86f8c67e"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 437,
+      "node_id": "277932b2-774c-52c1-84b2-493710c446c3"
+    },
+    {
+      "title": "第一节 书籍材料与复制技术的变迁 一、 简册帛书与图书起源",
+      "level": 2,
+      "page": 438,
+      "node_id": "20f36eb9-b403-54bf-9efc-d0a5cb6ba45d"
+    },
+    {
+      "title": "1. 汉字的发明与起源",
+      "level": 2,
+      "page": 438,
+      "node_id": "2bb3c7a9-95be-5180-b471-3dc3148e2f4d"
+    },
+    {
+      "title": "2. 图书的产生与简册帛书",
+      "level": 2,
+      "page": 439,
+      "node_id": "8cfa969d-b305-58ed-9cf3-985e0d58a622"
+    },
+    {
+      "title": "二、 纸张的发明、 应用与传播",
+      "level": 3,
+      "page": 439,
+      "node_id": "29716c1d-84ee-5212-913c-f68a6f3f0bde"
+    },
+    {
+      "title": "三、 印刷术的发明、 应用与传播",
+      "level": 3,
+      "page": 441,
+      "node_id": "7eea273b-6e09-55e6-995f-48bdee654d3b"
+    },
+    {
+      "title": "1. 雕版印刷术的起源与发明",
+      "level": 2,
+      "page": 441,
+      "node_id": "d5ed020a-9b87-575f-9550-b5c8ab50116e"
+    },
+    {
+      "title": "2. 活字印刷的发明与传播",
+      "level": 2,
+      "page": 442,
+      "node_id": "a1949c2b-e9c3-5c30-af9b-3685cf05bf8c"
+    },
+    {
+      "title": "1. 石印技术的传入和推广",
+      "level": 2,
+      "page": 443,
+      "node_id": "9171fea9-5d6c-51cd-91da-bbce5d5d025a"
+    },
+    {
+      "title": "2. 铅印技术主流地位形成",
+      "level": 2,
+      "page": 444,
+      "node_id": "38e859e0-9203-5303-8a79-fc60c84ca897"
+    },
+    {
+      "title": "五、 图书装帧与形制的历史演变",
+      "level": 3,
+      "page": 445,
+      "node_id": "f3274591-50e6-5d1c-822a-60ec17baebd0"
+    },
+    {
+      "title": "1. 古代图书装帧与版式",
+      "level": 2,
+      "page": 445,
+      "node_id": "1f24946d-9877-5430-9ee0-57b79c32d8a5"
+    },
+    {
+      "title": "2. 近现代图书装帧形制",
+      "level": 2,
+      "page": 446,
+      "node_id": "78ea9bf4-16ab-59da-9f9a-e9cfedb1dd89"
+    },
+    {
+      "title": "第二节 不同技术历史时期的出版发行活动 一、 印刷术发明前与印刷术发明后的图书抄写",
+      "level": 2,
+      "page": 447,
+      "node_id": "55e7dffe-76d2-57a0-b428-6bbeb197e032"
+    },
+    {
+      "title": "1. 印刷术发明前的图书抄写活动",
+      "level": 2,
+      "page": 447,
+      "node_id": "5b586c87-e856-5fd8-aceb-d5a134e3c7c2"
+    },
+    {
+      "title": "2. 印刷术发明后的图书抄写活动",
+      "level": 1,
+      "page": 447,
+      "node_id": "256bdcf6-b0d8-5d09-aec5-15de63055619"
+    },
+    {
+      "title": "二、 版印时期的刻书系统、 出版中心与刻书机构",
+      "level": 3,
+      "page": 448,
+      "node_id": "d6acfe1d-c944-56aa-b4d0-212dd777c7a3"
+    },
+    {
+      "title": "1. 版印时期的刻书系统与出版机构",
+      "level": 2,
+      "page": 448,
+      "node_id": "a8e72d4c-cdf8-57bb-b357-71b1a398da11"
+    },
+    {
+      "title": "2. 版印时期的出版中心",
+      "level": 2,
+      "page": 450,
+      "node_id": "f8ba7453-6fc9-58b3-a646-dcdaff7e6a01"
+    },
+    {
+      "title": "三、 近现代印刷时期的多元出版主体与重要出版机构",
+      "level": 3,
+      "page": 450,
+      "node_id": "2d547619-a8e3-5543-aecb-f6036a81415f"
+    },
+    {
+      "title": "1. 教会出版",
+      "level": 2,
+      "page": 450,
+      "node_id": "b355cde4-ee98-5b97-b5fd-61292026ce2d"
+    },
+    {
+      "title": "2. 洋务派官办出版",
+      "level": 2,
+      "page": 451,
+      "node_id": "94b1ff68-d6e1-5a56-9a9d-ebaa3870422b"
+    },
+    {
+      "title": "3. 民营出版",
+      "level": 2,
+      "page": 452,
+      "node_id": "20d3dfda-12e4-5f99-af1d-f2db4b10b012"
+    },
+    {
+      "title": "4. 共产党领导的出版事业",
+      "level": 2,
+      "page": 452,
+      "node_id": "73abb43c-f8c7-548c-afa8-a9e202163569"
+    },
+    {
+      "title": "四、 不同历史时期的图书售卖与发行活动",
+      "level": 3,
+      "page": 453,
+      "node_id": "2f002ee1-3522-5656-bfbe-d06ba8f5864b"
+    },
+    {
+      "title": "第三节 中国书籍文化史上的编撰编辑活动及重要书籍文化成果 一、 古代时期政府对图书的征集、 整理与编撰活动",
+      "level": 2,
+      "page": 454,
+      "node_id": "5e0a247c-b745-581a-b7d4-d8bb623dd2e8"
+    },
+    {
+      "title": "二、 编辑活动的起源与职业编辑在近现代的形成与发展",
+      "level": 3,
+      "page": 456,
+      "node_id": "9d9402d2-7dcd-5e03-846f-08bce8c63e9a"
+    },
+    {
+      "title": "1. 编辑活动的起源和发展",
+      "level": 2,
+      "page": 456,
+      "node_id": "3e902ded-6b99-53a7-bd7a-52af12ccd094"
+    },
+    {
+      "title": "2. 近现代的职业化编辑",
+      "level": 2,
+      "page": 457,
+      "node_id": "a6026a0b-2353-503b-89b0-1e07aa7c9ce9"
+    },
+    {
+      "title": "三、 历史上标志性的书籍文化成果",
+      "level": 3,
+      "page": 457,
+      "node_id": "ec191935-34e2-56af-b64c-2fdfe5f7149a"
+    },
+    {
+      "title": "第四节 不同历史时期的出版制度与出版管理 一、 古代不同历史朝代的出版管理",
+      "level": 2,
+      "page": 458,
+      "node_id": "32c31c6b-5bf2-5dc4-a6a4-f627ec66e28f"
+    },
+    {
+      "title": "1. 古代出版管理与文化政策",
+      "level": 2,
+      "page": 458,
+      "node_id": "c88d9def-9c56-5392-941d-86ef8c4480a5"
+    },
+    {
+      "title": "2. 版权意识的萌芽与发展",
+      "level": 2,
+      "page": 459,
+      "node_id": "82c7f3c7-927d-5df7-9870-ad54114a63a1"
+    },
+    {
+      "title": "二、 近现代时期的出版法律与出版管理",
+      "level": 3,
+      "page": 460,
+      "node_id": "7c62af14-ac65-5e15-a42b-a83d38056183"
+    },
+    {
+      "title": "1. 出版法律的颁布",
+      "level": 2,
+      "page": 460,
+      "node_id": "65392b23-6a28-5492-9d59-93e87ab1e68e"
+    },
+    {
+      "title": "2. 近现代时期的出版管理",
+      "level": 2,
+      "page": 461,
+      "node_id": "840badc3-cbdd-5eef-9d57-ab2d34133705"
+    },
+    {
+      "title": "第十七章 外国出版简史①",
+      "level": 1,
+      "page": 462,
+      "node_id": "f59666b5-5a17-50df-96d9-022264b63e0f"
+    },
+    {
+      "title": "∗ 本章知识点提要",
+      "level": 2,
+      "page": 462,
+      "node_id": "d58a640f-c1c2-5752-82b9-8127f33f9ca8"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 462,
+      "node_id": "6c30849a-540f-5d59-ac36-15ed36610043"
+    },
+    {
+      "title": "第一节 古文献时期(公元前 4 千纪—公元 1 世纪)",
+      "level": 2,
+      "page": 463,
+      "node_id": "5d02488e-459c-55f5-bce8-a2f20a606f5a"
+    },
+    {
+      "title": "一、 楔形字与泥版书",
+      "level": 3,
+      "page": 463,
+      "node_id": "b4600288-9449-5501-93a9-95eb91dd3cb2"
+    },
+    {
+      "title": "1. 楔形字",
+      "level": 2,
+      "page": 464,
+      "node_id": "f6e87bed-d36f-5591-b240-7ada07fe4db6"
+    },
+    {
+      "title": "2. 泥版书与蜡版书",
+      "level": 2,
+      "page": 465,
+      "node_id": "bd76da9f-7953-52b6-bf14-08d6d2dcb6ae"
+    },
+    {
+      "title": "3. 贝希斯敦岩",
+      "level": 2,
+      "page": 465,
+      "node_id": "5f2e3989-9bf5-5d61-aeac-8da2e6be03f2"
+    },
+    {
+      "title": "二、 象形文字与莎草纸卷",
+      "level": 3,
+      "page": 466,
+      "node_id": "68be944a-2977-5b9d-95d3-672634c3c41b"
+    },
+    {
+      "title": "1. 埃及圣书字",
+      "level": 2,
+      "page": 466,
+      "node_id": "bdbc72f6-8959-59da-bda6-dec59e432064"
+    },
+    {
+      "title": "2. 纸草书卷",
+      "level": 2,
+      "page": 467,
+      "node_id": "2ae0fde2-94c3-59dc-b526-74d9ef973c58"
+    },
+    {
+      "title": "3. 罗塞塔石碑",
+      "level": 2,
+      "page": 467,
+      "node_id": "1e449756-9ac9-5a0d-8cc0-155318eb9139"
+    },
+    {
+      "title": "4. 亡灵书",
+      "level": 2,
+      "page": 467,
+      "node_id": "f92e21d1-23bc-535a-8ccb-0bf3aa6fae5e"
+    },
+    {
+      "title": "5. 古希腊时期的图书馆",
+      "level": 2,
+      "page": 469,
+      "node_id": "391dc7de-a35c-51a4-93ef-77a6706d0160"
+    },
+    {
+      "title": "三、 字母文字与羊皮文献",
+      "level": 3,
+      "page": 470,
+      "node_id": "cb5be5d9-7a8d-5c2c-babd-8177e7c92d49"
+    },
+    {
+      "title": "1. 字母文字",
+      "level": 2,
+      "page": 470,
+      "node_id": "3cfca0ff-6ccc-520c-9f67-4cfbfaff9be0"
+    },
+    {
+      "title": "2. 羊皮文献",
+      "level": 2,
+      "page": 471,
+      "node_id": "9bbdda66-7a07-5f10-b890-67904b7b4f22"
+    },
+    {
+      "title": "第二节 抄本文献时期(1—15 世纪)",
+      "level": 2,
+      "page": 472,
+      "node_id": "326dce7c-f1d8-5b80-be67-fb2a3c87f730"
+    },
+    {
+      "title": "一、 古罗马的出版",
+      "level": 3,
+      "page": 472,
+      "node_id": "d4fc14a1-dadd-5a4a-bf5c-acec02111157"
+    },
+    {
+      "title": "二、 中世纪欧洲的出版",
+      "level": 3,
+      "page": 473,
+      "node_id": "3e0366ba-c65c-52f6-94af-3e745a76a790"
+    },
+    {
+      "title": "1. 教会的控制与影响",
+      "level": 2,
+      "page": 473,
+      "node_id": "8a689f15-34b3-5757-9489-b97be7a19c59"
+    },
+    {
+      "title": "2. 字体与图书形制发展",
+      "level": 2,
+      "page": 474,
+      "node_id": "3ca391c9-eb17-569a-9d37-41a53dd89ce3"
+    },
+    {
+      "title": "3. 大学出现与欧洲出版复苏",
+      "level": 2,
+      "page": 475,
+      "node_id": "03072596-bc68-5a74-9d54-00c3bdc23fea"
+    },
+    {
+      "title": "三、 抄本时期的东方出版",
+      "level": 3,
+      "page": 476,
+      "node_id": "34b47948-633d-5f2e-8458-00cc57e0ca0f"
+    },
+    {
+      "title": "1. 印度的书籍出版",
+      "level": 2,
+      "page": 476,
+      "node_id": "dda29ac8-adb6-5539-8550-f9dd84e30e2d"
+    },
+    {
+      "title": "2. 阿拉伯地区的书籍出版",
+      "level": 2,
+      "page": 476,
+      "node_id": "eece42c4-d2fc-5a45-816f-a3809c44b721"
+    },
+    {
+      "title": "3. 东亚的书籍出版",
+      "level": 2,
+      "page": 477,
+      "node_id": "ba6c08ab-1d8b-5763-b533-e9d9b5d3eceb"
+    },
+    {
+      "title": "四、 中国造纸术与印刷术的传播",
+      "level": 3,
+      "page": 477,
+      "node_id": "a531b4ba-9312-5a54-99b0-8458c3c3cb8b"
+    },
+    {
+      "title": "1. 造纸术的传播",
+      "level": 2,
+      "page": 477,
+      "node_id": "593ff3e0-99ce-508d-b382-ca65d236eb73"
+    },
+    {
+      "title": "2. 印刷术的传播",
+      "level": 2,
+      "page": 478,
+      "node_id": "9cbb3031-be70-56fb-9f42-f425b02e9163"
+    },
+    {
+      "title": "第三节 印本文献时期(上)(15—18 世纪) 一、 西方活字印刷术",
+      "level": 2,
+      "page": 479,
+      "node_id": "13e55d67-f5c7-500e-816a-6fe1c4366eb1"
+    },
+    {
+      "title": "二、 印刷商短暂的黄金时代",
+      "level": 3,
+      "page": 480,
+      "node_id": "83b065d7-8b14-5258-ac6f-f1a76289a453"
+    },
+    {
+      "title": "1. 意大利",
+      "level": 2,
+      "page": 480,
+      "node_id": "ea7bff93-5a47-5819-a24b-91c7711b816c"
+    },
+    {
+      "title": "2. 法国",
+      "level": 1,
+      "page": 482,
+      "node_id": "60763990-112c-5ed9-bb34-7905307e2da5"
+    },
+    {
+      "title": "3. 英国",
+      "level": 1,
+      "page": 482,
+      "node_id": "403d93ef-85b7-5167-8b48-8f7ce8096298"
+    },
+    {
+      "title": "4. 德国和荷兰",
+      "level": 2,
+      "page": 483,
+      "node_id": "cb791000-070d-5cd1-80c9-d4b79118a4ca"
+    },
+    {
+      "title": "三、 出版审查制度兴衰",
+      "level": 3,
+      "page": 484,
+      "node_id": "97ffe25a-a46d-5f48-a1b0-f7e6eaf09fbd"
+    },
+    {
+      "title": "四、 新一轮出版繁荣(1550—1800 年)",
+      "level": 3,
+      "page": 485,
+      "node_id": "2d4b0f49-2079-544b-8f6b-fea829f93c33"
+    },
+    {
+      "title": "1. 荷兰",
+      "level": 1,
+      "page": 485,
+      "node_id": "689c3b1f-3525-5eff-aee2-3d197b663de6"
+    },
+    {
+      "title": "2. 法国",
+      "level": 1,
+      "page": 486,
+      "node_id": "130270b6-6a14-5dcf-8eac-35e0a321b49c"
+    },
+    {
+      "title": "3. 德国",
+      "level": 1,
+      "page": 487,
+      "node_id": "c4b13785-0f1d-5883-b3bd-d404a9159b2a"
+    },
+    {
+      "title": "4. 其他",
+      "level": 1,
+      "page": 488,
+      "node_id": "5ad3b1ca-7237-5cb8-aec2-d8f6a11c98a6"
+    },
+    {
+      "title": "五、 西方教育普及与版权法",
+      "level": 3,
+      "page": 488,
+      "node_id": "3b3181a1-8650-58fb-be70-e5d906759fba"
+    },
+    {
+      "title": "六、 17—18 世纪其他地区出版业发展",
+      "level": 3,
+      "page": 489,
+      "node_id": "63bc0eb6-467f-565b-899d-66759d0d584c"
+    },
+    {
+      "title": "1. 美国",
+      "level": 1,
+      "page": 489,
+      "node_id": "936c091f-0fa2-56fb-8984-a8e3a74469fd"
+    },
+    {
+      "title": "2. 日本",
+      "level": 1,
+      "page": 489,
+      "node_id": "3b47dae8-7167-575a-9920-4ef8d6ce7acb"
+    },
+    {
+      "title": "第四节 印本文献时期(下)(19 世纪至“二战”结束)",
+      "level": 2,
+      "page": 490,
+      "node_id": "d8af5fe5-1ea0-5f9d-9569-b6eead1d0a16"
+    },
+    {
+      "title": "一、 西方图书出版发行体系",
+      "level": 3,
+      "page": 490,
+      "node_id": "744e4360-1dab-513b-9b7e-76bf0b2573ea"
+    },
+    {
+      "title": "二、 日本",
+      "level": 3,
+      "page": 491,
+      "node_id": "854be7a9-f234-5aa7-84e4-9c224450a4c0"
+    },
+    {
+      "title": "三、 战争与革命的影响",
+      "level": 3,
+      "page": 492,
+      "node_id": "c0acf268-2971-547a-84c9-8fee00b6b2ce"
+    },
+    {
+      "title": "1. “一战”及战后恢复",
+      "level": 2,
+      "page": 492,
+      "node_id": "428c6a65-8b6c-514b-a71d-8073bf60b1a4"
+    },
+    {
+      "title": "2. 大萧条时期",
+      "level": 2,
+      "page": 493,
+      "node_id": "fb09cdf0-a53a-5987-b00b-c748662c9f09"
+    },
+    {
+      "title": "3. “二战”及战后",
+      "level": 2,
+      "page": 494,
+      "node_id": "ceee2343-da29-5664-adf4-a1dcb256a006"
+    },
+    {
+      "title": "第十八章 出版文化 ∗ 本章知识点提要",
+      "level": 1,
+      "page": 497,
+      "node_id": "d08dc3ea-09c7-586b-b492-ad84ff6b43dd"
+    },
+    {
+      "title": "∗ 本章术语",
+      "level": 2,
+      "page": 497,
+      "node_id": "bef567be-be6a-59a1-93de-57f56e24ff16"
+    },
+    {
+      "title": "第一节 出版文化的含义",
+      "level": 2,
+      "page": 497,
+      "node_id": "89bda025-de5a-501b-8e8f-c6eac3728f51"
+    },
+    {
+      "title": "一、 对出版文化概念的理解",
+      "level": 3,
+      "page": 497,
+      "node_id": "962d5d4c-31b9-5874-ab85-6b256a9665bf"
+    },
+    {
+      "title": "二、 出版文化范畴中的五组关系",
+      "level": 3,
+      "page": 500,
+      "node_id": "7cb5c59c-120b-55dc-8bb1-1cd3a78b846d"
+    },
+    {
+      "title": "1. 广义出版文化与狭义出版文化",
+      "level": 2,
+      "page": 500,
+      "node_id": "fb1f1613-d02f-5888-af50-3ecd5b05514e"
+    },
+    {
+      "title": "2. 外部出版文化与内部出版文化",
+      "level": 2,
+      "page": 501,
+      "node_id": "9b525f8d-63c4-529b-a2ce-57a3ebc1f443"
+    },
+    {
+      "title": "3. 出版文化的外显模式与内隐模式",
+      "level": 2,
+      "page": 501,
+      "node_id": "3c8b15eb-121c-5e2e-bdbe-6faa728f28de"
+    },
+    {
+      "title": "4. 传统出版文化与现代出版文化",
+      "level": 2,
+      "page": 501,
+      "node_id": "42257fb4-8e7c-5ea6-bb2e-6ee9dceb9deb"
+    },
+    {
+      "title": "5. 出版文化的批判继承与开拓创新",
+      "level": 2,
+      "page": 502,
+      "node_id": "c39a6c2d-486f-52e6-98fc-86e27a1c7aa6"
+    },
+    {
+      "title": "第二节 出版文化的组成结构",
+      "level": 2,
+      "page": 502,
+      "node_id": "f0f29ea7-95ab-5d27-869c-528b5ff282b9"
+    },
+    {
+      "title": "一、 物质文化层",
+      "level": 3,
+      "page": 503,
+      "node_id": "2e14051b-fe44-5f5a-9825-2226db1cc755"
+    },
+    {
+      "title": "二、 制度文化层",
+      "level": 3,
+      "page": 503,
+      "node_id": "919dc5b5-e194-53b5-83ae-85d74bf76621"
+    },
+    {
+      "title": "三、 精神文化层",
+      "level": 3,
+      "page": 504,
+      "node_id": "257f1c49-ef0e-5c5c-82fb-0424c87e52a3"
+    },
+    {
+      "title": "1. 使命意识",
+      "level": 2,
+      "page": 505,
+      "node_id": "5f1a1c2d-3942-5d6f-a305-d54aa0076906"
+    },
+    {
+      "title": "2. 价值理念",
+      "level": 2,
+      "page": 505,
+      "node_id": "d9765ee8-70e3-54c8-9606-b7638d9c510d"
+    },
+    {
+      "title": "3. 作风态度",
+      "level": 2,
+      "page": 505,
+      "node_id": "f638bda5-8a59-5b78-9a49-f8504685b35a"
+    },
+    {
+      "title": "4. 职业品格",
+      "level": 2,
+      "page": 505,
+      "node_id": "3dd94b12-b84a-563f-84da-ca56ef077dd4"
+    },
+    {
+      "title": "第三节 出版文化的特征与功能",
+      "level": 2,
+      "page": 507,
+      "node_id": "ffacc5aa-a4ee-5d5d-ac1d-d2b04811959f"
+    },
+    {
+      "title": "一、 出版文化的特征",
+      "level": 3,
+      "page": 507,
+      "node_id": "ca41d243-8f37-5e7f-ae58-374027cdbd7b"
+    },
+    {
+      "title": "1. 跨界性",
+      "level": 2,
+      "page": 507,
+      "node_id": "72b0f1ee-e121-5858-87b9-0816c017857f"
+    },
+    {
+      "title": "2. 实用性",
+      "level": 2,
+      "page": 507,
+      "node_id": "580b77cd-c868-5618-8525-b0d08b6edaa5"
+    },
+    {
+      "title": "3. 传承性",
+      "level": 2,
+      "page": 508,
+      "node_id": "b9dff2ce-e442-5cdf-bbb3-c9777969a995"
+    },
+    {
+      "title": "4. 相融性",
+      "level": 2,
+      "page": 508,
+      "node_id": "7463ec48-3a5a-5165-bcd2-42e95d5f9b54"
+    },
+    {
+      "title": "二、 出版文化的功能",
+      "level": 3,
+      "page": 509,
+      "node_id": "cdc14da2-c3f2-5c40-ac15-608487065b6a"
+    },
+    {
+      "title": "1. 表征功能",
+      "level": 2,
+      "page": 509,
+      "node_id": "654775b4-58c1-5b61-8111-6ccc52ebf9cf"
+    },
+    {
+      "title": "2. 沟通功能",
+      "level": 2,
+      "page": 510,
+      "node_id": "f9da0a2a-cf70-519f-a231-cd342eaee69f"
+    },
+    {
+      "title": "3. 选择功能",
+      "level": 2,
+      "page": 510,
+      "node_id": "4081c9f4-5a20-5a63-851b-63f0a4aab529"
+    },
+    {
+      "title": "参考文献",
+      "level": 3,
+      "page": 512,
+      "node_id": "52c4f629-4b89-59cc-95ed-1a0af709bfcf"
+    }
+  ]
+}

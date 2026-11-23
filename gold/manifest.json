@@ -14,6 +14,16 @@
       "case_id": "weihai_shizhi_v1-r10",
       "status": "approved",
       "origin": "capture"
+    },
+    {
+      "case_id": "chubanxue_jichu-r13",
+      "status": "approved",
+      "origin": "capture"
+    },
+    {
+      "case_id": "chubanxue_jichu_jiaocheng-r13",
+      "status": "approved",
+      "origin": "capture"
     }
   ]
 }
