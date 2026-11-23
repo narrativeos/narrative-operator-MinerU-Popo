@@ -10,7 +10,7 @@
 > **关联文档/代码**:
 > - `docs/toc-self-learning-loop.md` — 闭环机制(本文定义其**产物形态**,
 >   §2.4 存储结果形状、§2.7 retoc 台账是本文 L4 的前身)
-> - `docs/toc-standard.md`(待起草) — 质量标准;其指标落在本文 L4 `metrics`
+> - `docs/toc-standard.md`(初版定稿 v1.0) — 质量标准;其指标落在本文 L4 `metrics`
 > - `api/services/retoc.py` + `api/services/queue.py`（`retoc_history`）
 > - `post_processing/toc_structure.py` — 两个 sidecar schema 与纯函数实现（M4-A）
 > - `post_processing/get_json_tree/node_ids.py` — 既有的确定性 node_id 机制
@@ -185,16 +185,21 @@ schema 定义归属按架构规则走: 若未来要进统一文档协议再上�
 ## 7. 待裁决的开放问题
 
 1. **层级深度上限**: 威海市志大事记 编>年>条目 到 L12–13 暴露的问题——
-   L1 是否钉 `max_display_depth`(如 6),viterbi 树路径超限时如何收敛;
+   **已裁决**：标准不设深度上限，max_depth 仅报告（toc-standard §3）；
+   viterbi `max_depth=5` 保持为推断参数而非结构契约，显示截断归 TraceView
+   消费端；
 2. **metrics 完备集**: `noise_rate`/`l1_share`/`max_depth` 是标准草案的
-   新增提案,先只报告;进入 `gold/manifest.json` thresholds 的时机与
-   校准流程按标准文档定;
+   新增提案，先只报告；**已裁决**：四本校准基线与晋升规则见
+   toc-standard §5——REPORT 指标连续两次在 level_accuracy 未失守时抓到
+   真实退化才晋升进 thresholds；
 3. **过渡期长度**: retoc 响应中旧形状 `level_diff` 何时退役(取决于
-   `popo.toc-tune` C# 工具面同步节奏);
-4. **gold 与 revisions 的联动**: 已批 gold case 是否要求 `pinned` 树快照
-   以保证打分可复现(打分器重放规则包即可复现,快照仅为双保险);
+   `popo.toc-tune` C# 工具面同步节奏)；仍开放；
+4. **gold 与 revisions 的联动**: **已裁决：不做 pinned 树快照**。同包+同输入
+   replay 字节决定（R10→R13 实测）；规则变更时 gold 的机器字段（node_id）
+   随 commit 迁移、人工核准字段（title/level）永不迁移（R14 先例）；
+   双保险改记为流程纪律：每轮规则变更附四本门禁读数；
 5. **多语/双版本文档**: 一棵树还是每语言一棵树共享 anchors——现有
-   bilingual TOC 回归(`test_bilingual_toc.py`)先行语料化后再定。
+   bilingual TOC 回归(`test_bilingual_toc.py`)先行语料化后再定；仍开放。
 
 ## 9. M4-A 实现状态与验证（2026-11-25）
 
