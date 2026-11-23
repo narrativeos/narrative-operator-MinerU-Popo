@@ -305,6 +305,49 @@ def test_viterbi_widens_candidates_for_deep_signals():
     assert node["level"] == 7
 
 
+# ── 6b. R12j: 系统性深草稿伪影回退 ───────────────────────────────────
+
+
+def test_viterbi_falls_back_to_pointwise_on_deep_draft_artifact():
+    # 草稿层级全部深于 max_depth(平铺教材型 VLM 幻觉大纲的特征):
+    # 命中 deep_draft_majority 阈值后必须整体回退 pointwise 融合,
+    # 决策理由不得再出现 viterbi 字样(路径归属即审计轨迹)。
+    nodes = [
+        {"type": "text", "title": f"标题{i}", "level": 8 + i, "location": [], "children": []}
+        for i in range(6)
+    ]
+    tree = {"children": nodes}
+    bookmarks = [{"title": f"标题{i}", "page": 1, "level": 1} for i in range(6)]
+    overrides = {"signals": {"bookmarks": {"enabled": True}},
+                 "levels": {"viterbi": {"deep_draft_majority": 0.66}}}
+    with use_pack(overrides):
+        _, decisions = infer_levels_viterbi(tree, {}, {}, None, bookmarks=bookmarks)
+    assert len(decisions) == 6
+    assert all("viterbi" not in d.reason for d in decisions)
+    assert [n["level"] for n in nodes] == [1] * 6
+
+
+def test_viterbi_keeps_global_path_when_deep_drafts_are_minority():
+    # 真实深嵌套(方志型):深草稿是少数派,不得触发伪影回退;
+    # 全局路径保留并继续把候选拓宽到草稿深度。
+    nodes = [
+        {"type": "text", "title": f"浅标{i}", "level": 1, "location": [], "children": []}
+        for i in range(9)
+    ]
+    deep = {"type": "text", "title": "深标", "level": 7, "location": [], "children": []}
+    nodes.append(deep)
+    tree = {"children": nodes}
+    bookmarks = [{"title": f"浅标{i}", "page": 1, "level": 1} for i in range(9)]
+    bookmarks.append({"title": "深标", "page": 2, "level": 7})
+    overrides = {"signals": {"bookmarks": {"enabled": True}},
+                 "levels": {"viterbi": {"deep_draft_majority": 0.66}}}
+    with use_pack(overrides):
+        _, decisions = infer_levels_viterbi(tree, {}, {}, None, bookmarks=bookmarks)
+    assert decisions[-1].final_level == 7
+    assert deep["level"] == 7
+    assert "viterbi" in decisions[-1].reason
+
+
 # ── 7. 规则包新增项钉死 ───────────────────────────────────────────
 
 
@@ -315,6 +358,9 @@ def test_m2_rule_defaults():
     assert get_rule("levels.viterbi.transition.deeper_one") == 0.35
     assert get_rule("levels.viterbi.transition.deep_jump") == -1.5
     assert get_rule("levels.viterbi.disagree_penalty") == 2.5
+    # R12j 转正: 出版学实测深草稿占比 0.78/0.89,金集实测 0.01/0.56;
+    # 2/3 多数阈把两类分开,金集行为与 R10 逐字节一致。
+    assert get_rule("levels.viterbi.deep_draft_majority") == 0.66
     assert get_rule("levels.sequence_excluded_patterns") == [
         r"^\d{1,2}\s*日",
         r"^\d{1,2}\s*月",
@@ -337,4 +383,6 @@ def test_m2_rule_validation():
     assert validate_overrides({"levels": {"inference": {"mode": 1}}})
     assert validate_overrides({"levels": {"viterbi": {"max_depth": 9}}})
     assert validate_overrides({"levels": {"viterbi": {"transition": {"deep_jump": -6}}}})
+    assert validate_overrides({"levels": {"viterbi": {"deep_draft_majority": 0.66}}}) == []
+    assert validate_overrides({"levels": {"viterbi": {"deep_draft_majority": 2.5}}})
     assert validate_overrides({"signals": {"bookmarks": {"enabled": "yes"}}})

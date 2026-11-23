@@ -56,6 +56,12 @@ levels:
       deeper_one: 0.35   # 相邻标题恰好下沉一级(+1)的奖励(R10 实机调定值)
       deep_jump: -1.5    # 一次下沉两级及以上的惩罚;上升任意级不罚(R10 实机调定值)
     disagree_penalty: 2.5 # 发射分中信号与候选层级不一致时的折减系数(R10;R7 实机 2.5 优于 1.5)
+    # 系统性深草稿伪影阈值:草稿层级高于 max_depth 的标题占比达到本阈值时,
+    # 草稿深度被判为推理伪影(平铺教材型输入让 VLM 幻觉出嵌套大纲),
+    # 本文档的层级推断回退到 pointwise 融合(继承偏移走法不采纳草稿深度)。
+    # 真实深嵌套(方志类,深草稿为少数派)不触发,保留完整 Viterbi 路径。
+    # 2.0 = 永不触发；0.66 = R12j 转正实测值(书 0.78/0.89 vs 金集 0.01/0.56)。
+    deep_draft_majority: 0.66
   # 层级模型:典型顶层前后件(单一事实源;flags 与代码一致为 IGNORECASE)。
   top_level_unnumbered_re: >-
     ^(附\s*录|前\s*言|序\s*言|引\s*言|编\s*制\s*说\s*明|参\s*考\s*文\s*献|索\s*引|后\s*记|跋|致\s*谢|Abstract|Foreword|Preface|Introduction|Index|Appendix|References|Acknowledgments)

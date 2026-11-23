@@ -33,6 +33,7 @@ for it.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from toc_rules import get_rule
@@ -48,6 +49,7 @@ from vlm_validation import (
     extract_pattern_signal,
     extract_toc_signal,
     fuse_signals,
+    validate_title_levels,
 )
 
 
@@ -90,6 +92,7 @@ def infer_levels_viterbi(
     deeper_one = float(get_rule("levels.viterbi.transition.deeper_one"))
     deep_jump = float(get_rule("levels.viterbi.transition.deep_jump"))
     max_depth = int(get_rule("levels.viterbi.max_depth"))
+    deep_draft_majority = float(get_rule("levels.viterbi.deep_draft_majority"))
     bookmarks_on = bool(get_rule("signals.bookmarks.enabled"))
     geometry_on = bool(get_rule("signals.geometry.enabled"))
 
@@ -125,6 +128,30 @@ def infer_levels_viterbi(
     walk(tree)
     if not entries:
         return tree, []
+
+    # Systematic deep-draft artifact guard: when the overwhelming majority
+    # of drafts sit deeper than the configured cap, the draft depth is an
+    # inference artifact (flat textbook inputs make the VLM hallucinate a
+    # nested outline the page never shows). The global pass would inherit
+    # that artifact into 15+ level trees, so the document falls back to the
+    # pointwise orchestrator, whose inherited-delta walk and demote gate
+    # ignore draft depth. Genuine deep nesting drafted by a minority of
+    # titles (local gazetteers) never trips the threshold and keeps the
+    # full Viterbi path.
+    draft_levels = [e["vlm_level"] for e in entries if e["vlm_level"] > 0]
+    frac_deep = sum(1 for v in draft_levels if v > max_depth) / max(1, len(draft_levels))
+    if draft_levels and frac_deep >= deep_draft_majority:
+        if os.environ.get("TOC_VITERBI_DEBUG"):
+            import sys
+
+            print(
+                f"[viterbi-debug] deep-draft artifact: deep_frac={frac_deep:.2f} "
+                f"titles={len(entries)} -> pointwise fallback",
+                file=sys.stderr,
+            )
+        return validate_title_levels(
+            tree, toc_level_map, canonical_pages, level_model, bookmarks=bookmarks
+        )
 
     geometry_level_map: dict[float, int] = {}
     if geometry_on:

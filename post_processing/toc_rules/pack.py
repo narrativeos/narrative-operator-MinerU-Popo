@@ -68,6 +68,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "levels.viterbi.transition.deeper_one": {"type": "number", "min": -5.0, "max": 5.0},
     "levels.viterbi.transition.deep_jump": {"type": "number", "min": -5.0, "max": 5.0},
     "levels.viterbi.disagree_penalty": {"type": "number", "min": 0.0, "max": 5.0},
+    "levels.viterbi.deep_draft_majority": {"type": "number", "min": 0.0, "max": 2.0},
     "signals.bookmarks.enabled": {"type": "bool"},
     "signals.confidence.bookmarks": {"type": "number", "min": 0.0, "max": 1.0},
     "signals.geometry.enabled": {"type": "bool"},
