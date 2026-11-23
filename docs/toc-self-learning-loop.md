@@ -275,7 +275,7 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
   回归零改动通过。TraceView `dotnet build Caly.Core` 0 error；
   `TocRuleTuningTests` 22×2（TFM）passed；Caly.Tests 全套 537×2 passed。
 
-## 9. R7/R8 —— 正文来源条目的序列级过滤（2026-11-25）
+## 9. R7—R10 —— 正文来源条目的序列级过滤（2026-11-25）
 
 背景：山东年鉴 2019（task `b6981e8ab89b4401`）树内 1170 节点，其中约
 1100 条是正文大事记的日期条目（"N 日" ×175、隔空年份 ×92、"N 月"日期
@@ -297,16 +297,38 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
   负向前瞻保日光灯/年猪/日月潭）与隔空数字年份（"2 0 1 8"）不再解析
   为编号，消除编号回退漏进 L1 的通道；"N 月…"粘连形态仍可按编号解析，
   由序列模式兑底。
-- **R8 回放包**（待持久化为 override 文件）：
-  ```json
-  {"levels":{"inference":{"mode":"viterbi"},"viterbi":{"transition":{"deeper_one":0.35,"deep_jump":-1.5},"disagree_penalty":2.5},"sequence_excluded_patterns":["^\\d{1,2}\\s*日","^\\d{1,2}\\s*月","^(?:\\d\\s*){2,4}$","^(?:\\d\\s*){2,4}\\s*年\\s*[，,]","^(?:\\d\\s*){2,4}\\s*年\\s*\\d{1,2}\\s*月"]}}
-  ```
 - 新端点 `GET /tasks/{id}/inferred`（§2.2 capture 入口，404/409 语义）。
 - 验证：`test_sequence_exclusion` 4（默认保留日期/空 override==默认/
   降级后内容保留/真标题不受影响）、`test_numbering_calendar_guard` 2
   （6 拒 6 留）、`test_inferred_endpoint` 4、`test_toc_rules` 新增 1；
   `post_processing/`+`api/` 全套 **477 passed**，默认包既有回归零改动通过。
-- 待办：服务器（192.168.1.100）重新部署含 R8 的代码后，在山东年鉴/
-  威海市志上跑 R8 实机轮（预期 removed>0、L1≈233、日期出树、内容留在
-  大事记节点）；然后经 `GET /inferred` capture 两本入 gold（expected 取
-  自人工审阅后的 R8 树，capture→approve 飞轮，不手写）。
+
+## 10. R8—R10 实机轮：山东年鉴 2019 × 威海市志卷一（2026-11-23 回放）
+
+两本在 192.168.1.100 上按 §9 设计跑了三轮 override 回放（基线：
+山东年鉴 R5 树 1170 条、jumps 9；威海市志 R6b 树 734 条、jumps 29）：
+
+| 轮次 | 规则 | 山东年鉴 2019 | 威海市志卷一 |
+|---|---|---|---|
+| R8 | 模式5 `…年 N 月`（月后无边界） | 856 条，L1 408→204，jumps 9→3，日期出树 323 条 | 726 条；**回归**：4 条“YYYY 年 N 月境内各县（市）政区设置表”被误杀 |
+| R9 | 模式5 收紧为 `…年 N 月\s*(?:$\|[，。；])` | 860 条；设置表不误杀，但编年句（“2018 年 7 月 16 日，全省…”等 5 条）经全局路径回流 L1/L2 | 728 条，设置表全部归位 ✓；与 R6b 差异仅 3 处统计表层级抖动 |
+| R10 | 模式5 `…年 N 月(?:\s*N 日(?:\s*至\s*N 日)?)?\s*(?:$\|[，。；])` | **856 条，逐节点 ≡ R8**；政府工作报告保持 L4；jumps 3 | **728 条，逐节点 ≡ R9**；设置表保持归位；日期残留 0 |
+
+- 教训一（模式边界）：序列排除模式的尾部必须显式收口（`$` 或标点）。
+  月后不带边界的写法会把“1957 年 1 月境内各县（市）政区设置表”这类
+  真标题前缀吞掉；带边界又漏掉“…16 日，”形态——最终形态是把可选的
+  “N 日 / N 日至 N 日”段放进模式本体、再收标点尾。
+- 教训二（全局路径敏感性）：`sequence_excluded_patterns` 改动会改变
+  维特比全局上下文，另一本书上可能出现与模式无关的路径翻转（R9 的
+  SD removed 323→400 并非模式多杀了 77 条，而是编年区段整段换归位）。
+  每轮结论必须按 node_id 联接两树逐项核对，标题/pmap 级 diff 会把
+  重分组伪报成 added+removed 双计。
+- R10 最终回放包（持久化文件 `/tmp/popo-rerun2/ov_r10.json`，服务器
+  retoc override 同源）：
+  ```json
+  {"levels":{"inference":{"mode":"viterbi"},"viterbi":{"transition":{"deeper_one":0.35,"deep_jump":-1.5},"disagree_penalty":2.5},"sequence_excluded_patterns":["^\\d{1,2}\\s*日","^\\d{1,2}\\s*月","^(?:\\d\\s*){2,4}$","^(?:\\d\\s*){2,4}\\s*年\\s*[，,]","^(?:\\d\\s*){2,4}\\s*年\\s*\\d{1,2}\\s*月(?:\\s*\\d{1,2}\\s*日(?:\\s*至\\s*\\d{1,2}\\s*日)?)?\\s*(?:$|[，。；])"]}}
+  ```
+- R10 为接受的最终包（指纹 `ba904db4e059`）；服务器 DB 当前持有 R10 树。
+  R10 在两本上分别 ≡ 此前各自最优轮，无净新增风险。待办：经
+  `GET /tasks/{id}/inferred` capture 两本入 gold（expected 取 R10 审阅
+  树，capture→approve 飞轮，不手写），再跑空 override 门禁。
