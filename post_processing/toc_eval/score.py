@@ -1,0 +1,324 @@
+"""Gold-set scoring and regression gate for TOC rule changes.
+
+Contract: docs/toc-self-learning-loop.md §2.3.
+
+For every gold case the tree stage is replayed under a candidate rule pack
+(:func:`toc_rules.use_pack`) and the resulting ``tree`` title sequence is
+compared with the human-approved ``expected.json``:
+
+- titles align by normalized-title LCS >= :data:`ALIGN_TITLE_LCS_MIN`
+  (order-preserving, longest-common-subsequence DP);
+- ``level_accuracy``          — share of aligned titles whose level matches;
+- ``level_jump_violations``   — adjacent titles in reading order whose level
+  jumps by more than one;
+- ``coverage``                — share of expected titles found in the tree;
+- ``eds``                     — 1 - level-sequence edit distance / max length.
+
+Gate semantics (the ONLY channel through which a rule change may take
+effect): the candidate run is compared against a baseline run **case by
+case**; any approved case whose ``level_accuracy`` drops counts as a
+regression; the gate fails when regressions exceed
+``thresholds.max_regressions`` or the aggregate approved ``level_accuracy``
+drops below ``thresholds.level_accuracy_min``.
+
+Scoring parameters here (alignment threshold) are deliberately NOT part of
+the TOC rule pack: the yardstick must not move together with the thing it
+measures.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from get_json_tree import _lcs_ratio, _normalize_title, build_tree_from_raw
+from toc_rules import pack_info, use_pack
+
+# Scoring-side title-alignment threshold. Independent of the TOC rule pack.
+ALIGN_TITLE_LCS_MIN: float = 0.85
+
+DEFAULT_MANIFEST: dict[str, Any] = {
+    "schema": 1,
+    "thresholds": {"level_accuracy_min": 0.9, "max_regressions": 0},
+    "cases": [],
+}
+
+
+def default_gold_dir() -> Path:
+    """Repo-root ``gold/`` (this file lives at post_processing/toc_eval/)."""
+    return Path(__file__).resolve().parents[2] / "gold"
+
+
+# ── Case IO ───────────────────────────────────────────────────────────
+
+
+def load_manifest(gold_dir: Path) -> dict[str, Any]:
+    path = gold_dir / "manifest.json"
+    if not path.exists():
+        return json.loads(json.dumps(DEFAULT_MANIFEST))
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest.get("schema") != 1:
+        raise ValueError(f"unsupported gold manifest schema: {manifest.get('schema')}")
+    return manifest
+
+
+def save_manifest(gold_dir: Path, manifest: dict[str, Any]) -> None:
+    gold_dir.mkdir(parents=True, exist_ok=True)
+    (gold_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def load_case_input(case_dir: Path) -> dict[str, Any]:
+    """Load a case input as ``{blocks, toc, ...}`` (never mutated)."""
+    raw = json.loads((case_dir / "input.json").read_text(encoding="utf-8"))
+    if isinstance(raw, list):
+        raw = {"blocks": raw, "toc": {}}
+    return raw
+
+
+def load_case_expected(case_dir: Path) -> list[dict[str, Any]]:
+    entries = json.loads((case_dir / "expected.json").read_text(encoding="utf-8"))
+    if isinstance(entries, dict):
+        entries = entries.get("entries", [])
+    return entries
+
+
+# ── Sequence extraction ───────────────────────────────────────────────
+
+
+def extract_title_sequence(tree: dict[str, Any]) -> list[dict[str, Any]]:
+    """Text-title nodes in tree order: {title, level, page}.
+
+    Same filter as ``rebalance_tree``: ``type == "text"`` with a title,
+    skipping the synthetic "Default Title" container headings.
+    """
+    seq: list[dict[str, Any]] = []
+
+    def _walk(node: dict[str, Any]) -> None:
+        for child in node.get("children", []):
+            if child.get("type") == "text" and child.get("title"):
+                title = str(child["title"]).strip()
+                if title and title != "Default Title":
+                    page = None
+                    for loc in child.get("location") or []:
+                        if loc.get("page") is not None:
+                            page = loc["page"]
+                            break
+                    if page is None:
+                        page = child.get("page")
+                    seq.append({"title": title, "level": child.get("level"), "page": page})
+            _walk(child)
+
+    _walk(tree)
+    return seq
+
+
+# ── Comparison ────────────────────────────────────────────────────────
+
+
+def _titles_match(a: str, b: str) -> bool:
+    na, nb = _normalize_title(a), _normalize_title(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    return _lcs_ratio(na, nb) >= ALIGN_TITLE_LCS_MIN
+
+
+def align_and_score(
+    expected: list[dict[str, Any]],
+    produced: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Align sequences and compute the four gold metrics + title diff."""
+    e_len, p_len = len(expected), len(produced)
+
+    # Order-preserving LCS DP on the match predicate.
+    dp = [[0] * (p_len + 1) for _ in range(e_len + 1)]
+    for i in range(1, e_len + 1):
+        for j in range(1, p_len + 1):
+            if _titles_match(expected[i - 1]["title"], produced[j - 1]["title"]):
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+
+    matched_pairs: list[tuple[int, int]] = []
+    i, j = e_len, p_len
+    while i > 0 and j > 0:
+        if _titles_match(expected[i - 1]["title"], produced[j - 1]["title"]):
+            matched_pairs.append((i - 1, j - 1))
+            i -= 1
+            j -= 1
+        elif dp[i - 1][j] >= dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    matched_pairs.reverse()
+
+    aligned = len(matched_pairs)
+    correct = sum(
+        1
+        for ei, pj in matched_pairs
+        if expected[ei].get("level") == produced[pj].get("level")
+    )
+    level_accuracy = correct / aligned if aligned else 0.0
+    coverage = aligned / e_len if e_len else 1.0
+
+    jump_violations = sum(
+        1
+        for k in range(1, p_len)
+        if isinstance(produced[k].get("level"), int)
+        and isinstance(produced[k - 1].get("level"), int)
+        and produced[k]["level"] > produced[k - 1]["level"] + 1
+    )
+
+    e_levels = [str(x.get("level")) for x in expected]
+    p_levels = [str(x.get("level")) for x in produced]
+    dist = _levenshtein(e_levels, p_levels)
+    denom = max(e_len, p_len)
+    eds = 1.0 - (dist / denom) if denom else 1.0
+
+    diff: list[dict[str, Any]] = []
+    matched_e = {ei for ei, _ in matched_pairs}
+    for ei, exp in enumerate(expected):
+        if ei not in matched_e:
+            diff.append({
+                "title": exp.get("title"),
+                "page": exp.get("page"),
+                "expected_level": exp.get("level"),
+                "produced_level": None,
+                "issue": "missing",
+            })
+        else:
+            pj = next(p for e, p in matched_pairs if e == ei)
+            if expected[ei].get("level") != produced[pj].get("level"):
+                diff.append({
+                    "title": expected[ei].get("title"),
+                    "page": expected[ei].get("page"),
+                    "expected_level": expected[ei].get("level"),
+                    "produced_level": produced[pj].get("level"),
+                    "issue": "level_mismatch",
+                })
+
+    return {
+        "expected_titles": e_len,
+        "produced_titles": p_len,
+        "level_accuracy": round(level_accuracy, 4),
+        "level_jump_violations": jump_violations,
+        "coverage": round(coverage, 4),
+        "eds": round(eds, 4),
+        "diff": diff,
+    }
+
+
+def _levenshtein(a: list[str], b: list[str]) -> int:
+    if not a:
+        return len(b)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+# ── Run one case / the whole gold set ─────────────────────────────────
+
+
+def replay_case(case_dir: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Rebuild the tree stage for one case under the given pack (fresh input)."""
+    with use_pack(overrides):
+        output = build_tree_from_raw(load_case_input(case_dir))
+    return output
+
+
+def score_case(case_dir: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    expected = load_case_expected(case_dir)
+    output = replay_case(case_dir, overrides)
+    produced = extract_title_sequence(output["tree"])
+    result = align_and_score(expected, produced)
+    result["vlm_decisions"] = len(output.get("vlm_decisions") or [])
+    return result
+
+
+def evaluate_gold(
+    gold_dir: Path | None = None,
+    overrides: dict[str, Any] | None = None,
+    baseline: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Score the whole gold set and apply the anti-regression gate.
+
+    *overrides* is the candidate pack (None = current default); *baseline*
+    is the pack to compare against (None = default). Only ``approved``
+    cases count toward the gate; ``candidate`` cases are informational.
+    """
+    gold_dir = Path(gold_dir) if gold_dir else default_gold_dir()
+    manifest = load_manifest(gold_dir)
+    thresholds = manifest.get("thresholds", DEFAULT_MANIFEST["thresholds"])
+    acc_min = thresholds.get("level_accuracy_min", 0.9)
+    max_regressions = thresholds.get("max_regressions", 0)
+
+    case_reports: list[dict[str, Any]] = []
+    regressions: list[str] = []
+    accs: list[float] = []
+
+    for case_meta in manifest.get("cases", []):
+        case_id = case_meta.get("case_id")
+        case_dir = gold_dir / case_id
+        if not case_dir.is_dir():
+            case_reports.append({"case_id": case_id, "error": "case directory missing"})
+            regressions.append(case_id)
+            continue
+        status = case_meta.get("status", "candidate")
+
+        cand = score_case(case_dir, overrides)
+        base = score_case(case_dir, baseline) if baseline is not None or overrides is not None else cand
+        regressed = status == "approved" and cand["level_accuracy"] < base["level_accuracy"] - 1e-9
+        if regressed:
+            regressions.append(case_id)
+        if status == "approved":
+            accs.append(cand["level_accuracy"])
+
+        case_reports.append({
+            "case_id": case_id,
+            "status": status,
+            "baseline": base,
+            "candidate": cand,
+            "regressed": regressed,
+        })
+
+    aggregate_accuracy = sum(accs) / len(accs) if accs else 0.0
+    reasons: list[str] = []
+    if not accs:
+        reasons.append("no approved cases in gold set")
+    if aggregate_accuracy < acc_min:
+        reasons.append(
+            f"aggregate level_accuracy {aggregate_accuracy:.4f} < {acc_min}"
+        )
+    if len(regressions) > max_regressions:
+        reasons.append(
+            f"{len(regressions)} regressed case(s) > max_regressions {max_regressions}"
+            + (f": {', '.join(regressions)}" if regressions else "")
+        )
+
+    with use_pack(overrides):
+        from toc_rules import active_pack
+        cand_info = pack_info(active_pack())
+    with use_pack(baseline):
+        from toc_rules import active_pack
+        base_info = pack_info(active_pack())
+
+    return {
+        "schema": 1,
+        "gate": {"passed": not reasons, "reasons": reasons},
+        "rule_pack": {"candidate": cand_info, "baseline": base_info},
+        "thresholds": {"level_accuracy_min": acc_min, "max_regressions": max_regressions},
+        "aggregate": {
+            "approved_cases": len(accs),
+            "level_accuracy": round(aggregate_accuracy, 4),
+            "regressions": regressions,
+        },
+        "cases": case_reports,
+    }
