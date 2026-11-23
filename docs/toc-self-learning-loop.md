@@ -101,7 +101,33 @@
   cases: [{case_id, baseline: {level_accuracy, ...}, candidate: {...}, regressed}],
   fingerprint}`。**这是任何规则修改生效前的唯一通道。**
 
-### 2.5 TraceView 内建智能体(call site `popo.toc-tune`,已实现)
+### 2.5 全局层级推断与信号开关(M2,已实现)
+
+逐点 fuse 每题独立决策,局部最优可能与邻居矛盾产生跳级/错误平铺。
+M2 增加一条可选的全局路径,与逐点路径共存,由规则包开关选择:
+
+- `levels.inference.mode`(enum `pointwise|viterbi`,默认 `pointwise`):
+  `pointwise` 与 M1 逐字节一致;`viterbi` 在建树后按文档序对全部标题跑
+  Viterbi(`vlm_viterbi.infer_levels_viterbi`),返回与逐点同形的
+  `(tree, decisions)`,决策 reason 携带 `viterbi level … path score …`。
+- 发射/转移模型:候选层级的发射 = 信号一致计 +conf、不一致计
+  -conf×`levels.viterbi.disagree_penalty`;转移 = 同级 0、恰深一级
+  +`transition.deeper_one`、更深跳级 `transition.deep_jump`、任意回浅 0。
+  层级上限 `levels.viterbi.max_depth`(1..8,信号建议更深时动态加宽)。
+- demote 门控与逐点 fuse 语义完全一致(最高置信信号判负才降级,
+  TOC 0.95 仍压过编号样式 0.90);全局路径永不把元数据升回头标题。
+- S6 = PDF 书签(`signals.bookmarks.enabled`,默认 off):推理阶段由
+  `inference.pipeline._extract_pdf_bookmarks`(fitz.get_toc,非 PDF/无书签/
+  非法内容一律空)产出,非空时持久化到 elements JSON 的 `bookmarks`
+  字段,retoc 重放直接可用、无需源 PDF。置信 `signals.confidence.bookmarks`
+  (0.92,介于 TOC 与编号之间)。
+- S7 = 标题块几何(`signals.geometry.enabled`,默认 off):按标题文本节点
+  location bbox 高度的 max 作字号代理,全文标题高度以 15% 相对容差聚类、
+  从大到小排名即层级。置信 `signals.confidence.geometry`(0.60)。
+- 两个开关默认 off ⇒ 默认包行为与 M1 逐字节一致;开启必须经 gold 门禁。
+  无 TOC 分支的 viterbi 路径需显式 `rebalance_tree` 重挂树(已接线)。
+
+### 2.6 TraceView 内建智能体(call site `popo.toc-tune`,已实现)
 
 工具面(全部经 `AgentCallSiteFactory` deny-by-default,
 `TocRuleTuningTools.Create` 工厂;`retoc_document` 在
@@ -156,10 +182,11 @@ UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"�
 
 ## 5. 分期
 
-- M1(本期,**已完成**):toc_rules + toc_eval + retoc/evaluate 端点 +
+- M1(已完成):toc_rules + toc_eval + retoc/evaluate 端点 +
   popo.toc-tune 站点(含 TraceView UI 入口与上下文接线)。
-- M2:全局约束推断(Viterbi)替换逐点 fuse,新信号 S6=PDF 书签/S7=正文几何
-  以规则包信号开关形式接入。
+- M2(本期,**已完成**):全局约束推断(Viterbi)与逐点 fuse 共存,
+  由 `levels.inference.mode` 开关选择;新信号 S6=PDF 书签/S7=正文几何
+  以规则包信号开关形式接入(默认 off,开启经 gold 门禁)。
 - M3:corpus 蒸馏(聚合 per-doc override → 全局规则候选提案)。
 
 ## 6. M1 实现状态与验证(2026-11-23)
@@ -174,3 +201,17 @@ UI 入口与闭环交互(`PopoAnalysisView` 工具栏"TOC 规则调优 (Agent)"�
   Caly.Tests 全套 533 passed。
 - 默认包逐值等于外置前常量的不变量由 `test_toc_rules.py` 断言;
   默认包下全套既有回归原样通过,即为"默认 == 现行为"的证明。
+
+## 7. M2 实现状态与验证(2026-11-24)
+
+- 可覆盖 rule_id 由 22 个增至 31 个(+9,见 §2.5):新增 enum 与 bool
+  两类校验。TraceView C# 镜像同步:白名单 31 项,
+  `OverrideKind` 新增 `EnumValues`/`Bool`/`NumberRange`。
+- Viterbi 与 S6/S7 默认全部关(默认包 == M1 逐字节一致,
+  `test_toc_viterbi.py` 钉死);开启仅在 override 中,必须经 gold 门禁。
+- 验证:Popo `test_toc_viterbi` 13 passed;`test_toc_rules`+`test_toc_eval`
+  +`test_retoc`+viterbi 49 passed;`api/test_retoc` 9 passed(含 viterbi
+  模式 round-trip 与非法 mode→400);`post_processing/`+`api/` 全套
+  435 passed,默认包既有回归零改动通过。TraceView `dotnet build
+  Caly.Core` 0 error;`TocRuleTuningTests` 21×2(TFM)passed;
+  Caly.Tests 全套 536 passed。
