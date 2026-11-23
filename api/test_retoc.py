@@ -1,0 +1,215 @@
+"""Tests for POST /tasks/{id}/retoc and POST /toc/evaluate (toc-self-learning-loop M1).
+
+As in test_api_monitor.py, the TestClient is used WITHOUT its context manager
+so the app lifespan (the worker child process) never runs: these calls only
+reach the queue, the tree stage and the gold scorer.
+
+The synthetic corpus (post_processing/toc_eval/synthetics) provides the
+inputs; back-matter-precedence is the probe case — under the default pack
+the tree keeps 条文说明 at 2, and raising signals.confidence.pattern above
+the TOC confidence flips it to 1 (and ONLY it: 总则 has no pattern signal).
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "post_processing"))
+
+import api.main as main  # noqa: E402
+import api.services.queue as queue  # noqa: E402
+from api.services.tree_builder import build_tree  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from toc_eval import capture_case  # noqa: E402
+from toc_eval.capture import approve_case  # noqa: E402
+from toc_eval.score import extract_title_sequence  # noqa: E402
+from toc_eval.synthetics import build_case  # noqa: E402
+from toc_rules import default_pack, pack_info  # noqa: E402
+
+# S3 above S2 for back matter: flips 条文说明 2 -> 1 in one case only.
+FLIP = {"signals": {"confidence": {"pattern": 0.97}}}
+
+DEFAULT_FP = pack_info(default_pack())["fingerprint"]
+
+
+@pytest.fixture()
+def tmp_db(tmp_path, monkeypatch):
+    db = tmp_path / "tasks.db"
+    monkeypatch.setattr(queue, "SQLITE_DB_PATH", str(db))
+    queue.init_db()
+    return db
+
+
+@pytest.fixture()
+def client():
+    return TestClient(main.app)
+
+
+# ── Helpers ───────────────────────────────────────────────────────────
+
+
+def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=True):
+    """A completed task whose stored tree is the default-pack replay."""
+    task_id = queue.create_task(
+        task_id="t-" + case, doc_id="doc-x", model="mineru",
+        file_name="x.zip", work_dir=str(tmp_path),
+    )["task_id"]
+    raw = build_case(case)
+    inferred_dir = tmp_path / "inferred"
+    inferred_dir.mkdir(exist_ok=True)
+    inferred_path = inferred_dir / "doc-x.json"
+    inferred_path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    if with_inferred:
+        queue.set_task_inferred_path(task_id, str(inferred_path))
+    tree_data = build_tree(raw, str(tmp_path / "tree"), str(tmp_path / "txt"), "doc-x")
+    queue.save_task_result(task_id, {
+        "doc_id": "doc-x",
+        "status": "success",
+        "message": "ok",
+        "tree": tree_data["tree"],
+        "toc": tree_data["toc"],
+        "supplements": tree_data.get("supplements", []),
+        "metadata": tree_data["metadata"],
+        "image_dir": "",
+        "epub_path": "",
+        "markdown_path": tree_data["markdown_path"],
+    })
+    queue.update_task_status(task_id, "completed", "[100%] Processing completed")
+    return task_id, inferred_path
+
+
+def _levels(tree):
+    return {item["title"]: item["level"] for item in extract_title_sequence(tree or {"children": []})}
+
+
+def _heading(md_text, title):
+    m = re.search(rf"^(#*) {re.escape(title)}", md_text, re.M)
+    return len(m.group(1)) if m else None
+
+
+# ── retoc: the flip, the no-op, and the artifacts ─────────────────────
+
+
+def test_retoc_flip_updates_result_and_artifacts(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    md_path = Path(queue.get_task_result(task_id)["markdown_path"])
+    assert _heading(md_path.read_text(encoding="utf-8"), "条文说明") == 2  # the stored 2
+
+    resp = client.post(f"/tasks/{task_id}/retoc", json={"overrides": FLIP})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    by_title = {d["title"]: d for d in body["level_diff"]}
+    assert set(by_title) == {"条文说明"}
+    d = by_title["条文说明"]
+    assert d["old"] == 2 and d["new"] == 1 and d["block_index"] == 2
+    assert "pattern" in d["reason"]  # attributable to the raised S3 confidence
+
+    assert _levels(body["tree"])["条文说明"] == 1
+    assert body["rule_pack"]["fingerprint"] != DEFAULT_FP
+    assert body["artifacts"] == {"tree_json": True, "markdown": True}
+
+    # The DB result and both on-disk artifacts now carry the new tree.
+    saved = queue.get_task_result(task_id)
+    assert _levels(saved["tree"])["条文说明"] == 1
+    assert saved["retoc_note"] == "1 level change(s)"
+    assert saved["rule_pack"]["fingerprint"] != DEFAULT_FP
+    assert _heading(md_path.read_text(encoding="utf-8"), "条文说明") == 1
+    tree_json = json.loads((tmp_path / "tree" / "doc-x.json").read_text(encoding="utf-8"))
+    assert _levels(tree_json["tree"])["条文说明"] == 1
+
+    # Replaying the flip again changes nothing: idempotent, no diff noise.
+    resp2 = client.post(f"/tasks/{task_id}/retoc", json={"overrides": FLIP})
+    assert resp2.status_code == 200 and resp2.json()["level_diff"] == []
+
+
+def test_retoc_no_override_is_a_noop(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["level_diff"] == []
+    assert body["rule_pack"]["fingerprint"] == DEFAULT_FP
+    assert _levels(queue.get_task_result(task_id)["tree"])["条文说明"] == 2
+
+
+# ── retoc: error mapping ──────────────────────────────────────────────
+
+
+def test_retoc_unknown_task_is_404(tmp_db, client):
+    resp = client.post("/tasks/nope/retoc", json={})
+    assert resp.status_code == 404
+
+
+def test_retoc_pending_task_is_409(tmp_db, client, tmp_path):
+    queue.create_task(task_id="t-pending", doc_id="d", model="mineru",
+                      file_name="x.zip", work_dir=str(tmp_path))
+    resp = client.post("/tasks/t-pending/retoc", json={})
+    assert resp.status_code == 409
+
+
+def test_retoc_missing_inference_product_is_409(tmp_db, client, tmp_path):
+    # Never recorded (task processed before retoc existed): empty column.
+    task_id, _ = _seed_completed_task(tmp_path, with_inferred=False)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp.status_code == 409
+    assert "no stored inference product" in resp.json()["detail"]
+
+    # Recorded but expired: the file rode the work dir's TTL out.
+    task_id2, inferred_path = _seed_completed_task(tmp_path, case="gb-standard")
+    inferred_path.unlink()
+    resp2 = client.post(f"/tasks/{task_id2}/retoc", json={})
+    assert resp2.status_code == 409
+    assert "TTL" in resp2.json()["detail"]
+
+
+def test_retoc_rejects_bad_overrides_and_packs(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={"overrides": {"alignment": {"made_up_rule": 1}}})
+    assert resp.status_code == 400
+    assert "unknown rule id" in resp.json()["detail"]
+    assert _levels(queue.get_task_result(task_id)["tree"])["条文说明"] == 2  # nothing ran
+
+    resp2 = client.post(f"/tasks/{task_id}/retoc", json={"rule_pack": "custom-v2"})
+    assert resp2.status_code == 400
+
+
+# ── evaluate: the gate over the whole corpus ──────────────────────────
+
+
+def _make_gold(tmp_path):
+    gold = tmp_path / "gold"
+    for name in ("gb-standard", "back-matter-precedence"):
+        case_dir = tmp_path / "inputs" / name
+        case_dir.mkdir(parents=True)
+        input_path = case_dir / "input.json"
+        input_path.write_text(json.dumps(build_case(name), ensure_ascii=False), encoding="utf-8")
+        capture_case(input_path, name, gold, origin="curated")
+        approve_case(name, gold)
+    return gold
+
+
+def test_evaluate_endpoint_reports_the_gate(tmp_db, client, tmp_path):
+    gold = _make_gold(tmp_path)
+
+    resp = client.post("/toc/evaluate", json={"gold_dir": str(gold)})
+    assert resp.status_code == 200, resp.text
+    report = resp.json()
+    assert report["gate"]["passed"], report["gate"]
+    assert report["aggregate"]["regressions"] == []
+
+    resp2 = client.post("/toc/evaluate", json={"gold_dir": str(gold), "overrides": FLIP})
+    assert resp2.status_code == 200
+    flipped = resp2.json()
+    assert not flipped["gate"]["passed"]
+    assert flipped["aggregate"]["regressions"] == ["back-matter-precedence"]
+
+
+def test_evaluate_endpoint_rejects_bad_overrides(tmp_db, client, tmp_path):
+    resp = client.post("/toc/evaluate", json={"overrides": {"levels": {"fallback_default_level": 99}}})
+    assert resp.status_code == 400
+    assert "outside" in resp.json()["detail"]

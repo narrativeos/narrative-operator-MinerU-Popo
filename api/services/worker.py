@@ -34,6 +34,7 @@ from api.services.queue import (
     init_db,
     pop_task,
     reset_stale_processing_tasks,
+    set_task_inferred_path,
     update_task_status,
     get_task_status,
     save_task_result,
@@ -142,7 +143,7 @@ def process_task(task_id: str, worker_id: str) -> None:
             )
 
         # Step 2: Run inference (15% -> 85%) — the heavy step
-        from api.services.infer import run_inference
+        from api.services.infer import run_inference_with_path
         pdf_path = None
         if json_input_path is None:
             # JSON-source tasks carry no PDF; VLM page rendering is skipped.
@@ -268,11 +269,14 @@ def process_task(task_id: str, worker_id: str) -> None:
             update_task_status(task_id, "processing", f"[50%] {message}")
 
         infer_dir = stage_dir / "inferred"
-        elements = run_inference(
+        elements, inferred_path = run_inference_with_path(
             doc_id, pages, str(infer_dir),
             pdf_path=pdf_path,
             progress_callback=_on_infer_progress,
         )
+        # Keep the elements JSON addressable for POST /tasks/{id}/retoc
+        # until the work dir's TTL removes it (toc-self-learning-loop §2.4).
+        set_task_inferred_path(task_id, str(inferred_path))
 
         element_count = len(elements) if isinstance(elements, list) else 0
         # A part of a book: pages the OCR numbered that the PDF does not contain were rendered as numbered blanks.

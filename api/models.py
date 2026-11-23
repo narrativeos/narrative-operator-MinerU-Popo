@@ -100,6 +100,31 @@ class TaskResultResponse(BaseModel):
     error: Optional[str] = None
 
 
+class RetocRequest(BaseModel):
+    """Request for POST /tasks/{task_id}/retoc (single-document TOC replay).
+
+    ``overrides`` is the candidate rule-pack override tree keyed by
+    toc_rules rule ids (docs/toc-self-learning-loop.md §2.1); it is
+    validated against the rule schema before anything runs.
+    ``rule_pack`` is the named-pack slot of the contract — only the
+    default pack exists so far.
+    """
+    overrides: Optional[Dict[str, Any]] = Field(None, description="TOC rule pack overrides (validated against toc_rules.RULE_SCHEMA)")
+    rule_pack: Optional[str] = Field(None, description="Named pack; only 'default' exists so far")
+
+
+class TocEvaluateRequest(BaseModel):
+    """Request for POST /toc/evaluate (gold-set regression gate).
+
+    The candidate pack is the default merged with ``overrides``; the
+    baseline pack is the default merged with ``baseline`` (default when
+    omitted). ``gold_dir`` overrides the corpus location for tooling.
+    """
+    overrides: Optional[Dict[str, Any]] = Field(None, description="Candidate rule-pack overrides")
+    baseline: Optional[Dict[str, Any]] = Field(None, description="Baseline rule-pack overrides (default when omitted)")
+    gold_dir: Optional[str] = Field(None, description="Gold-set directory (default: <repo>/gold)")
+
+
 class HealthResponse(BaseModel):
     """Health check response."""
     status: str = "ok"

@@ -25,13 +25,17 @@ def _get_conn() -> sqlite3.Connection:
 # Schema version (PRAGMA user_version). Bump by one and append the ALTER to
 # _MIGRATIONS whenever a column is added; fresh databases are created at the
 # current version, older ones step through the pending migrations.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 _MIGRATIONS = [
     # migration i brings a version-(i-1) database to version i
     "ALTER TABLE tasks ADD COLUMN output_format TEXT DEFAULT 'json'",   # 1
     "ALTER TABLE tasks ADD COLUMN source_folder TEXT DEFAULT ''",        # 2
     "ALTER TABLE tasks ADD COLUMN embed_images INTEGER DEFAULT 0",       # 3
     "ALTER TABLE tasks ADD COLUMN output_epub INTEGER DEFAULT 0",        # 4
+    # 5: path of the inference-stage elements JSON kept under the task's
+    # work dir (POST /tasks/{id}/retoc replays the tree stage from it until
+    # the work dir's TTL removes it; docs/toc-self-learning-loop.md §2.4).
+    "ALTER TABLE tasks ADD COLUMN inferred_path TEXT DEFAULT ''",        # 5
 ]
 
 
@@ -231,6 +235,23 @@ def save_task_result(task_id: str, result: Dict[str, Any]) -> None:
         conn.execute(
             "UPDATE tasks SET result = ? WHERE task_id = ?",
             (result_json, task_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def set_task_inferred_path(task_id: str, inferred_path: str) -> None:
+    """Record the inference-stage elements JSON a retoc replay can re-read.
+
+    The file lives under the task's work dir, so its readability ends with
+    the dir's TTL; the retoc endpoint turns a missing file into a 409.
+    """
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "UPDATE tasks SET inferred_path = ? WHERE task_id = ?",
+            (inferred_path, task_id),
         )
         conn.commit()
     finally:

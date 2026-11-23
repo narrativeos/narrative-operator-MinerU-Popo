@@ -47,12 +47,15 @@ from api.models import (
     HealthResponse,
     ProcessRequest,
     ProcessResponse,
+    RetocRequest,
     TaskCreateResponse,
     TaskResultResponse,
     TaskStatusResponse,
+    TocEvaluateRequest,
     TreeNode,
 )
 from api.services import monitor
+from api.services.retoc import RetocError, retoc_task
 from api.services.queue import (
     create_task,
     get_active_workers,
@@ -1015,6 +1018,64 @@ async def get_async_task_result(
         ))
     else:
         raise HTTPException(status_code=500, detail=f"Unknown task status: {status}")
+
+
+# ========================
+# TOC Replay & Rule Gate (docs/toc-self-learning-loop.md)
+# ========================
+
+@app.post("/tasks/{task_id}/retoc", summary="Replay the TOC/tree stage under rule overrides")
+async def retoc_stored_task(task_id: str, request: RetocRequest):
+    """
+    Re-run the deterministic tree stage for one completed task with a
+    (possibly overridden) TOC rule pack, update the stored result, and
+    return ``{tree, toc, level_diff, rule_pack}``.
+
+    Reads the task's persisted inference product; once the work dir's TTL
+    has removed it the endpoint answers 409 (re-process the document).
+    Override rule ids are validated against the rule schema before the
+    replay runs; unknown ids or out-of-range values answer 400.
+    """
+    if not is_db_available():
+        raise HTTPException(status_code=503, detail="Database connection failed.")
+    try:
+        report = retoc_task(task_id, overrides=request.overrides, rule_pack=request.rule_pack)
+    except RetocError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+    monitor.annotate(task_id=task_id, doc_id=report["doc_id"],
+                     rule_pack=report["rule_pack"]["fingerprint"],
+                     level_changes=len(report["level_diff"]))
+    return report
+
+
+@app.post("/toc/evaluate", summary="Gold-set regression gate for a TOC rule override")
+async def evaluate_toc_rules(request: TocEvaluateRequest):
+    """
+    Score the whole gold corpus under the candidate pack and apply the
+    anti-regression gate. The HTTP call answers 200 with the report even
+    when the gate fails (``gate.passed`` is the answer); 400 only for an
+    invalid override, 404 for an unreadable corpus.
+
+    This is the channel through which any TOC rule change must pass
+    before it may take effect on a document (docs contract §4).
+    """
+    post_processing_dir = PROJECT_ROOT / "post_processing"
+    if str(post_processing_dir) not in sys.path:
+        sys.path.insert(0, str(post_processing_dir))
+    from toc_eval import evaluate_gold
+    from toc_rules import validate_overrides
+
+    errors = validate_overrides(request.overrides or {}) + validate_overrides(request.baseline or {})
+    if errors:
+        raise HTTPException(status_code=400, detail="invalid TOC rule overrides: " + "; ".join(errors))
+
+    gold_dir = Path(request.gold_dir) if request.gold_dir else None
+    try:
+        return evaluate_gold(gold_dir, request.overrides, request.baseline)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"gold corpus unreadable: {exc}")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 # ========================

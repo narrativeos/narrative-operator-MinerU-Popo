@@ -34,6 +34,34 @@ def run_inference(
     pdf_path: Optional[str] = None,
     progress_callback: Optional[Callable[[str, str], None]] = None,
 ) -> List[Dict[str, Any]]:
+    """Back-compat wrapper: run inference and return only the elements."""
+    elements, _ = run_inference_with_path(
+        doc_id, pages, output_dir, pdf_path=pdf_path,
+        progress_callback=progress_callback,
+    )
+    return elements
+
+
+def resolve_inference_output(output_dir: str, doc_id: str,
+                             pdf_path: Optional[str] = None) -> Path:
+    """Where ``inference.main()`` stored the elements JSON for this document."""
+    output_path = Path(output_dir) / f"{doc_id}.json"
+    if not output_path.exists() and pdf_path:
+        # inference.main() names the file safe_doc_stem(input_label), and
+        # input_label was the PDF path, so the PDF's stem may have won.
+        alt_path = Path(output_dir) / f"{Path(pdf_path).stem}.json"
+        if alt_path.exists():
+            output_path = alt_path
+    return output_path
+
+
+def run_inference_with_path(
+    doc_id: str,
+    pages: Dict[str, List[Dict[str, Any]]],
+    output_dir: str,
+    pdf_path: Optional[str] = None,
+    progress_callback: Optional[Callable[[str, str], None]] = None,
+) -> List[Dict[str, Any]]:
     """
     Run MinerU-Popo inference on normalized pages data.
     
@@ -88,20 +116,13 @@ def run_inference(
         future.result()
     
     # Read the output (inference.main saves as {safe_doc_stem(input_label)}.json)
-    output_path = Path(output_dir) / f"{doc_id}.json"
-    if not output_path.exists():
-        # Try alternative filename based on pdf_path stem
-        if pdf_path:
-            alt_stem = Path(pdf_path).stem
-            alt_path = Path(output_dir) / f"{alt_stem}.json"
-            if alt_path.exists():
-                output_path = alt_path
+    output_path = resolve_inference_output(output_dir, doc_id, pdf_path)
     if not output_path.exists():
         raise FileNotFoundError(f"Inference output not found: {output_path}")
-    
+
     # Tolerate any trailing garbage after the first JSON document (see
     # _load_json_tolerant) so a stale tail cannot fail the whole task.
-    return _load_json_tolerant(output_path)
+    return _load_json_tolerant(output_path), output_path
 
 
 def run_inference_from_file(input_path: str, output_dir: str) -> List[Dict[str, Any]]:
