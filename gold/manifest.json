@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "thresholds": {
+    "level_accuracy_min": 0.9,
+    "max_regressions": 0
+  },
+  "cases": [
+    {
+      "case_id": "shandong_nianjian2019-r10",
+      "status": "approved",
+      "origin": "capture"
+    },
+    {
+      "case_id": "weihai_shizhi_v1-r10",
+      "status": "approved",
+      "origin": "capture"
+    }
+  ]
+}

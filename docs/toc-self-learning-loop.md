@@ -329,6 +329,10 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
   {"levels":{"inference":{"mode":"viterbi"},"viterbi":{"transition":{"deeper_one":0.35,"deep_jump":-1.5},"disagree_penalty":2.5},"sequence_excluded_patterns":["^\\d{1,2}\\s*日","^\\d{1,2}\\s*月","^(?:\\d\\s*){2,4}$","^(?:\\d\\s*){2,4}\\s*年\\s*[，,]","^(?:\\d\\s*){2,4}\\s*年\\s*\\d{1,2}\\s*月(?:\\s*\\d{1,2}\\s*日(?:\\s*至\\s*\\d{1,2}\\s*日)?)?\\s*(?:$|[，。；])"]}}
   ```
 - R10 为接受的最终包（指纹 `ba904db4e059`）；服务器 DB 当前持有 R10 树。
-  R10 在两本上分别 ≡ 此前各自最优轮，无净新增风险。待办：经
-  `GET /tasks/{id}/inferred` capture 两本入 gold（expected 取 R10 审阅
-  树，capture→approve 飞轮，不手写），再跑空 override 门禁。
+  R10 在两本上分别 ≡ 此前各自最优轮，无净新增风险。gold 入库（完成）：
+  经 `GET /tasks/{id}/inferred` 取回两本推理产物，以 R10 审阅树为
+  expected capture→approve 两个用例（`shandong_nianjian2019-r10` 856 条、
+  `weihai_shizhi_v1-r10` 728 条，按 node_id 对齐）；门禁实测：R10 包
+  本地重放两例 level_accuracy=1.0、coverage=1.0、eds=1.0，gate.passed=true；
+  空 override 回放 aggregate level_accuracy=0.8269 < 0.9，gate 拒收——
+  任何后续规则改动若丢序列排除或翻转路径都会被这两例拦下。
