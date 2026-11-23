@@ -22,9 +22,12 @@ from toc_structure import (
     SCHEMA_STRUCTURE,
     append_revision,
     build_structure,
+    derive_page_ranges,
     id_level_diff,
     init_revisions,
     load_revisions,
+    node_id_for_page,
+    page_attribution,
     structure_metrics,
     validate_structure,
 )
@@ -152,3 +155,90 @@ def test_structure_metrics_jump_matches_the_scorer():
     assert metrics["l1_share"] == 0.5
     assert metrics["max_depth"] == 3
     assert structure_metrics([]) == {"level_jump_violations": 0, "l1_share": 0.0, "max_depth": 0}
+
+
+# ── M4-B: L2 page → node attribution ──────────────────────────────
+
+
+def _snode(nid, title, level, page, parent=None):
+    return {
+        "node_id": nid,
+        "title": title,
+        "level": level,
+        "parent_id": parent,
+        "anchors": {"page": page, "block_ids": []},
+    }
+
+
+def _struct():
+    # A(L1,p1) > B(L2,p2), C(L2,p5); D(L1,p8) opens the document's end.
+    return {
+        "schema": SCHEMA_STRUCTURE,
+        "doc_id": "d",
+        "head": 1,
+        "nodes": [
+            _snode("A", "篇一", 1, 1),
+            _snode("B", "章一", 2, 2, parent="A"),
+            _snode("C", "章二", 2, 5, parent="A"),
+            _snode("D", "篇一之二", 1, 8),
+        ],
+    }
+
+
+def test_derive_page_ranges_spans_siblings_and_open_ends():
+    ranges = derive_page_ranges(_struct())
+    assert [(r["node_id"], r["start"], r["end"]) for r in ranges] == [
+        ("A", 1, 7),  # descendants do not end it; D at p8 does
+        ("B", 2, 4),  # next non-descendant is sibling C at p5
+        ("C", 5, 7),  # D at p8
+        ("D", 8, None),  # last span in the document stays open
+    ]
+
+
+def test_page_attribution_deepest_covering_node_wins():
+    attribution = page_attribution(_struct())
+    assert attribution == {
+        1: "A", 2: "B", 3: "B", 4: "B", 5: "C", 6: "C", 7: "C", 8: "D",
+    }
+    assert node_id_for_page(_struct(), 6) == "C"
+    assert node_id_for_page(_struct(), 9) is None
+
+
+def test_open_ends_clamp_at_the_highest_page_the_spine_saw():
+    # One deep chain, every span open (nothing follows the last node):
+    # the attribution must stop at the spine's last title page, not run on.
+    struct = {
+        "schema": SCHEMA_STRUCTURE, "doc_id": "chain", "head": 1,
+        "nodes": [
+            _snode("aa", "编一", 1, 3),
+            _snode("bb", "章一", 2, 5, parent="aa"),
+            _snode("cc", "节一", 3, 9, parent="bb"),
+        ],
+    }
+    attribution = page_attribution(struct)
+    assert attribution == {3: "aa", 4: "aa", 5: "bb", 6: "bb", 7: "bb", 8: "bb", 9: "cc"}
+
+
+def test_page_less_nodes_are_skipped_in_derivation():
+    struct = _struct()
+    struct["nodes"].insert(3, _snode("X", "无页节点", 1, None))
+    ranges = derive_page_ranges(struct)
+    assert "X" not in [r["node_id"] for r in ranges]
+    # D's open end still stops at nothing (X has no page to end it at).
+    d = [r for r in ranges if r["node_id"] == "D"][0]
+    assert d["end"] is None
+    assert page_attribution(struct) == page_attribution(_struct())
+
+
+def test_derivation_from_a_real_build_structure_output():
+    struct = build_structure("d", _tree(), None, head=1)
+    # 编一 p3 > 章一 p5 > 节一 p9: nothing follows, so every end is open
+    # and the clamp stops at 9; 节一 wins p9, 章一 the stretch before it.
+    assert page_attribution(struct) == {
+        3: "n:aa", 4: "n:aa", 5: "n:bb", 6: "n:bb", 7: "n:bb", 8: "n:bb", 9: "n:cc",
+    }
+
+
+def test_derivation_on_empty_structure():
+    assert derive_page_ranges({"nodes": []}) == []
+    assert page_attribution({"nodes": []}) == {}

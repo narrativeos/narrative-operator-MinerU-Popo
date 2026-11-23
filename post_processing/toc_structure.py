@@ -40,8 +40,11 @@ __all__ = [
     "SCHEMA_VERSION",
     "append_revision",
     "build_structure",
+    "derive_page_ranges",
     "id_level_diff",
     "init_revisions",
+    "node_id_for_page",
+    "page_attribution",
     "load_revisions",
     "structure_filename",
     "structure_metrics",
@@ -178,6 +181,88 @@ def validate_structure(doc: dict[str, Any]) -> list[str]:
             # cycle hide from the walk that produced them.
             errors.append(f"nodes[{i}].parent_id {parent!r} not a preceding node")
     return errors
+
+
+# ── L2: page → node attribution (derived, never stored) ───────────────
+
+
+def _structure_page(node: dict[str, Any]) -> Optional[int]:
+    page = (node.get("anchors") or {}).get("page")
+    return page if isinstance(page, int) else None
+
+
+def derive_page_ranges(structure: dict[str, Any]) -> list[dict[str, Any]]:
+    """Reading-order coverage of every titled node (docs §L2, M4-B).
+
+    A node covers its own title page up to the page before the first node
+    that follows it in document order and is NOT its descendant; the last
+    span in the document stays open (``end is None``). Ranges can only
+    overlap across an ancestor/descendant pair — a sibling ends where the
+    next node begins — so sequence order alone resolves the deepest
+    covering node in :func:`page_attribution`.
+    """
+    nodes = structure.get("nodes") or []
+    idx: dict[str, int] = {}
+    for i, node in enumerate(nodes):
+        nid = node.get("node_id")
+        if isinstance(nid, str) and nid:
+            idx.setdefault(nid, i)
+    child_at: list[list[int]] = [[] for _ in nodes]
+    for j, node in enumerate(nodes):
+        parent = node.get("parent_id")
+        if parent is not None and parent in idx:
+            child_at[idx[parent]].append(j)
+    # Subtree spans: parents precede children (validate_structure pins
+    # this), so one reverse pass pushes every span end up the parent chain.
+    span_end = [i + 1 for i in range(len(nodes))]
+    for i in reversed(range(len(nodes))):
+        for c in child_at[i]:
+            span_end[i] = max(span_end[i], span_end[c])
+    # next_page[i]: the first page at index i or later in the sequence.
+    next_page: list[Optional[int]] = [None] * (len(nodes) + 1)
+    for i in reversed(range(len(nodes))):
+        page = _structure_page(nodes[i])
+        next_page[i] = page if page is not None else next_page[i + 1]
+    out: list[dict[str, Any]] = []
+    for i, node in enumerate(nodes):
+        start = _structure_page(node)
+        if start is None:
+            continue
+        nxt = next_page[span_end[i]]
+        out.append({
+            "node_id": str(node.get("node_id")),
+            "title": node.get("title"),
+            "level": node.get("level"),
+            "start": start,
+            "end": None if nxt is None else nxt - 1,
+        })
+    return out
+
+
+def page_attribution(structure: dict[str, Any]) -> dict[int, str]:
+    """page → owning node_id: the L2 derivation the standard pins.
+
+    A descendant starts after its ancestor in document order and therefore
+    overwrites it — the deepest covering node wins by sequence order alone.
+    An open end is clamped to the highest page the spine itself observed:
+    the spine claims no page it never saw.
+    """
+    ranges = derive_page_ranges(structure)
+    if not ranges:
+        return {}
+    hi = max(r["start"] for r in ranges)
+    attribution: dict[int, str] = {}
+    for r in ranges:
+        end = r["end"] if r["end"] is not None else hi
+        for page in range(r["start"], end + 1):
+            attribution[page] = r["node_id"]
+    return attribution
+
+
+def node_id_for_page(structure: dict[str, Any], page: int) -> Optional[str]:
+    """The node owning one page. Per-query helper: callers that walk pages
+    build :func:`page_attribution` once instead of calling this per page."""
+    return page_attribution(structure).get(page)
 
 
 # ── L4: the revision lineage ──────────────────────────────────────────
