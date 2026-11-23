@@ -43,17 +43,19 @@ alignment:
   back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
 
 levels:
-  # 层级推理方式:pointwise = M1 逐点信号融合(默认,基线);
-  # viterbi = 全局维特比路径推断(经 gold 集验证后再考虑切默认)。
+  # 层级推理方式:viterbi = 全局维特比路径推断(R10 转正默认,见
+  # docs/toc-self-learning-loop.md §10;gold 集 shandong_nianjian2019-r10 /
+  # weihai_shizhi_v1-r10 逐节点钉住其行为);
+  # pointwise = M1 逐点信号融合,仍可通过 override 回到基线。
   inference:
-    mode: pointwise
+    mode: viterbi
   viterbi:
     # 候选层级上限;信号给出的更深层级会动态拓宽候选。
     max_depth: 5
     transition:
-      deeper_one: 0.10   # 相邻标题恰好下沉一级(+1)的奖励
-      deep_jump: -0.50   # 一次下沉两级及以上的惩罚;上升任意级不罚
-    disagree_penalty: 1.0 # 发射分中信号与候选层级不一致时的折减系数
+      deeper_one: 0.35   # 相邻标题恰好下沉一级(+1)的奖励(R10 实机调定值)
+      deep_jump: -1.5    # 一次下沉两级及以上的惩罚;上升任意级不罚(R10 实机调定值)
+    disagree_penalty: 2.5 # 发射分中信号与候选层级不一致时的折减系数(R10;R7 实机 2.5 优于 1.5)
   # 层级模型:典型顶层前后件(单一事实源;flags 与代码一致为 IGNORECASE)。
   top_level_unnumbered_re: >-
     ^(附\s*录|前\s*言|序\s*言|引\s*言|编\s*制\s*说\s*明|参\s*考\s*文\s*献|索\s*引|后\s*记|跋|致\s*谢|Abstract|Foreword|Preface|Introduction|Index|Appendix|References|Acknowledgments)
@@ -68,11 +70,18 @@ levels:
     - {mode: match, pattern: '[一二三四五六七八九十]+[、．]', level: 2}
     - {mode: match, pattern: '\d+', level: 2}
   fallback_default_level: 1
-  sequence_excluded_patterns: []
-  # 序列级目录排除: 默认空表 ⇒ 默认行为零变化。override 打开时,命中的标题降级为
-  # 正文(内容并入当前节点、不参与层级上下文),不再成为结构节点——正文来源的
-  # 编年条目(大事记"N 日"、隔空数字年份)只有这一层能过滤住(linking.* 只守
-  # 对齐/promote)。见 docs/toc-self-learning-loop.md §9。
+  sequence_excluded_patterns:
+    # R10 转正默认(山东年鉴 2019 / 威海市志卷一两本实机轮验证)。
+    # 命中的标题降级为正文(内容并入当前节点、不参与层级上下文),不再成为
+    # 结构节点——正文来源的编年条目(大事记"N 日"、隔空数字年份)只有这一层
+    # 能过滤住(linking.* 只守对齐/promote)。尾部必须显式收口($或标点),
+    # 否则会吞掉"1957 年 1 月境内各县(市)政区设置表"这类真标题(R8 教训)。
+    # 见 docs/toc-self-learning-loop.md §9—§10。
+    - ^\d{1,2}\s*日
+    - ^\d{1,2}\s*月
+    - ^(?:\d\s*){2,4}$
+    - ^(?:\d\s*){2,4}\s*年\s*[，,]
+    - ^(?:\d\s*){2,4}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日(?:\s*至\s*\d{1,2}\s*日)?)?\s*(?:$|[，。；])
 
 linking:
   # 不提升为 TOC 的标题模式。

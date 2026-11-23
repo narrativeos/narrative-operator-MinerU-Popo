@@ -111,7 +111,8 @@
 逐点 fuse 每题独立决策,局部最优可能与邻居矛盾产生跳级/错误平铺。
 M2 增加一条可选的全局路径,与逐点路径共存,由规则包开关选择:
 
-- `levels.inference.mode`(enum `pointwise|viterbi`,默认 `pointwise`):
+- `levels.inference.mode`(enum `pointwise|viterbi`,默认 `viterbi`,R10 转正;
+  M2 上线时默认 `pointwise`):
   `pointwise` 与 M1 逐字节一致;`viterbi` 在建树后按文档序对全部标题跑
   Viterbi(`vlm_viterbi.infer_levels_viterbi`),返回与逐点同形的
   `(tree, decisions)`,决策 reason 携带 `viterbi level … path score …`。
@@ -336,3 +337,17 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
   本地重放两例 level_accuracy=1.0、coverage=1.0、eds=1.0，gate.passed=true；
   空 override 回放 aggregate level_accuracy=0.8269 < 0.9，gate 拒收——
   任何后续规则改动若丢序列排除或翻转路径都会被这两例拦下。
+- **R10 转正（2026-11-23）**：上述 R10 包已合入默认包
+  `post_processing/toc_rules/default.yaml`（`levels.inference.mode` 改
+  `viterbi`；`transition.deeper_one` 0.35、`deep_jump` −1.5、
+  `disagree_penalty` 2.5；`sequence_excluded_patterns` 由空表变为 5 条
+  日期/序号排除正则）。默认包指纹仍为 `ba904db4e059`（与 R10 override
+  同源，服务器侧 retoc 指纹不变）。转正后空 override 金集门禁直接
+  绿：两例 level_accuracy=1.0、gate.passed=true，不再需要携带 override。
+  契约随之翻转的测试：日期节点在默认包下被降级入正文（空 override
+  恢复 R8 前基线行为）；front matter 用例中编号信号经全局路径把
+  “1 范围/2 规范性引用文件”重挂到前言 L2（排除意图不变）；retoc
+  探针改为 pointwise+conf 双规则 override（viterbi 全局路径下单靠
+  conf 探针已无法翻转条文说明，pointwise 与 conf 各自单独都是中性）；
+  distill 候选在支持度平局时按 rule_id 字母序取
+  `levels.inference.mode`，其单规则门禁重放中性→passed。

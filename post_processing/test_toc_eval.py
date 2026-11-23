@@ -116,10 +116,14 @@ def test_confidence_flip_detected_as_regression(tmp_path):
     assert neutral["gate"]["passed"], neutral
     assert neutral["aggregate"]["regressions"] == []
 
-    # S3 above S2 for back matter: 条文说明 flips 2 -> 1 in ONE case only
-    # (raising toc confidence would also demote 总则 to S1 numbering, so the
-    # probe raises the pattern confidence instead — S1/S2 stay put).
-    flipped = evaluate_gold(gold, {"signals": {"confidence": {"pattern": 0.97}}})
+    # R10 转正: the default pack runs the viterbi global path, and the
+    # pattern-confidence probe alone no longer moves 条文说明. The probe also
+    # switches inference back to pointwise — S3 above S2 then flips 条文说明
+    # 2 -> 1 in ONE case only (raising toc confidence would also demote 总则
+    # to S1 numbering, so the probe raises the pattern confidence instead —
+    # S1/S2 stay put).
+    flipped = evaluate_gold(gold, {"levels": {"inference": {"mode": "pointwise"}},
+                                   "signals": {"confidence": {"pattern": 0.97}}})
     assert not flipped["gate"]["passed"]
     assert flipped["aggregate"]["regressions"] == ["back-matter-precedence"]
     by_id = {c["case_id"]: c for c in flipped["cases"]}

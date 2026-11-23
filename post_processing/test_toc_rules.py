@@ -63,8 +63,14 @@ def test_linking_constants_match_pack():
 
 
 def test_sequence_exclusion_defaults_and_validation():
-    # R8: 默认空表(零行为变化), regex_list 合法, 非法正则拒绝。
-    assert get_list("levels.sequence_excluded_patterns") == []
+    # R10 转正: 默认携带 5 条日期/序号排除正则; regex_list 合法, 非法正则拒绝。
+    assert get_list("levels.sequence_excluded_patterns") == [
+        r"^\d{1,2}\s*日",
+        r"^\d{1,2}\s*月",
+        r"^(?:\d\s*){2,4}$",
+        r"^(?:\d\s*){2,4}\s*年\s*[，,]",
+        r"^(?:\d\s*){2,4}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日(?:\s*至\s*\d{1,2}\s*日)?)?\s*(?:$|[，。；])",
+    ]
     assert validate_overrides({
         "levels": {"sequence_excluded_patterns": [r"^\d{1,2}\s*日"]},
     }) == []

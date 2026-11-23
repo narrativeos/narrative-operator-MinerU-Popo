@@ -1,6 +1,6 @@
-"""R8 回归: 序列级 TOC 排除(levels.sequence_excluded_patterns)。
+"""R8 回归 + R10 转正: 序列级 TOC 排除(levels.sequence_excluded_patterns)。
 
-契约: docs/toc-self-learning-loop.md §9。
+契约: docs/toc-self-learning-loop.md §9—§10。
 
 R7 的教训: ``linking.excluded_title_patterns`` 只守 TOC 对齐/promote,
 对正文来源(正文标题直接成节点)的编年日期条目 removed=0;而在 linking 层
@@ -8,12 +8,13 @@ R7 的教训: ``linking.excluded_title_patterns`` 只守 TOC 对齐/promote,
 条目移出结构序列的旋钮: 命中的标题降级为正文(同 negative-level 标题
 机制),内容并入当前节点、不参与层级上下文。
 
+R10 转正后默认包自带五条日期形态模式(实机两本逐节点钉住);
+"空表基线"仍可经 override 回到 M1 行为。
+
 钉死三件事:
-1. 默认包(空表)行为零变化 —— 日期标题仍是结构节点;
-2. 空 override == 默认包(逐字节一致);
-3. override 打开后日期标题不再成节点,但"大事记"仍在,且日期字符串仍
-   出现在产物 JSON 里(内容被降级而非丢弃)。
-"""
+1. 默认包(R10)命中的日期标题不再是结构节点,内容保留;
+2. 空 override(patterns: [])== R8 之前的基线 —— 日期仍是结构节点;
+3. 真标题(数字开头但非日历尾巴)不受影响。"""
 
 import copy
 import json
@@ -68,26 +69,32 @@ def _titles(tree, out=None):
     return out
 
 
-# ── 1. 默认包: 日期仍是结构节点(基线行为,零变化) ──────────────────
+# ── 1. 默认包(R10): 日期降级,内容保留 ────────────────────
 
 
-def test_default_pack_keeps_date_nodes():
+def test_default_pack_demotes_date_nodes():
     out = build_tree_from_raw(copy.deepcopy(_raw()))
+    titles = [t for t, _ in _titles(out["tree"])]
+    assert "大事记" in titles
+    assert "8 日" not in titles
+    assert "1 月 5 日" not in titles
+    assert "2 0 1 8" not in titles
+    blob = _dump(out)
+    for t in ("8 日", "1 月 5 日", "2 0 1 8"):
+        assert t in blob  # 降级 ≠ 丢弃
+
+
+# ── 2. 空 override == R8 之前的基线(日期仍是节点) ──────────────
+
+
+def test_empty_override_restores_pre_r8_baseline():
+    with use_pack({"levels": {"sequence_excluded_patterns": []}}):
+        out = build_tree_from_raw(copy.deepcopy(_raw()))
     titles = [t for t, _ in _titles(out["tree"])]
     assert "大事记" in titles
     assert "8 日" in titles
     assert "1 月 5 日" in titles
     assert "2 0 1 8" in titles
-
-
-# ── 2. 空 override == 默认包 ──────────────────────────────────────────
-
-
-def test_empty_override_equals_default():
-    base = build_tree_from_raw(copy.deepcopy(_raw()))
-    with use_pack({"levels": {"sequence_excluded_patterns": []}}):
-        empty = build_tree_from_raw(copy.deepcopy(_raw()))
-    assert _dump(empty) == _dump(base)
 
 
 # ── 3. override 打开: 日期降级,内容保留 ──────────────────────────────

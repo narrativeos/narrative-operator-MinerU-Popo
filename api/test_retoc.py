@@ -6,8 +6,12 @@ reach the queue, the tree stage and the gold scorer.
 
 The synthetic corpus (post_processing/toc_eval/synthetics) provides the
 inputs; back-matter-precedence is the probe case — under the default pack
-the tree keeps 条文说明 at 2, and raising signals.confidence.pattern above
-the TOC confidence flips it to 1 (and ONLY it: 总则 has no pattern signal).
+(R10: viterbi global path) the tree keeps 条文说明 at 2, and the global
+path is not moved by the pattern-confidence probe alone. The FLIP probe
+switches levels.inference.mode back to pointwise AND raises
+signals.confidence.pattern above the TOC confidence; that combination flips
+条文说明 to 1 and ONLY it (gb-standard is neutral in both directions, and
+either rule alone is neutral on back matter too).
 """
 
 import json
@@ -30,8 +34,10 @@ from toc_eval.score import extract_title_sequence  # noqa: E402
 from toc_eval.synthetics import build_case  # noqa: E402
 from toc_rules import default_pack, pack_info  # noqa: E402
 
-# S3 above S2 for back matter: flips 条文说明 2 -> 1 in one case only.
-FLIP = {"signals": {"confidence": {"pattern": 0.97}}}
+# R10: under the default viterbi pack the global path pins 条文说明 at 2.
+# Pointwise + S3 above S2 is what flips it 2 -> 1, in this case only.
+FLIP = {"levels": {"inference": {"mode": "pointwise"}},
+        "signals": {"confidence": {"pattern": 0.97}}}
 
 DEFAULT_FP = pack_info(default_pack())["fingerprint"]
 
@@ -143,25 +149,31 @@ def test_retoc_no_override_is_a_noop(tmp_db, client, tmp_path):
 # ── retoc: error mapping ────────────────────────────────────────────────
 
 
-def test_retoc_viterbi_mode_round_trips(tmp_db, client, tmp_path):
+def test_retoc_inference_mode_round_trips(tmp_db, client, tmp_path):
     # M2: the global-inference switch is a plain rule override, so it replays
     # through retoc and its fingerprint lands in the stored result like any
-    # other override.
+    # other override. Since R10 转正 the default mode IS viterbi, so the
+    # round trip goes to pointwise and back; on this case both modes agree,
+    # so the tree never moves while the fingerprints do.
     task_id, _ = _seed_completed_task(tmp_path)
     resp = client.post(f"/tasks/{task_id}/retoc",
-                       json={"overrides": {"levels": {"inference": {"mode": "viterbi"}}}})
+                       json={"overrides": {"levels": {"inference": {"mode": "pointwise"}}}})
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["rule_pack"]["fingerprint"] != DEFAULT_FP
+    assert body["level_diff"] == []  # pointwise and viterbi agree on this case
     arts = body["artifacts"]
     assert {k: arts[k] for k in ("tree_json", "markdown")} == {"tree_json": True, "markdown": True}
     assert arts["structure"] and arts["revisions"]  # the M4-A sidecars ride along
     saved = queue.get_task_result(task_id)
     assert saved["rule_pack"]["fingerprint"] == body["rule_pack"]["fingerprint"]
-    # Every recorded decision is attributable to the global pass.
-    assert body["level_diff"] == [] or all(
-        "viterbi" in d["reason"] for d in body["level_diff"]
-    )
+
+    # Switching back to the default mode returns the default fingerprint.
+    resp2 = client.post(f"/tasks/{task_id}/retoc",
+                        json={"overrides": {"levels": {"inference": {"mode": "viterbi"}}}})
+    assert resp2.status_code == 200, resp2.text
+    assert resp2.json()["rule_pack"]["fingerprint"] == DEFAULT_FP
+    assert resp2.json()["level_diff"] == []
 
 
 def test_retoc_unknown_task_is_404(tmp_db, client):
@@ -260,7 +272,8 @@ def test_retoc_records_one_ledger_row_per_adopted_override(tmp_db, client, tmp_p
     assert row["task_id"] == task_id
     assert row["doc_id"] == "doc-x"
     # Flattened rule-id -> value, whatever nesting the caller used.
-    assert row["overrides"] == {"signals.confidence.pattern": 0.97}
+    assert row["overrides"] == {"levels.inference.mode": "pointwise",
+                                "signals.confidence.pattern": 0.97}
     assert row["fingerprint"] == resp.json()["rule_pack"]["fingerprint"]
     assert row["level_changes"] == 1
 
@@ -283,14 +296,18 @@ def test_distill_endpoint_aggregates_and_gates(tmp_db, client, tmp_path):
     body = resp.json()
     assert body["ledger_size"] == 3 and body["docs"] == 3
     cand = body["candidates"][0]
-    assert cand["rule_id"] == "signals.confidence.pattern"
-    assert cand["value"] == 0.97 and cand["support"] == 3 and cand["promotable"]
+    # R10 转正: the FLIP ledger row flattens to two rule ids, both with
+    # support 3; on the support tie the lower rule_id sorts first.
+    assert cand["rule_id"] == "levels.inference.mode"
+    assert cand["value"] == "pointwise" and cand["support"] == 3 and cand["promotable"]
     assert cand["docs"] == ["doc-a", "doc-b", "doc-c"]
     assert cand["mean_level_changes"] == 1.0
-    # The gate reruns the gold corpus under exactly this one-rule override:
-    # the known FLIP regression fails it.
-    assert cand["gate"]["passed"] is False
-    assert cand["gate"]["regressions"] == ["back-matter-precedence"]
+    # The gate reruns the gold corpus under exactly this one-rule override.
+    # Alone the mode switch is neutral (the global path is what pins 条文
+    # 说明 at 2), so this candidate gates clean; the flip only lands when
+    # both rules move together, which is exactly what the ledger recorded.
+    assert cand["gate"]["passed"] is True
+    assert cand["gate"]["regressions"] == []
 
     # top=0 skips the gate reruns entirely.
     resp2 = client.post("/toc/distill", json={"gold_dir": str(gold), "top": 0})

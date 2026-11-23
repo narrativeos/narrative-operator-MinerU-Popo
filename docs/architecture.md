@@ -74,7 +74,7 @@ worker 的四个步骤各自独立可重跑（`api/services/worker.py::process_t
 进度百分比区间 15%→85% 对应推理段）；推理阶段的 raw records 由
 `chunk_record.py` 落盘，进程被 MPS 回收（`os.execv` 自重启）后文档从干净池重跑。
 
-**闭环通道（M1–M3/R8，不改推理只重制 TOC）**：推理产物落盘后，TOC
+**闭环通道（M1–M3/R8–R10，不改推理只重制 TOC）**：推理产物落盘后，TOC
 质量问题不再重跑推理，而是在规则包（`post_processing/toc_rules/`，规则语义见
 `docs/toc-self-learning-loop.md`）下重放上方 TREE 子图：
 
@@ -86,7 +86,7 @@ flowchart TD
     INF2 --> INFEREP["GET /tasks/{id}/inferred<br/>404 未知任务 / 409 产物缺或 TTL 过期<br/>（capture 的可复现输入源）"] --> GOLD
     RT --> DI["POST /toc/distill<br/>台账蒸馏 → 全局规则候选"]
     DI -->|候选经人工评审| PACK2["规则包 toc_rules/<br/>default.yaml + override<br/>（树阶段阈值唯一来源）"]
-    PACK2 --> TREEIN["建树阶段（上方 TREE 子图）<br/>含 R8 levels.sequence_excluded_patterns<br/>与 numbering 日历护栏"]
+    PACK2 --> TREEIN["建树阶段（上方 TREE 子图）<br/>含 R10 levels.sequence_excluded_patterns<br/>与 numbering 日历护栏"]
     TV["TraceView 内建智能体<br/>call site popo.toc-tune"] --> RT
     EV -->|gate.passed=false 拒收| TV
 ```

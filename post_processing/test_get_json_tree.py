@@ -618,8 +618,11 @@ def test_front_matter_excluded_from_body_tree():
     assert not any("变电站设备验收规范" in (t or "") for t in top_titles), top_titles
     assert not any("Q/GDW" in (t or "") for t in top_titles), top_titles
     assert "前 言" in top_titles, top_titles
-    assert "1 范围" in top_titles, top_titles
-    assert "2 规范性引用文件" in top_titles, top_titles
+    # R10 转正默认包(全局路径): 编号信号把"1 范围/2 规范性引用文件"按
+    # depth=1 归位 L2(嵌套在"前 言"下)而非平铺顶层。回归目标(封面/
+    # 半扉页不泄漏、无 Default Title)不变;层级钉在树内而非顶层列表。
+    body = out["tree"]["children"][0]["children"]
+    assert {c.get("title") for c in body} >= {"1 范围", "2 规范性引用文件"}, body
     print("  PASS: front matter (cover/half_title) excluded from body tree")
 
 

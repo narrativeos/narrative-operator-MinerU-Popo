@@ -1,11 +1,13 @@
-"""M2 回归: Viterbi 全局层级推断 + S6 书签 / S7 几何信号。
+"""M2 回归 + R10 转正: Viterbi 全局层级推断默认化 + S6 书签 / S7 几何信号。
 
-契约: docs/toc-self-learning-loop.md §2.5.
+契约: docs/toc-self-learning-loop.md §2.5、§10。
 
-钉死三件事:
-1. 默认包(含 elements JSON 带 bookmarks 字段时)与 M1 逐点 fuse 逐字节一致;
-2. 开关打开后,全局路径能修复逐点 fuse 不会回算的父子嵌套;
-3. S6/S7 仅按开关贡献信号,默认包下不进入融合。
+钉死四件事:
+1. 默认包(R10 起)走全局维特比路径;pointwise 基线仅经 override 可达;
+2. 默认包的 viterbi 参数 = R10 实机调定值(转移奖励/惩罚、disagree 2.5);
+3. 全局路径能修复逐点 fuse 不会回算的父子嵌套,且在编号 TOC 文档上与
+   逐点 fuse 一致;
+4. S6/S7 仅按开关贡献信号,默认包下仍不进入融合。
 """
 
 import json
@@ -26,6 +28,7 @@ from vlm_validation import (
 from vlm_viterbi import infer_levels_viterbi
 
 VITERBI = {"levels": {"inference": {"mode": "viterbi"}}}
+POINTWISE = {"levels": {"inference": {"mode": "pointwise"}}}
 
 
 def _block(bid, btype, content, page, level=-1, bbox=(0.1, 0.1, 0.9, 0.5)):
@@ -71,7 +74,7 @@ def _find(tree, title):
     return None
 
 
-# ── 1. 默认包 == M1,bookmarks 数据在场也不改变行为 ─────────────────
+# ── 1. 默认包是全局路径;bookmarks 数据在场也不改变行为 ─────────────────
 
 
 _FLAT_BLOCKS = [
@@ -103,8 +106,10 @@ def test_default_pack_ignores_bookmarks_field():
 
 
 def test_pointwise_keeps_flattened_draft_levels():
-    # 默认包(逐点): 无 TOC 分支不做层级验证,草稿平铺,两个标题同级。
-    out = build_tree_from_raw(_raw())
+    # pointwise 基线(仅 override 可达): 无 TOC 分支不做层级验证,
+    # 草稿平铺,两个标题同级。
+    with use_pack(POINTWISE):
+        out = build_tree_from_raw(_raw())
     assert _titles(out["tree"]) == [("第一章 总则", 2), ("1.1 范围", 2)]
     x = _find(out["tree"], "第一章 总则")
     y = _find(out["tree"], "1.1 范围")
@@ -124,7 +129,8 @@ def test_viterbi_renests_when_global_path_disagrees():
     x = _find(out["tree"], "第一章 总则")
     y = _find(out["tree"], "1.1 范围")
     assert x is not None and y is not None
-    # 逐点平铺在 level 2;全局路径选 X=1 → Y=2(书签把 X 锚到 level 1,
+    # pointwise 基线平铺在 level 2(见 test_pointwise_keeps_flattened_draft_levels);
+    # 全局路径选 X=1 → Y=2(书签把 X 锚到 level 1,
     # 编号信号加 deeper_one 奖励让 Y 下沉一级),从而正确嵌套。
     assert y in x.get("children", [])
     assert x["level"] == 1 and y["level"] == 2
@@ -226,9 +232,10 @@ def test_viterbi_demotes_standard_number_like_pointwise():
         "blocks": blocks,
         "toc": {"ranges": [], "entries": [_tentry("前言", 1, 1)]},
     }
-    # 默认包:对齐把正文标题提升为关联 TOC 条目,TOC 信号(0.95)压过
-    # 编号样式 demote(0.90),两种模式都不 demote,标题保留在 level 1。
-    for overrides in ({}, VITERBI):
+    # 默认包(全局路径)与 pointwise 基线一致: 对齐把正文标题提升为关联 TOC
+    # 条目,TOC 信号(0.95)压过编号样式 demote(0.90),两种模式都不 demote,
+    # 标题保留在 level 1。
+    for overrides in (POINTWISE, {}):
         with use_pack(overrides):
             out = build_tree_from_raw(json.loads(_dump(raw)))
         levels = dict(_titles(out["tree"]))
@@ -238,7 +245,7 @@ def test_viterbi_demotes_standard_number_like_pointwise():
     # 把 demote 置信提到 TOC 之上(signed confidence 路由的已知探针区间
     # (0.9,1]),两种模式都按 fuse 语义 demote,全局路径不会把元数据升回头标题。
     stronger = {"signals": {"confidence": {"demote": 0.97}}}
-    for overrides in (stronger, {**stronger, **VITERBI}):
+    for overrides in ({**stronger, **POINTWISE}, stronger):
         with use_pack(overrides):
             out = build_tree_from_raw(json.loads(_dump(raw)))
         titles = [t for t, _ in _titles(out["tree"])]
@@ -265,9 +272,9 @@ def test_viterbi_matches_pointwise_on_numbered_toc_document():
             _tentry("3 术语和定义", 1, 5),
         ]},
     }
-    with use_pack({}):
+    with use_pack(POINTWISE):
         base = build_tree_from_raw(json.loads(_dump(raw)))
-    with use_pack(VITERBI):
+    with use_pack({}):
         glob = build_tree_from_raw(json.loads(_dump(raw)))
     assert _titles(base["tree"]) == _titles(glob["tree"])
     assert glob["vlm_decisions"]
@@ -302,11 +309,19 @@ def test_viterbi_widens_candidates_for_deep_signals():
 
 
 def test_m2_rule_defaults():
-    assert get_rule("levels.inference.mode") == "pointwise"
+    # R10 转正: 默认包即全局路径 + 实机调定参数(docs §10 最终包同源)。
+    assert get_rule("levels.inference.mode") == "viterbi"
     assert get_rule("levels.viterbi.max_depth") == 5
-    assert get_rule("levels.viterbi.transition.deeper_one") == 0.10
-    assert get_rule("levels.viterbi.transition.deep_jump") == -0.50
-    assert get_rule("levels.viterbi.disagree_penalty") == 1.0
+    assert get_rule("levels.viterbi.transition.deeper_one") == 0.35
+    assert get_rule("levels.viterbi.transition.deep_jump") == -1.5
+    assert get_rule("levels.viterbi.disagree_penalty") == 2.5
+    assert get_rule("levels.sequence_excluded_patterns") == [
+        r"^\d{1,2}\s*日",
+        r"^\d{1,2}\s*月",
+        r"^(?:\d\s*){2,4}$",
+        r"^(?:\d\s*){2,4}\s*年\s*[，,]",
+        r"^(?:\d\s*){2,4}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日(?:\s*至\s*\d{1,2}\s*日)?)?\s*(?:$|[，。；])",
+    ]
     assert get_rule("signals.bookmarks.enabled") is False
     assert get_rule("signals.confidence.bookmarks") == 0.92
     assert get_rule("signals.geometry.enabled") is False
