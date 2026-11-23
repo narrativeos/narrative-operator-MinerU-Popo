@@ -49,11 +49,11 @@ HOST = os.environ.get("POPO_API_HOST", "0.0.0.0")
 # 8412-8419 是 API 的扫描回退区间（桌面端与 start_popo_local.sh 都不抢占
 # 已被监听的端口）。
 PORT = int(os.environ.get("POPO_API_PORT", "8412"))
-# 512MB: the document-corpus zips TraceView submits carry full-page scans
+# 1 GiB: the document-corpus zips TraceView submits carry full-page scans
 # (威海市志-卷一 is 165MB compressed / 194MB extracted), well past the old
 # 100MB cap that 413'd legitimate projects. Still enforced while streaming
-# the upload to disk, and the 1 GiB ZIP-bomb guard below bounds extraction.
-MAX_FILE_SIZE = 512 * 1024 * 1024
+# the upload to disk; the ZIP-bomb guard below bounds extraction.
+MAX_FILE_SIZE = 1024 * 1024 * 1024
 
 # ZIP-bomb guard: cap on the total UNCOMPRESSED size an uploaded archive
 # declares in its member headers, checked before anything is extracted.
