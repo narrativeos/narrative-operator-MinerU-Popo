@@ -141,3 +141,11 @@ linking:
     - 编制说明
     - 条文说明
     - 修订说明
+
+# ── R13: 树形状 ────────────────────────────────────────────────
+tree:
+  # 页脚家具占位节点(page_number/page_footnote/header/footer/aside_text/page_title)
+  # 是否写入树。R13 默认 false:占位节点只出现在 result 顶层 supplements 列表
+  # (内容/位置/block_ids 全保留),树不再被 `Page N - x` 假标题污染。
+  # override 回 true 即恢复 R12 前双写行为,不需发版。
+  supplement_nodes_in_tree: false

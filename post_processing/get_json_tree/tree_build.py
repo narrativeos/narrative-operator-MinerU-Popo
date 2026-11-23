@@ -8,7 +8,7 @@ from table_merge_utils import merge_cross_page_tables
 from table_decompose import decompose_table_html, extract_table_grid, extract_table_toc
 from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
 from extract_ordered_lists import extract_ordered_lists
-from toc_rules import get_list
+from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
@@ -505,6 +505,11 @@ def build_tree_from_raw(raw_data):
     def add_supplement(text_tree, elements):
         supplements: list[dict] = []
         exist = []
+        # R13: when the pack excludes page furniture from the tree, the
+        # nodes are still exported in the result-level supplements list
+        # (content/location/block_ids preserved) but no longer pollute the
+        # tree with 'Page N - x' placeholder titles.
+        in_tree = get_rule("tree.supplement_nodes_in_tree")
         for element in elements:
             if element['type'] in supplement_types:
                 title = f"Page {element['page']} - {element['type']}"
@@ -520,7 +525,8 @@ def build_tree_from_raw(raw_data):
                     block_index = [element['id']],
                     block_ids = src_block_ids_list)
                 supplements.append(supp_component)
-                text_tree['children'].append(supp_component)
+                if in_tree:
+                    text_tree['children'].append(supp_component)
         return supplements
 
     supplements = add_supplement(text_tree, elements)
@@ -553,7 +559,6 @@ def build_tree_from_raw(raw_data):
         # measurement.  Replaces the old correct_levels_by_toc (a strict
         # superset: it also applies numbering-depth and text-pattern signals).
         from vlm_validation import validate_title_levels
-        from toc_rules import get_rule
         toc_level_map = _build_toc_level_map(linked_entries)
         toc_canonical_pages = _build_toc_canonical_pages(linked_entries)
         toc_model = build_toc_level_model(linked_entries)
@@ -580,7 +585,6 @@ def build_tree_from_raw(raw_data):
     else:
         # No TOC at all — try to build one from body
         toc_data = align_toc_and_body(text_tree, toc_data, toc_metadata)
-        from toc_rules import get_rule
         if get_rule("levels.inference.mode") == "viterbi":
             # Without a TOC the global pass still helps with S1/S3/S5(+S6/S7)
             # and the nesting transitions; the default pack never runs it

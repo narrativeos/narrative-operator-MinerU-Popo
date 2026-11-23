@@ -73,6 +73,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "signals.confidence.bookmarks": {"type": "number", "min": 0.0, "max": 1.0},
     "signals.geometry.enabled": {"type": "bool"},
     "signals.confidence.geometry": {"type": "number", "min": 0.0, "max": 1.0},
+    # ── R13: 树形状 ──
+    # false(默认): supplement 占位节点不进树,只进 result.supplements 列表;
+    # true: 恢复旧双写。回滚开关,不改代码即可通过 retoc 生效。
+    "tree.supplement_nodes_in_tree": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

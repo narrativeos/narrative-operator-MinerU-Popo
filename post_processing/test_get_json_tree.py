@@ -693,15 +693,18 @@ def test_document_title_not_leaked_as_body_node():
     print("  PASS: document title not leaked as a body node; chapters kept")
 
 
-def test_supplements_double_written():
-    """Supplement (header/footer/page_number) nodes are double-written:
-    kept under the tree children (backward compatibility) AND exposed as a
-    dedicated flat list ``supplements`` at the result top level.
+def test_supplements_flat_list_default_out_of_tree():
+    """R13: supplement (header/footer/page_number) nodes live in the dedicated
+    flat list ``supplements`` at the result top level and are NOT written into
+    the tree anymore (default pack: tree.supplement_nodes_in_tree=false).
 
     Regression for the 威海市志 push flow: page furniture was 82% of the
     root's children and every downstream consumer had to filter it itself.
+    Setting the knob back to true restores the R12 double-write behavior
+    without a code change (retoc rollback switch).
     """
     from get_json_tree import build_tree_from_raw
+    from toc_rules import use_pack
 
     elements = [
         {"type": "title", "content": "第一章 总则", "level": 1, "bbox": [0.1, 0.1, 0.5, 0.2], "page": 3, "id": 0, "contd": -1, "image": -1},
@@ -720,11 +723,22 @@ def test_supplements_double_written():
     assert header["content"] == "威海市志", header
     assert header["location"][0]["page"] == 3, header
 
-    # Double-write: the same nodes are still under the tree children.
+    # R13 default: no placeholder titles in the tree, but the flat list keeps
+    # every node with its content.
     tree_supp = [c for c in out["tree"]["children"] if c.get("type") in ("header", "footer", "page_number")]
-    assert len(tree_supp) == 3, f"tree children lost supplements: {tree_supp}"
-    tree_ids = {id(n) for n in tree_supp}
-    assert all(id(s) in tree_ids for s in supplements), "supplements list diverged from tree children"
+    assert tree_supp == [], f"page furniture leaked into the tree: {tree_supp}"
+    titles = [c.get("title") or "" for c in out["tree"]["children"]]
+    assert not any("Page " in t for t in titles), titles
+
+    # Rollback knob: the R12 double-write is one override away.
+    with use_pack({"tree": {"supplement_nodes_in_tree": True}}):
+        out2 = build_tree_from_raw({"blocks": elements, "toc": {"ranges": [], "entries": []}})
+    tree_supp2 = [c for c in out2["tree"]["children"] if c.get("type") in ("header", "footer", "page_number")]
+    assert len(tree_supp2) == 3, f"rollback knob lost tree furniture: {tree_supp2}"
+    supp2 = out2["supplements"]
+    assert len(supp2) == 3
+    tree_ids = {id(n) for n in tree_supp2}
+    assert all(id(s) in tree_ids for s in supp2), "supplements list diverged from tree children"
 
 
 if __name__ == "__main__":
@@ -741,5 +755,5 @@ if __name__ == "__main__":
     test_front_matter_excluded_from_body_tree()
     test_plain_chapter_not_merged_with_preceding_title()
     test_document_title_not_leaked_as_body_node()
-    test_supplements_double_written()
+    test_supplements_flat_list_default_out_of_tree()
     print("All tests passed!")
