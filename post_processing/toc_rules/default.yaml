@@ -1,0 +1,104 @@
+# TOC 规则包(默认)。层级判定与 TOC 对齐的全部可调规则,外置为数据。
+#
+# 契约: docs/toc-self-learning-loop.md §2.1
+# 本文件每一个值都必须逐值等于外置前的代码常量 —— 默认包下现有全部
+# test_toc_* / test_vlm_validation 回归必须原样通过。由
+# post_processing/test_toc_rules.py 钉死这一等价关系。
+#
+# 修改流程: 任何 override 必须先过 /toc/evaluate(gold 集门禁,零回归),
+# 才允许对单文档 retoc;全局包变更只走代码评审。
+schema_version: 1
+pack: default
+
+signals:
+  # S1–S5 信号融合置信度(与代码常量逐值一致)。
+  confidence:
+    toc: 0.95
+    numbering: 0.90
+    pattern: 0.85
+    consistency: 0.70
+    vlm: 0.60
+    demote: 0.90
+  # S3 文本模式信号。
+  pattern:
+    appendix_re: '附\s*录\s*[A-Z0-9]'
+    back_matter_titles: ['条文说明', '编制说明', '修订说明']
+    standard_number_re: '^[A-Z]{1,6}[/\s]*[A-Z]{0,6}\s*\d+(\.\d+)?$'
+
+alignment:
+  # TOC-正文链接与级别映射阈值。
+  linked_score_min: 0.85          # S2 采信与 promote 父级匹配的阈值
+  lcs_threshold: 0.70             # link_toc_to_body 标题 LCS 阈值
+  numbering_assist_floor: 0.50    # 同编号辅助匹配的 LCS 下限
+  numbering_assist_score: 0.90    # 辅助匹配给出的分数(必须 >= linked_score_min)
+  max_toc_depth: 5                # TOC 总深度上限
+  back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
+
+levels:
+  # 层级模型:典型顶层前后件(单一事实源;flags 与代码一致为 IGNORECASE)。
+  top_level_unnumbered_re: >-
+    ^(附\s*录|前\s*言|序\s*言|引\s*言|编\s*制\s*说\s*明|参\s*考\s*文\s*献|索\s*引|后\s*记|跋|致\s*谢|Abstract|Foreword|Preface|Introduction|Index|Appendix|References|Acknowledgments)
+  top_level_unnumbered_flags: [IGNORECASE]
+  # 书目式默认深度表(model 无答案时按序尝试;mode: search|match)。
+  fallback_depth_table:
+    - {mode: search, pattern: '第[一二三四五六七八九十百千\d]+篇', level: 1}
+    - {mode: search, pattern: '第[一二三四五六七八九十百千\d]+章', level: 2}
+    - {mode: match, pattern: '\d+\.\d+\.\d+', level: 4}
+    - {mode: match, pattern: '\d+\.\d+', level: 3}
+    - {mode: match, pattern: '\d+[.\)、．]', level: 2}
+    - {mode: match, pattern: '[一二三四五六七八九十]+[、．]', level: 2}
+    - {mode: match, pattern: '\d+', level: 2}
+  fallback_default_level: 1
+
+linking:
+  # 不提升为 TOC 的标题模式。
+  excluded_title_patterns:
+    - '^\.{3,}$'
+    - '^[……]{2,}$'
+    - '^[A-Za-z]{1,4}$'
+    - '^\d{1,3}$'
+    - '^[#\*]+$'
+    - '^[A-Za-z\d]{1,4}$'
+  # 页眉/页脚/元数据垃圾词。
+  garbage_keywords:
+    - 主管
+    - 主办
+    - 协办
+    - 出版
+    - 发行
+    - 印刷
+    - 编辑
+    - 责任编辑
+    - 责任美编
+    - 责任校对
+    - 封面设计
+    - 广告经营许可证
+    - 邮发代号
+    - 定价
+    - 集团
+    - 有限公司
+    - 股份有限公司
+    - 出版社
+  # 短而明确的规范前后件(豁免 4 字下限/垃圾短标题规则)。
+  structural_headings:
+    - 概述
+    - 前言
+    - 序言
+    - foreword
+    - preface
+    - 后记
+    - 跋
+    - 索引
+    - index
+    - 附录
+    - appendix
+    - 参考文献
+    - references
+    - 致谢
+    - acknowledgments
+    - 术语
+    - 缩略语
+    - 符号
+    - 编制说明
+    - 条文说明
+    - 修订说明

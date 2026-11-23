@@ -37,7 +37,6 @@ table_merge) are not covered because rule-based signals are weak for them.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, asdict
 from typing import Optional
 
@@ -45,8 +44,9 @@ from typing import Optional
 # convention).  get_json_tree imports THIS module only at function level
 # (inside build_tree_from_raw), so there is no circular import: by the time
 # vlm_validation is imported, get_json_tree is already fully initialised.
-from get_json_tree import _normalize_title, _parse_numbering, _BACK_MATTER_PAGE_TOLERANCE
+from get_json_tree import _normalize_title, _parse_numbering
 from page_type_detect import resolve_toc_level
+from toc_rules import get_regex, get_rule, get_set
 
 # ── Confidence weights ─────────────────────────────────────────
 # Ordered so the fusion picks the most reliable signal.  TOC is the
@@ -58,8 +58,10 @@ CONF_PATTERN = 0.85
 CONF_CONSISTENCY = 0.70
 CONF_VLM = 0.60
 
-# Note: _BACK_MATTER_PAGE_TOLERANCE is imported from get_json_tree (single
-# source of truth) so the back-matter exclusion threshold cannot drift.
+# NOTE: these constants are kept for the import surface (tests import them);
+# at runtime every value is read from the TOC rule pack at call time so a
+# retoc override takes effect (toc_rules, docs/toc-self-learning-loop.md).
+# post_processing/test_toc_rules.py pins constants == default pack.
 
 # ── Dataclasses ────────────────────────────────────────────────
 
@@ -102,7 +104,9 @@ def extract_numbering_signal(title: str, level_model: dict | None) -> Optional[L
     if not numbering or depth < 1:
         return None
     level = resolve_toc_level(title, level_model)
-    return LevelSignal("numbering", level, CONF_NUMBERING, f"depth={depth}")
+    return LevelSignal(
+        "numbering", level, get_rule("signals.confidence.numbering"), f"depth={depth}"
+    )
 
 
 def extract_toc_signal(
@@ -124,10 +128,10 @@ def extract_toc_signal(
     if (
         canonical_page is not None
         and node_page is not None
-        and abs(node_page - canonical_page) > _BACK_MATTER_PAGE_TOLERANCE
+        and abs(node_page - canonical_page) > get_rule("alignment.back_matter_page_tolerance")
     ):
         return None
-    return LevelSignal("toc", toc_level_map[norm], CONF_TOC)
+    return LevelSignal("toc", toc_level_map[norm], get_rule("signals.confidence.toc"))
 
 
 def extract_pattern_signal(title: str) -> Optional[LevelSignal]:
@@ -135,15 +139,16 @@ def extract_pattern_signal(title: str) -> Optional[LevelSignal]:
     t = title.strip()
     if not t:
         return None
+    conf_pattern = get_rule("signals.confidence.pattern")
     # Appendix headings ("附 录 A", "附录B") are top-level sections.
-    if re.match(r"附\s*录\s*[A-Z0-9]", t):
-        return LevelSignal("pattern", 1, CONF_PATTERN, "appendix")
+    if get_regex("signals.pattern.appendix_re").match(t):
+        return LevelSignal("pattern", 1, conf_pattern, "appendix")
     # Canonical back-matter sections are top-level.
-    if t in ("条文说明", "编制说明", "修订说明"):
-        return LevelSignal("pattern", 1, CONF_PATTERN, "back_matter")
+    if t in get_set("signals.pattern.back_matter_titles"):
+        return LevelSignal("pattern", 1, conf_pattern, "back_matter")
     # A bare standard number ("Q/GDW 11651.1") is metadata, not a heading.
     if _is_standard_number(t):
-        return LevelSignal("pattern", -1, 0.90, "demote_to_text")
+        return LevelSignal("pattern", -1, get_rule("signals.confidence.demote"), "demote_to_text")
     return None
 
 
@@ -153,7 +158,7 @@ def _is_standard_number(t: str) -> bool:
     Requires the whole string to be letters + optional slash + digits, so a
     real heading that merely *starts* with a standard number is not matched.
     """
-    return bool(re.match(r"^[A-Z]{1,6}[/\s]*[A-Z]{0,6}\s*\d+(\.\d+)?$", t))
+    return bool(get_regex("signals.pattern.standard_number_re").match(t))
 
 
 # ── Signal fusion ──────────────────────────────────────────────

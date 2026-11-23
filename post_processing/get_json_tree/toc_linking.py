@@ -2,6 +2,7 @@
 
 import re
 from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
+from toc_rules import get_list, get_rule, get_set
 from .node_ids import _lcs_ratio, _normalize_title
 from .numbering import _extract_numbering, _is_subsection, _matches_top_family, _parse_numbering, _toc_numbering_depth
 
@@ -55,7 +56,7 @@ def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 
         return True
     
     # Rule 2: Pattern-based exclusions
-    for pattern in EXCLUDED_TITLE_PATTERNS:
+    for pattern in get_list("linking.excluded_title_patterns"):
         if re.search(pattern, stripped):
             return True
     
@@ -162,7 +163,7 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
 
     # Canonical front/back-matter headings (前言/参考文献/附录...) are real TOC
     # entries even when short and unlinked — never garbage.
-    if _normalize_title(title).lower() in _STRUCTURAL_HEADINGS:
+    if _normalize_title(title).lower() in get_set("linking.structural_headings"):
         return False
 
     # Rule 1: Title is too long (>25 chars) and unlinked - likely merged garbage
@@ -172,7 +173,7 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     # Rule 2: Title contains garbage keywords (header/footer/metadata)
     # Only remove if the title is short AND mostly consists of the keyword
     # This avoids removing legitimate long titles that happen to contain keywords
-    for keyword in _GARBAGE_KEYWORDS:
+    for keyword in get_list("linking.garbage_keywords"):
         if keyword in title:
             # For short keywords (<=2 chars), use stricter length check
             # For long keywords (>=4 chars), use ratio check
@@ -420,7 +421,8 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
     if not body_titles:
         return toc_entries
 
-    LCS_THRESHOLD = 0.70
+    LCS_THRESHOLD = get_rule("alignment.lcs_threshold")
+    structural_headings = get_set("linking.structural_headings")
     # Numbering-assisted matching (applied in the loop below): when two titles
     # share the SAME non-empty numeric numbering (e.g. "4", "4.1"), the number
     # is the strongest identity signal.  Source documents sometimes reorder
@@ -431,8 +433,8 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
     # floor.  The score must stay >= _build_toc_level_map's 0.85 threshold so
     # the corrected level actually propagates, and < 0.95/1.0 so genuine
     # substring/exact matches still win.
-    _NUMBERING_ASSIST_FLOOR = 0.50
-    _NUMBERING_ASSIST_SCORE = 0.90
+    _NUMBERING_ASSIST_FLOOR = get_rule("alignment.numbering_assist_floor")
+    _NUMBERING_ASSIST_SCORE = get_rule("alignment.numbering_assist_score")
 
     result = []
     for entry in toc_entries:
@@ -449,7 +451,7 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
         # node is safe.  Without this, "前言" (2 chars) is never linked and
         # the garbage cleaner then deletes it.
         has_numbering = bool(re.match(r"\d", entry_title.strip()))
-        is_structural = norm_entry.lower() in _STRUCTURAL_HEADINGS
+        is_structural = norm_entry.lower() in structural_headings
         if len(norm_entry) < 4 and not has_numbering and not is_structural:
             result.append(dict(entry, linked_body_title=None, linked_body_page=None, linked_score=None))
             continue
@@ -471,7 +473,7 @@ def link_toc_to_body(tree: dict, toc_entries: list[dict]) -> list[dict]:
             # Canonical structural headings (前言/参考文献...) are kept too,
             # so the short TOC entries above can exact-match them.
             if (len(norm_body) < 4 and not re.match(r"\d", bt["title"].strip())
-                    and norm_body.lower() not in _STRUCTURAL_HEADINGS):
+                    and norm_body.lower() not in structural_headings):
                 continue
 
             # Fast path: exact match after normalization
@@ -703,7 +705,7 @@ def _find_parent_toc_entry(bn: dict, toc_entries: list) -> dict:
             score += 5
         
         # Priority 3: Title similarity match (lowest confidence)
-        if _lcs_ratio(_normalize_title(bn_title), _normalize_title(entry.get('title', ''))) >= 0.85:
+        if _lcs_ratio(_normalize_title(bn_title), _normalize_title(entry.get('title', ''))) >= get_rule("alignment.linked_score_min"):
             score += 2
         
         if score > best_score:
@@ -785,8 +787,8 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
                         # (e.g. "4.2.1" matched against the L2 "4.x" pattern),
                         # use the numbering depth so sub-sub-sections get their
                         # own level instead of being flattened into the parent
-                        # level.  Capped at MAX_TOC_DEPTH.
-                        level = (min(bn_level, MAX_TOC_DEPTH)
+                        # level.  Capped at alignment.max_toc_depth.
+                        level = (min(bn_level, get_rule("alignment.max_toc_depth"))
                                  if bn_level > target_level else target_level)
                         return dict(title=bn["title"], origin=bn["title"],
                             level=level, page=bn["page"],
@@ -816,7 +818,7 @@ def _try_supplement_or_extend(bn, toc_entries, promoted, existing_levels, max_ex
     parent_entry = _find_parent_toc_entry(bn, all_entries)
     if parent_entry:
         child_level = parent_entry.get("level", 0) + 1
-        if child_level <= MAX_TOC_DEPTH:
+        if child_level <= get_rule("alignment.max_toc_depth"):
             # Limit children per parent to 10
             parent_block_index = parent_entry.get("block_index")
             children_count = sum(1 for e in promoted if e.get("parent_block_index") == parent_block_index)
@@ -993,7 +995,7 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         # Skip the document's own main title (running subtitle on the first
         # body page) — it is not a section and would become a spurious TOC
         # entry wedged between chapters.
-        if doc_title_norm and len(doc_title_norm) >= 6 and _lcs_ratio(norm, doc_title_norm) >= 0.85:
+        if doc_title_norm and len(doc_title_norm) >= 6 and _lcs_ratio(norm, doc_title_norm) >= get_rule("alignment.linked_score_min"):
             continue
 
         # Skip body nodes on non-content pages (cover, copyright)

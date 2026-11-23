@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from toc_rules import get_flags, get_list, get_regex, get_rule
 from .toc_lines import _is_toc_title_line, _roman_to_int
 
 
@@ -20,11 +21,18 @@ TOP_LEVEL_UNNUMBERED_RE = re.compile(
     r"References|Acknowledgments)",
     re.IGNORECASE,
 )
+# Runtime consumers read ``levels.top_level_unnumbered_re`` from the TOC rule
+# pack (toc_rules); this constant stays for the import surface and is pinned
+# equal to the default pack by post_processing/test_toc_rules.py.
 
 
 def _is_top_level_section(title: str) -> bool:
     """Whether a title is a canonical top-level (level 1) front/back section."""
-    return bool(TOP_LEVEL_UNNUMBERED_RE.match((title or "").strip()))
+    pattern = get_regex(
+        "levels.top_level_unnumbered_re",
+        flags=get_flags("levels.top_level_unnumbered_flags"),
+    )
+    return bool(pattern.match((title or "").strip()))
 
 
 # ── Numbering extraction (auto-discovery) ─────────────────────
@@ -491,23 +499,16 @@ def _toc_level_fallback(title: str) -> int:
     """Per-title book-style depth, used only when the model has no answer.
 
     Canonical front/back matter is handled by resolve_toc_level() before this
-    is reached, so it is intentionally NOT listed here.
+    is reached, so it is intentionally NOT listed here.  The depth table comes
+    from ``levels.fallback_depth_table`` in the TOC rule pack; entries are
+    tried in order (mode ``search`` = re.search, ``match`` = re.match).
     """
-    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
-        return 1
-    if re.search(r"第[一二三四五六七八九十百千\d]+章", title):
-        return 2
-    if re.match(r"\d+\.\d+\.\d+", title):
-        return 4
-    if re.match(r"\d+\.\d+", title):
-        return 3
-    if re.match(r"\d+[.\)、．]", title):
-        return 2
-    if re.match(r"[一二三四五六七八九十]+[、．]", title):
-        return 2
-    if re.match(r"\d+", title):
-        return 2
-    return 1
+    for rule in get_list("levels.fallback_depth_table"):
+        pattern = re.compile(rule["pattern"])
+        hit = re.search(pattern, title) if rule["mode"] == "search" else re.match(pattern, title)
+        if hit:
+            return int(rule["level"])
+    return int(get_rule("levels.fallback_default_level"))
 
 
 def resolve_toc_level(title: str, model: dict | None = None) -> int:

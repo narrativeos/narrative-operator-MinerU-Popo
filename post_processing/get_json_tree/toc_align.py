@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
+from toc_rules import get_rule
 from .node_ids import _normalize_title
 from .numbering import _extract_numbering, _parse_numbering, _toc_numbering_depth
 from .toc_linking import _backfill_body_heading_numbers, _clean_garbage_toc_entries, _collect_body_titles, _compute_page_ranges, _max_body_page, _toc_sort_key, assign_nodes_to_entries, is_promoted_source, link_toc_to_body, promote_body_to_toc
@@ -785,9 +786,12 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
 
 def _build_toc_level_map(
     linked_toc_entries: list[dict],
-    threshold: float = 0.85,
+    threshold: float | None = None,
 ) -> dict[str, int]:
     """Build a mapping from normalized body title to TOC-inferred depth.
+
+    *threshold* defaults to ``alignment.linked_score_min`` from the TOC rule
+    pack (resolved at call time so a retoc override takes effect).
 
     Only entries with linked_score >= threshold are used to avoid
     polluting the level map with uncertain matches.
@@ -807,6 +811,8 @@ def _build_toc_level_map(
     Returns:
         Dict mapping normalized body title → 1-based toc depth.
     """
+    if threshold is None:
+        threshold = get_rule("alignment.linked_score_min")
     # Fallback model for entries missing a valid level (rare).
     model = build_toc_level_model(linked_toc_entries)
     level_map: dict[str, int] = {}
@@ -869,9 +875,10 @@ def _build_toc_canonical_pages(linked_toc_entries: list[dict]) -> dict[str, int]
     exclusion would miss their duplicates.
     """
     canonical: dict[str, int] = {}
+    linked_score_min = get_rule("alignment.linked_score_min")
     for entry in linked_toc_entries:
         score = entry.get("linked_score")
-        if score is None or score < 0.85:
+        if score is None or score < linked_score_min:
             continue
         linked_page = entry.get("linked_body_page")
         if linked_page is None:

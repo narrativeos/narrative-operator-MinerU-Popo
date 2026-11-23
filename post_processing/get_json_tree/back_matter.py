@@ -7,6 +7,9 @@ from .node_ids import _normalize_title
 # back-matter duplicate.  The real chapter is always within a few pages of its
 # canonical page (even when the entry was relinked to the first clause), while
 # the 修订说明 duplicate sits 100+ pages later.
+# Runtime consumers read ``alignment.back_matter_page_tolerance`` from the TOC
+# rule pack (toc_rules); this constant stays for the import surface and is
+# pinned equal to the default pack by post_processing/test_toc_rules.py.
 _BACK_MATTER_PAGE_TOLERANCE = 10
 
 

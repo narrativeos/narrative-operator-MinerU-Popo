@@ -1,0 +1,268 @@
+"""Declarative TOC rule pack: load, merge, validate, and read rules as data.
+
+Contract: docs/toc-self-learning-loop.md §2.1.
+
+Design rules (AGENTS.md):
+
+- **Deterministic**: the pack is a plain nested dict loaded from
+  ``default.yaml`` next to this file.  No runtime registry, no reflection;
+  consumers read it by stable dot-path rule ids at *call time* (never at
+  import time) so a :func:`use_pack` override actually takes effect for the
+  duration of one build.
+- **Single default**: :data:`DEFAULT_PACK_PATH` is the only source of default
+  values for the *runtime-tunable* surface; the legacy module constants that
+  stay in place for import-surface compatibility are pinned equal to it by
+  ``post_processing/test_toc_rules.py``.
+- **Overrides are validated, never guessed**: :func:`validate_overrides`
+  rejects unknown rule ids and out-of-range values before a build runs, so a
+  bad edit fails loudly at the gate instead of silently skewing levels.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import re
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+import yaml
+
+DEFAULT_PACK_PATH: Path = Path(__file__).resolve().parent / "default.yaml"
+
+# ── Schema: the whitelist an override may touch ─────────────────────
+# rule_id (dot-path) → constraint spec.  ``validate_overrides`` walks this;
+# ids absent from it are rejected (an override may not invent rules).
+RULE_SCHEMA: dict[str, dict[str, Any]] = {
+    "signals.confidence.toc": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.confidence.numbering": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.confidence.pattern": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.confidence.consistency": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.confidence.vlm": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.confidence.demote": {"type": "number", "min": 0.0, "max": 1.0},
+    "signals.pattern.appendix_re": {"type": "regex"},
+    "signals.pattern.back_matter_titles": {"type": "string_list", "min_items": 1},
+    "signals.pattern.standard_number_re": {"type": "regex"},
+    "alignment.linked_score_min": {"type": "number", "min": 0.0, "max": 1.0},
+    "alignment.lcs_threshold": {"type": "number", "min": 0.0, "max": 1.0},
+    "alignment.numbering_assist_floor": {"type": "number", "min": 0.0, "max": 1.0},
+    "alignment.numbering_assist_score": {"type": "number", "min": 0.0, "max": 1.0},
+    "alignment.max_toc_depth": {"type": "int", "min": 1, "max": 12},
+    "alignment.back_matter_page_tolerance": {"type": "int", "min": 0, "max": 1000},
+    "levels.top_level_unnumbered_re": {"type": "regex"},
+    "levels.top_level_unnumbered_flags": {"type": "string_list"},
+    "levels.fallback_depth_table": {"type": "fallback_table"},
+    "levels.fallback_default_level": {"type": "int", "min": 1, "max": 12},
+    "linking.excluded_title_patterns": {"type": "regex_list"},
+    "linking.garbage_keywords": {"type": "string_list"},
+    "linking.structural_headings": {"type": "string_list"},
+}
+
+_DEFAULT: dict[str, Any] | None = None
+_STACK: list[dict[str, Any]] = []
+
+
+# ── Loading / merging ───────────────────────────────────────────────
+
+
+def default_pack() -> dict[str, Any]:
+    """Return the repo-default pack (loaded once, deep-frozen semantics)."""
+    global _DEFAULT
+    if _DEFAULT is None:
+        if not DEFAULT_PACK_PATH.exists():
+            raise FileNotFoundError(f"TOC rule pack missing: {DEFAULT_PACK_PATH}")
+        with open(DEFAULT_PACK_PATH, "r", encoding="utf-8") as f:
+            _DEFAULT = yaml.safe_load(f)
+        if not isinstance(_DEFAULT, dict) or "schema_version" not in _DEFAULT:
+            raise ValueError(f"invalid TOC rule pack file: {DEFAULT_PACK_PATH}")
+    return _DEFAULT
+
+
+def deep_merge(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """Recursively merge *overrides* into a deep copy of *base*.
+
+    Dicts merge key-by-key; every other value (including lists) replaces.
+    """
+    merged = copy.deepcopy(base)
+    for key, value in overrides.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def pack_fingerprint(pack: dict[str, Any]) -> str:
+    """Short content hash of a pack — recorded on every rerun for attribution."""
+    blob = json.dumps(pack, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
+
+
+def pack_info(pack: dict[str, Any]) -> dict[str, Any]:
+    """The provenance block attached to build outputs and retoc responses."""
+    return {
+        "pack": pack.get("pack", "default"),
+        "schema_version": pack.get("schema_version"),
+        "fingerprint": pack_fingerprint(pack),
+    }
+
+
+# ── Runtime activation (scoped) ─────────────────────────────────────
+
+
+@contextmanager
+def use_pack(overrides: dict[str, Any] | None) -> Iterator[dict[str, Any]]:
+    """Activate *overrides* (merged over the default) for the ``with`` block.
+
+    ``build_tree_from_raw`` / the retoc service are the intended entry
+    points; the build itself runs synchronously inside the block, so every
+    signal and threshold read during one tree build sees exactly one pack.
+    Raises :class:`ValueError` on an invalid override before anything runs.
+    """
+    errors = validate_overrides(overrides or {})
+    if errors:
+        raise ValueError("invalid TOC rule overrides: " + "; ".join(errors))
+    merged = deep_merge(default_pack(), overrides) if overrides else default_pack()
+    _STACK.append(merged)
+    try:
+        yield merged
+    finally:
+        _STACK.pop()
+
+
+def active_pack() -> dict[str, Any]:
+    """The pack in effect right now (default when no :func:`use_pack`)."""
+    return _STACK[-1] if _STACK else default_pack()
+
+
+# ── Read accessors (call-time, so overrides take effect) ────────────
+
+
+def get_rule(dotpath: str) -> Any:
+    """Read one rule value by dot-path id; raises KeyError on a bad id."""
+    node: Any = active_pack()
+    for part in dotpath.split("."):
+        if not isinstance(node, dict) or part not in node:
+            raise KeyError(f"unknown TOC rule id: {dotpath}")
+        node = node[part]
+    return node
+
+
+def get_list(dotpath: str) -> list[Any]:
+    """Read a list-valued rule as a shallow copy (callers must not mutate)."""
+    return list(get_rule(dotpath))
+
+
+def get_set(dotpath: str) -> frozenset[str]:
+    """Read a membership-list rule as a frozenset."""
+    return frozenset(str(x) for x in get_rule(dotpath))
+
+
+def get_regex(dotpath: str, *, flags: int = 0) -> re.Pattern[str]:
+    """Compile a regex rule (re.compile's internal cache keeps this cheap).
+
+    *flags* must come from the call site (matching the code the rule
+    externalized), not from the pack, so an override cannot smuggle flags.
+    """
+    return re.compile(str(get_rule(dotpath)), flags)
+
+
+def get_flags(dotpath: str) -> int:
+    """Map a ``[IGNORECASE, ...]`` list to re flags (used by levels.* rules)."""
+    value = 0
+    for name in get_rule(dotpath):
+        flag = getattr(re, str(name), None)
+        if not isinstance(flag, int):
+            raise ValueError(f"unknown re flag: {name}")
+        value |= flag
+    return value
+
+
+# ── Override validation ─────────────────────────────────────────────
+
+
+def validate_overrides(overrides: dict[str, Any]) -> list[str]:
+    """Return human-readable errors for a (possibly empty) override dict.
+
+    An override is a nested dict keyed by the same paths as the pack; every
+    leaf rule id must exist in :data:`RULE_SCHEMA` and match its constraint.
+    Empty list / list type errors are collected (not raised) so the caller —
+    the gate endpoint or the agent tool — can report every problem at once.
+    """
+    errors: list[str] = []
+    flat = _flatten(overrides)
+    for rule_id, value in sorted(flat.items()):
+        spec = RULE_SCHEMA.get(rule_id)
+        if spec is None:
+            known = ", ".join(sorted(RULE_SCHEMA))
+            errors.append(f"unknown rule id {rule_id!r} (known: {known})")
+            continue
+        errors.extend(_validate_value(rule_id, value, spec))
+    return errors
+
+
+def _flatten(node: dict[str, Any], prefix: str = "") -> dict[str, Any]:
+    flat: dict[str, Any] = {}
+    for key, value in node.items():
+        path = f"{prefix}{key}"
+        if isinstance(value, dict):
+            flat.update(_flatten(value, path + "."))
+        else:
+            flat[path] = value
+    return flat
+
+
+def _validate_value(rule_id: str, value: Any, spec: dict[str, Any]) -> list[str]:
+    kind = spec["type"]
+    if kind == "number":
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return [f"{rule_id}: expected number, got {type(value).__name__}"]
+        if not (spec["min"] <= float(value) <= spec["max"]):
+            return [f"{rule_id}: {value!r} outside [{spec['min']}, {spec['max']}]"]
+        return []
+    if kind == "int":
+        if isinstance(value, bool) or not isinstance(value, int):
+            return [f"{rule_id}: expected int, got {type(value).__name__}"]
+        if not (spec["min"] <= value <= spec["max"]):
+            return [f"{rule_id}: {value!r} outside [{spec['min']}, {spec['max']}]"]
+        return []
+    if kind in ("regex",):
+        try:
+            re.compile(str(value))
+        except re.error as exc:
+            return [f"{rule_id}: does not compile ({exc})"]
+        return []
+    if kind in ("string_list", "regex_list"):
+        if not isinstance(value, list):
+            return [f"{rule_id}: expected list, got {type(value).__name__}"]
+        if spec.get("min_items") and len(value) < spec["min_items"]:
+            return [f"{rule_id}: needs at least {spec['min_items']} items"]
+        if kind == "regex_list":
+            return [
+                f"{rule_id}[{i}]: does not compile ({exc})"
+                for i, item in enumerate(value)
+                for exc in _compile_errors(item)
+            ]
+        return [] if all(isinstance(x, str) for x in value) else [f"{rule_id}: all items must be strings"]
+    if kind == "fallback_table":
+        if not isinstance(value, list) or not value:
+            return [f"{rule_id}: expected non-empty list"]
+        errors: list[str] = []
+        for i, item in enumerate(value):
+            if not isinstance(item, dict) or item.get("mode") not in ("search", "match") \
+                    or "pattern" not in item or not isinstance(item.get("level"), int) or item["level"] < 1:
+                errors.append(f"{rule_id}[{i}]: expected {{mode: search|match, pattern, level>=1}}")
+                continue
+            errors.extend(f"{rule_id}[{i}]: pattern invalid ({exc})" for exc in _compile_errors(item["pattern"]))
+        return errors
+    return [f"{rule_id}: unknown schema type {kind!r}"]
+
+
+def _compile_errors(pattern: Any) -> list[str]:
+    try:
+        re.compile(str(pattern))
+        return []
+    except re.error as exc:
+        return [str(exc)]
