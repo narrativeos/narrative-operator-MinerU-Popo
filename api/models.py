@@ -68,6 +68,10 @@ class ProcessResponse(BaseModel):
     message: str = ""
     tree: Optional[TreeNode] = None
     toc: Optional[Dict[str, Any]] = None
+    # R13: page-furniture placeholder nodes live here, not in the tree
+    # (tree.supplement_nodes_in_tree=false).  content/location/block_ids
+    # preserved so furniture stays traceable while the tree stays clean.
+    supplements: Optional[List[Dict[str, Any]]] = None
 
 
 class TaskCreateResponse(BaseModel):

@@ -59,7 +59,7 @@ def client():
 
 
 def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=True,
-                        task_id=None, doc_id="doc-x"):
+                        task_id=None, doc_id="doc-x", extra_blocks=None):
     """A completed task whose stored tree is the default-pack replay."""
     task_id = task_id or "t-" + case
     task_id = queue.create_task(
@@ -67,6 +67,8 @@ def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=
         file_name="x.zip", work_dir=str(tmp_path),
     )["task_id"]
     raw = build_case(case)
+    if extra_blocks:
+        raw["blocks"].extend(extra_blocks)
     inferred_dir = tmp_path / "inferred"
     inferred_dir.mkdir(exist_ok=True)
     inferred_path = inferred_dir / f"{doc_id}.json"
@@ -92,6 +94,42 @@ def _seed_completed_task(tmp_path, case="back-matter-precedence", with_inferred=
 
 def _levels(tree):
     return {item["title"]: item["level"] for item in extract_title_sequence(tree or {"children": []})}
+
+
+# ── R13: /result contract — clean tree + supplements field ────────────
+
+_FURNITURE_BLOCKS = [
+    {"type": "text", "content": "威海市志", "source_label": "header",
+     "bbox": [0.1, 0.02, 0.3, 0.05], "page": 2, "id": 100, "contd": -1, "image": -1},
+    {"type": "text", "content": "3", "source_label": "page_number",
+     "bbox": [0.45, 0.95, 0.55, 0.98], "page": 2, "id": 101, "contd": -1, "image": -1},
+]
+_SUPP_TYPES = {"page_title", "page_number", "page_footnote", "header", "aside_text", "footer"}
+
+
+def test_result_exposes_supplements_outside_tree(tmp_db, client, tmp_path):
+    """R13: page furniture never enters the tree but the /result JSON still
+    carries every placeholder node (content/location) in its supplements
+    field — including after a retoc replay."""
+    task_id, _ = _seed_completed_task(tmp_path, extra_blocks=_FURNITURE_BLOCKS)
+
+    body = client.get(f"/tasks/{task_id}/result").json()
+    assert body["status"] == "completed", body
+    result = body["result"]
+    supp = result.get("supplements") or []
+    assert sorted(s["type"] for s in supp) == ["header", "page_number"], supp
+    assert {s["content"] for s in supp} == {"威海市志", "3"}, supp
+    assert not [c for c in result["tree"]["children"] if c.get("type") in _SUPP_TYPES], \
+        result["tree"]["children"]
+
+    # A retoc replay keeps the contract: clean tree, furniture preserved.
+    resp = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp.status_code == 200, resp.text
+    assert not [c for c in resp.json()["tree"]["children"] if c.get("type") in _SUPP_TYPES]
+    saved = queue.get_task_result(task_id)
+    assert sorted(s["type"] for s in saved["supplements"]) == ["header", "page_number"]
+    body2 = client.get(f"/tasks/{task_id}/result").json()["result"]
+    assert sorted(s["type"] for s in body2["supplements"]) == ["header", "page_number"]
 
 
 def _heading(md_text, title):

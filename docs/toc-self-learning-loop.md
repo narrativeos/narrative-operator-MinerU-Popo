@@ -393,3 +393,10 @@ text 节点（817/528），故 TOC 指标从未被垃圾污染——问题是**�
   重放金集 gate 1.0（新指纹 `ccc1c6785f61`）；两本书文本节点序列
   （含 node_id）与 R12j 树**逐字节一致**（817/528），树内家具节点
   1932/575 → 0。TOC 输出零变化，垃圾只在纯构件层被移除。
+- `/result` 契约同步更新：`ProcessResponse` 新增 `supplements` 字段
+  （json 分支与 both zip 的 {doc_id}.json 同步携带），R12 经树暴露的
+  家具在 HTTP 层改由此字段完整可读（content/location/block_ids）；
+  retoc 重放后保留。markdown/EPUB 构件不再渲染树尾家具块。
+- retoc 响应里的 `level_diff`（zw 19 / jc 16）为 `_level_diff` 对重复
+  标题按首次出现层对每次出现比较的伪报（“∗ 本章术语”等在 R12j 树
+  内本就异层重复）；node_id 联接核对真实层级变化 = 0。

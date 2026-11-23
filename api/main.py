@@ -329,6 +329,7 @@ def _render_process_response(
             message=result.get("message", "Document processed successfully"),
             tree=TreeNode.model_validate(tree) if tree else None,
             toc=result.get("toc"),
+            supplements=result.get("supplements"),
         )
 
     markdown = tree_to_markdown(tree or {})
@@ -355,6 +356,7 @@ def _render_process_response(
         "message": result.get("message", "Document processed successfully"),
         "tree": tree,
         "toc": result.get("toc") or {},
+        "supplements": result.get("supplements") or [],
     }
     zip_bytes = _build_result_zip(
         doc_id,
@@ -1015,6 +1017,7 @@ async def get_async_task_result(
                 message=result_data.get("message", "Document processed successfully"),
                 tree=tree_node,
                 toc=result_data.get("toc"),
+                supplements=result_data.get("supplements"),
             ),
             error=tree_error,
         ))
