@@ -358,3 +358,59 @@ def retoc_task(
         "rule_pack": info,
         "artifacts": artifacts,
     }
+
+
+def read_lineage(task_id: str, kind: str) -> Dict[str, Any]:
+    """Read one stored TOC lineage sidecar of a completed task (M4-C).
+
+    Same resolution chain as a replay: task -> stored result -> artifact dir.
+    Strictly read-only: a missing sidecar answers 409 rather than
+    initializing one — a GET must never mutate the ledger, and tasks
+    processed before M4-A genuinely have no lineage to show.
+    """
+    if kind not in ("structure", "revisions"):
+        raise RetocError(400, f"unknown sidecar kind {kind!r}")
+    task = get_task_status(task_id)
+    if task is None:
+        raise RetocError(404, f"unknown task: {task_id}")
+    stored = get_task_result(task_id)
+    if not stored:
+        raise RetocError(409, f"task {task_id} has no stored result")
+    doc_id = str(task.get("doc_id") or stored.get("doc_id") or "")
+    if not doc_id:
+        raise RetocError(409, f"task {task_id} has no doc_id to name a sidecar")
+    tree_dir = _artifact_dir(dict(stored))
+    if tree_dir is None:
+        raise RetocError(409, "artifact directory is gone (work-dir TTL); re-process the document")
+
+    _add_post_processing_path()
+    if kind == "revisions":
+        from toc_structure import load_revisions, revisions_filename
+
+        path = tree_dir / revisions_filename(doc_id)
+        if not path.exists():
+            raise RetocError(
+                409,
+                "no revision lineage yet (processed before M4-A; run a retoc once to open the ledger)",
+            )
+        try:
+            return load_revisions(path, doc_id)
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise RetocError(500, f"invalid revisions ledger: {exc}") from exc
+
+    from toc_structure import structure_filename, validate_structure
+
+    path = tree_dir / structure_filename(doc_id)
+    if not path.exists():
+        raise RetocError(
+            409,
+            "no structure sidecar yet (processed before M4-A; run a retoc once to open the ledger)",
+        )
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RetocError(500, f"invalid structure sidecar: {exc}") from exc
+    errors = validate_structure(doc) if isinstance(doc, dict) else ["not a JSON object"]
+    if errors:
+        raise RetocError(500, f"invalid structure sidecar: {errors[0]}")
+    return doc

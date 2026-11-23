@@ -56,7 +56,7 @@ from api.models import (
     TreeNode,
 )
 from api.services import monitor
-from api.services.retoc import RetocError, retoc_task
+from api.services.retoc import RetocError, read_lineage, retoc_task
 from api.services.queue import (
     create_task,
     get_active_workers,
@@ -1090,6 +1090,38 @@ async def get_task_inferred(task_id: str):
             detail=f"inference product no longer readable ({input_path.name}): the work dir's TTL has passed",
         )
     return FileResponse(str(input_path), media_type="application/json")
+
+
+@app.get("/tasks/{task_id}/toc/revisions", summary="Read a task's TOC revision lineage sidecar")
+async def get_task_toc_revisions(task_id: str):
+    """
+    Serve ``<doc_id>.revisions.json`` as stored (docs/toc-metadata-schema.md M4-C).
+
+    The consumption side (TraceView TOC panel, ``get_toc_quality``) reads the
+    document's revision lineage — head revision, per-revision pack fingerprint,
+    level diff and quality metrics — without replaying anything. Read-only:
+    404 unknown task; 409 when the task predates M4-A sidecars or its work
+    dir has expired; 500 on a corrupt ledger (never silently re-initialized).
+    """
+    try:
+        return read_lineage(task_id, "revisions")
+    except RetocError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+
+
+@app.get("/tasks/{task_id}/toc/structure", summary="Read a task's TOC structure sidecar")
+async def get_task_toc_structure(task_id: str):
+    """
+    Serve ``<doc_id>.structure.json`` as stored (docs/toc-metadata-schema.md M4-C).
+
+    The node-keyed structure document (spine of the metadata schema): node_id,
+    title, level, parent_id and anchors for every TOC node. Read-only, with the
+    same status contract as ``/tasks/{task_id}/toc/revisions``.
+    """
+    try:
+        return read_lineage(task_id, "structure")
+    except RetocError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
 
 
 @app.post("/toc/evaluate", summary="Gold-set regression gate for a TOC rule override")

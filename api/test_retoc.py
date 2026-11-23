@@ -403,6 +403,52 @@ def test_retoc_writes_structure_and_appends_revisions(tmp_db, client, tmp_path):
     assert json.loads(structure_path.read_text(encoding="utf-8"))["head"] == 2
 
 
+def test_lineage_endpoints_serve_the_stored_sidecars(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    resp = client.post(f"/tasks/{task_id}/retoc", json={})
+    assert resp.status_code == 200, resp.text
+
+    rev_resp = client.get(f"/tasks/{task_id}/toc/revisions")
+    assert rev_resp.status_code == 200, rev_resp.text
+    rev_doc = rev_resp.json()
+    assert rev_doc["schema"] == "popo.revisions" and rev_doc["doc_id"] == "doc-x"
+    assert [r["rev"] for r in rev_doc["revisions"]] == [1]
+    assert rev_doc["revisions"][0]["rule_pack"]["fingerprint"] == resp.json()["rule_pack"]["fingerprint"]
+    assert "numbering" in rev_doc["revisions"][0]["metrics"]  # M4-B report rides the ledger
+
+    struct_resp = client.get(f"/tasks/{task_id}/toc/structure")
+    assert struct_resp.status_code == 200, struct_resp.text
+    struct_doc = struct_resp.json()
+    assert struct_doc["schema"] == "popo.structure" and struct_doc["head"] == 1
+    assert all(n["node_id"] for n in struct_doc["nodes"])
+
+    # Reading never replays: the ledger stays at one revision (M4-C read-only).
+    client.get(f"/tasks/{task_id}/toc/revisions")
+    assert len(client.get(f"/tasks/{task_id}/toc/revisions").json()["revisions"]) == 1
+
+
+def test_lineage_missing_before_first_retoc_is_409(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    for kind in ("revisions", "structure"):
+        resp = client.get(f"/tasks/{task_id}/toc/{kind}")
+        assert resp.status_code == 409, resp.text
+        assert "before M4-A" in resp.json()["detail"]
+
+
+def test_lineage_unknown_task_is_404(tmp_db, client):
+    for kind in ("revisions", "structure"):
+        assert client.get(f"/tasks/nope/toc/{kind}").status_code == 404
+
+
+def test_lineage_corrupt_ledger_is_500_not_silently_reinitialized(tmp_db, client, tmp_path):
+    task_id, _ = _seed_completed_task(tmp_path)
+    assert client.post(f"/tasks/{task_id}/retoc", json={}).status_code == 200
+    ledger = tmp_path / "tree" / "doc-x.revisions.json"
+    ledger.write_text("{\"schema\": \"popo.revisions\", \"doc_id\": \"other\"}", encoding="utf-8")
+    resp = client.get(f"/tasks/{task_id}/toc/revisions")
+    assert resp.status_code == 500, resp.text
+
+
 def test_retoc_backfills_chunk_records_with_node_ids(tmp_db, client, tmp_path):
     task_id, inferred_path = _seed_completed_task(tmp_path)
     # The worker's layout: records live under the inference product's raw/.
