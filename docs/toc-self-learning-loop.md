@@ -263,7 +263,7 @@ level_diff 与对照 overlay）。
 **接线**（`tree_build.build_tree_from_raw`）：两分支统一改调
 `run_class_level_pipeline`；TOC 分支带 `level_anchor=toc_level_map` 与
 `toc_entries=linked_entries`（锚点与缺号的 TOC 侧证据），无 TOC 分支不带
-锚点、仅在产生决策时补 rebalance（与 §2.8 相同）。
+锚点、同样在管线后无条件 rebalance（§2.9 F01 构造即重挂）。
 
 **与批准设计稿的落地差异**（逐条，均为 gold 前的增量范围；新开关默认全
 off，转正前行为与 §2.8 完全一致）：
@@ -281,10 +281,12 @@ off，转正前行为与 §2.8 完全一致）：
 5. **O02 仅缺项检测+TOC 侧标记**：缺项落位正文物理位置（节点创建/
    正文残块找回）deferred；「冗余并漏」（back matter 跨类重复实例并入
    正文段）整条未实现。
-6. **F01 重挂时机**：设计要求「构造即重挂」（含无 TOC pointwise 路径，
-   无移动时也把兄弟序规范成 block 序）；为守住 G01「关=现状」，实现
-   沿用 §2.8 接线——TOC 分支照旧重挂、无 TOC 分支仅在有决策时补挂；
-   断言随重挂执行，构造即重挂语义 deferred。
+6. ~~**F01 重挂时机**~~ **已采用**（`feat(toc): always re-nest in the
+   no-TOC branch`）：构造即重挂落地——所有分支（含无 TOC pointwise）在
+   管线后无条件重挂。无 stage 移动节点时重挂为恒等重建（与
+   `construct_by_level` 同栈算法）；唯一行为差异组合是「back matter TOC
+   修正 level 且无其他移动」：此前无 TOC 分支不重挂、嵌套落后于
+   level（现状 bug 面），现已修复。断言随每次重挂执行。
 7. **编/卷收编层位**：设计写「类型层收编」；实现在管线模块的类签名函数
    扩展（不动被 gold 钉住的共享 regex），就类成员表的成员归属而言与
    设计等价。

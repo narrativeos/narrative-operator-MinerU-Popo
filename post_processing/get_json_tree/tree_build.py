@@ -611,12 +611,14 @@ def build_tree_from_raw(raw_data):
                 text_tree, {}, {}, None, bookmarks=bookmarks)
             text_tree = rebalance_tree(text_tree)
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
-        # Same pipeline as the TOC branch, without the TOC anchor.  The
-        # pointwise no-TOC path never rebalanced (the draft levels already
-        # nested the tree), so re-nest only when a stage moved a node.
+        # Same pipeline as the TOC branch, without the TOC anchor.  Re-nest
+        # unconditionally (§2.9 F01 construct-time re-nest): when no stage
+        # moved a node this is an identity rebuild (same stack algorithm as
+        # construct_by_level), and it also re-nests the level corrections
+        # apply_back_matter_toc made above, which change levels in place
+        # without re-nesting.
         text_tree, align_decisions = run_class_level_pipeline(text_tree)
-        if align_decisions:
-            text_tree = rebalance_tree(text_tree)
+        text_tree = rebalance_tree(text_tree)
         vlm_decisions.extend(align_decisions)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
