@@ -219,16 +219,16 @@ overlay 按同一通道展示。
 
 **接线(`tree_build.build_tree_from_raw`)**:TOC 分支在
 `apply_back_matter_toc` 之后、`rebalance_tree` 之前(嵌套由随后的
-rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后,仅当
-产生移动时才补一次 `rebalance_tree`(pointwise 无 TOC 路径原本不重挂)。
+rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后由管线统一
+**无条件** `rebalance_tree`(§2.9 F01 构造即重挂,无移动时为恒等重建)。
 
 **已知限制**:不做跨类 rank 约束——两个类的多数层级若落在同一层,
 本 pass 不介入,类间顺序仍由上游推断决定(留给 gold 观察)。
 
-**默认与门禁**:`default.yaml` 默认 `sibling_align: true`(R13 式默认开
-+回滚开关)。行为变更待部署侧 gold 验证(`shandong_nianjian2019-r10` /
-`weihai_shizhi_v1-r10` 经 `/toc/evaluate`);回滚 = override
-`{"levels": {"sibling_align": false}}`，无需改代码。
+**默认与门禁**:`default.yaml` 默认 `sibling_align: false`(R14 回退:
+gold 门禁实测全局类收敛使四例 gold 从 1.0 回退,见 §2.9 「类作用域差距
+与 R14 回退」;转正前逐文档实验用 override
+`{"levels": {"sibling_align": true}}`)。
 
 ### 2.9 类型优先层级管线（`levels.sibling_anchor` / `class_rank` / `seq_level` / `gap_fill`）
 
@@ -248,7 +248,7 @@ rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后,仅当
 
 | 阶段 | 开关 | source | 行为 |
 |---|---|---|---|
-| S01 类内收敛 | `levels.sibling_align`（已默认开）+ `levels.sibling_anchor`（默认 false） | `converge` | 同类成员收敛到多数层级；锚点开关开且有 TOC 层级映射时，类内锚点多数（平票文档序）优先于正文多数 |
+| S01 类内收敛 | `levels.sibling_align`（默认 false，见「类作用域差距与 R14 回退」）+ `levels.sibling_anchor`（默认 false） | `converge` | 同类成员收敛到多数层级；锚点开关开且有 TOC 层级映射时，类内锚点多数（平票文档序）优先于正文多数 |
 | R01 类间 rank | `levels.class_rank`（默认 false） | `rank` | 每类估计层级（锚点多数或当前层级多数，平票文档序），按（估计层级，首次出现文档序）严格递增；rank 不同层级必不同——同估计层级的类，文档序靠后的被压深一级（设计意图） |
 | O01 序列校验 | `levels.seq_level`（默认 false） | `seq` | 文档序扫描中编号序回退（值小于已见最大值）的成员收敛到类内估计层级；位置绝不动；已在目标层级仅记录 corrected=false |
 | O02 缺号检测 | `levels.gap_fill`（默认 false） | `gap` | 第X类（整数值）min..max 内缺号（跨度≤50 防病态）仅记录；TOC 有而正文无 → `in TOC but no body node`，两边皆无 → `no evidence`；本迭代不创建节点，正文残块找回 deferred |
@@ -290,6 +290,16 @@ off，转正前行为与 §2.8 完全一致）：
 7. **编/卷收编层位**：设计写「类型层收编」；实现在管线模块的类签名函数
    扩展（不动被 gold 钉住的共享 regex），就类成员表的成员归属而言与
    设计等价。
+
+**类作用域差距与 R14 回退**（2026-11-25）：gold 门禁暴露全局「类=
+全局层级」公理在志书重复子树上的缺口：weihai 的节每编/章重启（R10
+gold 216 个节在 L5 但 27 个在表内深层 L12）、年表题按 year 入 n: 类被
+拍平到单级、山东年鉴正文碎数字题污染 n: 类；另 anchor（0.73）与 rank
+（0.44）均与 depth 语义的 R10 gold 直接冲突。据此 sibling_align 回退为
+默认关（四例 gold 全部回到 1.0），根治方向 = **类作用域**：S01 的类身份
+按（编号签名，祖先签名链）分组收敛，重复子树内的同名类在不同上下文
+各自定级；伪标题（年表题/碎数字题）经排除模式不参与类表；R01/O01/O02
+的作用域语义随后跟进。设计稿「同类即同级」需按此在下一轮设计裁决。
 
 **默认与门禁**：新开关默认全部 false=现状（§2.8 行为）；开启须经
 `/toc/evaluate` gold 门禁，验收矩阵=逐环节 × 有/无 TOC ×

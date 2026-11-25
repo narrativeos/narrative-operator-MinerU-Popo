@@ -73,7 +73,8 @@ tree = make_tree(
     node("第二章 正文", 1, [50]),
     node("第三章 附录", 1, [90]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("all chapters on majority L1",
       levels(tree) == [("第一章 总论", 1), ("第二章 正文", 1), ("第三章 附录", 1)],
       levels(tree))
@@ -96,7 +97,8 @@ tree = make_tree(
     node("1.2 引用", 2, [5]),
     node("2.1 术语", 3, [9]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("d:2 converges onto L2",
       levels(tree) == [("1.1 范围", 2), ("1.2 引用", 2), ("2.1 术语", 2)],
       levels(tree))
@@ -111,7 +113,8 @@ tree = make_tree(
     node("第一章 甲", 2, [1]),
     node("第二章 乙", 1, [2]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("tie → first member's level (L2)",
       levels(tree) == [("第一章 甲", 2), ("第二章 乙", 2)], levels(tree))
 check("tie moves the later member",
@@ -126,13 +129,14 @@ tree = make_tree(
     node("1.1 范围", 2, [3]),
     node("1.2 引用", 2, [4]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("levels untouched",
       levels(tree) == [("第一章 甲", 1), ("第二章 乙", 1),
                        ("1.1 范围", 2), ("1.2 引用", 2)], levels(tree))
 check("no decisions", decisions == [], decisions)
 
-# ── 5. pack override rolls the pass back ─────────────────────────────────
+# ── 5. pack override rolls the pass back ───────────────────────────────────
 print("\n=== 5. levels.sibling_align=false rollback switch ===")
 tree = make_tree(node("第一章 甲", 2, [1]), node("第二章 乙", 1, [2]))
 with use_pack({"levels": {"sibling_align": False}}):
@@ -150,7 +154,8 @@ tree = make_tree(
     node("绪论", 1, [4]),                  # unnumbered, own no-class
     node("第一章 附注", 1, [5], children=[node("无题节点", 3, [6])]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("demoted node level untouched", tree["children"][0]["level"] == 2)
 check("consistent class untouched",
       tree["children"][1]["level"] == 2 and tree["children"][2]["level"] == 2)
@@ -169,7 +174,8 @@ tree = make_tree(
     node("第二编 专史", 2, [2]),
     node("第三编 人物", 2, [3]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("c:编 converges onto L2",
       levels(tree) == [("第一编 通史", 2), ("第二编 专史", 2), ("第三编 人物", 2)],
       levels(tree))
@@ -186,7 +192,8 @@ tree = make_tree(
     node("1.1 范围", 3, [3]),
     node("1.2 引用", 4, [4]),
 )
-tree, decisions = align_sibling_levels(tree)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
 check("c:章 and d:2 aligned separately",
       levels(tree) == [("第一章 甲", 1), ("第二章 乙", 1),
                        ("1.1 范围", 3), ("1.2 引用", 3)], levels(tree))
@@ -204,7 +211,7 @@ tree = make_tree(
     node("第二章 乙", 1, [2]),
     node("第三章 丙", 2, [3]),
 )
-with use_pack({"levels": {"sibling_anchor": True}}):
+with use_pack({"levels": {"sibling_align": True, "sibling_anchor": True}}):
     tree, decisions = align_sibling_levels(tree, level_anchor=anchor)
 check("anchor majority beats body majority → all L2",
       levels(tree) == [("第一章 甲", 2), ("第二章 乙", 2), ("第三章 丙", 2)],
@@ -219,7 +226,8 @@ tree = make_tree(
     node("第二章 乙", 1, [2]),
     node("第三章 丙", 2, [3]),
 )
-tree, decisions = align_sibling_levels(tree, level_anchor=anchor)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree, level_anchor=anchor)
 check("anchor gate off → body majority (status quo)",
       levels(tree) == [("第一章 甲", 1), ("第二章 乙", 1), ("第三章 丙", 1)]
       and decisions[0].signals[0].detail == "class=c:章 majority 2/3",
@@ -314,7 +322,8 @@ check("pathological span skipped", decisions == [], decisions)
 # ── 13. pipeline with new gates off == the §2.8 pass ─────────────────
 print("\n=== 13. pipeline default-off == §2.8 status quo ===")
 tree = make_tree(node("第一章 甲", 2, [1]), node("第二章 乙", 1, [2]))
-tree, decisions = run_class_level_pipeline(tree, level_anchor={}, toc_entries=[])
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = run_class_level_pipeline(tree, level_anchor={}, toc_entries=[])
 check("only the S01 convergence fires",
       levels(tree) == [("第一章 甲", 2), ("第二章 乙", 2)]
       and len(decisions) == 1
