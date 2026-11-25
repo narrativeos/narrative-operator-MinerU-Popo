@@ -42,6 +42,21 @@ Design notes:
   by the gold captures and deliberately covers only 篇章节部) and with the
   canonical top-level front/back sections (``_is_top_level_section`` →
   signature ``top``).
+- Class scope (R15, docs §2.9 "类作用域差距"): the global "same class ⇒
+  same level" axiom is falsified by repeated subtrees — a 志书 restarts 节
+  numbering per 编/章, chronology-table year titles land in the ``n:1``
+  class, and in-table 节 titles legitimately sit deeper — so S01/O01/O02
+  operate on the *scoped* table: class identity is
+  ``(signature, ancestor-signature chain)``.  A class restarts in every
+  distinct context; identical chains merge (parallel subtrees align
+  together), the root chain is the empty tuple (global behaviour).  R01
+  stays on the global table (it ranks class *families*, default off).
+- ``levels.class_excluded_patterns`` (regex list, default empty ⇒ zero
+  behaviour change): a matching title loses its class membership in every
+  table (S01/R01/O01/O02), so pseudo-titles like bare year-in-table or
+  stray fragment headings cannot drag a real class toward their level.
+  Exclusion removes membership only — an excluded node's signature still
+  counts in its descendants' scope chains, so the context stays identified.
 - An unclassifiable token's ``?:…`` fallback signature stays its own
   single-member class and never fires; R01/O01/O02 skip ``?:`` classes.
 - Ties in every majority vote are broken by document order: among the tied
@@ -64,7 +79,7 @@ from page_type_detect import (
     _roman_to_int,
     _structure_signature,
 )
-from toc_rules import get_rule
+from toc_rules import get_list, get_rule
 
 from .node_ids import _normalize_title
 
@@ -145,9 +160,11 @@ def _sequence_value(sig: str, title: str):
 
 def build_class_table(tree: dict) -> dict[str, list[dict]]:
     """Class signature → member nodes, both keyed and ordered by document
-    (DFS) order — the type-first pipeline's single source of truth (§2.9
-    T01).  Same collection rule rebalance_tree uses: titled text nodes with
-    level > 0, so demoted or placeholder nodes are skipped."""
+    (DFS) order — R01's class-family table (§2.9 R01; S01/O01/O02 use the
+    scoped table below since R15).  Same collection rule rebalance_tree
+    uses: titled text nodes with level > 0, so demoted or placeholder
+    nodes are skipped; titles matching ``levels.class_excluded_patterns``
+    hold no membership here either."""
     nodes: list[dict] = []
 
     def _collect(node: dict) -> None:
@@ -165,10 +182,68 @@ def build_class_table(tree: dict) -> dict[str, list[dict]]:
     table: dict[str, list[dict]] = {}
     for node in nodes:
         sig = _class_signature(node["title"])
-        if sig is None:
+        if sig is None or _is_excluded(node["title"]):
             continue
         table.setdefault(sig, []).append(node)
     return table
+
+
+_excluded_cache: list[re.Pattern] | None = None
+_excluded_src: tuple = ()
+
+
+def _excluded_res() -> list[re.Pattern]:
+    """Compiled ``levels.class_excluded_patterns`` (cache invalidates when
+    the rule list changes, so overrides and use_pack swaps apply)."""
+    global _excluded_cache, _excluded_src
+    src = tuple(get_list("levels.class_excluded_patterns"))
+    if _excluded_cache is None or _excluded_src != src:
+        _excluded_cache = [re.compile(p) for p in src]
+        _excluded_src = src
+    return _excluded_cache
+
+
+def _is_excluded(title: str) -> bool:
+    """Whether a title loses class membership via the exclusion patterns."""
+    return any(rx.search(title or "") for rx in _excluded_res())
+
+
+def build_scoped_class_table(tree: dict) -> dict[tuple[str, tuple], list[dict]]:
+    """``(class signature, ancestor-signature chain)`` → member nodes, in
+    document (DFS) order — the R15 scoped class table (§2.9).
+
+    The chain is the tuple of ancestor signatures (None signatures skipped,
+    excluded nodes' signatures still count), so the same class in two
+    distinct contexts forms two classes and a repeated subtree restarts its
+    own convergence.  The root chain is the empty tuple: with every ancestor
+    untyped this table degenerates to :func:`build_class_table` and the
+    scoped stages behave exactly as the global ones.  Excluded titles are
+    omitted from every group.
+    """
+    table: dict[tuple[str, tuple], list[dict]] = {}
+
+    def _collect(node: dict, chain: tuple) -> None:
+        for child in node.get("children", []):
+            if (
+                child.get("type") == "text"
+                and child.get("title")
+                and child.get("level", 0) > 0
+            ):
+                sig = _class_signature(child["title"])
+                if sig is not None and not _is_excluded(child["title"]):
+                    table.setdefault((sig, chain), []).append(child)
+                _collect(child, chain + ((sig,) if sig is not None else ()))
+            else:
+                _collect(child, chain)
+
+    _collect(tree, ())
+    return table
+
+
+def _scope_suffix(chain: tuple) -> str:
+    """Detail suffix for a scoped class; empty at the root chain so the
+    §2.8 detail strings stay verbatim (§2.9 S01/O01/O02)."""
+    return f" scope={'>'.join(chain)}" if chain else ""
 
 
 def _majority_level(levels: list) -> int | None:
@@ -235,8 +310,14 @@ def _make_decision(node, LevelDecision, LevelSignal, source, final_level, reason
 def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None) -> tuple[dict, list]:
     """S01: force same-class sibling titles onto one level (in-place).
 
-    Gated by the ``levels.sibling_align`` rule (default true; override it
-    false to roll the pass back without a code change).
+    Gated by the ``levels.sibling_align`` rule (default false pending the
+    scoped-class fix; override it true to run the pass).
+
+    R15: convergence runs per scoped class — ``(signature, ancestor chain)``
+    (§2.9 "类作用域差距").  A class that restarts inside a repeated subtree
+    (节 per 编/章, in-table 节 titles) is a separate class and no longer
+    flattens across contexts; the root chain reproduces the global §2.8
+    behaviour, detail strings at the root unchanged.
 
     With ``levels.sibling_anchor`` also true and a TOC *level_anchor* map
     (normalized title → TOC level, see ``toc_align._build_toc_level_map``)
@@ -260,9 +341,10 @@ def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None)
     use_anchor = bool(level_anchor) and bool(get_rule("levels.sibling_anchor"))
 
     decisions: list = []
-    for sig, members in build_class_table(tree).items():
+    for (sig, chain), members in build_scoped_class_table(tree).items():
         if len(members) < 2:
             continue
+        scope = _scope_suffix(chain)
 
         target = detail = None
         if use_anchor:
@@ -270,7 +352,7 @@ def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None)
             target = _majority_level(anchored)
             if target is not None:
                 votes = sum(1 for lv in anchored if lv == target)
-                detail = f"class={sig} anchor=toc {votes}/{len(members)}"
+                detail = f"class={sig} anchor=toc {votes}/{len(members)}{scope}"
         if target is None:
             counts: dict[int, int] = {}
             for node in members:
@@ -278,7 +360,7 @@ def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None)
             if len(counts) < 2:
                 continue
             target = _majority_level([node["level"] for node in members])
-            detail = f"class={sig} majority {counts[target]}/{len(members)}"
+            detail = f"class={sig} majority {counts[target]}/{len(members)}{scope}"
 
         for node in members:
             if node["level"] == target:
@@ -304,6 +386,11 @@ def assign_class_rank_levels(tree: dict, level_anchor: dict[str, int] | None = N
     ``level = max(estimate, previous + 1)``.  Different rank ⇒ different
     level — two classes cannot share an estimated level; the one later in
     document order is pushed one level deeper (by design, default off).
+
+    R01 ranks class *families* and stays on the global table; the R14 gold
+    evidence (weihai level accuracy 0.4423 under global rank) is documented
+    in §2.9 — a scoped rank would need its own gate decision.
+    ``levels.class_excluded_patterns`` members are excluded here too.
     """
     if not get_rule("levels.class_rank"):
         return tree, []
@@ -348,7 +435,8 @@ def validate_class_sequence(tree: dict, level_anchor: dict[str, int] | None = No
     """O01: reconcile numbering order with document order — at the LEVEL
     only (in-place).
 
-    Gated by ``levels.seq_level`` (default false).  Scanning each class in
+    Gated by ``levels.seq_level`` (default false).  Scanning each *scoped*
+    class (R15 — the root chain reproduces the global behaviour) in
     document order, a member whose sequence value falls back below the
     maximum value already seen is an inversion: it is converged onto the
     class level estimate (anchor majority when available, else current
@@ -363,7 +451,7 @@ def validate_class_sequence(tree: dict, level_anchor: dict[str, int] | None = No
     from vlm_validation import LevelDecision, LevelSignal
 
     decisions: list = []
-    for sig, members in build_class_table(tree).items():
+    for (sig, chain), members in build_scoped_class_table(tree).items():
         if len(members) < 2:
             continue
         values = [_sequence_value(sig, node["title"]) for node in members]
@@ -382,7 +470,10 @@ def validate_class_sequence(tree: dict, level_anchor: dict[str, int] | None = No
                     node, LevelDecision, LevelSignal,
                     source="seq", final_level=target,
                     reason=f"sequence check ({sig})",
-                    detail=f"class={sig} value={value} inversion max={max_seen} target={target}",
+                    detail=(
+                        f"class={sig} value={value} inversion max={max_seen}"
+                        f" target={target}{_scope_suffix(chain)}"
+                    ),
                     corrected=not at_target,
                 ))
                 if not at_target:
@@ -396,8 +487,10 @@ def validate_class_sequence(tree: dict, level_anchor: dict[str, int] | None = No
 def gap_fill_class_sequences(tree: dict, toc_entries: list[dict] | None = None) -> tuple[dict, list]:
     """O02: detect missing members in a 第X class sequence — record only.
 
-    Gated by ``levels.gap_fill`` (default false).  For every 第X-style class
-    (integer sequence values) a missing number between the smallest and the
+    Gated by ``levels.gap_fill`` (default false).  For every 第X-style
+    *scoped* class (R15 — the root chain reproduces the global behaviour;
+    the root-chain detail strings stay verbatim) with integer sequence
+    values, a missing number between the smallest and the
     largest seen value (span capped at :data:`_GAP_MAX_SPAN` against
     pathological noise) is recorded as a ``corrected=False`` decision with
     source ``gap``: ``in TOC but no body node`` when a TOC entry carries
@@ -411,7 +504,7 @@ def gap_fill_class_sequences(tree: dict, toc_entries: list[dict] | None = None) 
     from vlm_validation import LevelDecision, LevelSignal
 
     decisions: list = []
-    for sig, members in build_class_table(tree).items():
+    for (sig, chain), members in build_scoped_class_table(tree).items():
         if not sig.startswith("c:") or len(members) < 2:
             continue
         values = [
@@ -442,7 +535,7 @@ def gap_fill_class_sequences(tree: dict, toc_entries: list[dict] | None = None) 
                     source="gap",
                     level=0,
                     confidence=1.0,
-                    detail=f"missing {sig} #{missing}: {note}",
+                    detail=f"missing {sig} #{missing}: {note}{_scope_suffix(chain)}",
                 )],
                 corrected=False,
                 reason=f"sequence gap ({sig})",

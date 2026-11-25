@@ -349,6 +349,101 @@ check("normal rebalance keeps per-parent sibling order",
       and [c["title"] for c in rebalanced["children"][0]["children"]] == ["1.1 范围"],
       rebalanced)
 
+# ── 15. R15 scoped classes: repeated subtrees do not flatten ────────
+print("\n=== 15. scoped S01 (context restarts the class) ===")
+# 志书重复子树: 节 under 编 share the chain (c:编) and align together;
+# 节 inside a typed 表 title (n:1) form their own class and never flatten
+# with the running-text 节 — the context is the ancestor-type chain.
+tree = make_tree(
+    node("第一编 通史", 1, [1], children=[
+        node("第一节 甲", 2, [2]),
+        node("第二节 乙", 2, [3]),
+    ]),
+    node("第二编 专史", 1, [4], children=[
+        node("2007 年机构设置表", 5, [5], children=[
+            node("第一节 丙", 7, [6]),
+            node("第二节 丁", 8, [7]),
+        ]),
+    ]),
+)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
+check("in-table 节 never flatten with running-text 节",
+      [c["level"] for c in tree["children"][0]["children"]] == [2, 2]
+      and [c["level"] for c in tree["children"][1]["children"][0]["children"]] == [7, 7],
+      levels(tree))
+check("scoped detail carries the ancestor chain",
+      len(decisions) == 1
+      and decisions[0].signals[0].detail == "class=c:节 majority 1/2 scope=c:编>n:1",
+      decisions)
+check("positions untouched", [c["title"] for c in tree["children"]] == ["第一编 通史", "第二编 专史"],
+      levels(tree))
+# identical chain merges parallel subtree instances into one scoped class.
+tree = make_tree(
+    node("第一章 甲", 1, [1], children=[node("1.1 乙", 2, [2])]),
+    node("第二章 丙", 1, [3], children=[node("1.2 丁", 3, [4])]),
+)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
+check("same chain (c:章) merges → both 1.x converge",
+      tree["children"][0]["children"][0]["level"] == 2
+      and tree["children"][1]["children"][0]["level"] == 2
+      and len(decisions) == 1
+      and decisions[0].signals[0].detail == "class=d:2 majority 1/2 scope=c:章",
+      (levels(tree), decisions))
+# a class under an UNTYPED parent still scopes by the empty chain: same
+# members, same tie→document-order rule, detail without any scope suffix
+# (the §1-§14 root behaviour verbatim).
+tree = make_tree(
+    node("绪论", 1, [1], children=[node("第一章 甲", 3, [2])]),
+    node("第二章 乙", 1, [3]),
+)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
+check("untyped ancestors → empty chain → global tie behaviour",
+      tree["children"][0]["children"][0]["level"] == 3
+      and tree["children"][1]["level"] == 3
+      and decisions[0].signals[0].detail == "class=c:章 majority 1/2",
+      (levels(tree), decisions))
+
+# ── 16. R15 class exclusion (levels.class_excluded_patterns) ───────────
+print("\n=== 16. class exclusion ===")
+# "2007 年…设置表" lands in the same n:1 class as stray fragment titles;
+# excluding the 表 titles keeps them at their depth while the real 期刊类
+# converges without them — the nodes stay in the tree, only membership goes.
+tree = make_tree(
+    node("3 期刊发表论著目录", 2, [1]),
+    node("2007 年机构设置表", 8, [2]),
+    node("5 获奖情况", 2, [3]),
+)
+with use_pack({"levels": {"sibling_align": True, "class_excluded_patterns": [r"^\d{4}\s*年.*表$"]}}):
+    tree, decisions = align_sibling_levels(tree)
+check("excluded title keeps its level, class converges without it",
+      tree["children"][1]["level"] == 8
+      and tree["children"][0]["level"] == 2 and tree["children"][2]["level"] == 2
+      and len(decisions) == 0,
+      (levels(tree), decisions))
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
+check("default (empty patterns) → zero behaviour change vs global class",
+      tree["children"][1]["level"] == 2 and len(decisions) == 1,
+      (levels(tree), decisions))
+# exclusion removes membership only: an excluded node's signature still
+# identifies the context, so its children scope like any typed ancestor.
+tree = make_tree(
+    node("2007 年机构设置表", 5, [1], children=[
+        node("一、甲", 5, [2]),
+        node("二、乙", 7, [3]),
+    ]),
+)
+with use_pack({"levels": {"sibling_align": True, "class_excluded_patterns": [r"^\d{4}\s*年.*表$"]}}):
+    tree, decisions = align_sibling_levels(tree)
+check("excluded parent still counts in the scope chain",
+      tree["children"][0]["children"][0]["level"] == 5
+      and tree["children"][0]["children"][1]["level"] == 5
+      and decisions[0].signals[0].detail.endswith(" scope=n:1"),
+      (levels(tree), decisions))
+
 # ── pytest wrapper ───────────────────────────────────────────────────────
 def test_script_checks_passed():
     assert FAIL == 0, f"{FAIL} check(s) failed (see script output)"

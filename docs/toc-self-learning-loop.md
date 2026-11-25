@@ -301,6 +301,30 @@ gold 216 个节在 L5 但 27 个在表内深层 L12）、年表题按 year 入 n
 各自定级；伪标题（年表题/碎数字题）经排除模式不参与类表；R01/O01/O02
 的作用域语义随后跟进。设计稿「同类即同级」需按此在下一轮设计裁决。
 
+**R15 类作用域落地**（2026-11-25）：`build_scoped_class_table` 以
+（签名，祖先签名链）为类身份，S01/O01/O02 改按 scoped 表迭代（链为空
+元组=全局行为，根级 detail 串逐字不变）；链=祖先签名序列（跳 None，
+被排除节点的签名仍计入链，排除只去成员身份），链相同则并行子树实例
+归同类；R01 保持全局类表（排类族，rank，R14 证据已注）。新规则
+`levels.class_excluded_patterns`（regex_list，默认空=零变化）：命中标题
+退出一切类表（S01/R01/O01/O02）但保留结构节点、层级不变（区别于
+`sequence_excluded_patterns` 的整节点降为正文；R8 尾部收口教训同样
+适用）；TraceView 白名单已镜像。
+
+**R15 门禁实测**（override `{"levels":{"sibling_align":true}}`，其余
+新开关 off；本地 score_case ≡ 服务端）：scoped S01 下 shandong 0.9942
+（残留 5 diff 全为碎数字题，无安全默认 regex 可区分，留给 override）、
+weihai **0.8956**（全局收敛时 0.7967，表内节/年表题大幅修复；残留
+= 节跨实例类多数 vs R10 逐 context depth + 编 depth 1-3 被拍平）、
+教材 0.9694 / 0.8826（全局时 0.9376 / 0.6818）。scoped 方向正确但未达
+转正门槛：教材 gold 是 R13 capture 的 depth 语义，同一 n:c 类在首章置
+L1、续章置 L3，祖先签名链相同→scoped 仍归同类拉平；类收敛对这类
+「同构异深」子树原理上无法到 1.0。sibling_align 维持默认关（四例
+默认包均 1.0，G01 零变化已验）。转正路径＝下一轮设计裁决：要么按子树
+实例粒度再作用域（会退化为仅对 literal 兄弟生效，需设计判断），要么
+教材 gold 重 capture（须用户批准 capture）；在那之前本管线只以 override
+实验态存在。
+
 **默认与门禁**：新开关默认全部 false=现状（§2.8 行为）；开启须经
 `/toc/evaluate` gold 门禁，验收矩阵=逐环节 × 有/无 TOC ×
 viterbi/pointwise；次序不变量是第一道免费回归。回滚=关掉对应开关，

@@ -71,6 +71,9 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "levels.seq_level": {"type": "bool"},
     # O02 缺号检测:第X类 min..max 内缺号仅记录决策(本迭代不创建节点)。
     "levels.gap_fill": {"type": "bool"},
+    # 类排除模式:命中标题退出一切类表(S01/R01/O01/O02),伪标题(表内年份题、
+    # 碎数字题)不得把真实类拖向自己的层级。默认空列表=零行为变化。
+    "levels.class_excluded_patterns": {"type": "regex_list"},
     "linking.excluded_title_patterns": {"type": "regex_list"},
     "linking.garbage_keywords": {"type": "string_list"},
     "linking.structural_headings": {"type": "string_list"},
