@@ -60,6 +60,17 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # true(默认):同一编号类型类的兄弟标题收敛到多数层级;
     # false:回滚该确定性 pass。回滚开关,不改代码即可通过 retoc 生效。
     "levels.sibling_align": {"type": "bool"},
+    # ── 类型优先层级管线（docs/toc-self-learning-loop.md §2.9）──
+    # 增量开关,默认全部 false = 现状(§2.8 行为);转正须经 /toc/evaluate
+    # gold 门禁。次序不变量:任何一级只改 level,绝不动节点位置。
+    # S01 锚点优先:类成员命中 TOC 层级映射时,锚点多数(平票文档序)优先于正文多数。
+    "levels.sibling_anchor": {"type": "bool"},
+    # R01 类间 rank:不同类型按(估计层级,首次出现文档序)严格排序;rank 不同则层级必不同。
+    "levels.class_rank": {"type": "bool"},
+    # O01 序列校验:文档序扫描中编号序回退的成员收敛到类内估计层级;位置绝不动。
+    "levels.seq_level": {"type": "bool"},
+    # O02 缺号检测:第X类 min..max 内缺号仅记录决策(本迭代不创建节点)。
+    "levels.gap_fill": {"type": "bool"},
     "linking.excluded_title_patterns": {"type": "regex_list"},
     "linking.garbage_keywords": {"type": "string_list"},
     "linking.structural_headings": {"type": "string_list"},

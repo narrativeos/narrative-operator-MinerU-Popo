@@ -12,7 +12,7 @@ from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
-from .sibling_align import align_sibling_levels
+from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
 
 
@@ -582,11 +582,18 @@ def build_tree_from_raw(raw_data):
         # levels, so the section is structured consistently with the main
         # body.  No-op when there is no back-matter TOC.
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
-        # ── Same-type sibling level alignment ─────────────────────
-        # Collapse per-point drift: every 第X章-style class converges onto
-        # its majority level before the rebalance re-nests the tree
-        # (docs/toc-self-learning-loop.md §2.8).
-        text_tree, align_decisions = align_sibling_levels(text_tree)
+        # ── Type-first class level pipeline (S01 → R01 → O01 → O02) ─
+        # Collapse per-point drift inside every class (S01; the TOC level
+        # map doubles as the class anchor when levels.sibling_anchor is
+        # on), rank the distinct classes strictly (R01), reconcile
+        # numbering-vs-document order at the level only (O01), and record
+        # 第X sequence gaps (O02).  New stages are default-off; with them
+        # off this is the §2.8 align pass
+        # (docs/toc-self-learning-loop.md §2.9).  Nodes are never moved —
+        # the rebalance below re-nests in document order and asserts the
+        # per-parent sibling order (§2.9 F01).
+        text_tree, align_decisions = run_class_level_pipeline(
+            text_tree, level_anchor=toc_level_map, toc_entries=linked_entries)
         vlm_decisions.extend(align_decisions)
         text_tree = rebalance_tree(text_tree)
     else:
@@ -604,10 +611,10 @@ def build_tree_from_raw(raw_data):
                 text_tree, {}, {}, None, bookmarks=bookmarks)
             text_tree = rebalance_tree(text_tree)
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
-        # Same alignment pass as the TOC branch.  The pointwise no-TOC path
-        # never rebalanced (the draft levels already nested the tree), so
-        # re-nest only when the pass actually moved a node.
-        text_tree, align_decisions = align_sibling_levels(text_tree)
+        # Same pipeline as the TOC branch, without the TOC anchor.  The
+        # pointwise no-TOC path never rebalanced (the draft levels already
+        # nested the tree), so re-nest only when a stage moved a node.
+        text_tree, align_decisions = run_class_level_pipeline(text_tree)
         if align_decisions:
             text_tree = rebalance_tree(text_tree)
         vlm_decisions.extend(align_decisions)

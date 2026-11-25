@@ -40,6 +40,11 @@ from .numbering import (  # noqa: F401
 )
 from .sibling_align import (  # noqa: F401
     align_sibling_levels,
+    assign_class_rank_levels,
+    build_class_table,
+    gap_fill_class_sequences,
+    run_class_level_pipeline,
+    validate_class_sequence,
 )
 from .toc_align import (  # noqa: F401
     _ALIGN_PAGE_OUTLIER_MARGIN,

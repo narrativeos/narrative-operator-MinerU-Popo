@@ -50,6 +50,19 @@ levels:
   # override {"levels": {"sibling_align": false}}。gold 验证在服务端经
   # /toc/evaluate 门禁(shandong_nianjian2019-r10 / weihai_shizhi_v1-r10)。
   sibling_align: true
+  # 类型优先层级管线增量开关(docs/toc-self-learning-loop.md §2.9)。默认
+  # 全部 false = 现状(§2.8 行为);转正须经 /toc/evaluate gold 门禁。
+  # 次序不变量:各级只改 level,绝不动节点位置(rebalance_tree 重挂后按
+  # 原收集序断言每个父节点内兄弟次序,违反即 fail-loud)。
+  # S01 锚点优先:类成员命中 TOC 层级映射时,锚点多数(平票文档序)压过正文多数。
+  sibling_anchor: false
+  # R01 类间 rank:不同类型严格排序,rank 不同则层级必不同(同估计层级时
+  # 文档序靠后的类被压深一级——设计意图,默认 off)。
+  class_rank: false
+  # O01 序列校验:文档序与编号序冲突只修级别,绝不动位置。
+  seq_level: false
+  # O02 缺号检测:第X类 min..max 内缺号仅记录(本迭代不创建节点)。
+  gap_fill: false
   # 层级推理方式:viterbi = 全局维特比路径推断(R10 转正默认,见
   # docs/toc-self-learning-loop.md §10;gold 集 shandong_nianjian2019-r10 /
   # weihai_shizhi_v1-r10 逐节点钉住其行为);

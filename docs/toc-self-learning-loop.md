@@ -228,7 +228,52 @@ rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后,仅当
 **默认与门禁**:`default.yaml` 默认 `sibling_align: true`(R13 式默认开
 +回滚开关)。行为变更待部署侧 gold 验证(`shandong_nianjian2019-r10` /
 `weihai_shizhi_v1-r10` 经 `/toc/evaluate`);回滚 = override
-`{"levels": {"sibling_align": false}}`,无需改代码。
+`{"levels": {"sibling_align": false}}`，无需改代码。
+
+### 2.9 类型优先层级管线（`levels.sibling_anchor` / `class_rank` / `seq_level` / `gap_fill`）
+
+**思路**（设计稿 `.design-flow/toc-construction-flow`，2026-11-25 批准）：
+层级判定以「类型」为第一公民——先判定每个标题的编号类型（类成员表
+`build_class_table`，单一事实源；编/卷在管线模块局部收编，顶层前后件
+`_is_top_level_section` → `top` 类），同类型即同级兄弟（S01 类内收敛），
+不同类型之间按证据排序定相对级别（R01 类间 rank），再对类内序列做
+次序校验（O01）与缺号检测（O02）。
+**次序不变量**：所有阶段只重排 `level`，绝不重排节点位置；文档序是位置
+的唯一依据，`rebalance_tree` 重挂后按原收集序断言每个父节点内的兄弟
+次序，违反即 fail-loud（F01）。注意全局 DFS 序会因层级嵌套合法改变，
+断言只针对每个父节点内部的兄弟相对顺序。
+
+**阶段与决策 source**（`post_processing/get_json_tree/sibling_align.py`，
+入口 `run_class_level_pipeline`）：
+
+| 阶段 | 开关 | source | 行为 |
+|---|---|---|---|
+| S01 类内收敛 | `levels.sibling_align`（已默认开）+ `levels.sibling_anchor`（默认 false） | `converge` | 同类成员收敛到多数层级；锚点开关开且有 TOC 层级映射时，类内锚点多数（平票文档序）优先于正文多数 |
+| R01 类间 rank | `levels.class_rank`（默认 false） | `rank` | 每类估计层级（锚点多数或当前层级多数，平票文档序），按（估计层级，首次出现文档序）严格递增；rank 不同层级必不同——同估计层级的类，文档序靠后的被压深一级（设计意图） |
+| O01 序列校验 | `levels.seq_level`（默认 false） | `seq` | 文档序扫描中编号序回退（值小于已见最大值）的成员收敛到类内估计层级；位置绝不动；已在目标层级仅记录 corrected=false |
+| O02 缺号检测 | `levels.gap_fill`（默认 false） | `gap` | 第X类（整数值）min..max 内缺号（跨度≤50 防病态）仅记录；TOC 有而正文无 → `in TOC but no body node`，两边皆无 → `no evidence`；本迭代不创建节点，正文残块找回 deferred |
+
+序列值解析 `_sequence_value`：第X类（阿拉伯/中文数字，千/百/十）；
+dotted → int 元组；n:1 → int；字母/罗马可选支持，解析不了则跳过。
+`?:` 未知签名类不参与 R01/O01/O02。决策 source `sibling` 更名为
+`converge`（全仓 grep 确认 Popo 与 TraceView 均无按 source/reason 匹配的
+消费方；retoc `_level_diff` 按标题匹配、reason 直通，新 source 自然进入
+level_diff 与对照 overlay）。
+
+**接线**（`tree_build.build_tree_from_raw`）：两分支统一改调
+`run_class_level_pipeline`；TOC 分支带 `level_anchor=toc_level_map` 与
+`toc_entries=linked_entries`（锚点与缺号的 TOC 侧证据），无 TOC 分支不带
+锚点、仅在产生决策时补 rebalance（与 §2.8 相同）。
+
+**与批准设计稿的落地差异**：R01 的跨类证据简化为 TOC 锚点 + 类内层级
+多数（viterbi/pointwise 仍是上游候选层，不改）；O02 仅检测 + TOC 侧找回
+标记，节点创建 deferred；新开关默认全 off，转正前行为与 §2.8 完全一致。
+
+**默认与门禁**：新开关默认全部 false=现状（§2.8 行为）；开启须经
+`/toc/evaluate` gold 门禁，验收矩阵=逐环节 × 有/无 TOC ×
+viterbi/pointwise；次序不变量是第一道免费回归。回滚=关掉对应开关，
+无需改代码。规则名以本 commit 的 RULE_SCHEMA 为准（设计图内标注“待
+RULE_SCHEMA 评审定稿”）。
 
 ---
 

@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
-"""Unit tests for same-type sibling level alignment (docs §2.8).
+"""Unit tests for the type-first class level pipeline (docs §2.8 / §2.9).
 
 Pointwise/viterbi infer levels per point, so two titles of the same
 numbering class (both 第X章, both 1.1-style, …) can drift onto different
-levels.  align_sibling_levels collapses such drift deterministically:
-majority level per class, ties broken by reading order.
+levels.  The pipeline fixes this by TYPE FIRST: S01 converges same-class
+siblings (optionally anchored on the TOC level map), R01 ranks different
+classes onto strictly different levels, O01 reconciles numbering-vs-document
+order at the level only, O02 records 第X sequence gaps.  Node positions are
+never moved; rebalance_tree asserts the per-parent sibling order (F01).
 """
 import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from get_json_tree import align_sibling_levels
+from get_json_tree import (
+    _normalize_title,
+    align_sibling_levels,
+    assign_class_rank_levels,
+    gap_fill_class_sequences,
+    rebalance_tree,
+    run_class_level_pipeline,
+    validate_class_sequence,
+)
+from get_json_tree.back_matter import _assert_sibling_document_order
 from toc_rules import use_pack
 
 PASS = 0
@@ -72,7 +84,7 @@ check("decision fields",
       and d.block_index == 10
       and d.vlm_level == 2 and d.final_level == 1
       and d.corrected and d.reason == "sibling align (c:章)"
-      and d.signals[0].source == "sibling"
+      and d.signals[0].source == "converge"
       and d.signals[0].confidence == 1.0
       and d.signals[0].detail == "class=c:章 majority 2/3",
       d)
@@ -183,6 +195,150 @@ check("two decisions, one per class",
       and {d.reason for d in decisions} == {"sibling align (c:章)",
                                             "sibling align (d:2)"},
       decisions)
+
+# ── 9. S01 anchor priority (levels.sibling_anchor) ────────────────────
+print("\n=== 9. S01 TOC-anchor priority ===")
+anchor = {_normalize_title("第一章 甲"): 2}
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("第二章 乙", 1, [2]),
+    node("第三章 丙", 2, [3]),
+)
+with use_pack({"levels": {"sibling_anchor": True}}):
+    tree, decisions = align_sibling_levels(tree, level_anchor=anchor)
+check("anchor majority beats body majority → all L2",
+      levels(tree) == [("第一章 甲", 2), ("第二章 乙", 2), ("第三章 丙", 2)],
+      levels(tree))
+check("anchor decision detail",
+      len(decisions) == 2
+      and decisions[0].signals[0].source == "converge"
+      and decisions[0].signals[0].detail == "class=c:章 anchor=toc 1/3"
+      and decisions[0].reason == "sibling align (c:章)", decisions)
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("第二章 乙", 1, [2]),
+    node("第三章 丙", 2, [3]),
+)
+tree, decisions = align_sibling_levels(tree, level_anchor=anchor)
+check("anchor gate off → body majority (status quo)",
+      levels(tree) == [("第一章 甲", 1), ("第二章 乙", 1), ("第三章 丙", 1)]
+      and decisions[0].signals[0].detail == "class=c:章 majority 2/3",
+      (levels(tree), decisions))
+
+# ── 10. R01 inter-class rank (levels.class_rank) ───────────────────
+print("\n=== 10. R01 class rank ===")
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("1.1 范围", 1, [2]),
+    node("1.2 引用", 1, [3]),
+)
+with use_pack({"levels": {"class_rank": True}}):
+    tree, decisions = assign_class_rank_levels(tree)
+check("same estimate → later class pushed deeper (c:章 L1, d:2 L2)",
+      levels(tree) == [("第一章 甲", 1), ("1.1 范围", 2), ("1.2 引用", 2)],
+      levels(tree))
+check("rank decision fields",
+      len(decisions) == 2
+      and {d.reason for d in decisions} == {"class rank (d:2)"}
+      and decisions[0].signals[0].source == "rank"
+      and decisions[0].signals[0].detail == "class=d:2 estimate=1 assigned=2",
+      decisions)
+check("class_rank off (default) → no-op",
+      assign_class_rank_levels(make_tree(node("第一章 甲", 1, [1]), node("1.1 甲", 1, [2])))[1] == [])
+tree = make_tree(node("第一章 甲", 1, [1]), node("1.1 范围", 1, [2]))
+with use_pack({"levels": {"class_rank": True}}):
+    tree, decisions = assign_class_rank_levels(tree, level_anchor={_normalize_title("1.1 范围"): 3})
+check("anchor estimate drives rank",
+      levels(tree) == [("第一章 甲", 1), ("1.1 范围", 3)], levels(tree))
+
+# ── 11. O01 sequence check (levels only, never positions) ────────────
+print("\n=== 11. O01 sequence check ===")
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("第三章 丙", 1, [2]),
+    node("第二章 乙", 2, [3]),
+)
+pos_before = [id(n) for n in tree["children"]]
+with use_pack({"levels": {"seq_level": True}}):
+    tree, decisions = validate_class_sequence(tree)
+check("inverted 第二章 converged onto class level L1",
+      levels(tree) == [("第一章 甲", 1), ("第三章 丙", 1), ("第二章 乙", 1)],
+      levels(tree))
+check("positions untouched (document order preserved)",
+      [id(n) for n in tree["children"]] == pos_before)
+check("seq decision recorded",
+      len(decisions) == 1 and decisions[0].signals[0].source == "seq"
+      and decisions[0].corrected
+      and decisions[0].reason == "sequence check (c:章)", decisions)
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("第三章 丙", 1, [2]),
+    node("第二章 乙", 1, [3]),
+)
+with use_pack({"levels": {"seq_level": True}}):
+    tree, decisions = validate_class_sequence(tree)
+check("inversion at target level → corrected=false", len(decisions) == 1
+      and not decisions[0].corrected
+      and decisions[0].signals[0].source == "seq", decisions)
+tree, decisions = validate_class_sequence(
+    make_tree(node("第一章 甲", 1, [1]), node("第三章 丙", 1, [2]), node("第二章 乙", 2, [3])))
+check("seq_level off (default) → no-op",
+      decisions == [] and levels(tree)[-1] == ("第二章 乙", 2), decisions)
+
+# ── 12. O02 sequence gaps (detect only) ────────────────────────────
+print("\n=== 12. O02 sequence gaps ===")
+tree = make_tree(node("第一章 甲", 1, [1]), node("第四章 丁", 1, [4]))
+with use_pack({"levels": {"gap_fill": True}}):
+    tree, decisions = gap_fill_class_sequences(tree)
+check("two gaps recorded, tree untouched",
+      levels(tree) == [("第一章 甲", 1), ("第四章 丁", 1)]
+      and len(decisions) == 2
+      and all(d.signals[0].source == "gap" and not d.corrected for d in decisions)
+      and decisions[0].signals[0].detail == "missing c:章 #2: no evidence in TOC or body",
+      decisions)
+with use_pack({"levels": {"gap_fill": True}}):
+    tree, decisions = gap_fill_class_sequences(
+        tree, toc_entries=[{"title": "第二章 乙"}, {"title": "3 附录"}])
+check("TOC evidence annotated",
+      len(decisions) == 2
+      and decisions[0].signals[0].detail == "missing c:章 #2: in TOC but no body node"
+      and decisions[1].signals[0].detail == "missing c:章 #3: no evidence in TOC or body",
+      decisions)
+tree, decisions = gap_fill_class_sequences(
+    make_tree(node("1.1 甲", 2, [1]), node("2.1 乙", 2, [2])))
+check("gap_fill off (default) → no-op", decisions == [], decisions)
+tree, decisions = gap_fill_class_sequences(
+    make_tree(node("第一章 甲", 1, [1]), node("第六十章 乙", 1, [2])))
+check("pathological span skipped", decisions == [], decisions)
+
+# ── 13. pipeline with new gates off == the §2.8 pass ─────────────────
+print("\n=== 13. pipeline default-off == §2.8 status quo ===")
+tree = make_tree(node("第一章 甲", 2, [1]), node("第二章 乙", 1, [2]))
+tree, decisions = run_class_level_pipeline(tree, level_anchor={}, toc_entries=[])
+check("only the S01 convergence fires",
+      levels(tree) == [("第一章 甲", 2), ("第二章 乙", 2)]
+      and len(decisions) == 1
+      and decisions[0].signals[0].source == "converge", decisions)
+
+# ── 14. F01 document-order invariant ───────────────────────────────
+print("\n=== 14. F01 document-order assertion ===")
+a, b = node("第一章 甲", 1, [1]), node("第二章 乙", 1, [2])
+try:
+    _assert_sibling_document_order(make_tree(b, a), [a, b])
+    raised = False
+except RuntimeError:
+    raised = True
+check("re-ordered siblings → RuntimeError", raised)
+tree = make_tree(
+    node("第一章 甲", 1, [1]),
+    node("1.1 范围", 2, [2]),
+    node("第二章 乙", 1, [3]),
+)
+rebalanced = rebalance_tree(tree)
+check("normal rebalance keeps per-parent sibling order",
+      [c["title"] for c in rebalanced["children"]] == ["第一章 甲", "第二章 乙"]
+      and [c["title"] for c in rebalanced["children"][0]["children"]] == ["1.1 范围"],
+      rebalanced)
 
 # ── pytest wrapper ───────────────────────────────────────────────────────
 def test_script_checks_passed():

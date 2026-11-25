@@ -78,7 +78,38 @@ def rebalance_tree(tree: dict) -> dict:
         parent.setdefault("children", []).append(node)
         stack.append({"node": node, "level": level})
 
+    # 4. Document-order invariant (§2.9 F01): re-attaching must never
+    #    reorder siblings — within every parent the text-title children
+    #    keep the order of the original collection.  (Across parents the
+    #    global DFS order may legitimately change when levels nest.)
+    _assert_sibling_document_order(tree, ordered_text_nodes)
+
     return tree
+
+
+def _assert_sibling_document_order(tree: dict, ordered_text_nodes: list) -> None:
+    """Fail loud when a re-attach reordered siblings (§2.9 F01).
+
+    ``ordered_text_nodes`` is the document-order collection the stack
+    rebuild consumed; every parent's text-title children must appear in
+    that same relative order.
+    """
+    original_index = {id(node): i for i, node in enumerate(ordered_text_nodes)}
+
+    def _walk(node: dict) -> None:
+        last = -1
+        for child in node.get("children", []):
+            index = original_index.get(id(child))
+            if index is not None:
+                if index < last:
+                    raise RuntimeError(
+                        "rebalance_tree re-ordered siblings: document order "
+                        "must never change, only levels "
+                        "(docs/toc-self-learning-loop.md §2.9)")
+                last = index
+            _walk(child)
+
+    _walk(tree)
 
 
 def _node_first_page(node: dict):
