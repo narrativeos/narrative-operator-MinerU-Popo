@@ -56,6 +56,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "levels.fallback_depth_table": {"type": "fallback_table"},
     "levels.fallback_default_level": {"type": "int", "min": 1, "max": 12},
     "levels.sequence_excluded_patterns": {"type": "regex_list"},
+    # ── 同类型同级对齐（docs/toc-self-learning-loop.md §2.8）──
+    # true(默认):同一编号类型类的兄弟标题收敛到多数层级;
+    # false:回滚该确定性 pass。回滚开关,不改代码即可通过 retoc 生效。
+    "levels.sibling_align": {"type": "bool"},
     "linking.excluded_title_patterns": {"type": "regex_list"},
     "linking.garbage_keywords": {"type": "string_list"},
     "linking.structural_headings": {"type": "string_list"},

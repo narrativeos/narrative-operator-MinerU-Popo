@@ -43,6 +43,13 @@ alignment:
   back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
 
 levels:
+  # 同类型同级对齐(确定性收尾 pass,docs/toc-self-learning-loop.md §2.8):
+  # 同一编号类型类(第X章 / 第X编 / d:2 等)的兄弟标题必须收敛到同一层级,
+  # 修复 pointwise/viterbi 逐点推断造成的兄弟漂移(如第一章 L2、二三章 L1)。
+  # 多数层级胜出;平票取文档序最先出现的层级。默认开(R13 式),回滚开关:
+  # override {"levels": {"sibling_align": false}}。gold 验证在服务端经
+  # /toc/evaluate 门禁(shandong_nianjian2019-r10 / weihai_shizhi_v1-r10)。
+  sibling_align: true
   # 层级推理方式:viterbi = 全局维特比路径推断(R10 转正默认,见
   # docs/toc-self-learning-loop.md §10;gold 集 shandong_nianjian2019-r10 /
   # weihai_shizhi_v1-r10 逐节点钉住其行为);

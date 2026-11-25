@@ -12,6 +12,7 @@ from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
+from .sibling_align import align_sibling_levels
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
 
 
@@ -581,6 +582,12 @@ def build_tree_from_raw(raw_data):
         # levels, so the section is structured consistently with the main
         # body.  No-op when there is no back-matter TOC.
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
+        # ── Same-type sibling level alignment ─────────────────────
+        # Collapse per-point drift: every 第X章-style class converges onto
+        # its majority level before the rebalance re-nests the tree
+        # (docs/toc-self-learning-loop.md §2.8).
+        text_tree, align_decisions = align_sibling_levels(text_tree)
+        vlm_decisions.extend(align_decisions)
         text_tree = rebalance_tree(text_tree)
     else:
         # No TOC at all — try to build one from body
@@ -597,6 +604,13 @@ def build_tree_from_raw(raw_data):
                 text_tree, {}, {}, None, bookmarks=bookmarks)
             text_tree = rebalance_tree(text_tree)
         text_tree, toc_data = apply_back_matter_toc(text_tree, toc_data)
+        # Same alignment pass as the TOC branch.  The pointwise no-TOC path
+        # never rebalanced (the draft levels already nested the tree), so
+        # re-nest only when the pass actually moved a node.
+        text_tree, align_decisions = align_sibling_levels(text_tree)
+        if align_decisions:
+            text_tree = rebalance_tree(text_tree)
+        vlm_decisions.extend(align_decisions)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered

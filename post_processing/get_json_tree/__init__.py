@@ -38,6 +38,9 @@ from .numbering import (  # noqa: F401
     _parse_numbering,
     _toc_numbering_depth,
 )
+from .sibling_align import (  # noqa: F401
+    align_sibling_levels,
+)
 from .toc_align import (  # noqa: F401
     _ALIGN_PAGE_OUTLIER_MARGIN,
     _align_num_tuple,

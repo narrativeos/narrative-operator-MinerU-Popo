@@ -204,6 +204,32 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
 工代码评审 + gold 门禁。per-doc 台账到 corpus 语料的进一步回放(gold
 候选捕获联动)留给后续分期。
 
+### 2.8 同类型同级对齐(`levels.sibling_align`,已实现)
+
+**规则(`post_processing/get_json_tree/sibling_align.py`)**:pointwise
+融合与 viterbi 都以逐点推断为主,同一编号类型类的两个标题(都是
+第X章、都是 1.1 型…)仍可能因局部信号分歧落到不同层级(兄弟漂移,
+如第一章→L2、第二/三章→L1)。本 pass 确定性收敛:按类签名分组
+(复用 `page_type_detect` 的 `_GENERIC_NUMBERING_RE` + `_structure_signature`,与其余层级信号同源;
+第X编/第X卷在 aligner 内局部扩展,不动被 gold 钉住的共享 regex),
+类成员≥2且层级种数≥2 → 全员收敛到多数层级;平票取文档序最先出现
+的层级。被移动的节点产出 `LevelDecision`(signal source `sibling`,
+reason `sibling align (类签名)`),retoc 的 level_diff 与 TraceView 对照
+overlay 按同一通道展示。
+
+**接线(`tree_build.build_tree_from_raw`)**:TOC 分支在
+`apply_back_matter_toc` 之后、`rebalance_tree` 之前(嵌套由随后的
+rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后,仅当
+产生移动时才补一次 `rebalance_tree`(pointwise 无 TOC 路径原本不重挂)。
+
+**已知限制**:不做跨类 rank 约束——两个类的多数层级若落在同一层,
+本 pass 不介入,类间顺序仍由上游推断决定(留给 gold 观察)。
+
+**默认与门禁**:`default.yaml` 默认 `sibling_align: true`(R13 式默认开
++回滚开关)。行为变更待部署侧 gold 验证(`shandong_nianjian2019-r10` /
+`weihai_shizhi_v1-r10` 经 `/toc/evaluate`);回滚 = override
+`{"levels": {"sibling_align": false}}`,无需改代码。
+
 ---
 
 ## 3. 写域与安全边界
