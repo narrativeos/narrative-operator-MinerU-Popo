@@ -9,7 +9,9 @@ they cannot both occupy.  This module decides levels by TYPE FIRST: the
 class table is the single source of truth — same class ⇒ siblings that must
 share one level (S01), different classes ⇒ a strict rank that decides the
 relative level (R01) — then the class-internal sequence is validated against
-document order (O01) and scanned for missing members (O02).
+document order (O01) and scanned for missing members (O02).  A class whose
+own sequence is non-monotonic in document order contradicts the ordering
+authority and yields no S01 conclusion at all (§2.9 R18).
 
 Stages (each additionally gated by its own rule; every NEW gate defaults
 false, and with the new gates off this module behaves exactly like the
@@ -211,6 +213,28 @@ def _is_excluded(title: str) -> bool:
     return any(rx.search(title or "") for rx in _excluded_res())
 
 
+def _sequence_inversions(members: list, sig: str) -> int:
+    """Out-of-order numeric beats in a group's document-order scan.
+
+    Mirrors the ``validate_class_sequence`` walk (O01): every member with a
+    sequence value whose value is below the running maximum is an
+    inversion; ``None`` members neither count nor raise the maximum
+    (§2.9 R18).  Same class ⇒ comparable type, so cross-class comparison
+    never happens.
+    """
+    inversions = 0
+    max_seen = None
+    for node in members:
+        value = _sequence_value(sig, node["title"])
+        if value is None:
+            continue
+        if max_seen is not None and value < max_seen:
+            inversions += 1
+        elif max_seen is None or value > max_seen:
+            max_seen = value
+    return inversions
+
+
 def build_scoped_class_table(
     tree: dict,
 ) -> tuple[dict[tuple[str, tuple], list[dict]], dict[tuple, tuple[str, ...]]]:
@@ -335,6 +359,12 @@ def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None)
     instances; the root chain reproduces the global §2.8 behaviour,
     detail strings at the root unchanged.
 
+    R18: a group whose own numeric sequence is non-monotonic in document
+    order — typically body-text fragments that joined the class by name
+    shape, not by sequence membership — yields no decision at all: the
+    ordering authority (document order) contradicts itself, so no level
+    conclusion can be drawn and the class must not converge (§2.9 R18).
+
     With ``levels.sibling_anchor`` also true and a TOC *level_anchor* map
     (normalized title → TOC level, see ``toc_align._build_toc_level_map``)
     given, the class's anchored majority — the level the TOC itself assigns
@@ -360,6 +390,12 @@ def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None)
     table, scopes = build_scoped_class_table(tree)
     for (sig, chain), members in table.items():
         if len(members) < 2:
+            continue
+        if _sequence_inversions(members, sig):
+            # R18 §2.9: non-monotonic sequence in this group — the ordering
+            # authority contradicts itself, so membership is unreliable and
+            # the group is skipped silently, exactly like a non-sequence
+            # class: no level moves, no decision is recorded.
             continue
         scope = _scope_suffix(scopes[chain])
 

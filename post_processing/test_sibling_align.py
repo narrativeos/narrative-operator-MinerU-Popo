@@ -162,9 +162,11 @@ check("consistent class untouched",
 check("unnumbered untouched", tree["children"][3]["level"] == 1)
 check("nested untitled child untouched",
       tree["children"][4]["children"][0]["level"] == 3)
-check("c:章 class (第一章 甲/附注, dups) → majority L2",
-      tree["children"][4]["level"] == 2 and len(decisions) == 1
-      and decisions[0].reason == "sibling align (c:章)",
+# R18: the duplicate 第一章 (sequence 1,2,1 in doc order) contradicts the
+# ordering authority, so the whole c:章 group yields nothing — the 附注
+# level fix is the seq stage's (O01) job, not S01's convergence.
+check("c:章 class (第一章 甲/附注, dups) → R18 skips the incoherent class",
+      tree["children"][4]["level"] == 1 and decisions == [],
       (levels(tree), decisions))
 
 # ── 7. 编/卷 class (aligner-local extension of the shared signature) ─────
@@ -438,8 +440,10 @@ check("excluded title keeps its level, class converges without it",
       (levels(tree), decisions))
 with use_pack({"levels": {"sibling_align": True}}):
     tree, decisions = align_sibling_levels(tree)
-check("default (empty patterns) → zero behaviour change vs global class",
-      tree["children"][1]["level"] == 2 and len(decisions) == 1,
+# R18: with the guard this group (values 3, 2007, 5) is non-monotonic in
+# document order, so the default pack already skips it — nothing to exclude
+check("default (empty patterns) → R18 guard skips the incoherent group",
+      tree["children"][1]["level"] == 8 and len(decisions) == 0,
       (levels(tree), decisions))
 # exclusion removes membership only: an excluded node's signature still
 # identifies the context, so its children scope like any typed ancestor.
@@ -456,6 +460,26 @@ check("excluded parent still counts in the scope chain",
       and tree["children"][0]["children"][1]["level"] == 5
       and decisions[0].signals[0].detail.endswith(" scope=n:1"),
       (levels(tree), decisions))
+
+# ── 17. R18 sequence-coherence guard ───────────────────────────────────
+print("\n=== 17. R18 guard: incoherent group yields nothing ===")
+# 山东年鉴-style root-level n:1 group: a body-text fragment starting with a
+# numeral joins the 期刊类 by name shape; the group's own sequence
+# (7, 3, 2018) is non-monotonic in document order, so the ordering
+# authority contradicts itself and S01 must not move ANY member
+# (pre-R18 the 3/2018 pair flattened onto level 1).
+tree = make_tree(
+    node("7 家期刊发表论著", 1, [1]),
+    node("3 专利授权情况", 5, [2]),
+    node("2018 年初获奖统计", 5, [3]),
+)
+with use_pack({"levels": {"sibling_align": True}}):
+    tree, decisions = align_sibling_levels(tree)
+check("non-monotonic class sequence → group skipped, no decisions",
+      [c["level"] for c in tree["children"]] == [1, 5, 5] and decisions == [],
+      (levels(tree), decisions))
+# the monotonic side is already pinned in §15: a coherent d:2 group under a
+# 章 still converges with its verbatim detail string, guard notwithstanding.
 
 # ── pytest wrapper ───────────────────────────────────────────────────────
 def test_script_checks_passed():
