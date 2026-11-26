@@ -872,7 +872,7 @@
     },
     {
       "title": "一、出版主体概述",
-      "level": 1,
+      "level": 2,
       "page": 121,
       "node_id": "9be63094-9f11-552c-ae4a-e8df50e80dfd"
     },
@@ -1064,13 +1064,13 @@
     },
     {
       "title": "3.组稿",
-      "level": 4,
+      "level": 3,
       "page": 143,
       "node_id": "565afab8-b4ce-5753-9d7c-30e7ad37c86d"
     },
     {
       "title": "4.审稿",
-      "level": 4,
+      "level": 3,
       "page": 143,
       "node_id": "904e7727-668d-54a7-88a5-6d987d98d700"
     },
@@ -1082,7 +1082,7 @@
     },
     {
       "title": "6.校对",
-      "level": 4,
+      "level": 3,
       "page": 144,
       "node_id": "e08584a9-6ab9-516c-95fc-f4a526013eb3"
     },
@@ -1100,7 +1100,7 @@
     },
     {
       "title": "二、复制（印刷）",
-      "level": 2,
+      "level": 3,
       "page": 145,
       "node_id": "1d48974c-ef36-5984-b1c3-b9be29207427"
     },
@@ -2528,7 +2528,7 @@
     },
     {
       "title": "第八章 出版国际化与中华文化对外传播 本章学习目标",
-      "level": 2,
+      "level": 3,
       "page": 277,
       "node_id": "4d1c47aa-ccad-5735-9c28-0738c6db8cda"
     },

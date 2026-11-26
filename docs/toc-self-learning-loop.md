@@ -225,10 +225,11 @@ rebalance 重挂);无 TOC 分支在 `apply_back_matter_toc` 之后由管线统�
 **已知限制**:不做跨类 rank 约束——两个类的多数层级若落在同一层,
 本 pass 不介入,类间顺序仍由上游推断决定(留给 gold 观察)。
 
-**默认与门禁**:`default.yaml` 默认 `sibling_align: false`(R14 回退:
-gold 门禁实测全局类收敛使四例 gold 从 1.0 回退,见 §2.9 「类作用域差距
-与 R14 回退」;转正前逐文档实验用 override
-`{"levels": {"sibling_align": true}}`)。
+**默认与门禁**:`default.yaml` 默认 `sibling_align: true`(R17 转正:
+R15/R16 实例粒度类作用域+R18 序列一致性守卫修复后四例 gold 按新默认包
+重 capture 全部 1.0,见 §2.9 R17;R14 曾回退为 false,
+见 §2.9「类作用域差距与 R14 回退」;逐文档回退用 override
+`{"levels": {"sibling_align": false}}`)。
 
 ### 2.9 类型优先层级管线（`levels.sibling_anchor` / `class_rank` / `seq_level` / `gap_fill`）
 
@@ -329,7 +330,7 @@ depth 语义，S01 在任何作用域粒度下都会动它——这是 capture �
 非作用域粒度问题。因此实例作用域作为 shipped 语义落地（S01 仍默认
 关），转正的最后一步只剩两个可选项：教材两本 gold 重 capture（须用户
 批准），或用户接受四例 ≥0.98 的实测水平直接转正；在那之前本管线仍以
- override 实验态存在。
+ override 实验态存在（R17 终选与重 capture 见下方「R17 转正落地」）。
 
 **R18 序列一致性守卫**（2026-11-26，用户批准的「根级碎数字题误入
 类」根治）：R16 实验态下山东残留偏差的组证据显示，根级 `n:1` 类把
@@ -360,6 +361,17 @@ manifest 只会报 aggregate 与阈值判断；regression 比较仅在
 candidate-vs-baseline 评测（distill 路径）计算。此前「manifest 报
 2 regressions」的表述作废——flip 后普通门禁 aggregate≈0.9824≥0.9
 字面通过；真正的转正决策在 R17（重 capture 与默认包翻转的产品裁决）。
+
+**R17 转正落地**（2026-11-26，用户批准方案 A）：`default.yaml` 的
+`sibling_align` 翻转为 **true**（G01 默认包首次携带新语义，逐文档回退
+可 override false）；四例 gold 按新默认包重 capture 为 `-r17` 并取代
+旧例（manifest 只剩 r17，旧 r10/r13 目录删除，capture_case 用 DEFAULT
+包 replay 故必翻包在先），教材 R13 capture 语义阻塞由重 capture 吸收；
+新默认包下四例全部 **1.0**（重 capture 循环天然成立，预期内）。
+`test_toc_standard` 的 GOLD_CASES 按 r17 重校准；weihai 的
+level_jump_violations 43→55（碎数字题出类后相邻层级差变多），不在门禁
+阈值内但属已知代价，若需收敛另开后续项。TraceView 无需同步（
+`levels.sibling_align` 键白名单早已存在，翻转不新增规则）。
 
 **默认与门禁**：新开关默认全部 false=现状（§2.8 行为）；开启须经
 `/toc/evaluate` gold 门禁，验收矩阵=逐环节 × 有/无 TOC ×

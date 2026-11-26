@@ -1,0 +1,45 @@
+{
+  "schema": "popo.revisions",
+  "schema_version": "1.0",
+  "doc_id": "chubanxue_jichu",
+  "revisions": [
+    {
+      "rev": 1,
+      "at": "2026-11-26T00:53:05.573189+00:00",
+      "source": "baseline",
+      "rule_pack": {
+        "pack": "default",
+        "schema_version": 1,
+        "fingerprint": "a9124da8e0a7"
+      },
+      "overrides": {},
+      "level_diff": [],
+      "metrics": {
+        "level_jump_violations": 2,
+        "l1_share": 0.0404,
+        "max_depth": 5,
+        "numbering": {
+          "mode": "flat",
+          "checked": 54,
+          "violations": [
+            {
+              "index": 390,
+              "title": "第一节 编辑理论",
+              "node_id": "f18228a0-d86a-506e-a52d-877ea3abb2ee",
+              "family": "jie_x",
+              "level": 2
+            },
+            {
+              "index": 408,
+              "title": "第二节 编辑实务 一、 编辑工作流程",
+              "node_id": "5454cf80-2e13-573b-b84f-c61bcdebd288",
+              "family": "jie_x",
+              "level": 2
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "extensions": {}
+}

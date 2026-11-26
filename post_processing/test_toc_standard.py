@@ -31,10 +31,10 @@ from toc_standard import (
 )
 
 GOLD_CASES = {
-    "shandong_nianjian2019-r10": {"titles": 856, "level_jump_violations": 3, "max_depth": 5, "l1_share": 0.2383},
-    "weihai_shizhi_v1-r10": {"titles": 728, "level_jump_violations": 43, "max_depth": 13, "l1_share": 0.0124},
-    "chubanxue_jichu-r13": {"titles": 817, "level_jump_violations": 3, "max_depth": 5, "l1_share": 0.049},
-    "chubanxue_jichu_jiaocheng-r13": {"titles": 528, "level_jump_violations": 0, "max_depth": 5, "l1_share": 0.0057},
+    "shandong_nianjian2019-r17": {"titles": 856, "level_jump_violations": 3, "max_depth": 5, "l1_share": 0.2383},
+    "weihai_shizhi_v1-r17": {"titles": 728, "level_jump_violations": 55, "max_depth": 12, "l1_share": 0.0069},
+    "chubanxue_jichu-r17": {"titles": 817, "level_jump_violations": 2, "max_depth": 5, "l1_share": 0.0404},
+    "chubanxue_jichu_jiaocheng-r17": {"titles": 528, "level_jump_violations": 0, "max_depth": 5, "l1_share": 0.0038},
 }
 
 

@@ -43,18 +43,16 @@ alignment:
   back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
 
 levels:
-  # 同类型同级对齐(确定性收尾 pass,docs/toc-self-learning-loop.md §2.8):
-  # 同一编号类型类(第X章 / 第X编 / d:2 等)的兄弟标题必须收敛到同一层级,
-  # 修复 pointwise/viterbi 逐点推断造成的兄弟漂移(如第一章 L2、二三章 L1)。
-  # 多数层级胜出;平票取文档序最先出现的层级。默认关:gold 门禁实测该全局
-  # 类收敛在志书重复子树(节按编/章重启、表题、表内节题)上把
-  # shandong/weihai/chubanxue 四例从 1.0 拉到 0.993/0.7967/0.9376/0.6818
-  # (docs §2.9 类作用域差距)。R15/R16 已落地实例粒度类作用域(祖先实例路径
-  # 分组+类排除),四例提升至 ≥0.98;教材 R13 capture 在同一父内就给同类
-  # 兄弟异深度,S01 在任何粒度下都会动它(docs §2.9 R16 门禁实测),转正
-  # 待教材 gold 重 capture(须批准)或用户接受 ≥0.98 水平。
-  # 逐文档实验可 override {"levels": {"sibling_align": true}}。
-  sibling_align: false
+  # 同类型同级对齐(确定性收尾 pass,docs/toc-self-learning-loop.md §2.8/
+  # §2.9):同一编号类型类(第X章 / 第X编 / d:2 等)的兄弟标题必须收敛到
+  # 同一层级,修复 pointwise/viterbi 逐点推断造成的兄弟漂移。多数层级
+  # 胜出;平票取文档序最先出现的层级。R17 转正默认开(docs §2.9):
+  # 实例粒度类作用域(R15/R16)+序列一致性守卫(R18)消除了全局类收敛
+  # 在志书重复子树与正文碎数字题上的误拉平;gold 四例已按新默认包重
+  # capture(-r17)。非单调序列组(文档序自相矛盾)整组跳过不产生任何
+  # 修正,详见 sibling_align.py 模块注释。
+  # 逐文档回退可 override {"levels": {"sibling_align": false}}。
+  sibling_align: true
   # 类型优先层级管线增量开关(docs/toc-self-learning-loop.md §2.9)。默认
   # 全部 false = 现状(§2.8 行为);转正须经 /toc/evaluate gold 门禁。
   # 次序不变量:各级只改 level,绝不动节点位置(rebalance_tree 重挂后按
@@ -75,8 +73,8 @@ levels:
   # 默认空列表 = 零行为变化;候选模式经 override 在 gold 上迭代后再定默认。
   class_excluded_patterns: []
   # 层级推理方式:viterbi = 全局维特比路径推断(R10 转正默认,见
-  # docs/toc-self-learning-loop.md §10;gold 集 shandong_nianjian2019-r10 /
-  # weihai_shizhi_v1-r10 逐节点钉住其行为);
+  # docs/toc-self-learning-loop.md §10;gold 集 shandong/weihai 例(-r17
+  # 起随包重 capture)逐节点钉住其行为);
   # pointwise = M1 逐点信号融合,仍可通过 override 回到基线。
   inference:
     mode: viterbi

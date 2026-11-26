@@ -349,8 +349,8 @@ def _make_decision(node, LevelDecision, LevelSignal, source, final_level, reason
 def align_sibling_levels(tree: dict, level_anchor: dict[str, int] | None = None) -> tuple[dict, list]:
     """S01: force same-class sibling titles onto one level (in-place).
 
-    Gated by the ``levels.sibling_align`` rule (default false pending the
-    scoped-class fix; override it true to run the pass).
+    Gated by the ``levels.sibling_align`` rule (default **true** since
+    R17, §2.9; override it false to roll back per document).
 
     R16: convergence runs per instance-scoped class — ``(signature,
     ancestor-node path)`` (§2.9 "类作用域差距").  A class that restarts in

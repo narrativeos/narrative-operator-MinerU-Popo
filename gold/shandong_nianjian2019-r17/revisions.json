@@ -1,0 +1,234 @@
+{
+  "schema": "popo.revisions",
+  "schema_version": "1.0",
+  "doc_id": "shandong_nianjian2019",
+  "revisions": [
+    {
+      "rev": 1,
+      "at": "2026-11-26T00:52:40.258272+00:00",
+      "source": "baseline",
+      "rule_pack": {
+        "pack": "default",
+        "schema_version": 1,
+        "fingerprint": "a9124da8e0a7"
+      },
+      "overrides": {},
+      "level_diff": [],
+      "metrics": {
+        "level_jump_violations": 3,
+        "l1_share": 0.2383,
+        "max_depth": 5,
+        "numbering": {
+          "mode": "flat",
+          "checked": 37,
+          "violations": [
+            {
+              "index": 249,
+              "title": "3 5 4 1 . 1 0 . 5",
+              "node_id": "24a4b133-e63a-5da2-a97f-863c357f6d2b",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 250,
+              "title": "5 7 7 6 . 8 0 . 8",
+              "node_id": "516f8dcf-7b38-5bda-aa36-130654b40b2f",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 362,
+              "title": "8 4 9 1 . 5",
+              "node_id": "2ffe97ed-5b7f-5fb1-b430-870a3fd659ab",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 371,
+              "title": "7 9 6 7 . 8",
+              "node_id": "c649b14d-65d0-5d4f-ae17-eca2096bfc2e",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 377,
+              "title": "1 6 5 1 . 0",
+              "node_id": "8d31edd4-5a90-5ebf-8fbb-7b1a3962f942",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 379,
+              "title": "5 8 5 8 . 0",
+              "node_id": "a07cde6e-3004-571d-a6e3-83395d8d6837",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 441,
+              "title": "3 5 1 3 . 1 7",
+              "node_id": "0ef3470e-070f-5633-9fd4-90c3c3e6e151",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 450,
+              "title": "4 7 9 4 . 3",
+              "node_id": "440610ba-71ee-5241-88b2-16eb9d078e8b",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 468,
+              "title": "3 2 4 9 . 5 9",
+              "node_id": "78af15a2-6874-5761-8424-c457002a2554",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 473,
+              "title": "3 1 2 5 . 5 2",
+              "node_id": "5c40dc8c-0952-5822-aed4-568578182ad3",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 479,
+              "title": "1 6 4 9 . 8 8",
+              "node_id": "93ca0b39-965a-56a0-a418-bc7662884159",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 485,
+              "title": "8 5 1 9 . 5 2",
+              "node_id": "ce60ed7a-bd83-575a-a708-371ccf9b46a4",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 492,
+              "title": "6 3 9 6 . 2 7",
+              "node_id": "a7d7f54a-e3c0-5364-a46c-d3f6d23d7725",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 493,
+              "title": "5 5 0 0 . 2 3",
+              "node_id": "9513e54d-2be5-524b-8f09-b5d7c4ad952f",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 500,
+              "title": "6 8 3 1 . 2 4",
+              "node_id": "7d20875e-c198-5487-99fc-8315ec83e393",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 503,
+              "title": "2 4 1 4 . 7 4",
+              "node_id": "e141a1ee-6096-5bf1-871c-1f7946bb0671",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 733,
+              "title": "7 4 8 8 . 6",
+              "node_id": "2023c0c3-fb69-5549-978d-fce975a2701a",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 738,
+              "title": "2 2 8 3 . 9",
+              "node_id": "2c1a81ee-c87a-5377-b0b9-7becc1e5b0cd",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 739,
+              "title": "1 6 9 5 . 2",
+              "node_id": "f618bd0e-26ae-5fdd-9a98-2f0c91b750e5",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 741,
+              "title": "1 0 6 0 . 8",
+              "node_id": "1e0e49e9-d5a2-55a2-b85d-14e5c3fd6451",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 743,
+              "title": "1 2 5 2 . 8",
+              "node_id": "a887eaa4-dd6d-5dab-811b-22c33f0660c0",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 744,
+              "title": "1 1 1 8 . 8",
+              "node_id": "3a2c847a-30c2-5537-8f02-b12e8e2dfc01",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 745,
+              "title": "2 0 3 3 . 7",
+              "node_id": "d244517f-1bac-5773-97c0-a603e4011ade",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 746,
+              "title": "7 5 5 3 . 0",
+              "node_id": "a3be88bd-56a2-5ecb-b3eb-16189f70d62b",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 779,
+              "title": "4 8 9 7 . 9",
+              "node_id": "9a28e07e-7671-5526-8093-0aef12c78452",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 780,
+              "title": "1 9 0 2 . 1",
+              "node_id": "d1b69676-1ab8-55db-9c4c-f983d2d0b40f",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 786,
+              "title": "2 0 0 6 . 5",
+              "node_id": "09ecc064-fa31-58b1-9aed-8b575d8cc88f",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 789,
+              "title": "1 2 5 4 . 0",
+              "node_id": "d1d7f555-1664-55ea-b7e3-feb4c65c579c",
+              "family": "year",
+              "level": 2
+            },
+            {
+              "index": 791,
+              "title": "1 1 0 9 . 7",
+              "node_id": "1dc7aa21-d213-57d3-93f5-e89e9aac170e",
+              "family": "year",
+              "level": 2
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "extensions": {}
+}

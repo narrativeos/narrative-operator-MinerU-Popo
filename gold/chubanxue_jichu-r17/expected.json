@@ -152,19 +152,19 @@
     },
     {
       "title": "4. 音像制品",
-      "level": 2,
+      "level": 1,
       "page": 30,
       "node_id": "d8f112eb-8966-5039-9b68-ef2b5e81246b"
     },
     {
       "title": "5. 电子出版物",
-      "level": 2,
+      "level": 1,
       "page": 31,
       "node_id": "02163867-8f20-57f3-9386-21a467f1868f"
     },
     {
       "title": "6. 网络出版物",
-      "level": 2,
+      "level": 1,
       "page": 33,
       "node_id": "e7383ebc-3a96-5e60-9f34-36792c19eda0"
     },
@@ -350,7 +350,7 @@
     },
     {
       "title": "2. 社会效益与经济效益的关系",
-      "level": 2,
+      "level": 1,
       "page": 52,
       "node_id": "6bf40131-28ff-5ac3-8cbe-b8a1e24a30a2"
     },
@@ -818,7 +818,7 @@
     },
     {
       "title": "2. 出版宏观管理体系的横向结构",
-      "level": 1,
+      "level": 2,
       "page": 125,
       "node_id": "5ee4b87e-6c0a-56ba-9cab-8c2d013f4d57"
     },
@@ -2492,7 +2492,7 @@
     },
     {
       "title": "3. 组稿",
-      "level": 1,
+      "level": 2,
       "page": 275,
       "node_id": "69b0cbea-02fb-5792-aba8-e6fb0179d71c"
     },
@@ -2510,7 +2510,7 @@
     },
     {
       "title": "4. 审稿",
-      "level": 1,
+      "level": 2,
       "page": 276,
       "node_id": "16bb2763-8331-537b-a3cc-6cba06796341"
     },
@@ -2534,7 +2534,7 @@
     },
     {
       "title": "6. 校对",
-      "level": 1,
+      "level": 2,
       "page": 278,
       "node_id": "49f4d14e-be92-5692-90bd-dfd440c272f8"
     },
@@ -3056,13 +3056,13 @@
     },
     {
       "title": "3. 仓储",
-      "level": 1,
+      "level": 2,
       "page": 313,
       "node_id": "97065a7f-b06f-5d50-b6ef-93f3566bb70b"
     },
     {
       "title": "4. 运输",
-      "level": 1,
+      "level": 2,
       "page": 314,
       "node_id": "e0d82f5e-5989-5f73-b48a-3e02e6775ebe"
     },
@@ -3428,7 +3428,7 @@
     },
     {
       "title": "1. 作者",
-      "level": 1,
+      "level": 2,
       "page": 342,
       "node_id": "2ef197b6-273b-5463-8f3d-58ea3db73ae2"
     },
@@ -3956,7 +3956,7 @@
     },
     {
       "title": "1. 教育",
-      "level": 1,
+      "level": 2,
       "page": 397,
       "node_id": "4300cd08-12ea-5062-bd6b-faec2652175c"
     },
@@ -4286,7 +4286,7 @@
     },
     {
       "title": "2. 印刷术发明后的图书抄写活动",
-      "level": 1,
+      "level": 2,
       "page": 447,
       "node_id": "256bdcf6-b0d8-5d09-aec5-15de63055619"
     },
@@ -4610,13 +4610,13 @@
     },
     {
       "title": "2. 法国",
-      "level": 1,
+      "level": 2,
       "page": 482,
       "node_id": "60763990-112c-5ed9-bb34-7905307e2da5"
     },
     {
       "title": "3. 英国",
-      "level": 1,
+      "level": 2,
       "page": 482,
       "node_id": "403d93ef-85b7-5167-8b48-8f7ce8096298"
     },
