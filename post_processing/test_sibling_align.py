@@ -349,8 +349,8 @@ check("normal rebalance keeps per-parent sibling order",
       and [c["title"] for c in rebalanced["children"][0]["children"]] == ["1.1 范围"],
       rebalanced)
 
-# ── 15. R15 scoped classes: repeated subtrees do not flatten ────────
-print("\n=== 15. scoped S01 (context restarts the class) ===")
+# ── 15. R16 instance-scoped classes: parallel instances never merge ────
+print("\n=== 15. instance-scoped S01 (convergence inside one instance) ===")
 # 志书重复子树: 节 under 编 share the chain (c:编) and align together;
 # 节 inside a typed 表 title (n:1) form their own class and never flatten
 # with the running-text 节 — the context is the ancestor-type chain.
@@ -378,33 +378,46 @@ check("scoped detail carries the ancestor chain",
       decisions)
 check("positions untouched", [c["title"] for c in tree["children"]] == ["第一编 通史", "第二编 专史"],
       levels(tree))
-# identical chain merges parallel subtree instances into one scoped class.
+# convergence inside ONE instance: siblings under the same 章 converge;
+# the same-position sibling 1.x under a DIFFERENT 章 instance is a separate
+# class and must not be pulled (the R13 textbook "同构异深" case).
 tree = make_tree(
-    node("第一章 甲", 1, [1], children=[node("1.1 乙", 2, [2])]),
-    node("第二章 丙", 1, [3], children=[node("1.2 丁", 3, [4])]),
+    node("第一章 甲", 1, [1], children=[node("1.1 乙", 2, [2]), node("1.2 丁", 3, [4])]),
+    node("第二章 丙", 1, [3], children=[node("1.3 戊", 5, [6])]),
 )
 with use_pack({"levels": {"sibling_align": True}}):
     tree, decisions = align_sibling_levels(tree)
-check("same chain (c:章) merges → both 1.x converge",
+check("in-instance siblings converge; parallel instance untouched",
       tree["children"][0]["children"][0]["level"] == 2
-      and tree["children"][1]["children"][0]["level"] == 2
+      and tree["children"][0]["children"][1]["level"] == 2
+      and tree["children"][1]["children"][0]["level"] == 5
       and len(decisions) == 1
       and decisions[0].signals[0].detail == "class=d:2 majority 1/2 scope=c:章",
       (levels(tree), decisions))
-# a class under an UNTYPED parent still scopes by the empty chain: same
-# members, same tie→document-order rule, detail without any scope suffix
-# (the §1-§14 root behaviour verbatim).
+# an UNTYPED container is its own instance too: its children never merge
+# with root-level members of the same class (no merging, so no root-level
+# tie behaviour to pin here — the §1-§14 root cases stay verbatim).
 tree = make_tree(
     node("绪论", 1, [1], children=[node("第一章 甲", 3, [2])]),
     node("第二章 乙", 1, [3]),
 )
 with use_pack({"levels": {"sibling_align": True}}):
     tree, decisions = align_sibling_levels(tree)
-check("untyped ancestors → empty chain → global tie behaviour",
+check("untyped container counts as an instance → no merge, no decisions",
       tree["children"][0]["children"][0]["level"] == 3
-      and tree["children"][1]["level"] == 3
-      and decisions[0].signals[0].detail == "class=c:章 majority 1/2",
+      and tree["children"][1]["level"] == 1
+      and decisions == [],
       (levels(tree), decisions))
+# O01 win: 节 numbering restarting per 编 instance restarts the inversion
+# scan too — no corrected=false noise across parallel instances (the R15
+# signature-chain scope flagged the second 编's 第一节 as an inversion).
+tree = make_tree(
+    node("第一编 甲", 1, [1], children=[node("第一节 乙", 5, [2]), node("第二节 丙", 5, [3])]),
+    node("第二编 丁", 1, [4], children=[node("第一节 戊", 5, [5])]),
+)
+with use_pack({"levels": {"seq_level": True}}):
+    tree, decisions = validate_class_sequence(tree)
+check("numbering restart per instance → no inversion noise", decisions == [], decisions)
 
 # ── 16. R15 class exclusion (levels.class_excluded_patterns) ───────────
 print("\n=== 16. class exclusion ===")

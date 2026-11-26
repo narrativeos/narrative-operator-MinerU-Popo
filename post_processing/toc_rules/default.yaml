@@ -49,9 +49,10 @@ levels:
   # 多数层级胜出;平票取文档序最先出现的层级。默认关:gold 门禁实测该全局
   # 类收敛在志书重复子树(节按编/章重启、表题、表内节题)上把
   # shandong/weihai/chubanxue 四例从 1.0 拉到 0.993/0.7967/0.9376/0.6818
-  # (docs §2.9 类作用域差距)。R15 已落地类作用域(祖先签名链分组+类排除),
-  # 但教材 R13 depth capture 的「同构异深」子树仍与类收敛原理性冲突
-  # (docs §2.9 R15 门禁实测),转正待下一轮设计裁决或 gold 重 capture。
+  # (docs §2.9 类作用域差距)。R15/R16 已落地实例粒度类作用域(祖先实例路径
+  # 分组+类排除),四例提升至 ≥0.98;教材 R13 capture 在同一父内就给同类
+  # 兄弟异深度,S01 在任何粒度下都会动它(docs §2.9 R16 门禁实测),转正
+  # 待教材 gold 重 capture(须批准)或用户接受 ≥0.98 水平。
   # 逐文档实验可 override {"levels": {"sibling_align": true}}。
   sibling_align: false
   # 类型优先层级管线增量开关(docs/toc-self-learning-loop.md §2.9)。默认
