@@ -211,7 +211,8 @@ conflict_ratio(1−胜出份额), mean_level_changes, gold_evidence(支持者中
 第X章、都是 1.1 型…)仍可能因局部信号分歧落到不同层级(兄弟漂移,
 如第一章→L2、第二/三章→L1)。本 pass 确定性收敛:按类签名分组
 (复用 `page_type_detect` 的 `_GENERIC_NUMBERING_RE` + `_structure_signature`,与其余层级信号同源;
-第X编/第X卷在 aligner 内局部扩展,不动被 gold 钉住的共享 regex),
+第X编/第X卷已在类型层收编进共享 regex(R19),aligner 内的
+`_BIAN_JUAN_RE` 仅保留为共享 regex 漏配畸形 token 的兼容兜底),
 类成员≥2且层级种数≥2 → 全员收敛到多数层级;平票取文档序最先出现
 的层级。被移动的节点产出 `LevelDecision`(signal source `sibling`,
 reason `sibling align (类签名)`),retoc 的 level_diff 与 TraceView 对照
@@ -288,9 +289,9 @@ off，转正前行为与 §2.8 完全一致）：
    `construct_by_level` 同栈算法）；唯一行为差异组合是「back matter TOC
    修正 level 且无其他移动」：此前无 TOC 分支不重挂、嵌套落后于
    level（现状 bug 面），现已修复。断言随每次重挂执行。
-7. **编/卷收编层位**：设计写「类型层收编」；实现在管线模块的类签名函数
-   扩展（不动被 gold 钉住的共享 regex），就类成员表的成员归属而言与
-   设计等价。
+7. ~~**编/卷收编层位**~~ **已解决（R19）**：类型层收编落地——共享 regex
+   （`page_type_detect._GENERIC_NUMBERING_RE` 等）已覆盖编/卷，管线不再依赖
+   局部扩展；`sibling_align._BIAN_JUAN_RE` 仅保留为畸形 token 的兼容兜底。
 
 **类作用域差距与 R14 回退**（2026-11-25）：gold 门禁暴露全局「类=
 全局层级」公理在志书重复子树上的缺口：weihai 的节每编/章重启（R10

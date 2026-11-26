@@ -1,5 +1,7 @@
 """back matter — split from get_json_tree.py (docs/refactor_giant_files.md)."""
 
+from toc_rules import get_rule
+
 from .node_ids import _normalize_title
 
 
@@ -78,6 +80,12 @@ def rebalance_tree(tree: dict) -> dict:
         parent.setdefault("children", []).append(node)
         stack.append({"node": node, "level": level})
 
+    # 3b. levels.contiguous (docs/toc-standard.md §4 修订, 不变式 V6):
+    # renumber every titled text node so its level equals its tree depth
+    # (child = parent + 1) — 章L2→节L5 跳级不再作为合法形状保留。
+    if get_rule("levels.contiguous"):
+        _renumber_contiguous(tree)
+
     # 4. Document-order invariant (§2.9 F01): re-attaching must never
     #    reorder siblings — within every parent the text-title children
     #    keep the order of the original collection.  (Across parents the
@@ -85,6 +93,24 @@ def rebalance_tree(tree: dict) -> dict:
     _assert_sibling_document_order(tree, ordered_text_nodes)
 
     return tree
+
+
+def _renumber_contiguous(tree: dict) -> None:
+    """Assign every titled text node ``level = 1 + parent depth``.
+
+    In-place; non-text nodes keep their levels (they are reset/cleaned by
+    their own stage). Root-level titled nodes become level 1.
+    """
+
+    def _walk(node: dict, depth: int) -> None:
+        for child in node.get("children", []):
+            if child.get("type") == "text" and child.get("title"):
+                child["level"] = depth
+                _walk(child, depth + 1)
+            else:
+                _walk(child, depth)
+
+    _walk(tree, 1)
 
 
 def _assert_sibling_document_order(tree: dict, ordered_text_nodes: list) -> None:

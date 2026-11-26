@@ -53,7 +53,7 @@ class TocRange:
 
 # Body heading detection (fallback when TOC not found)
 _BODY_HEADING_PATTERN = re.compile(
-    r"第[一二三四五六七八九十百千\d]+[章]|Chapter\s+\d+|^\d+\.\d+\s"
+    r"第[一二三四五六七八九十百千\d]+[章编卷]|Chapter\s+\d+|^\d+\.\d+\s"
 )
 
 
@@ -258,7 +258,7 @@ def annotate_blocks_with_page_type(
 
 # Section number prefix pattern (e.g., "第1章 ", "3.2 ", "Chapter 5 ")
 _SECTION_PREFIX = re.compile(
-    r"^(?:第[一二三四五六七八九十百千\d]+[篇章节部]|[\d]+(?:\.[\d]+)*)\s"
+    r"^(?:第[一二三四五六七八九十百千\d]+[篇章节部编卷]|[\d]+(?:\.[\d]+)*)\s"
 )
 
 

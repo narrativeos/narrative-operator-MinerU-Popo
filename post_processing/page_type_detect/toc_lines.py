@@ -26,7 +26,7 @@ from .page_types import _SECTION_PREFIX
 # the top level of 报告-style TOCs); the same tokens are already understood by
 # _GENERIC_NUMBERING_RE / _numbering_family ("cnnum" / "paren").
 TOC_LINE_PATTERN = re.compile(
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部]|Appendix\s+[A-Z0-9]+|附\s*录\s*[A-Z0-9]|[一二三四五六七八九十]+[、．]|[（(][一二三四五六七八九十]+[）)]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部编卷]|Appendix\s+[A-Z0-9]+|附\s*录\s*[A-Z0-9]|[一二三四五六七八九十]+[、．]|[（(][一二三四五六七八九十]+[）)]|[\d]+(?:\.[\d]+)*|[IVXivx]+\.[ ]|[A-Z]\.(?!\d)|[a-z]\)(?:\s|$))\s*.*?(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?"
 )
 
 
@@ -285,7 +285,7 @@ def _is_toc_title_line(text: str) -> bool:
     headers (双语标题, 短中文标题, 页码前缀等).
     """
     # Numbered patterns
-    if re.match(r"第[一二三四五六七八九十百千\d]+[篇章节部]", text):
+    if re.match(r"第[一二三四五六七八九十百千\d]+[篇章节部编卷]", text):
         return True
     if re.match(r"[\d]+(?:\.[\d]+)*\s+\S", text):
         return True

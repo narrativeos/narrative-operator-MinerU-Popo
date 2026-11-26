@@ -63,7 +63,7 @@ def _merge_adjacent_titles(elements: list[dict]) -> list[dict]:
             # (it's a continuation fragment, not a new heading).
             second_has_numbering = bool(
                 re.match(
-                    r"^(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+|\d+[\.、)．]|[1-9]\d?(?=[\s\u4e00-\u9fff]))",
+                    r"^(第[一二三四五六七八九十百千\d]+[篇章节部编卷]|\d+(?:\.\d+)+|\d+[\.、)．]|[1-9]\d?(?=[\s\u4e00-\u9fff]))",
                     next_el.get("content", ""),
                 )
             )

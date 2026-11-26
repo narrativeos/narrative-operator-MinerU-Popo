@@ -40,10 +40,10 @@ Design notes:
 - The class table (:func:`build_class_table`) reuses
   ``_GENERIC_NUMBERING_RE`` + ``_structure_signature`` from
   ``page_type_detect`` — the same canonical signatures the level model
-  already uses — extended *locally* with 编/卷 (the shared regex is pinned
-  by the gold captures and deliberately covers only 篇章节部) and with the
-  canonical top-level front/back sections (``_is_top_level_section`` →
-  signature ``top``).
+  already uses, 编/卷 included (R19: the shared regex covers 篇章节部编卷;
+  the earlier stance that it deliberately stopped at 篇章节部 was revised),
+  plus the canonical top-level front/back sections
+  (``_is_top_level_section`` → signature ``top``).
 - Class scope (R15, refined R16, docs §2.9 "类作用域差距"): the global
   "same class ⇒ same level" axiom is falsified by repeated subtrees — a
   志书 restarts 节 numbering per 编/章, chronology-table year titles land
@@ -88,9 +88,10 @@ from toc_rules import get_list, get_rule
 
 from .node_ids import _normalize_title
 
-# 第X编 / 第X卷 headings carry a chapter-family structure the shared
-# _structure_signature does not classify (see module docstring); group them
-# into their own classes here, inside the pipeline module only.
+# Legacy compatibility path only: the shared _GENERIC_NUMBERING_RE +
+# _structure_signature now classify 第X编 / 第X卷 themselves (c:编 / c:卷),
+# so this branch is unreachable for regular titles and stays as a fallback
+# for the shared regex missing a malformed token (R19 revised stance).
 _BIAN_JUAN_RE = re.compile(r"^第[一二三四五六七八九十百千\d]+([编卷])")
 
 # 第X sequence numbers above this span are treated as pathological noise and

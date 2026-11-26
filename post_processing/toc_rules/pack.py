@@ -60,6 +60,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # true(默认):同一编号类型类的兄弟标题收敛到多数层级;
     # false:回滚该确定性 pass。回滚开关,不改代码即可通过 retoc 生效。
     "levels.sibling_align": {"type": "bool"},
+    # R19 类型-级别解绑与层级连续性(docs/toc-standard.md §4 修订,V5/V6)。
+    "levels.contiguous": {"type": "bool"},
     # ── 类型优先层级管线（docs/toc-self-learning-loop.md §2.9）──
     # 增量开关,默认全部 false = 现状(§2.8 行为);转正须经 /toc/evaluate
     # gold 门禁。次序不变量:任何一级只改 level,绝不动节点位置。

@@ -158,7 +158,7 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     # below would otherwise systematically delete unlinked chapters.
     # Garbage header/footer lines (e.g. "责任编辑：xxx", "出版：某某出版社",
     # "主管：xxx") never start with these structural numbering patterns.
-    if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|\d+(?:\.\d+)+)', title):
+    if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部编卷]|\d+(?:\.\d+)+)', title):
         return False
 
     # Canonical front/back-matter headings (前言/参考文献/附录...) are real TOC
@@ -195,7 +195,7 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
             # Check if it's a numbered chapter title pattern.
             # Includes bare "N Title" (e.g. "1 总则") — top-level chapters in
             # flat TOCs have no dot separator and can be very short.
-            is_numbered = bool(re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部]|[1-9]\.\d+|\d+\s+\S)', title))
+            is_numbered = bool(re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部编卷]|[1-9]\.\d+|\d+\s+\S)', title))
             if not is_numbered:
                 return True
     
@@ -313,7 +313,7 @@ def _toc_promotion_score(bn: dict, promoted_list: list, all_body_nodes: list,
     page = bn.get("page", 0)
 
     # Evidence 1: Title pattern strength (deeper numbering = weaker top signal)
-    if re.search(r"第[一二三四五六七八九十百千\d]+篇", title):
+    if re.search(r"第[一二三四五六七八九十百千\d]+[篇编卷部]", title):
         score += 4  # Strongest signal: main part
     elif re.search(r"第[一二三四五六七八九十百千\d]+章", title):
         score += 3  # Strong signal: chapter

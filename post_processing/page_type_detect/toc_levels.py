@@ -42,7 +42,7 @@ def _is_top_level_section(title: str) -> bool:
 
 _GENERIC_NUMBERING_RE = re.compile(
     r"^("
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部])|"   # 第1章
+    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部编卷])|"   # 第1章 / 第一编
     r"(?:\d+(?:\.\d+)+)|"                               # 1.1.1
     r"(?:\d+[\.\)、．](?!\d))|"                          # 1. / 1) / 1、
     r"(?:\d+\s(?!\d))|"                                  # 1 Introduction
@@ -78,8 +78,8 @@ def _structure_signature(token: str) -> str:
     if re.match(r"^\d+\s", token):
         return "n:1"  # plain number (typically top-level)
 
-    # Chinese chapter / section / part
-    m = re.match(r"^第[一二三四五六七八九十百千\d]+([篇章节部])", token)
+    # Chinese chapter / section / part / bian / juan
+    m = re.match(r"^第[一二三四五六七八九十百千\d]+([篇章节部编卷])", token)
     if m:
         return f"c:{m.group(1)}"
 
@@ -152,7 +152,7 @@ def _numbering_family(token: str) -> str:
         return "dotted"
     if re.match(r"^\d+[\.、)．]$", t):
         return "numdelim"
-    if re.match(r"^第[一二三四五六七八九十百千\d]+[篇章节部]$", t):
+    if re.match(r"^第[一二三四五六七八九十百千\d]+[篇章节部编卷]$", t):
         return "chapter"
     if re.match(r"^[一二三四五六七八九十]+[、．]$", t):
         return "cnnum"
@@ -196,7 +196,7 @@ def _family_values(family: str, values: list[str]) -> list:
             out.append(tuple(int(p) for p in parts)
                        if all(p.isdigit() for p in parts) else None)
         elif family == "chapter":
-            m = re.match(r"^第([一二三四五六七八九十百千\d]+)[篇章节部]$", v)
+            m = re.match(r"^第([一二三四五六七八九十百千\d]+)[篇章节部编卷]$", v)
             if m:
                 g = m.group(1)
                 out.append(int(g) if g.isdigit() else _cn_num_to_int(g))
@@ -242,9 +242,15 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
     the coverage signal; when absent the coverage term is skipped.
 
     For the ``chapter`` family the returned ``chapter_rank`` maps each
-    篇/部/章/节 marker to its relative depth (篇/部=1, 章=2, 节=3, or 章=1,
-    节=2 when no 篇/部 is present) so downstream resolvers keep the same
-    sub-hierarchy.
+    篇/部/章/节/编/卷 marker to its relative depth.  The rank is derived
+    from EVIDENCE, not from the marker names (类型与级别解绑,
+    docs/toc-standard.md §4): in document order, a marker that restarts
+    its numbering inside the spans of another marker is the deeper class.
+    Markers are ordered by (restart count ascending, first appearance
+    ascending) and ranked 1, 2, 3… — e.g. 编 runs 1..N once across the
+    whole document while 章 restarts inside every 编, so 编 ranks above
+    章.  This reproduces the legacy 篇/部 > 章 > 节 order for the books
+    that used it, and decides 编/卷 by structure instead of hardcoding.
     """
     numbered: list[tuple[int, str, str]] = []  # (index, family, value)
     for i, title in enumerate(titles):
@@ -320,16 +326,23 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
     _, fam, items = best
     nums = [v for v in _family_values(fam, [x[1] for x in items]) if v is not None]
 
-    # Chapter sub-hierarchy: 篇/部 sit above 章, which sits above 节.
+    # Chapter sub-hierarchy: ranked by numbering-reset evidence (type and
+    # level are decided separately; marker names never assign a level).
     chapter_rank = None
     if fam == "chapter":
-        present = {v.strip()[-1] for _, v in items}
-        if "篇" in present or "部" in present:
-            chapter_rank = {"篇": 1, "部": 1, "章": 2, "节": 3}
-        elif "章" in present:
-            chapter_rank = {"章": 1, "节": 2}
-        else:
-            chapter_rank = {}
+        seqs: dict[str, list[tuple[int, int | None]]] = {}
+        for idx, v in items:
+            marker = v.strip()[-1]
+            seqs.setdefault(marker, []).append(
+                (idx, _family_values("chapter", [v])[0])
+            )
+
+        def _restart_count(seq: list[tuple[int, int | None]]) -> int:
+            vals = [x for _, x in seq if x is not None]
+            return sum(1 for a, b in zip(vals, vals[1:]) if b < a)
+
+        ranked = sorted(seqs, key=lambda c: (_restart_count(seqs[c]), seqs[c][0][0]))
+        chapter_rank = {marker: r + 1 for r, marker in enumerate(ranked)}
 
     return {
         "family": fam,
@@ -351,6 +364,12 @@ def _discover_numbering_scheme(
          number being a top-level number (or the top family being dotted,
          in which case depths are relative to the shallowest dotted token).
       4. Remaining families → depth by first-appearance order (2, 3, ...).
+         Within the chapter family's markers (c:章 / c:编 / …) the relative
+         order instead follows the numbering-RESET evidence (R19, §4:
+         类型不绑定级别 — a marker that restarts inside another marker's
+         spans is the deeper class), keeping the depth slots those markers
+         occupy in appearance order so the other families' relative
+         positions are untouched.
 
     Returns ``{token_prefix → depth}`` or None when the numbering
     scheme cannot be determined (e.g. no numbered titles at all).
@@ -440,6 +459,32 @@ def _discover_numbering_scheme(
 
     if len(order) < 2:
         return None  # Only one structure type → no hierarchy to discover
+
+    # R19: order the chapter-family markers by reset evidence, not by which
+    # marker's line happens to sit first in the TOC (a 卷-local TOC lists 章
+    # before the 编 that contain them — appearance order would invert them).
+    # The markers keep the slots they held in appearance order, so dotted /
+    # plain / roman depths relative to the chapter block do not move.
+    chapter_sigs = [s for s in order if s.startswith("c:")]
+    if len(chapter_sigs) > 1:
+        marker_seq: dict[str, list[tuple[int, int | None]]] = {}
+        for i, (token, sig) in enumerate(sig_pairs):
+            if sig in chapter_sigs:
+                marker_seq.setdefault(sig, []).append(
+                    (i, _family_values("chapter", [token])[0])
+                )
+
+        def _sig_restarts(sig: str) -> int:
+            vals = [v for _, v in marker_seq.get(sig, []) if v is not None]
+            return sum(1 for a, b in zip(vals, vals[1:]) if b < a)
+
+        ranked_markers = sorted(
+            chapter_sigs,
+            key=lambda s: (_sig_restarts(s), marker_seq[s][0][0]),
+        )
+        slots = sorted(order.index(s) for s in chapter_sigs)
+        for slot, sig in zip(slots, ranked_markers):
+            seen[sig] = slot
 
     scheme = {}
     for token, sig in sig_pairs:
