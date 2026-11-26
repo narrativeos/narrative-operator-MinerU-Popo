@@ -19,6 +19,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
 from get_json_tree import _clean_tree_noise, _is_running_header_dup
+from toc_rules import use_pack
 
 PASS = 0; FAIL = 0
 def check(name, condition, detail=""):
@@ -187,6 +188,80 @@ check("dup: different title -> False",
       not _is_running_header_dup(_e, node("7 呈现与交互功能", 6, y0=0.05)))
 check("dup: Default Title earlier -> False",
       not _is_running_header_dup(node("Default Title", 5), node("Default Title", 6, y0=0.05)))
+
+# ── 3. R20-a numbered-heading fragment merge ──────────────────
+print("\nR20-a numbered-heading fragments (tree.numbered_fragment_merge)")
+
+
+def _frag_tree(a_page=302, b_page=304):
+    return node("Doc", 1, children=[
+        node("凡例", 100, level=1, children=[
+            node("第三编", a_page, level=2),
+            node("第三编 人 口", b_page, level=2, children=[
+                node("第一章 自然变动", b_page + 2, level=3),
+            ]),
+        ]),
+    ])
+
+
+# Default (flag off): fragment untouched — both nodes stay.
+_r = _frag_tree()
+_clean_tree_noise(_r)
+_t = [x[1] for x in titles_at(_r)]
+check("default: bare fragment NOT merged", "第三编" in _t and "第三编 人 口" in _t, _t)
+
+with use_pack({"tree": {"numbered_fragment_merge": True}}):
+    _r = _frag_tree()
+    _clean_tree_noise(_r)
+    _t = [x[1] for x in titles_at(_r)]
+    check("flag: bare fragment folded into named node", "第三编" not in _t, _t)
+    check("named node and its subtree kept", "第三编 人 口" in _t and "第一章 自然变动" in _t, _t)
+    _b = _r["children"][0]["children"][0]
+    check("fragment location absorbed", 302 in [l["page"] for l in _b["location"]], _b["location"])
+
+    # Fragment carrying attached non-text nodes re-homes them BEFORE the
+    # named node's own children (document order: fragment's subtree first).
+    _r = node("Doc", 1, children=[
+        node("第二编", 216, level=1, children=[
+            node("表1", 216, level=1, ntype="table"),
+        ]),
+        node("第二编 自然环境", 218, level=1, children=[
+            node("第一章 地质", 218, level=2),
+        ]),
+    ])
+    _clean_tree_noise(_r)
+    _titles = [x[1] for x in titles_at(_r)]
+    check("fragment children re-homed first",
+          _titles[:4] == ["Doc", "第二编 自然环境", "表1", "第一章 地质"], _titles)
+
+    # Descendant pair: bare heading OWNS the named node (编6 body pattern) → skip.
+    _r = node("Doc", 1, children=[
+        node("第六编", 516, level=1, children=[
+            node("第六编 水 利", 518, level=2, children=[
+                node("第一章 水源", 520, level=3),
+            ]),
+        ]),
+    ])
+    _clean_tree_noise(_r)
+    _t = titles_at(_r)
+    check("descendant pair skipped (structure untouched)",
+          (1, "第六编") in _t and (2, "第六编 水 利") in _t and (3, "第一章 水源") in _t, _t)
+
+    # Page-gap guard: fragment 2+ pages ahead → not merged.
+    _r = _frag_tree(a_page=100, b_page=200)
+    _clean_tree_noise(_r)
+    _t = [x[1] for x in titles_at(_r)]
+    check("far-apart pair NOT merged", "第三编" in _t and "第三编 人 口" in _t, _t)
+
+    # Class guard: different numbering token → not merged.
+    _r = node("Doc", 1, children=[
+        node("第三编", 302, level=1),
+        node("第七编 交通运输", 304, level=1),
+    ])
+    _clean_tree_noise(_r)
+    _t = [x[1] for x in titles_at(_r)]
+    check("different tokens NOT merged", "第三编" in _t and "第七编 交通运输" in _t, _t)
+
 
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")

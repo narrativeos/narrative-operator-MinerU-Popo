@@ -51,6 +51,11 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "alignment.numbering_assist_score": {"type": "number", "min": 0.0, "max": 1.0},
     "alignment.max_toc_depth": {"type": "int", "min": 1, "max": 12},
     "alignment.back_matter_page_tolerance": {"type": "int", "min": 0, "max": 1000},
+    # R20-b slice 越界编号盲区(docs/toc-standard.md §4;类型-级别解绑轮):
+    # 页码判不了(page<=0)的未链接 original 条目,若其编号类在本 slice 内有
+    # linked 成员且本条目编号值超出该类 linked 成员 min..max,按越界删除。
+    # 默认 false:保留现状(钳位保留),转正须经 /toc/evaluate gold 门禁。
+    "alignment.out_of_slice_numbering": {"type": "bool"},
     "levels.top_level_unnumbered_re": {"type": "regex"},
     "levels.top_level_unnumbered_flags": {"type": "string_list"},
     "levels.fallback_depth_table": {"type": "fallback_table"},
@@ -97,6 +102,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # false(默认): supplement 占位节点不进树,只进 result.supplements 列表;
     # true: 恢复旧双写。回滚开关,不改代码即可通过 retoc 生效。
     "tree.supplement_nodes_in_tree": {"type": "bool"},
+    # R20-a 编号题头片段合并:编内目录页的裸「第X编」题头与正文
+    # 「第X编 名称」节点是同一编的两个 text 节点,把裸片段折进带名节点。
+    # 默认 false:保留现状,转正须经 /toc/evaluate gold 门禁。
+    "tree.numbered_fragment_merge": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

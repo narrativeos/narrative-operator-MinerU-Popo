@@ -41,6 +41,9 @@ alignment:
   numbering_assist_score: 0.90    # 辅助匹配给出的分数(必须 >= linked_score_min)
   max_toc_depth: 5                # TOC 总深度上限
   back_matter_page_tolerance: 10  # back-matter 重复标题判定的页差容差
+  # R20-b slice 越界编号盲区:page<=0 的未链接 original 条目按编号类越界删除
+  # (类内须有 linked 成员才可判,卷类无 linked 成员时保留不动)。默认 false。
+  out_of_slice_numbering: false
 
 levels:
   # 同类型同级对齐(确定性收尾 pass,docs/toc-self-learning-loop.md §2.8/
@@ -183,3 +186,6 @@ tree:
   # (内容/位置/block_ids 全保留),树不再被 `Page N - x` 假标题污染。
   # override 回 true 即恢复 R12 前双写行为,不需发版。
   supplement_nodes_in_tree: false
+  # R20-a 编号题头片段合并:把编内目录页裸「第X编」题头节点折进文档序
+  # 紧邻的带名「第X编 名称」节点(页距<=2)。默认 false,转正须 gold 门禁。
+  numbered_fragment_merge: false

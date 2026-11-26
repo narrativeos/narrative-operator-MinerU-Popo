@@ -1,5 +1,7 @@
 """back matter — split from get_json_tree.py (docs/refactor_giant_files.md)."""
 
+import re
+
 from toc_rules import get_rule
 
 from .node_ids import _normalize_title
@@ -194,6 +196,74 @@ def _is_running_header_dup(earlier: dict, later: dict) -> bool:
     return y0 is not None and y0 < 0.15
 
 
+# R20-a: a bare numbered heading fragment — the whole title is exactly a
+# 「第X编/卷/篇/章/节」token (a per-编 contents-page header misclassified as a
+# body heading), e.g. 「第三编」 sitting 2 pages before its 「第三编 人口」.
+_BARE_NUMBERED_RE = re.compile(r"^第([一二三四五六七八九十百千零〇\d]+)([卷编篇章节])\s*$")
+
+
+def _merge_numbered_fragments(tree: dict) -> None:
+    """R20-a: fold each bare numbered heading fragment into its named sibling.
+
+    In document (DFS) order, when a text node A's whole title is a bare
+    numbered token 「第X〈cls〉」 and the next text node B's title starts with
+    the *same* token followed by a name, and B starts at most 2 pages after
+    A's last page, A is the 编内目录页 header fragment of B: merge A into B
+    (B stays the target — it owns the children) and re-home A's children
+    under B *before* B's own children, preserving document order.
+
+    Pairs where B lives inside A's subtree are SKIPPED: there A is the real
+    body heading (its subtree is the whole 编) and B is the 编内目录页 title —
+    folding A into B would make B its own child.  Mutates *tree*."""
+    flat: list[dict] = []
+
+    def _walk(node: dict) -> None:
+        for child in node.get("children", []):
+            if child.get("type") == "text":
+                flat.append(child)
+            _walk(child)
+
+    _walk(tree)
+
+    def _in_subtree(root: dict, node: dict) -> bool:
+        for c in root.get("children") or []:
+            if c is node or _in_subtree(c, node):
+                return True
+        return False
+
+    merged_ids = set()
+    for i in range(len(flat) - 1):
+        a = flat[i]
+        if id(a) in merged_ids:
+            continue
+        m = _BARE_NUMBERED_RE.match((a.get("title") or "").strip())
+        if not m:
+            continue
+        b = flat[i + 1]
+        token = f"第{m.group(1)}{m.group(2)}"
+        title_b = (b.get("title") or "").strip()
+        if not title_b.startswith(token) or title_b == token:
+            continue
+        if _node_first_page(b) > _node_last_page(a) + 2:
+            continue
+        if _in_subtree(a, b):
+            continue  # A is the real body heading, B its own 目录页 — skip
+        rehom = _merge_node_into(b, a)
+        if rehom:
+            b["children"] = rehom + list(b.get("children", []))
+        merged_ids.add(id(a))
+    if not merged_ids:
+        return
+
+    def _prune(node: dict) -> None:
+        children = node.get("children", [])
+        children[:] = [c for c in children if id(c) not in merged_ids]
+        for child in children:
+            _prune(child)
+
+    _prune(tree)
+
+
 def _clean_tree_noise(tree: dict) -> dict:
     """Remove tree noise: placeholder 'Default Title' nodes and running-header
     duplicate headings.  Two conservative rules (never drop real content):
@@ -267,6 +337,10 @@ def _clean_tree_noise(tree: dict) -> dict:
             _walk_merge(child)
 
     _walk_merge(tree)
+
+    # ── Pass 3 (R20-a): merge bare-numbered heading fragments into named nodes ──
+    if get_rule("tree.numbered_fragment_merge"):
+        _merge_numbered_fragments(tree)
     return tree
 
 

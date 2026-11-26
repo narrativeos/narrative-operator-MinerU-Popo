@@ -6,6 +6,7 @@ from page_type_detect import detect_layout_orientation, _extract_clause_number, 
 from toc_rules import get_rule
 from .node_ids import _normalize_title
 from .numbering import _extract_numbering, _parse_numbering, _toc_numbering_depth
+from .sibling_align import _class_signature, _sequence_value
 from .toc_linking import _backfill_body_heading_numbers, _clean_garbage_toc_entries, _collect_body_titles, _compute_page_ranges, _max_body_page, _toc_sort_key, assign_nodes_to_entries, is_promoted_source, link_toc_to_body, promote_body_to_toc
 
 
@@ -562,6 +563,47 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
         return entries, 0, None
     lo, hi = rng[0] - _SLICE_PAGE_MARGIN, rng[1] + _SLICE_PAGE_MARGIN
 
+    # R20-b: numbering-class span of the slice, built from LINKED originals
+    # (a link proves the member exists in this slice).  Used only for entries
+    # whose page signals are undecidable (page <= 0 on both fields) — the
+    # blind spot where _in_slice can only say "keep".
+    numbering_rule = get_rule("alignment.out_of_slice_numbering")
+    class_span: dict[str, tuple] = {}
+    if numbering_rule:
+        values: dict[str, list] = {}
+        for e in entries:
+            if e.get("source", "original") != "original":
+                continue
+            if (e.get("linked_score") or 0) < 0.7 or not e.get("linked_body_page"):
+                continue
+            sig = _class_signature(e.get("title", ""))
+            if sig is None:
+                continue
+            v = _sequence_value(sig, e.get("title", ""))
+            if v is not None:
+                values.setdefault(sig, []).append(v)
+        class_span = {s: (min(vs), max(vs)) for s, vs in values.items()}
+
+    def _pages_undecidable(e: dict) -> bool:
+        for key in ("page", "content_page"):
+            p = e.get(key, 0) if key == "page" else e.get(key, e.get("page", 0))
+            try:
+                if int(p) > 0:
+                    return False
+            except (TypeError, ValueError):
+                pass
+        return True
+
+    def _numbered_out_of_span(e: dict) -> bool:
+        sig = _class_signature(e.get("title", ""))
+        if sig is None or sig not in class_span:
+            return False
+        v = _sequence_value(sig, e.get("title", ""))
+        if v is None:
+            return False
+        lo_v, hi_v = class_span[sig]
+        return v < lo_v or v > hi_v
+
     def _in_slice(p) -> bool:
         try:
             p = int(p)
@@ -582,6 +624,9 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
             kept.append(e)
             continue
         if _in_slice(e.get("page", 0)) or _in_slice(e.get("content_page", e.get("page", 0))):
+            if numbering_rule and _pages_undecidable(e) and _numbered_out_of_span(e):
+                removed += 1
+                continue
             kept.append(e)
             continue
         removed += 1

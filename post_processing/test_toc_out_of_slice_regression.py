@@ -173,6 +173,55 @@ check("metadata slice range [12,50]",
       _toc4["metadata"]["slice_page_range"] == [12, 50],
       _toc4["metadata"].get("slice_page_range"))
 
+# ── 5. R20-b numbering-class out-of-slice (page<=0 blind spot) ──
+print("\nR20-b alignment.out_of_slice_numbering (unlinked page<=0 entries)")
+
+from toc_rules import use_pack
+
+
+def _r20_entries():
+    return [
+        # Linked 编1-3: define the in-slice span 1..3, never touched.
+        {"title": "第一编 建置", "source": "original", "page": 130,
+         "linked_score": 0.9, "linked_body_page": 130},
+        {"title": "第二编 环境", "source": "original", "page": 140,
+         "linked_score": 0.9, "linked_body_page": 140},
+        {"title": "第三编 人口", "source": "original", "page": 150,
+         "linked_score": 0.9, "linked_body_page": 150},
+        # Unlinked, page undecidable: class 编 span 1..3 decides.
+        {"title": "第四编 城乡建设", "source": "original", "page": 0},
+        {"title": "第十二编 开发区", "source": "original", "page": 0},
+        {"title": "第二编 环境重出", "source": "original", "page": 0},
+        # Class 卷 has no linked member in this slice → cannot judge, keep.
+        {"title": "第一卷", "source": "original", "page": 0},
+        # Classless → keep.
+        {"title": "前言", "source": "original", "page": 0},
+        # Page decides (out of slice): dropped by the original rule either way.
+        {"title": "第九编 外贸", "source": "original", "page": 4000},
+    ]
+
+
+def _run5():
+    _t5 = make_tree([120, 160])
+    kept, removed, _rng = _filter_out_of_slice_entries(_t5, _r20_entries())
+    return {e["title"] for e in kept}, removed
+
+
+_kept, _removed = _run5()
+check("default: p<=0 编 entries all kept (old behavior)",
+      {"第四编 城乡建设", "第十二编 开发区", "第二编 环境重出"} <= _kept
+      and _removed == 1, (_kept, _removed))
+
+with use_pack({"alignment": {"out_of_slice_numbering": True}}):
+    _kept, _removed = _run5()
+    check("flag: class-out-of-range 编 dropped",
+          "第四编 城乡建设" not in _kept and "第十二编 开发区" not in _kept, _kept)
+    check("flag: in-range 编 re-issue kept", "第二编 环境重出" in _kept, _kept)
+    check("flag: 卷 class without linked member untouched", "第一卷" in _kept, _kept)
+    check("flag: classless kept, page-out-of-slice still dropped",
+          "前言" in _kept and "第九编 外贸" not in _kept and _removed == 3, (_kept, _removed))
+
+
 # ── Summary ──────────────────────────────────────────────────
 print(f"\n{'='*50}")
 print(f"  {PASS} passed, {FAIL} failed, {PASS+FAIL} total")
