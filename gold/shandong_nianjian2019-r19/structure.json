@@ -1,13 +1,13 @@
 {
   "schema": "popo.structure",
   "schema_version": "1.0",
-  "doc_id": "shandong_nianjian2019",
+  "doc_id": "shandong_nianjian2019-r19",
   "head": 1,
   "nodes": [
     {
       "node_id": "9b3e56b5-3eb0-5526-b4ad-0d6a4eaaa6d5",
       "title": "山东省地方史志编纂委员会",
-      "level": 5,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 5,
@@ -34,7 +34,7 @@
     {
       "node_id": "6642583a-2c37-52e9-976b-e0f1637bdc93",
       "title": "序",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 6,
@@ -55,7 +55,7 @@
     {
       "node_id": "392a8643-052f-533d-a0b9-28fd58569759",
       "title": "序二",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 8,
@@ -77,7 +77,7 @@
     {
       "node_id": "bc9a06d4-0252-53dc-98c7-dc0c9d4011c7",
       "title": "数字山东2018",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 10,
@@ -150,7 +150,7 @@
     {
       "node_id": "aa04a576-9828-50cf-a331-492b3c92fa8f",
       "title": "图说山东改革开放40年 重点工程",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 14,
@@ -166,7 +166,7 @@
     {
       "node_id": "d9bdfa9d-9614-5b4e-9e48-27e3bd4e6cd7",
       "title": "图说山东改革开放40年",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 16,
@@ -179,7 +179,7 @@
     {
       "node_id": "e0b012de-03a2-57b0-9572-1cf1bb56d644",
       "title": "创新驱动",
-      "level": 3,
+      "level": 2,
       "parent_id": "d9bdfa9d-9614-5b4e-9e48-27e3bd4e6cd7",
       "anchors": {
         "page": 16,
@@ -196,7 +196,7 @@
     {
       "node_id": "af125085-c37c-5ede-9617-367a3ee493b3",
       "title": "量子器件研发中心uantum Devices Research and Develepment Ceater生产测试中心",
-      "level": 4,
+      "level": 3,
       "parent_id": "e0b012de-03a2-57b0-9572-1cf1bb56d644",
       "anchors": {
         "page": 17,
@@ -212,7 +212,7 @@
     {
       "node_id": "e47b9211-3b56-533b-9c73-693fc0ef0192",
       "title": "图说山东改革开放40年 经略海洋",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 18,
@@ -231,7 +231,7 @@
     {
       "node_id": "55907252-086d-598b-84fe-b2390e4e6208",
       "title": "图说山东改革开放40年 人民生活",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 22,
@@ -244,7 +244,7 @@
     {
       "node_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "title": "衣:打扮“靓”起来",
-      "level": 3,
+      "level": 2,
       "parent_id": "55907252-086d-598b-84fe-b2390e4e6208",
       "anchors": {
         "page": 22,
@@ -256,7 +256,7 @@
     {
       "node_id": "64beea6e-cebe-5117-a5a2-31980229bb78",
       "title": "食:吃得更健康",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 22,
@@ -272,7 +272,7 @@
     {
       "node_id": "8c76d47d-be3d-5743-b4cb-3d21e1ce5214",
       "title": "住:住得更舒适",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 23,
@@ -284,7 +284,7 @@
     {
       "node_id": "bef11f0d-b626-57c2-84b7-a334e4ac1750",
       "title": "山东各地2018",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 34,
@@ -342,7 +342,7 @@
     {
       "node_id": "9e823a5a-5f9a-5e06-8cc8-9dc46d110964",
       "title": "Notes to editors",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 40,
@@ -363,7 +363,7 @@
     {
       "node_id": "db1a3f5e-4e23-5753-afe4-fa75b2853978",
       "title": "习近平总书记在山东视察工作",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 63,
@@ -398,7 +398,7 @@
     {
       "node_id": "91b6e70e-a43b-5183-9501-f6af87a78828",
       "title": "上海合作组织成员国元首理事会第十八次会议",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 65,
@@ -430,7 +430,7 @@
     {
       "node_id": "b1374bac-6de3-5b30-82ed-1377707cfde0",
       "title": "在全省“担当作为、狠抓落实”工作动员大会上的讲话",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 66,
@@ -442,7 +442,7 @@
     {
       "node_id": "0e5de641-66dd-505d-bd11-be71b6ed9fb8",
       "title": "2 0 1 9 2 1 1",
-      "level": 5,
+      "level": 4,
       "parent_id": "b1374bac-6de3-5b30-82ed-1377707cfde0",
       "anchors": {
         "page": 66,
@@ -524,7 +524,7 @@
     {
       "node_id": "3a3db52e-2105-5cae-8f1e-9fc60eb0196c",
       "title": "政府工作报告",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 73,
@@ -536,7 +536,7 @@
     {
       "node_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "title": "2 0 1 9 2 1 4",
-      "level": 4,
+      "level": 3,
       "parent_id": "293ddbd0-7e4e-5a58-bb71-0c9eada8f398",
       "anchors": {
         "page": 73,
@@ -559,7 +559,7 @@
     {
       "node_id": "267688e1-d38c-5032-b90f-4ad29f155099",
       "title": "出台实施乡村振兴“1+1+5+N”政策规划体",
-      "level": 5,
+      "level": 4,
       "parent_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "anchors": {
         "page": 74,
@@ -573,7 +573,7 @@
     {
       "node_id": "658c9da4-8f5d-516a-b12e-657589f3a8ac",
       "title": "自觉接受省人大的法律监督、工作监督和省政",
-      "level": 5,
+      "level": 4,
       "parent_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "anchors": {
         "page": 74,
@@ -610,7 +610,7 @@
     {
       "node_id": "77ee3eb5-83d2-5518-be26-4e1aefd9296f",
       "title": "认真贯彻落实“巩固、增强、提升、畅通”",
-      "level": 5,
+      "level": 4,
       "parent_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "anchors": {
         "page": 76,
@@ -626,7 +626,7 @@
     {
       "node_id": "75775f32-1a25-5be6-9eff-2e63e1cbe2cd",
       "title": "打造乡村振兴齐鲁样板",
-      "level": 5,
+      "level": 4,
       "parent_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "anchors": {
         "page": 76,
@@ -648,7 +648,7 @@
     {
       "node_id": "fdc34375-c12c-56a5-a3c9-7c20ada3f2cd",
       "title": "推动改革开放再出发，向改革要活力、抓",
-      "level": 5,
+      "level": 4,
       "parent_id": "e7bc5f32-25d6-53e7-aa4f-b51cce860548",
       "anchors": {
         "page": 78,
@@ -728,7 +728,7 @@
     {
       "node_id": "7c964a0a-98d8-5b78-aee9-61fd27cce4d0",
       "title": "2",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 83,
@@ -788,7 +788,7 @@
     {
       "node_id": "b1ac9ce1-5aef-5de1-8f7f-58e88a86ac3e",
       "title": "4",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 84,
@@ -848,7 +848,7 @@
     {
       "node_id": "96d8b6c1-83e7-5e05-b448-0f2b5fb47bd6",
       "title": "5",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 85,
@@ -3283,7 +3283,7 @@
     {
       "node_id": "349e50fb-5a87-572b-91d5-23874bda00fa",
       "title": "3 期刊发《山东补齐脱贫攻坚“精神短",
-      "level": 5,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 154,
@@ -3350,7 +3350,7 @@
     {
       "node_id": "f91539c2-043b-50fa-b39d-28307d4c83f8",
       "title": "1 2 0 1 0 0 0 3",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3362,7 +3362,7 @@
     {
       "node_id": "acebfab5-8d9a-5732-ab9b-466ce6aa427a",
       "title": "1 2 0 1 0 3 6 5",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3374,7 +3374,7 @@
     {
       "node_id": "bf88021c-2cde-577e-a280-adf258485c35",
       "title": "1 2 0 1 0 3 3 5",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3386,7 +3386,7 @@
     {
       "node_id": "a52866ce-7a6e-5214-92d0-32fabdd8bd1c",
       "title": "1 2 0 1 0 4 5 7",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3398,7 +3398,7 @@
     {
       "node_id": "be940ebf-a596-52dc-ae62-3ad9ea4ca153",
       "title": "1 2 0 1 0 2 1 7",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3410,7 +3410,7 @@
     {
       "node_id": "079f1714-1e54-5324-a0d4-1128ce80c93a",
       "title": "1 2 0 1 0 7 6 3",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3422,7 +3422,7 @@
     {
       "node_id": "18cb2cfc-5e14-59c2-99f5-89b8eeee8ccc",
       "title": "1 2 0 1 0 1 6 9",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3434,7 +3434,7 @@
     {
       "node_id": "6bce4d22-2138-5538-9ccd-c80bc991b481",
       "title": "1 2 0 1 0 3 6 4",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 160,
@@ -3450,7 +3450,7 @@
     {
       "node_id": "ac7bfa76-ad55-505f-8bd2-f9773b301935",
       "title": "1 2 0 1 0 3 8 9",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 161,
@@ -3462,7 +3462,7 @@
     {
       "node_id": "ead229c3-2d60-55b6-a4f5-1ad05bba1c28",
       "title": "1 2 0 1 0 5 0 9",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 161,
@@ -3492,7 +3492,7 @@
     {
       "node_id": "169c7462-3964-5475-80e3-7b675d817661",
       "title": "2018 年初，省委巡视组完成",
-      "level": 5,
+      "level": 4,
       "parent_id": "ead229c3-2d60-55b6-a4f5-1ad05bba1c28",
       "anchors": {
         "page": 165,
@@ -3532,7 +3532,7 @@
     {
       "node_id": "746bed26-07fd-5abf-a0fd-f181f14fdfd6",
       "title": "5 0 8 6 3",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 167,
@@ -3545,7 +3545,7 @@
     {
       "node_id": "ea0a747a-c16a-5363-a554-ed7cb986dcd8",
       "title": "1 2 6 3 2",
-      "level": 4,
+      "level": 3,
       "parent_id": "b02ada7b-6523-56be-8ee5-abd64986932c",
       "anchors": {
         "page": 167,
@@ -12748,7 +12748,7 @@
     {
       "node_id": "be2161bb-e127-5ed1-b8fd-c7baa1c92985",
       "title": "4 部、核发广播电视节目制作经营许",
-      "level": 5,
+      "level": 3,
       "parent_id": "5c16ac0a-44f7-549b-bb5e-d7b446b706d2",
       "anchors": {
         "page": 393,
@@ -12773,7 +12773,7 @@
     {
       "node_id": "e71b429f-8197-54cb-ac5e-393fdd95960a",
       "title": "12 届塔可夫斯基电影节最佳艺术贡献",
-      "level": 5,
+      "level": 3,
       "parent_id": "5c16ac0a-44f7-549b-bb5e-d7b446b706d2",
       "anchors": {
         "page": 393,
@@ -13097,7 +13097,7 @@
     {
       "node_id": "7e5d43b1-3bcc-510f-a0e8-184a2078cdf2",
       "title": "4 个、全国中医药文化宣传教育基地",
-      "level": 5,
+      "level": 3,
       "parent_id": "2d517f9c-917d-580c-90dc-6490c16435ee",
       "anchors": {
         "page": 404,
@@ -13155,7 +13155,7 @@
     {
       "node_id": "fdbb9798-b934-5e63-96fe-d97973ee6858",
       "title": "10 个国家卫生乡镇（县城）顺利通过",
-      "level": 5,
+      "level": 3,
       "parent_id": "2d517f9c-917d-580c-90dc-6490c16435ee",
       "anchors": {
         "page": 408,

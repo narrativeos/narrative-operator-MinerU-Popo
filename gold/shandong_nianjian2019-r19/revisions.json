@@ -1,23 +1,23 @@
 {
   "schema": "popo.revisions",
   "schema_version": "1.0",
-  "doc_id": "shandong_nianjian2019",
+  "doc_id": "shandong_nianjian2019-r19",
   "revisions": [
     {
       "rev": 1,
-      "at": "2026-11-26T00:52:40.258272+00:00",
+      "at": "2026-11-26T03:27:11.663879+00:00",
       "source": "baseline",
       "rule_pack": {
         "pack": "default",
         "schema_version": 1,
-        "fingerprint": "a9124da8e0a7"
+        "fingerprint": "f5aa6901e8b8"
       },
       "overrides": {},
       "level_diff": [],
       "metrics": {
-        "level_jump_violations": 3,
-        "l1_share": 0.2383,
-        "max_depth": 5,
+        "level_jump_violations": 0,
+        "l1_share": 0.2512,
+        "max_depth": 4,
         "numbering": {
           "mode": "flat",
           "checked": 37,

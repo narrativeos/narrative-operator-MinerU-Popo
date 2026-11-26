@@ -1,22 +1,22 @@
 {
   "schema": "popo.revisions",
   "schema_version": "1.0",
-  "doc_id": "chubanxue_jichu",
+  "doc_id": "chubanxue_jichu-r19",
   "revisions": [
     {
       "rev": 1,
-      "at": "2026-11-26T00:53:05.573189+00:00",
+      "at": "2026-11-26T03:27:24.520030+00:00",
       "source": "baseline",
       "rule_pack": {
         "pack": "default",
         "schema_version": 1,
-        "fingerprint": "a9124da8e0a7"
+        "fingerprint": "f5aa6901e8b8"
       },
       "overrides": {},
       "level_diff": [],
       "metrics": {
-        "level_jump_violations": 2,
-        "l1_share": 0.0404,
+        "level_jump_violations": 0,
+        "l1_share": 0.0526,
         "max_depth": 5,
         "numbering": {
           "mode": "flat",

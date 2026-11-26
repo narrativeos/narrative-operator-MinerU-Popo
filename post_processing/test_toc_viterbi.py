@@ -107,10 +107,11 @@ def test_default_pack_ignores_bookmarks_field():
 
 def test_pointwise_keeps_flattened_draft_levels():
     # pointwise 基线(仅 override 可达): 无 TOC 分支不做层级验证,
-    # 草稿平铺,两个标题同级。
+    # 草稿平铺,两个标题同级。R19 连续化(V6)按树深度重编号:根层即 L1,
+    # 旧平铺落在 L2 的非致密形状(无 L1 节点却达深度 2)不再合法。
     with use_pack(POINTWISE):
         out = build_tree_from_raw(_raw())
-    assert _titles(out["tree"]) == [("第一章 总则", 2), ("1.1 范围", 2)]
+    assert _titles(out["tree"]) == [("第一章 总则", 1), ("1.1 范围", 1)]
     x = _find(out["tree"], "第一章 总则")
     y = _find(out["tree"], "1.1 范围")
     assert y not in x.get("children", [])

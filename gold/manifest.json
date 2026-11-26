@@ -6,24 +6,24 @@
   },
   "cases": [
     {
-      "case_id": "shandong_nianjian2019-r17",
+      "case_id": "shandong_nianjian2019-r19",
       "status": "approved",
-      "origin": "capture"
+      "origin": "recapture-r19"
     },
     {
-      "case_id": "weihai_shizhi_v1-r17",
+      "case_id": "weihai_shizhi_v1-r19",
       "status": "approved",
-      "origin": "capture"
+      "origin": "recapture-r19"
     },
     {
-      "case_id": "chubanxue_jichu-r17",
+      "case_id": "chubanxue_jichu-r19",
       "status": "approved",
-      "origin": "capture"
+      "origin": "recapture-r19"
     },
     {
-      "case_id": "chubanxue_jichu_jiaocheng-r17",
+      "case_id": "chubanxue_jichu_jiaocheng-r19",
       "status": "approved",
-      "origin": "capture"
+      "origin": "recapture-r19"
     }
   ]
 }

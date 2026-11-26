@@ -1,180 +1,180 @@
 {
   "schema": "popo.revisions",
   "schema_version": "1.0",
-  "doc_id": "weihai_shizhi_v1",
+  "doc_id": "weihai_shizhi_v1-r19",
   "revisions": [
     {
       "rev": 1,
-      "at": "2026-11-26T00:52:58.162660+00:00",
+      "at": "2026-11-26T03:27:20.758110+00:00",
       "source": "baseline",
       "rule_pack": {
         "pack": "default",
         "schema_version": 1,
-        "fingerprint": "a9124da8e0a7"
+        "fingerprint": "f5aa6901e8b8"
       },
       "overrides": {},
       "level_diff": [],
       "metrics": {
-        "level_jump_violations": 55,
-        "l1_share": 0.0069,
-        "max_depth": 12,
+        "level_jump_violations": 0,
+        "l1_share": 0.0549,
+        "max_depth": 6,
         "numbering": {
           "mode": "flat",
-          "checked": 335,
+          "checked": 338,
           "violations": [
             {
               "index": 191,
               "title": "第一编 建置区划",
               "node_id": "7e630405-bb4e-5150-bf24-7c5f75d6b821",
               "family": "bian",
-              "level": 5
+              "level": 2
             },
             {
               "index": 196,
               "title": "第一节 政区设置",
               "node_id": "2780f180-ef69-5e46-9dba-dde2ecf117db",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 198,
               "title": "第二节 区划变动 新中国成立后，境内县（市）之间的行政区域调整过 19 次，发生 32 项变动。",
               "node_id": "c835e574-a919-5ea0-80bf-683ade33046a",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 210,
               "title": "第二编 自然环境",
               "node_id": "c1b71ffc-741a-55cd-9049-c966889b8070",
               "family": "bian",
-              "level": 4
+              "level": 2
             },
             {
               "index": 219,
               "title": "第一节 气候特征",
               "node_id": "8f8458b9-1736-59ce-802d-1f5e9e94e32e",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 220,
               "title": "第二节 日 照",
               "node_id": "c11ef9e2-3f17-5430-bb66-ce33b312645e",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 251,
               "title": "第一节 土壤类型与分布",
               "node_id": "29b282f3-8e57-592f-81c9-f96431f830b6",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 252,
               "title": "第二节 土壤理化性质与养分",
               "node_id": "97d7cfcf-c432-5468-815a-3ccb3f148c4f",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 255,
               "title": "第一节 海 岸",
               "node_id": "2abb6fdf-eba6-512b-946a-e2adedd820da",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 256,
               "title": "第二节 海 湾",
               "node_id": "88632aae-6859-5ede-8877-13e875fb36af",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 257,
               "title": "第三节 岛 屿",
               "node_id": "71c2df64-0c09-5c3e-a258-fa0f84355ffd",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 264,
               "title": "第一节 地震地质环境",
               "node_id": "2396ecae-17a6-54d9-b78b-55785f9c3aef",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 265,
               "title": "第二节 地震区划",
               "node_id": "97ed5077-a2df-5248-ad7a-265d8f427e52",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 266,
               "title": "第三节 地震频度与强度",
               "node_id": "999b19e4-e058-559c-a140-9f899b25e543",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 268,
               "title": "第一节 土地资源",
               "node_id": "61ff7a3c-14b1-5b4f-bd8b-45dfee17343a",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 269,
               "title": "第二节 水资源",
               "node_id": "6fe7dad8-8043-581a-9bdb-2ba84c73da86",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 271,
               "title": "第三节 矿产资源",
               "node_id": "892a841d-c9a1-5ec7-ab87-681ff55cfac1",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 272,
               "title": "第四节 陆地生物资源",
               "node_id": "1ffd8417-f299-5aab-bd68-dff3a3774692",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 273,
               "title": "第五节 海洋生物资源",
               "node_id": "402ff7ca-7043-5963-a85c-7ad348aff1d7",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 275,
               "title": "第一节 气象灾害",
               "node_id": "49c2c5bf-b429-5c7e-a71f-1b8ce01ecffc",
               "family": "jie_x",
-              "level": 5
+              "level": 2
             },
             {
               "index": 270,
               "title": "2007 年威海市大中小型水库水资源情况表",
               "node_id": "72adc256-c210-5713-820e-02194baa3e66",
               "family": "year",
-              "level": 5
+              "level": 2
             },
             {
               "index": 281,
               "title": "第三编 人 口a",
               "node_id": "69073963-3312-5d1f-a8ec-f7a4743b7dcf",
               "family": "bian",
-              "level": 3
+              "level": 2
             },
             {
               "index": 290,
@@ -182,20 +182,6 @@
               "node_id": "8b576331-c631-5620-8bff-702f6540c02a",
               "family": "jie_x",
               "level": 1
-            },
-            {
-              "index": 294,
-              "title": "第一节 性别构成",
-              "node_id": "df8a7fae-8339-5985-a0d9-029ba52fa873",
-              "family": "jie_x",
-              "level": 2
-            },
-            {
-              "index": 296,
-              "title": "第二节 年龄构成",
-              "node_id": "59d1dd96-0cb1-5a06-9894-233e15436983",
-              "family": "jie_x",
-              "level": 2
             },
             {
               "index": 359,
@@ -223,14 +209,14 @@
               "title": "2005 年威海市 20 ～ 59 岁成年人体质评定等级情况表",
               "node_id": "ec6041e5-184b-51c5-a05e-0d01405ca870",
               "family": "year",
-              "level": 5
+              "level": 4
             },
             {
               "index": 316,
               "title": "2005 年威海市 60 ～ 69 岁老年人体质评定等级情况表",
               "node_id": "a57b803d-1df0-5028-a7fc-a12411d1ac11",
               "family": "year",
-              "level": 5
+              "level": 4
             },
             {
               "index": 343,
@@ -244,7 +230,7 @@
               "title": "2007 年威海市区长 60 米及以上涵洞情况表",
               "node_id": "ba38c77e-38b9-53bc-8bae-d4a33ef5fcb4",
               "family": "year",
-              "level": 3
+              "level": 4
             },
             {
               "index": 436,
@@ -314,28 +300,28 @@
               "title": "第一节 创建国家环境保护模范城市",
               "node_id": "b4722cd6-ae4e-5d9a-aa50-c73a38ed497b",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 453,
               "title": "第二节 国家生态示范区建设",
               "node_id": "ef1040e1-b3b6-5f6d-826a-f73119290a74",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 455,
               "title": "第三节 生态市建设",
               "node_id": "931e3846-4f42-5629-ac0a-8cb63bd53799",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 458,
               "title": "2007 年威海市生态文明村一览表",
               "node_id": "c6afe176-f6ef-5a3d-a1dc-aae1447872fc",
               "family": "year",
-              "level": 5
+              "level": 3
             },
             {
               "index": 605,
@@ -373,11 +359,39 @@
               "level": 2
             },
             {
+              "index": 706,
+              "title": "第一章 威海火炬高技术产业开发区",
+              "node_id": "11e1fe51-7a0e-572b-8160-deafe5b1fbc9",
+              "family": "zhang",
+              "level": 2
+            },
+            {
+              "index": 712,
+              "title": "第二章 威海经济技术开发区",
+              "node_id": "1b70f935-d8da-5f9e-ad13-76e3b92f172b",
+              "family": "zhang",
+              "level": 2
+            },
+            {
+              "index": 489,
+              "title": "2007 年威海市小（1）型水库情况表",
+              "node_id": "c2e8a2d1-fbad-5fdb-9457-da4f2cd46915",
+              "family": "year",
+              "level": 3
+            },
+            {
               "index": 497,
               "title": "第一节 灌溉工程",
               "node_id": "6f2d7105-85d4-5041-80d1-0f1214219917",
               "family": "jie_x",
-              "level": 5
+              "level": 3
+            },
+            {
+              "index": 499,
+              "title": "第二节 灌溉方式",
+              "node_id": "3c8b196f-ff16-5b23-8355-1e1449eb50b0",
+              "family": "jie_x",
+              "level": 3
             },
             {
               "index": 517,
@@ -398,189 +412,119 @@
               "title": "第二节 电 报",
               "node_id": "52d717ea-fd01-59af-a40e-d9295f7f5e2a",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 599,
               "title": "第一节 管理机构",
               "node_id": "e8ea0065-ee64-5b2c-8832-dce13890ff3e",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 600,
               "title": "第二节 传输网建设",
               "node_id": "4af4781d-29af-5e08-838b-718a4b82ed44",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 601,
               "title": "第三节 网站建设与信息开发",
               "node_id": "fc842638-3499-51e3-bb09-81aa1188e870",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 602,
               "title": "第四节 计算机维护与开发",
               "node_id": "6abf212b-8d35-5c56-b223-a582c2d0a737",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 604,
               "title": "第九编 口 岸",
               "node_id": "38b76062-af87-5e48-a862-1b9db906b3e6",
               "family": "bian",
-              "level": 6
+              "level": 4
             },
             {
               "index": 665,
               "title": "第一节 建置沿革",
               "node_id": "05377210-ff10-533b-af5a-0cbd06edd5a1",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 666,
               "title": "第二节 自然条件",
               "node_id": "892324e6-9a6e-5031-b266-f75cda8cd2fa",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 667,
               "title": "第三节 城市建设",
               "node_id": "0a60c572-f96f-523a-a895-616e218d1021",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 668,
               "title": "第四节 交通邮电",
               "node_id": "95787b53-8da4-54c6-acc1-77d4eb014008",
               "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 669,
               "title": "第五节 环境保护",
               "node_id": "030ae8a4-08ed-5995-9d26-ef457e2fdc6d",
               "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 707,
-              "title": "第一节 管理机构",
-              "node_id": "9a88f6de-e8d9-5ff0-ab05-bd46ccee77f3",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 708,
-              "title": "第二节 基础设施建设",
-              "node_id": "b6efeeb0-8edb-5d74-864d-9ab4601b15e1",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 709,
-              "title": "第三节 环境保护",
-              "node_id": "a8fe9f93-62ff-5832-985b-4762efe1a14f",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 710,
-              "title": "第四节 经济建设",
-              "node_id": "3f069487-7c43-5578-a103-9f7f63352b2c",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 711,
-              "title": "第五节 社会事业",
-              "node_id": "e222f684-7be9-5ff9-9276-c945adcbda64",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 713,
-              "title": "第一节 管理机构",
-              "node_id": "610f62f3-1f37-5689-9b89-82c746fab86b",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 714,
-              "title": "第二节 基础设施建设",
-              "node_id": "2a47c459-88dc-5b36-9307-ea9303425683",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 715,
-              "title": "第三节 环境保护",
-              "node_id": "3c926f3c-d8a8-5cc1-8d61-87682ae3341b",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 716,
-              "title": "第四节 经济建设",
-              "node_id": "a5702d7b-484a-5932-9e36-d4284591d129",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 718,
-              "title": "第五节 社会事业",
-              "node_id": "a44b2245-facd-5096-bb68-92a1f268c380",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 719,
-              "title": "第一节 山东威海工业园区",
-              "node_id": "5643b17a-5689-5264-918f-f94382ed496f",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 720,
-              "title": "第二节 文登经济开发区",
-              "node_id": "52e2318d-357a-543a-99d1-6df8f3766783",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 721,
-              "title": "第三节 荣成经济开发区",
-              "node_id": "80672a94-a339-5ddd-aae0-f1b2246366da",
-              "family": "jie_x",
-              "level": 5
-            },
-            {
-              "index": 722,
-              "title": "第四节 乳山经济开发区",
-              "node_id": "a72952d1-6347-57af-87a1-3c4fdf23bae3",
-              "family": "jie_x",
-              "level": 5
+              "level": 3
             },
             {
               "index": 663,
               "title": "第十编 区市概况",
               "node_id": "09f944b9-eb1e-5034-8d01-e1dee36de831",
               "family": "bian",
-              "level": 10
+              "level": 4
             },
             {
               "index": 705,
               "title": "第十一编 开发区建设",
               "node_id": "88bedd7c-cba3-5ff7-83c8-293f8bbedda3",
               "family": "bian",
-              "level": 11
+              "level": 3
+            },
+            {
+              "index": 719,
+              "title": "第一节 山东威海工业园区",
+              "node_id": "5643b17a-5689-5264-918f-f94382ed496f",
+              "family": "jie_x",
+              "level": 3
+            },
+            {
+              "index": 720,
+              "title": "第二节 文登经济开发区",
+              "node_id": "52e2318d-357a-543a-99d1-6df8f3766783",
+              "family": "jie_x",
+              "level": 3
+            },
+            {
+              "index": 721,
+              "title": "第三节 荣成经济开发区",
+              "node_id": "80672a94-a339-5ddd-aae0-f1b2246366da",
+              "family": "jie_x",
+              "level": 3
+            },
+            {
+              "index": 722,
+              "title": "第四节 乳山经济开发区",
+              "node_id": "a72952d1-6347-57af-87a1-3c4fdf23bae3",
+              "family": "jie_x",
+              "level": 3
             }
           ]
         }

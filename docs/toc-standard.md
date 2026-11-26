@@ -39,7 +39,7 @@
 | V3 | **层级域**: level 为正整数 | 四本语料无违例 |
 | V4 | **层级致密**: 达到深度 L 的树，1..L 每层至少有一个节点 | 四本全过：年鉴/教材 1–5，市志 1–13。空洞（如跳过 L3）意味着某层的归属判断整层丢失 |
 | V5 | **类型与级别解绑**: 编号家族（含第X编/第X卷）只决定**类型**；类型名永远不得作为**级别**的直接依据，级别一律由结构证据（重启/嵌套/辖区广度）判定 | R19（用户裁决）：旧实现把编/卷挡在编号正则外并用静态 章→级 表，级别靠 viterbi 漂移；`_discover_numbering_scheme` 的章族排序与 `chapter_rank` 已改为重启证据排序，类型→级别的静态绑定只残留在无模型降级 `fallback_depth_table`（待 gold 轮治理） |
-| V6 | **层级连续**（目标契约）: 子节点 level = 父节点 level + 1，禁止 L2→L5 跳层；《大事记》编—年—条目按同一树深度重编号 | R19。实现为 `levels.contiguous`（默认暂 **false**：现行 gold expected 仍编码旧跳层形状，翻转必须走 gold 重 capture + 人工核准；override 试验下四本 jump 全部归零、acc 下降即为 expected 待修订的直接证据） |
+| V6 | **层级连续**（目标契约）: 子节点 level = 父节点 level + 1，禁止 L2→L5 跳层；《大事记》编—年—条目按同一树深度重编号 | R19，已转正：实现为 `levels.contiguous`（默认 true）。gold 四例按修订契约重 capture 为 `-r19` 并人工核准，jump 四例归零；override `{"levels":{"contiguous":false}}` 可逐文档回到旧形状 |
 
 gold 四本的证据测试：`test_gold_cases_pass_the_standard_and_match_the_baseline`。
 
@@ -52,8 +52,9 @@ gold 四本的证据测试：`test_gold_cases_pass_the_standard_and_match_the_ba
   3 / 3 / 0）；旧立场把志书《大事记》与「章 L2→节 L5」读作「结构本身的
   形状、不是缺陷」，该立场**已修订**——跳层是级别由 viterbi 漂移与类型绑级
   造成的残形，不是合法形状。V6 目标形态下子级=父级+1，《大事记》编—年—
-  条目按树深度重编号后同样无跳层。在 `levels.contiguous` 翻转为 true 之前，
-  jump 仍只作 REPORT，不设全局阈值；翻转的准入条件见 §2 V6。
+  条目按树深度重编号后同样无跳层。`levels.contiguous` 已于 R19 翻转为
+  true，jump 自此为硬检查（`test_toc_standard` GOLD_CASES 按 r19 产品
+  校准四例 jump=0），不再只作 REPORT。
 - **深度无上限**: 标准不设 `max_depth`。威海市志《大事记》在旧捕获里到 L13
   （编>年>条目 的深层投影）；V6 连续重编号落地后，同一子树按树深度重编号，
   深度值收缩但语义（编>年>条目）不变。规则包中 `levels.viterbi.max_depth=5`

@@ -1,13 +1,13 @@
 {
   "schema": "popo.structure",
   "schema_version": "1.0",
-  "doc_id": "chubanxue_jichu",
+  "doc_id": "chubanxue_jichu-r19",
   "head": 1,
   "nodes": [
     {
       "node_id": "77bfbde9-b51e-5bb5-98de-c2f4a6582850",
       "title": "序 言",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 3,
@@ -27,7 +27,7 @@
     {
       "node_id": "4eea70cb-00e4-5843-a877-c5fdbfc28416",
       "title": "∗ 本章知识点提要",
-      "level": 3,
+      "level": 2,
       "parent_id": "77bfbde9-b51e-5bb5-98de-c2f4a6582850",
       "anchors": {
         "page": 11,
@@ -47,7 +47,7 @@
     {
       "node_id": "01129857-38ad-579a-8644-b7e2dde99e6b",
       "title": "∗ 本章术语",
-      "level": 3,
+      "level": 2,
       "parent_id": "77bfbde9-b51e-5bb5-98de-c2f4a6582850",
       "anchors": {
         "page": 11,
@@ -62,7 +62,7 @@
     {
       "node_id": "cc45845e-5b1e-5c44-a5de-34ef9da68b32",
       "title": "一、 我国社会主义出版业简史①",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 11,
@@ -75,7 +75,7 @@
     {
       "node_id": "5780110c-fbc2-5dce-9ab0-653620a7156b",
       "title": "1. 苏区出版业",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 12,
@@ -95,7 +95,7 @@
     {
       "node_id": "ffa76eef-6ce5-5b1d-a692-2c467b36aca0",
       "title": "2. 抗日根据地出版业",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 12,
@@ -111,7 +111,7 @@
     {
       "node_id": "eb7d8588-1edd-5b2a-897e-0e4187cdf80e",
       "title": "3. 解放区出版业",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 13,
@@ -125,7 +125,7 @@
     {
       "node_id": "7b9da34e-fdca-5878-9c5d-47c4a136f683",
       "title": "4. 中华人民共和国出版业",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 13,
@@ -142,7 +142,7 @@
     {
       "node_id": "376a9cd0-b29b-59e9-a85e-06f977de812c",
       "title": "二、 我国社会主义出版管理",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 14,
@@ -156,7 +156,7 @@
     {
       "node_id": "b248c765-06f5-56af-bd12-ad37e31e7c5c",
       "title": "1. 坚持党对出版工作的领导",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 14,
@@ -177,7 +177,7 @@
     {
       "node_id": "9930674a-ddba-5532-9c3b-5b0b5d0ccafc",
       "title": "2. 出版业的“二为”方针",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 15,
@@ -206,7 +206,7 @@
     {
       "node_id": "7e23a4c5-765d-551d-a953-95b0fe2f6939",
       "title": "3. 出版业的“双效统一”原则①",
-      "level": 2,
+      "level": 1,
       "parent_id": null,
       "anchors": {
         "page": 18,
@@ -6522,7 +6522,7 @@
     {
       "node_id": "03ea484a-a5be-546b-bd02-a39d20823641",
       "title": "二、 编辑人员构成",
-      "level": 4,
+      "level": 3,
       "parent_id": "b33cb8b8-475c-53ff-afe8-10e23b63eaf0",
       "anchors": {
         "page": 280,
@@ -11719,7 +11719,7 @@
     {
       "node_id": "3b3181a1-8650-58fb-be70-e5d906759fba",
       "title": "五、 西方教育普及与版权法",
-      "level": 3,
+      "level": 2,
       "parent_id": "5ad3b1ca-7237-5cb8-aec2-d8f6a11c98a6",
       "anchors": {
         "page": 488,
@@ -11734,7 +11734,7 @@
     {
       "node_id": "63bc0eb6-467f-565b-899d-66759d0d584c",
       "title": "六、 17—18 世纪其他地区出版业发展",
-      "level": 3,
+      "level": 2,
       "parent_id": "5ad3b1ca-7237-5cb8-aec2-d8f6a11c98a6",
       "anchors": {
         "page": 489,

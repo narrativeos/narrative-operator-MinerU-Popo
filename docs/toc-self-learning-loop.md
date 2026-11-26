@@ -374,6 +374,19 @@ level_jump_violations 43→55（碎数字题出类后相邻层级差变多），
 阈值内但属已知代价，若需收敛另开后续项。TraceView 无需同步（
 `levels.sibling_align` 键白名单早已存在，翻转不新增规则）。
 
+**R19 转正落地（contiguous）**（2026-11-26，用户核准）：
+`levels.contiguous` 翻转为 **true**（键白名单已在 R19 代码轮入
+RULE_SCHEMA，翻转不新增规则，TraceView 无需同步）；四例 gold 按修订
+契约重 capture 为 `-r19` 并逐例人工核准（manifest 只剩 r19，r17 目录
+删除；capture 用 DEFAULT 包 replay 故翻包在先，R17 先例同款）。
+r19 产品四例 jump 全部归零、dense/flat 均过；weihai 分布从 L1-L12 收敛
+到 L1-L6，旧 L7-L12 锚点按树深度重编号。`test_toc_standard` GOLD_CASES
+按 r19 重校准（jump 3/55/2/0→均 0，weihai max_depth 12→6），toc-standard
+V6 与 §3 同步转正。**残余**：威海冻结 input 的 TOC 条目不含编行（提取在
+推理侧），r19 仅保证输入内节点连续，编→L1 断言待对威海 PDF 重跑推理链
+后再 capture；`fallback_depth_table` 的名称绑级行仍存于无模型降级路径
+（待 gold 轮治理）。
+
 **默认与门禁**：新开关默认全部 false=现状（§2.8 行为）；开启须经
 `/toc/evaluate` gold 门禁，验收矩阵=逐环节 × 有/无 TOC ×
 viterbi/pointwise；次序不变量是第一道免费回归。回滚=关掉对应开关，

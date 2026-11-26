@@ -55,10 +55,9 @@ levels:
   sibling_align: true
   # R19 层级连续(docs/toc-standard.md §4 修订;不变式 V6):true 时 rebase 后
   # 每个文本节点 level = 树深度(子=父+1),章L2→节L5 这类跳级不再是
-  # 合法形状。本轮默认 false——gold 四例(尤其威海市志 213+ 节 L5 锚点)
-  # 须按修订契约重捕获并人工重新核准后才翻转默认(人工核准字段永不
-  # 自动迁移)。逐文档试验走 override {"levels": {"contiguous": true}}。
-  contiguous: false
+  # 合法形状。R19 转正:gold 四例已按修订契约重捕获为 r19 并经人工核准。
+  # 逐文档回退走 override {"levels": {"contiguous": false}}。
+  contiguous: true
   # 类型优先层级管线增量开关(docs/toc-self-learning-loop.md §2.9)。默认
   # 全部 false = 现状(§2.8 行为);转正须经 /toc/evaluate gold 门禁。
   # 次序不变量:各级只改 level,绝不动节点位置(rebalance_tree 重挂后按

@@ -1,82 +1,82 @@
 {
   "schema": "popo.revisions",
   "schema_version": "1.0",
-  "doc_id": "chubanxue_jichu_jiaocheng",
+  "doc_id": "chubanxue_jichu_jiaocheng-r19",
   "revisions": [
     {
       "rev": 1,
-      "at": "2026-11-26T00:53:10.698179+00:00",
+      "at": "2026-11-26T03:27:26.946911+00:00",
       "source": "baseline",
       "rule_pack": {
         "pack": "default",
         "schema_version": 1,
-        "fingerprint": "a9124da8e0a7"
+        "fingerprint": "f5aa6901e8b8"
       },
       "overrides": {},
       "level_diff": [],
       "metrics": {
         "level_jump_violations": 0,
-        "l1_share": 0.0038,
+        "l1_share": 0.1098,
         "max_depth": 5,
         "numbering": {
           "mode": "flat",
-          "checked": 36,
+          "checked": 37,
           "violations": [
             {
               "index": 68,
               "title": "第一节 出版的文化本质与定位",
               "node_id": "c6ff364f-da0b-5756-9a1e-7edf69448c19",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 74,
               "title": "第二节 中华优秀出版传统及其文化积淀",
               "node_id": "edb91fda-d832-5d7c-9e11-5ca3eb68da8e",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 80,
               "title": "第三节 红色出版文化及其初心使命",
               "node_id": "8c42fc6a-5400-5088-a246-ea031244b44b",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 101,
               "title": "第一节 出版资源概述",
               "node_id": "9fe1e4d8-b1df-56dd-ad36-3b5d6c467627",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 108,
               "title": "第二节 出版内容资源",
               "node_id": "8f5cf94b-e3da-53eb-bc9b-5997eb15fc8d",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 119,
               "title": "第三节 出版版权资源",
               "node_id": "5d89a123-5f7f-5970-8747-9d96d11cb4dc",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 131,
               "title": "第四节 出版人才资源",
               "node_id": "2dd13657-fa6a-5114-8aa7-5f36d9509982",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 135,
               "title": "第五节 出版资源配置",
               "node_id": "bb18a28c-d881-58f4-8e0e-9fca989e6acb",
               "family": "jie_x",
-              "level": 2
+              "level": 1
             },
             {
               "index": 223,
