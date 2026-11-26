@@ -182,6 +182,29 @@ check("Paren ordinal below cnnum",
       _lv.get("（一）内涵的界定", 0) > _lv.get("一、出版的内涵", 99) > 0,
       f"got {[(e['title'], e['level']) for e in cn4_entries]}")
 
+# R2: a bare numbered 卷/编 header ("第一卷", page=0) is a numbered section
+# title, not a location sub-header — its level must come from the numbering
+# model, never from the location heuristic (威海市志卷题头误标 is_location).
+r2_blocks = [
+    {"id": 0, "type": "title", "content": "第一卷", "page": 1, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+    {"id": 1, "type": "text", "content": "第一章 建置区划 …… 12", "page": 1, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+]
+r2_entries = extract_toc_entries_from_blocks(r2_blocks)
+_juan_e = next((e for e in r2_entries if e["title"] == "第一卷"), None)
+check("Numbered 卷 header never location", _juan_e is not None
+      and not _juan_e.get("is_location")
+      and _juan_e.get("level_source") != "location_subheader",
+      f"got {_juan_e}")
+# Unit level: city names stay locations, numbered headers never are.
+from page_type_detect.toc_entries import _is_location_subheader
+_self = {"title": "北京", "page": 0}
+_follow = [_self, {"title": "第一章 建置区划", "page": 12}]
+check("R2 rejects numbered section headers",
+      not _is_location_subheader("第一卷", {"page": 0}, _follow, 0)
+      and not _is_location_subheader("第三编", {"page": 0}, _follow, 0))
+check("Bare city name still location",
+      _is_location_subheader("北京", _self, _follow, 0))
+
 # ── _validate_toc_levels (回归检验) ─────────────────────────
 print("\n_validate_toc_levels")
 

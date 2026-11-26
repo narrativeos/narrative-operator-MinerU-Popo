@@ -20,6 +20,9 @@ _MAGAZINE_PAGE_PREFIX_PATTERN = re.compile(r'^0\d{2}\s')
 # These act as category headers within sections like "专题/Feature"
 # Common Chinese city names for pattern matching
 _LOCATION_CANDIDATE_PATTERN = re.compile(r'^[\u4e00-\u9fff]{2,4}\s*$')
+# Numbered section prefixes like "第一卷"/"第三编" — type-detection signal,
+# never a location name (shares the char class with TOC_LINE_PATTERN).
+_NUMBERED_SECTION_HEADER_RE = re.compile(r"^第[一二三四五六七八九十百千\d]+[篇章节部编卷]\s*$")
 
 
 # R5: Colon-separated sub-topic: "胜芳：运河边的商贸老时光"
@@ -704,9 +707,15 @@ def _is_location_subheader(title: str, entry: dict, entries: list, index: int) -
     - 2-4 Chinese characters (e.g., "北京", "黄山", "曲阜", "蚌埠")
     - No page number (page=0)
     - Followed by 1+ article entries with page numbers
+
+    Numbered section prefixes ("第一卷", "第三编" …) are never locations:
+    they carry explicit numbering, so their level must come from the
+    numbering model, not from the location heuristic.
     """
     title = title.strip()
     if not _LOCATION_CANDIDATE_PATTERN.match(title):
+        return False
+    if _NUMBERED_SECTION_HEADER_RE.match(title):
         return False
     if entry.get("page", 0) != 0:
         return False
