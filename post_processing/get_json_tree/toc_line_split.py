@@ -1,0 +1,371 @@
+"""R23: materialize missing TOC headings at their verbatim body line (P3).
+
+Root cause (``jiaoduitong-r22``: 28 TOC-listed missing; ``jixie77552-r22``:
+40 of 286; some of ``jixie74324-r22``): the TOC lists a numbered heading,
+the body prints the line verbatim, yet the aligner anchors the entry to
+nothing and the tree shows no node.  R21's skeleton deliberately leaves
+such in-slice unlinked entries alone (fabricating a node mid-body needs
+more than a TOC listing).  This module is the P3 case R21 deferred: when
+the body actually prints the heading line, materializing the node AT
+THAT LINE is not fabrication — the line's position is the node's
+position.
+
+R22 ran the same dictionary lookup on the element list BEFORE alignment
+and fired on every entry that lacked a similar BODY TITLE ELEMENT
+(``_lcs_ratio`` >= 0.85).  That gate is stricter than the aligner's own
+matching: every R22-regressed entry already had its node in the tree
+(weihai 第一章 linked at score .75; 第三章/第四章 anchored by the
+aligner's containment matcher; chubanxue 第七章/第十八章 linked at
+.95) yet passed the element-stage gate, and converting their lines
+pre-alignment re-ran construct + level correction over the whole tree —
+which shifted subtree levels (14 drifts in weihai, 5 in chubanxue, 2
+nodes destroyed in jixie74324).  R23 asks the aligner instead: an entry
+materializes only when it has no ``node_ids`` AND no in-tree title
+node matches it under a containment-or-0.85 matcher.  The edit is
+in-place in the finished tree — no re-construct, no re-level, no node
+moves — so an entry the aligner already anchored cannot be touched by
+construction, structurally rather than by another heuristic threshold.
+
+Site rules carried from R22: the line EQUALS the entry title after
+whitespace-stripped normalization (a "line" ends at a newline or at the
+``<|txt_split|>`` paragraph marker the tree keeps inside node content;
+in a built tree the body text rides in the titled nodes' own content); it must occur exactly once across
+the book (TOC and body page numbers disagree by the printed-page
+offset, so the unique hit is not page-gated; a multi-page hit
+materializes nowhere unless one occurrence sits on the entry's own
+page(s)); a site on the entry's TOC page that is not a body page is the
+TOC listing line, not the heading it lists (TOC extraction can write
+the trailing page number into the entry title, letting the listing
+line match the entry key exactly); and the line's numbering must
+continue the document position, so a cross-reference line printed
+inside chapter 6 does not materialize there.
+
+``level`` follows R21's derivation: the TOC entry's level when
+plausible, a dotted number's own depth when the TOC sits above it, 1
+otherwise.  A standalone line's node is converted in place; a line
+embedded in a multi-line node is split in place, the materialized title
+and the text parts joining the head of the node's children (in document
+order the node's content precedes its children); the title part
+carries no block ids so the second ``finalize_node_ids`` assigns it a
+fresh id and remaps every entry reference in one pass (R21's contract).
+
+Gated by ``tree.toc_line_text_split``; off, the pass is not called at
+all, so the tree stays byte-for-byte.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+
+from .node_ids import _lcs_ratio, _normalize_title
+from toc_rules import get_rule
+
+__all__ = ["materialize_toc_lines_in_tree"]
+
+_HEADING_SHAPE = re.compile(r"^(?:[0-9]+(?:[.\s]|$)|第\s*[0-9一二三四五六七八九十百千两]+[章回节篇卷部]|附\s*录)")
+_LINE_END = re.compile(r"\n|<\|txt_split\|>")
+_TITLE_SIMILAR = 0.85
+_MIN_TITLE_CHARS = 4
+_CN_DIGITS = {"零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+              "六": 6, "七": 7, "八": 8, "九": 9}
+_CN_NUMBER = re.compile(r"^第\s*([0-9]+|[零一二三四五六七八九十百]+)\s*([章篇卷编回节部])")
+_APP_NUMBER = re.compile(r"^附录\s*[A-Z]?")
+_INT_CHAIN = re.compile(r"^([0-9]+(?:\.[0-9]+)*)(?=[.。\s]|$|[\u4e00-\u9fff])")
+
+
+def _cn_to_int(text: str) -> int | None:
+    if text.isdigit():
+        return int(text)
+    if "百" in text:
+        head, _, tail = text.partition("百")
+        high = _CN_DIGITS.get(head, 1) * 100 if head else 100
+        return high + (_cn_to_int(tail) or 0)
+    if "十" in text:
+        head, _, tail = text.partition("十")
+        return (_CN_DIGITS.get(head, 1) if head else 1) * 10 + (_CN_DIGITS.get(tail, 0) if tail else 0)
+    return _CN_DIGITS.get(text)
+
+
+def _chain(probe: str) -> tuple:
+    """Numbering chain for context checks.
+
+    ``("i", 5, 2, 1)`` dotted/int family, ``("c", 9, "章")`` chapter family,
+    ``("a",)`` front/back matter, ``("x",)`` shape passed but unparsable.
+    """
+    match = _INT_CHAIN.match(probe)
+    if match:
+        return ("i", *(int(part) for part in match.group(1).split(".")))
+    match = _CN_NUMBER.match(probe)
+    if match:
+        number = _cn_to_int(match.group(1))
+        return ("c", number if number is not None else -1, match.group(2))
+    if _APP_NUMBER.match(probe):
+        return ("a",)
+    return ("x",)
+
+
+def _continues(line_chain: tuple, last_chain: tuple | None) -> bool:
+    """Numbering continuity against the running document position.
+
+    A heading line must continue the numbering of the last title seen
+    (same family, lexicographic continuation, descendant or restart),
+    the same guard R22 used: it keeps a cross-reference line like
+    ``3.3.10 …`` printed inside chapter 6 from materializing there,
+    while ``5.2.1.1`` under ``5.2`` or ``7.x`` under ``第7章`` stay
+    allowed.
+    """
+    if last_chain is None:
+        return True
+    if line_chain[0] == "a":
+        return True
+    if line_chain[0] == "x" or last_chain[0] in ("x", "a"):
+        return True
+    if line_chain[0] == "i" and last_chain[0] == "i":
+        for line_part, last_part in zip(line_chain[1:], last_chain[1:]):
+            if line_part != last_part:
+                return line_part > last_part
+        return True
+    if line_chain[0] == "i" and last_chain[0] == "c":
+        return line_chain[1] == last_chain[1]
+    if line_chain[0] == "c" and last_chain[0] == "c":
+        if line_chain[2] != last_chain[2]:
+            return False
+        return line_chain[1] < 0 or last_chain[1] < 0 or line_chain[1] >= last_chain[1]
+    if line_chain[0] == "c" and last_chain[0] == "i":
+        return True
+    return True
+
+
+def _wsn(text: str) -> str:
+    """Whitespace-stripped normalized title for exact line comparison."""
+    return re.sub(r"\s+", "", _normalize_title(text))
+
+
+def _line_tokens(content: str) -> list[tuple[str, str]]:
+    """(text, terminator) tokens; built trees separate lines by newlines AND
+    by the ``<|txt_split|>`` paragraph marker, not newlines alone."""
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    for match in _LINE_END.finditer(content):
+        tokens.append((content[pos:match.start()], match.group(0)))
+        pos = match.end()
+    if pos < len(content):
+        tokens.append((content[pos:], ""))
+    return tokens
+
+
+def _matches_tree(wsn: str, other: str, wchain: tuple, tchain: tuple) -> bool:
+    """Containment-or-similarity match against an in-tree title.
+
+    The aligner's matcher accepts containment where R22's plain
+    ``_lcs_ratio`` gate missed a titled node that printed the entry with
+    a suffix (weihai 第三章) and the split then re-raced it.  Numbering
+    must agree first: normalization drops dots, so ``9.1 概述`` and
+    ``9 概述`` score 0.89 LCS yet are different headings — a chain in
+    strict prefix relation is a different node, not coverage.
+    """
+    if not wsn or not other:
+        return False
+    if wchain != tchain and wchain[0] != "x" and tchain[0] not in ("x", "a"):
+        return False
+    if wsn in other or other in wsn:
+        return True
+    return _lcs_ratio(wsn, other) >= _TITLE_SIMILAR
+
+
+def _node_pages(node: dict) -> set[int]:
+    pages: set[int] = set()
+    for loc in node.get("location", []) or []:
+        if isinstance(loc, dict) and isinstance(loc.get("page"), int) and loc["page"] > 0:
+            pages.add(loc["page"])
+    return pages
+
+
+def _entry_pages(entry: dict, key: str) -> set[int]:
+    page = entry.get(key)
+    return {page} if isinstance(page, int) and page > 0 else set()
+
+
+def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], set[int]]]:
+    """Original entries the aligner did not anchor, keyed by normalized title.
+
+    The ``node_ids`` test is the aligner's own verdict, which R22's
+    element-stage title-shape test only approximated.  The match key is
+    the fully normalized title (dots included, matching how body lines
+    normalize); the shape guard and level use the whitespace-only probe
+    because _normalize_title strips the dots that make dotted numbering
+    recognizable.
+    """
+    wanted: dict[str, tuple[str, int, set[int], set[int]]] = {}
+    for entry in entries:
+        if entry.get("source", "original") != "original" or entry.get("node_ids"):
+            continue
+        title = str(entry.get("title", ""))
+        probe = re.sub(r"\s+", "", title)
+        wsn = _wsn(title)
+        if not wsn or len(probe) < _MIN_TITLE_CHARS or not _HEADING_SHAPE.match(probe):
+            continue
+        level = entry.get("level")
+        level = level if isinstance(level, int) and 1 <= level <= 12 else 1
+        number = re.match(r"^[0-9]+(?:\.[0-9]+)+", probe)
+        if number:
+            level = max(level, number.group(0).count(".") + 1)
+        toc_pages = _entry_pages(entry, "page")
+        body_pages = _entry_pages(entry, "content_page")
+        wanted.setdefault(wsn, (probe, level, toc_pages, body_pages))
+    return wanted
+
+
+def _iter_text_sites(tree: dict, wanted: dict) -> list:
+    """Pre-order visits: ('TITLE'/'TEXT', node, pages, content, hits).
+
+    The walk keeps the document order R22's linear element order gave
+    the continuity context: every node's own text is visited before its
+    children, titles before their subtrees.
+    """
+    out: list = []
+
+    def _walk(nodes: list) -> None:
+        for node in nodes:
+            title = str(node.get("title", "") or "").strip()
+            content = str(node.get("content", "") or "")
+            hits: dict[str, int] = {}
+            pages: set[int] = set()
+            if content:
+                pages = _node_pages(node)
+                for text, _term in _line_tokens(content):
+                    wsn = _wsn(text)
+                    if wsn not in wanted:
+                        continue
+                    _probe, _level, toc_pages, body_pages = wanted[wsn]
+                    if pages and pages & toc_pages and not pages & body_pages:
+                        continue  # the TOC page's own listing line
+                    hits[wsn] = hits.get(wsn, 0) + 1
+            out.append(("TITLE" if title else "TEXT", node, pages, content, hits))
+            _walk(node.get("children", []) or [])
+
+    _walk(tree.get("children", []) or [])
+    return out
+
+
+def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
+    """Materialize unlinked TOC entries at their verbatim body line.
+
+    No-op when the switch is off or no TOC data is present, so the
+    call site in ``build_tree_from_raw`` stays unconditional (R21's
+    pattern).
+    """
+    if not get_rule("tree.toc_line_text_split") or not toc_data:
+        return tree
+    entries = toc_data.get("entries") or []
+    wanted = _target_entries(entries)
+    if not wanted or not tree:
+        return tree
+
+    sites_and_titles = _iter_text_sites(tree, wanted)
+
+    # in-tree title coverage: the aligner already anchored it, or the
+    # line's node is already titled — R22's stricter element matcher
+    # missed exactly these and re-raced the aligner
+    for kind, node, _pages, _content, _hits in sites_and_titles:
+        if kind != "TITLE":
+            continue
+        twsn = _wsn(node["title"])
+        tchain = _chain(re.sub(r"\s+", "", node["title"]))
+        for wsn in list(wanted):
+            if _matches_tree(wsn, twsn, _chain(wanted[wsn][0]), tchain):
+                del wanted[wsn]
+    if not wanted:
+        return tree
+
+    # book-wide line counts (pre-order sites carry the whole book; in a
+    # built tree the body text lives in the titled nodes' content, so
+    # every visit's hits count, not just bare text nodes)
+    book_counts: dict[str, int] = {}
+    for _kind, _node, _p, _c, hits in sites_and_titles:
+        for wsn, count in hits.items():
+            book_counts[wsn] = book_counts.get(wsn, 0) + count
+
+    last_chain: tuple | None = None
+    for kind, node, pages, content, hits in sites_and_titles:
+        if kind == "TITLE":
+            last_chain = _chain(re.sub(r"\s+", "", node["title"]))
+        if not hits:
+            continue
+        keep: dict[str, tuple[int, set[int]]] = {}
+        for wsn in hits:
+            entry_wanted = wanted.get(wsn)
+            if entry_wanted is None:
+                continue  # covered by an in-tree title after the scan
+            probe, level, toc_pages, body_pages = entry_wanted
+            if not _continues(_chain(probe), last_chain):
+                continue
+            if book_counts.get(wsn, 0) == 1 or pages & (toc_pages | body_pages):
+                keep[wsn] = (level, pages)
+        if not keep:
+            continue
+        wanted_keys = set(keep)
+        parts = _split_lines(content, wanted_keys)
+        if not any(kind_part == "title" for kind_part, _ in parts):
+            continue
+        own_title = str(node.get("title", "") or "").strip()
+        # A titled node's own heading survives the split: the node stays
+        # the prefix (title intact) and every following part is spliced in
+        # at the head of its children — in document order the node's
+        # content lines come after its own title and BEFORE its children,
+        # and in a built tree the body text IS the heading node's own
+        # content.  An untitled node is edited in place at position 0.
+        node_is_prefix = own_title != ""
+        if node_is_prefix:
+            if parts[0][0] == "keep":
+                node["content"] = parts[0][1]
+                parts = parts[1:]
+            else:
+                node["content"] = ""
+        replacements: list[dict] = []
+        for position, (kind_part, text) in enumerate(parts):
+            if position == 0 and not node_is_prefix:
+                part = node
+            else:
+                part = dict(node)
+                part["title"] = ""
+                part["children"] = []  # children belong to the node itself
+                part.pop("toc_line_split", None)
+            if kind_part == "keep":
+                part["content"] = text
+            else:
+                part["title"] = text.strip()
+                part["content"] = ""
+                part["level"] = keep[_wsn(text)][0]
+                part["block_ids"] = []
+                part["toc_line_split"] = True
+                last_chain = _chain(re.sub(r"\s+", "", text))
+                if os.environ.get("R23_DEBUG"):
+                    print("[R23 split]", sorted(pages), part["level"], repr(text[:40]),
+                          "last=", last_chain)
+            if part is not node:
+                part["location"] = [dict(loc) for loc in part.get("location", []) or []]
+                replacements.append(part)
+        node.setdefault("children", [])
+        node["children"][0:0] = replacements
+    return tree
+
+
+def _split_lines(content: str, wanted: set[str]) -> list[tuple[str, str]]:
+    """(kind, text) parts: 'keep' keeps text verbatim, 'title' one heading line."""
+    parts: list[tuple[str, str]] = []
+    buffer: list[str] = []
+    for text, term in _line_tokens(content):
+        if _wsn(text) in wanted:
+            if buffer:
+                if term:
+                    buffer[-1] = buffer[-1][:-len(term)]  # boundary separator is not text
+                parts.append(("keep", "".join(buffer)))
+                buffer = []
+            parts.append(("title", text))
+        else:
+            buffer.append(text + term)
+    if buffer:
+        parts.append(("keep", "".join(buffer)))
+    return parts

@@ -46,6 +46,7 @@ from .sibling_align import (  # noqa: F401
     run_class_level_pipeline,
     validate_class_sequence,
 )
+from .toc_line_split import materialize_toc_lines_in_tree  # noqa: F401
 from .toc_skeleton import materialize_toc_skeleton  # noqa: F401
 from .toc_align import (  # noqa: F401
     _ALIGN_PAGE_OUTLIER_MARGIN,

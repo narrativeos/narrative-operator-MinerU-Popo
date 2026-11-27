@@ -107,6 +107,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 默认 false:保留现状,转正须经 /toc/evaluate gold 门禁。
     "tree.numbered_fragment_merge": {"type": "bool"},
     "tree.toc_skeleton_materialize": {"type": "bool"},
+    "tree.toc_line_text_split": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

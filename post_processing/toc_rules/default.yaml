@@ -194,3 +194,8 @@ tree:
   # 条目锚既有正文节点并按 TOC 父链重锚(level 随父+1 平移)。in-slice
   # 未链接条目不物化(缺题头归 P3)。默认 false,转正须 gold 门禁。
   toc_skeleton_materialize: false
+  # R23 TOC 行物化:对齐后仍未链接的目录条目,若其题头行在正文原样
+  # 出现且全书唯一(或多命中恰有一处在条目页),就在该行位置就地生成
+  # 标题节点(level 取 TOC 层级、点号深度托底;目录页自身列表行不算正文行)。默认 false,
+  # 转正须 gold 门禁。
+  toc_line_text_split: false

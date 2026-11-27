@@ -11,6 +11,7 @@ from extract_ordered_lists import extract_ordered_lists
 from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
+from .toc_line_split import materialize_toc_lines_in_tree
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
@@ -628,6 +629,15 @@ def build_tree_from_raw(raw_data):
     # Runs after the LAST rebalance (document-order re-nesting would
     # otherwise undo it) and before the second finalize assigns node ids.
     text_tree = materialize_toc_skeleton(text_tree, toc_data)
+
+    # ── R23 TOC line materialize (tree.toc_line_text_split) ───────
+    # In-slice P3: unlinked entries whose line the body prints verbatim
+    # materialize at that line's position (level: TOC level, dotted depth
+    # floors it).
+    # Runs after the final align so the gate is the aligner's own
+    # linked-state verdict, and before the second finalize assigns ids
+    # to the nodes created here.
+    text_tree = materialize_toc_lines_in_tree(text_tree, toc_data)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered
