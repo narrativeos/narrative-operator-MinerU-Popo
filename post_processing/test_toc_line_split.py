@@ -302,7 +302,7 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
           and _kids[0].get("toc_line_split") is True and _kids[0]["level"] == 3, _kids)
     check("rest text follows the inline title", _kids[1]["content"] == "文字标点差错包括如下。", _kids)
 
-    print("\nR24-A guards: multi-heading lines and table cells stay whole")
+    print("\nR24-A guards: multi-heading lines stay whole; R25-A moved cell sites into scope")
     _para = node(content="1.1 A篇1.2 B篇内容续写。", page=5)
     _tree = tree(_para)
     materialize_toc_lines_in_tree(_tree,
@@ -312,7 +312,11 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
     _para = node(content="<table><tr><td>1.1.3 铁合金的分类铁合金的分类见表1-5。", page=16)
     _tree = tree(_para)
     materialize_toc_lines_in_tree(_tree, toc(entry("1.1.3 铁合金的分类", content_page=16, level=4)))
-    check("table cell line stays out of scope", not split_nodes(_tree), _para["content"][:30])
+    _kids = _para["children"]
+    check("R25-A in the default pack the cell heading cuts at the label tail",
+          len(_kids) == 2 and _para["content"] == "<table><tr><td>"
+          and _kids[0]["title"] == "1.1.3 铁合金的分类" and _kids[0]["level"] == 4
+          and _kids[1]["content"] == "铁合金的分类见表1-5。", (_para["content"], _kids))
     _para = node(content="1.2 适用范围正文继续。", page=6)
     _tree = tree(node(title="1.2 适用范围", level=2, children=[_para]))
     materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=6)))
@@ -488,6 +492,94 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
     check("on: table-like numeric rows are never targeted",
           not split_nodes(_t2) and _t2["children"][0]["content"] == "7-34\n126～179\n",
           split_nodes(_t2))
+
+# ── 14. R25-A site expansion: mid-line / relaxed-guard cuts ─────
+print("\nR25-A: switch off leaves cell and page-number-rest sites whole (R24-C byte-for-byte)")
+with use_pack({"tree": {"toc_line_site_expand": False}}):
+    _cell = node(content="<tr><td>716</td><td>7.4.23 合金结构钢薄钢板</td></tr>", page=140)
+    _rest = node(content="21.3.6 频率元件用恒弹性合金 3J53和3J58 1072", page=1065)
+    _tree = tree(_cell, _rest)
+    materialize_toc_lines_in_tree(_tree, toc(
+        entry("7.4.23 合金结构钢薄钢板", content_page=140, level=4),
+        entry("21.3.6 频率元件用恒弹性合金 3J53和3J58", content_page=1065, level=4)))
+    check("off: table cell site stays R24-C whole", not split_nodes(_tree), _cell["content"][:30])
+    check("off: page-number rest guard refuses the N2 line", not split_nodes(_tree), _rest["content"])
+
+with use_pack({"tree": {"toc_line_site_expand": True}}):
+    print("\nR25-A: the table cell heading cuts at its delimiter boundaries")
+    _cell = node(content="<tr><td>716</td><td>7.4.23 合金结构钢薄钢板</td></tr>", page=140)
+    _tree = tree(_cell)
+    materialize_toc_lines_in_tree(_tree, toc(entry("7.4.23 合金结构钢薄钢板", content_page=140, level=4)))
+    _kids = _cell["children"]
+    check("cell: cell head stays text", _cell["content"] == "<tr><td>716</td><td>", _cell["content"])
+    check("cell: clean title materialized", len(_kids) == 2
+          and _kids[0]["title"] == "7.4.23 合金结构钢薄钢板"
+          and _kids[0].get("toc_line_split") is True and _kids[0]["level"] == 4, _kids)
+    check("cell: trailing markup kept as text", _kids[1]["content"] == "</td></tr>", _kids)
+
+    print("\nR25-A: the pure-page-number rest cuts at the line start")
+    _rest = node(content="21.3.6 频率元件用恒弹性合金 3J53和3J58 1072", page=1065)
+    _tree = tree(_rest)
+    materialize_toc_lines_in_tree(_tree, toc(
+        entry("21.3.6 频率元件用恒弹性合金 3J53和3J58", content_page=1065, level=4)))
+    _kids = _rest["children"]
+    check("N2: title in place at the line", _rest["title"] == "21.3.6 频率元件用恒弹性合金 3J53和3J58"
+          and _rest.get("toc_line_split") is True, (_rest["title"], _rest.get("toc_line_split")))
+    check("N2: the page number survives as text", len(_kids) == 1 and "1072" in _kids[0]["content"], _kids)
+
+    print("\nR25-A boundary guards: prose, glued listings and 第-class stay whole")
+    _para = node(content="其晶粒度按 7.4.5 的规定检验。", page=141)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(entry("7.4.5 钢的淬透性", content_page=141, level=4)))
+    check("cross-reference after CJK never cuts", not split_nodes(_tree), _para["content"])
+    _para = node(content="7.4.23合金结构钢薄钢板7.4.24低碳钢冷轧钢带。", page=142)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(
+        entry("7.4.23 合金结构钢薄钢板", content_page=142, level=4),
+        entry("7.4.24 低碳钢冷轧钢带", content_page=142, level=4)))
+    check("rest starting with another key stays whole", not split_nodes(_tree), _para["content"])
+    _para = node(content="前述内容如下。第7章 总则。", page=143)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(entry("第7章 总则", content_page=143, level=1)))
+    check("第-class mid-line is R25-B scope, not cut here", not split_nodes(_tree), _para["content"])
+
+    print("\nR25-A a glued-after-sentence site cuts at the sentence delimiter")
+    _para = node(title="7.4 合金结构钢", level=2,
+                 content="合金结构钢的牌号见下表。7.4.24 低碳钢冷轧钢带的规格见表11-37。", page=144)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(entry("7.4.24 低碳钢冷轧钢带", content_page=144, level=4)))
+    _kids = _para["children"]
+    check("titled node keeps head sentence", _para["content"] == "合金结构钢的牌号见下表。", _para["content"])
+    check("glued heading becomes node", len(_kids) == 2
+          and _kids[0]["title"] == "7.4.24 低碳钢冷轧钢带" and _kids[0]["level"] == 4
+          and _kids[1]["content"] == "的规格见表11-37。", _kids)
+
+    print("\nR25-A: a heading between number tokens in a table row cuts at the space boundary")
+    _row = node(content="其成分含量 ≤ 0.50 4.2.14 铌铁 铌铁的牌号和用途见表4-9。", page=70)
+    _tree = tree(_row)
+    materialize_toc_lines_in_tree(_tree, toc(entry("4.2.14 铌铁", content_page=70, level=4)))
+    _kids = _row["children"]
+    check("number-token boundary: data head stays text", "0.50" in _row["content"]
+          and "铌铁" not in _row["content"], _row["content"])
+    check("number-token boundary: title cut mid-line", len(_kids) == 2
+          and _kids[0]["title"] == "4.2.14 铌铁" and _kids[0]["level"] == 4
+          and "铌铁的牌号" in _kids[1]["content"], _kids)
+
+    print("\nR25-A a number glued into the data digits still never cuts")
+    _row = node(content="其成分含量0.504.2.14 铌铁。", page=71)
+    _tree = tree(_row)
+    materialize_toc_lines_in_tree(_tree, toc(entry("4.2.14 铌铁", content_page=71, level=4)))
+    check("glued digit run is one number, no cut", not split_nodes(_tree), _row["content"])
+
+    print("\nR25-A the cut title rides the sequence even in a table-typed host")
+    _tab = node(content="<table><tr><td>716</td><td>7.4.23 合金结构钢薄钢板</td></tr></table>", page=140)
+    _tab["type"] = "table"
+    _tree = tree(_tab)
+    materialize_toc_lines_in_tree(_tree, toc(entry("7.4.23 合金结构钢薄钢板", content_page=140, level=4)))
+    _kids = _tab["children"]
+    check("host stays table, title part becomes text", _tab["type"] == "table"
+          and _kids[0]["type"] == "text" and _kids[0]["title"] == "7.4.23 合金结构钢薄钢板"
+          and _kids[1]["type"] == "table", [_k.get("type") for _k in _kids])
 
 print(f"\n{PASS} passed, {FAIL} failed")
 

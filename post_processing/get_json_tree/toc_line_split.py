@@ -80,6 +80,23 @@ numbering with whitespace after the dots ('16. 2 锡锭'; see
 ``toc_linking``) — those two land flagless, ablation-proven drift-free.
 Overridden off, coverage and splitting are R24-B's byte-for-byte.
 
+R25-A (``tree.toc_line_site_expand``): the body also prints the heading
+NOT at a line start — inside table markup cells
+('<td>716</td><td>7.4.23合金结构钢薄钢板</td>'), glued right after the
+previous sentence ('…规格见表11-37。7.4.24 低碳钢冷轧钢带…'), and the
+trailing-page-number line the R24-A rest guard refuses
+('21.3.6 频率元件用恒弹性合金 3J53 和3J58 1072' — the rest is only a
+page number, the body print itself).  With the switch on such sites
+count and cut too: the cut must start at a delimiter (line start,
+markup end, sentence punctuation — never after CJK, a letter or a
+digit, which rejects the '按 7.4.5 的规定' cross-reference and the
+listing-line page-number class), the rest must not start directly
+with another wanted key, and the line-start branch only relaxes the
+rest guard when the rest is a pure page number.  Every R23/R24 gate
+(unique-or-page-gated, TOC-page exemption, continuity) stays in
+force; overridden off, counting and splitting are R24-C's
+byte-for-byte.
+
 ``level`` follows R21's derivation: the TOC entry's level when
 plausible, a dotted number's own depth when the TOC sits above it, 1
 otherwise.  A standalone line's node is converted in place; a line
@@ -108,6 +125,9 @@ __all__ = ["materialize_toc_lines_in_tree"]
 
 _HEADING_SHAPE = re.compile(r"^(?:[0-9]+(?:[.\s]|[章回节篇卷部]|$)|第\s*[0-9一二三四五六七八九十百千两]+[章回节篇卷部]|附\s*录)")
 _LINE_END = re.compile(r"\n|<\|txt_split\|>")
+_TAG = re.compile(r"<[^>]*>")
+_SITE_DIGIT = re.compile(r"\d")
+_SITE_DELIMS = set(">。；：:，,、.!?！？（）()【】[]《》「」『』")
 _INLINE_REST_GUARD = re.compile(r"^(?:[0-9]|第|附)")
 _TITLE_SIMILAR = 0.85
 _MIN_TITLE_CHARS = 4
@@ -411,7 +431,66 @@ def _target_entries(entries: list[dict], offset: int | None = None) -> dict[str,
     return wanted
 
 
-def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False) -> list:
+def _site_cut(text: str, w: str, wanted: dict | set) -> tuple[str, int, int]:
+    """R25-A: (key, raw start, raw end) for a mid-line / relaxed-guard hit.
+
+    Two branches, both gated further by the R23 site machinery:
+    the R24-A line-start hit refused ONLY by the rest guard because a
+    bare page number trails it (the body print of the heading), and a
+    wanted key starting at a delimiter boundary mid-line — line start,
+    markup end or sentence punctuation, or whitespace after an ENDED
+    number token (table rows print the heading between numeric data:
+    '…0.50 4.2.14 铌铁…'; a digit glued with no space is still inside
+    its number, and after CJK / a letter is prose, so '按 7.4.5 的
+    规定' and '含量0.504.2.14' cannot cut).  The rest may not start
+    directly with another wanted key: that is the multi-heading
+    listing-line class the R24-A guard keeps refusing.  ``wanted`` may
+    be the entries dict or the kept-keys set — only keys are read.
+    The key scan is capped by the longest wanted key: _normalize_title
+    drops the dots, so a dotted heading is only a few normalized chars
+    shorter than its raw form and no cut can end past the longest key.
+    """
+    for kw in wanted:
+        if len(kw) >= 3 and w.startswith(kw) and len(w) > len(kw):
+            rest = w[len(kw):]
+            if (len(rest) <= 4 and rest.isdigit()
+                    and not any(k2 != kw and len(k2) >= 3 and rest.startswith(k2) for k2 in wanted)):
+                cut = _cut_after_title(text, w, kw)
+                if cut:
+                    return kw, 0, cut
+    max_kw = max((len(k) for k in wanted if len(k) >= 3), default=0)
+    best: tuple[str, int, int] | None = None
+    for m in _SITE_DIGIT.finditer(text):
+        i = m.start()
+        if i and text[i - 1].isdigit():
+            continue  # inside a digit run — no boundary
+        j = i - 1
+        while j >= 0 and text[j].isspace():
+            j -= 1
+        # a digit that ENDED an earlier data token leaves a boundary (the
+        # space separates it from this number); a glued digit is the same
+        # number and CJK / a letter is prose
+        if j >= 0 and text[j] not in _SITE_DELIMS and not text[j].isdigit():
+            continue
+        for k in range(i + 4, min(i + 90, len(text)) + 1):
+            kw = _wsn(text[i:k])
+            if len(kw) < 3:
+                continue
+            if kw in wanted:
+                rest_w = _wsn(text[k:])
+                if any(k2 != kw and len(k2) >= 3 and rest_w.startswith(k2) for k2 in wanted):
+                    break  # second heading glued on — listing line
+                if best is None or len(kw) > len(best[0]):
+                    best = (kw, i, k)
+            if len(kw) >= max_kw:  # no wanted key runs longer than this
+                break
+        if best is not None and len(best[0]) >= max_kw:
+            break  # longest possible key already found
+    return best or ("", 0, 0)
+
+
+def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
+                     site: bool = False) -> list:
     """Pre-order visits: ('TITLE'/'TEXT', node, pages, content, hits).
 
     The walk keeps the document order R22's linear element order gave
@@ -443,6 +522,8 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False) -> list:
                     if not inline:
                         continue
                     hit_kw = _inline_hit(wsn, wanted, text)
+                    if not hit_kw and site:
+                        hit_kw, _s, _k = _site_cut(text, wsn, wanted)
                     if not hit_kw:
                         continue
                     _probe, _level, toc_pages, body_pages = wanted[hit_kw]
@@ -477,6 +558,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     if not toc_data:
         return tree
     inline = bool(get_rule("tree.toc_inline_title_split"))
+    site = inline and bool(get_rule("tree.toc_line_site_expand"))
     page_fix = bool(get_rule("tree.toc_body_page_offset"))
     entries = toc_data.get("entries") or []
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
@@ -489,7 +571,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             probe, level, _toc, body = wanted[wsn]
             wanted[wsn] = (probe, level, cluster, body)
 
-    sites_and_titles = _iter_text_sites(tree, wanted, inline)
+    sites_and_titles = _iter_text_sites(tree, wanted, inline, site)
 
     # in-tree title coverage: the aligner already anchored it, or the
     # line's node is already titled — R22's stricter element matcher
@@ -547,7 +629,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
         if not keep:
             continue
         wanted_keys = set(keep)
-        parts = _split_lines(content, wanted_keys, inline)
+        parts = _split_lines(content, wanted_keys, inline, site)
         if not any(kind_part == "title" for kind_part, _ in parts):
             continue
         own_title = str(node.get("title", "") or "").strip()
@@ -581,6 +663,11 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
                 part["level"] = keep[_wsn(text)][0]
                 part["block_ids"] = []
                 part["toc_line_split"] = True
+                if site:
+                    # a cut heading is a heading node, not a slice of its
+                    # container: table-typed hosts must still ride the
+                    # title sequence (clause_split's children are text)
+                    part["type"] = "text"
                 last_chain = _chain(re.sub(r"\s+", "", text))
                 if os.environ.get("R23_DEBUG"):
                     print("[R23 split]", sorted(pages), part["level"], repr(text[:40]),
@@ -593,12 +680,19 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     return tree
 
 
-def _split_lines(content: str, wanted: set[str], inline: bool = False) -> list[tuple[str, str]]:
+def _split_lines(content: str, wanted: set[str], inline: bool = False,
+                 site: bool = False) -> list[tuple[str, str]]:
     """(kind, text) parts: 'keep' keeps text verbatim, 'title' one heading line.
 
     With ``inline`` a line that merely starts with a wanted heading is
-    cut at the heading's end into a title part and a keep part (R24-A);
-    off, only whole-line hits become titles, R23's behavior exactly.
+    cut at the heading's end into a title part and a keep part (R24-A).
+    With ``site`` a line that only hits under _site_cut — a heading
+    mid-line (table cell, after a sentence) or a line-start heading
+    trailed by a bare page number — cuts the same way: the head before
+    the heading stays text, the title part is markup-stripped so the
+    materialized node's title is clean, and the rest keeps its line
+    terminator (R25-A).  Off, only whole-line hits become titles,
+    R23/R24's behavior exactly.
     """
     parts: list[tuple[str, str]] = []
     buffer: list[tuple[str, str]] = []
@@ -627,6 +721,18 @@ def _split_lines(content: str, wanted: set[str], inline: bool = False) -> list[t
                     flush(True)
                     parts.append(("title", text[:cut]))
                     buffer.append((text[cut:], term))
+                    continue
+            if site:
+                kw, s, k = _site_cut(text, w, wanted)
+                if kw:
+                    # s == 0: the line boundary before the heading is not
+                    # text (flush drops it); s > 0: everything before the
+                    # heading stays on this line as text.
+                    flush(s == 0)
+                    if s:
+                        parts.append(("keep", text[:s]))
+                    parts.append(("title", re.sub(r"\s+", " ", _TAG.sub("", text[s:k])).strip()))
+                    buffer.append((text[k:], term))
                     continue
         buffer.append((text, term))
     flush(False)

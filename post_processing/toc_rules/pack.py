@@ -110,6 +110,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_line_text_split": {"type": "bool"},
     "tree.toc_inline_title_split": {"type": "bool"},
     "tree.toc_body_page_offset": {"type": "bool"},
+    "tree.toc_line_site_expand": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

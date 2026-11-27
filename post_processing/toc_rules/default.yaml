@@ -218,3 +218,15 @@ tree:
   # 全程零回归零漂移)。逐文档回退走
   # override {"tree": {"toc_body_page_offset": false}}。
   toc_body_page_offset: true
+  # R25-A 站点扩展:题头不在行首的正文行也计命中并切割——表格单元格
+  # ('<td>7.4.23合金…</td>')、前句粘连('…见表11-37。7.4.24 …')、
+  # 行首题头后仅跟纯页码的 N2 行('21.3.6 …3J53和3J58 1072')。切割
+  # 起点必须是分隔边界(行首/标签尾/句读/数字 token 间空格；紧跟 CJK、
+  # 字母、粘连数字串不切)，其余不得以另一 wanted 键开头；行首分支仅
+  # 放宽 rest 守卫到纯页码。表格宿主切出的题头节点 type=text(与
+  # clause_split 子节点一致)才能进入题头序列。R23/R24 全部门禁继续
+  # 生效；override off 即 R24-C 逐字节。转正:gold 全量门禁 on 包通过
+  # (77552 missing 296→172、其余 gold 零回归零漂移、off 包与
+  # R24-C 逐字节)。逐文档回退走
+  # override {"tree": {"toc_line_site_expand": false}}。
+  toc_line_site_expand: true
