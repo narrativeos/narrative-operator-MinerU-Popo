@@ -1425,3 +1425,28 @@ R22 门禁继续由 74324 保持绿（gold_cases=1，coverage 0.999，gate passe
   ≥0.95 → manifest **approved**。R22 门禁 gold_cases=2（74324 0.999 +
   gb50150 0.9638），聚合 coverage **0.9814**，gate **passed**。测试 40
   passed。
+
+
+## R22 · jixie77552 rev2 裁决落盘（并集原则，C1-C7，2026-11-27）
+
+- **C1 并集 ADD 目录缺项 273**（assign 主表，并集原则：目录页与正文互补，
+  证据充分都保留）：目录页行缺失/截断的编号标题以正文证据补入。页码修正 3：
+  6.2→107、18.5→936、21.4.6→1079（正文表格标题全文；目录 p13 行末截断）。
+- **C2 章 opener ADD 23**：第N章 L1 条目，页码=TOC 点线值+14 偏移，标题取
+  TOC；TOC 点线可能仅单个"…"，解析须 `[.。.…·]+` 才不误抓附录 B 的 1154。
+- **C3 附录 ADD 4**：附录 A-D L1。A 页码同样点线；B p1168 **正文单源**（目
+  录缺行）；C 1154、D 1157。
+- **C4 两栏断行截断改写 8**：10.1/10.4/11.1/12.1/13.1/15.10/16.4/17.7 由截
+  断 L1 改写为 L2+补编号，不再 ADD（assign 行存在 19.10.1/6.12.1 型粘连污
+  染，编号 key 用 parts tuple 防 10.1/1.0.1 碰撞）。
+- **C5 层级重编**：want=**len(parts)**（x.y→L2、x.y.z→L3、x.y.w→L4）；列表
+  型 odd 34 条=page 序最近前置编号标题+1；"参考 文 献" p1173 保留 L3 不动。
+- **C6 删噪声 7**：`(n)` 序号行×2、`⑦`×1、`①`×3、表格单元格 `9.`。
+- **C7 前言不补**：TOC 存在但页码粘连、正文无标题行，证据不足，记 R23。
+- 结果：expected 506→**799**，revisions rev2。diff 671=level 356/add 300
+  （assign 273+opener 23+附录 4）/remove 7/titlefix 8；层级分布
+  L1 27/L2 176/L3 570/L4 26，level_jump_violations 0。单 case coverage
+  **0.6158**<0.95（管线产 506 vs gold 799，缺口为目录页→树丢条目）→
+  manifest 留 **candidate**（与 A1 jiaoduitong 先例一致：gold 忠实存盘、
+  不进 R22 门禁，列 R23 增益基线）。门禁仍 gold_cases=2、聚合 coverage
+  0.9814、gate passed。测试 40 passed。
