@@ -63,6 +63,23 @@ printing >= 3 wanted titles on their own lines, exempted only when
 they are the entry's own body page).  Off, the field use is R23's
 byte-for-byte.
 
+R24-C (rides ``tree.toc_inline_title_split``): a built tree also stores
+the heading line with the sentence glued right after it inside the
+node's own ``title`` ('11.3.5铝及铝合金波纹板铝及铝合金波纹板的牌号…见表
+11-37。').  With the switch on such a dirty title no longer counts as
+in-tree coverage when the entry agrees in numbering, is a literal
+prefix and the cut exists in the raw text; the node is split in place
+instead — title cut at the entry's end, the glued sentence joining the
+head of the node's own content, the node keeping its identity
+(block_ids and level intact; the R24 sentinel data showed why the
+entry's TOC level must not overwrite the node's own).  A merely longer
+real title whose numbering chain differs stays covered.  The shape
+guard now takes bare chapter numbers ('2章 金属材料', no 第) and chains
+them in the 第-family, and the linking garbage cleaner exempts dotted
+numbering with whitespace after the dots ('16. 2 锡锭'; see
+``toc_linking``) — those two land flagless, ablation-proven drift-free.
+Off, coverage and splitting are R24-B's byte-for-byte.
+
 ``level`` follows R21's derivation: the TOC entry's level when
 plausible, a dotted number's own depth when the TOC sits above it, 1
 otherwise.  A standalone line's node is converted in place; a line
@@ -87,7 +104,7 @@ from toc_rules import get_rule
 
 __all__ = ["materialize_toc_lines_in_tree"]
 
-_HEADING_SHAPE = re.compile(r"^(?:[0-9]+(?:[.\s]|$)|第\s*[0-9一二三四五六七八九十百千两]+[章回节篇卷部]|附\s*录)")
+_HEADING_SHAPE = re.compile(r"^(?:[0-9]+(?:[.\s]|[章回节篇卷部]|$)|第\s*[0-9一二三四五六七八九十百千两]+[章回节篇卷部]|附\s*录)")
 _LINE_END = re.compile(r"\n|<\|txt_split\|>")
 _INLINE_REST_GUARD = re.compile(r"^(?:[0-9]|第|附)")
 _TITLE_SIMILAR = 0.85
@@ -95,6 +112,7 @@ _MIN_TITLE_CHARS = 4
 _CN_DIGITS = {"零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
               "六": 6, "七": 7, "八": 8, "九": 9}
 _CN_NUMBER = re.compile(r"^第\s*([0-9]+|[零一二三四五六七八九十百]+)\s*([章篇卷编回节部])")
+_BARE_CHAPTER = re.compile(r"^([0-9]+)([章回节篇卷部])")
 _APP_NUMBER = re.compile(r"^附录\s*[A-Z]?")
 _INT_CHAIN = re.compile(r"^([0-9]+(?:\.[0-9]+)*)(?=[.。\s]|$|[\u4e00-\u9fff])")
 
@@ -115,9 +133,13 @@ def _cn_to_int(text: str) -> int | None:
 def _chain(probe: str) -> tuple:
     """Numbering chain for context checks.
 
-    ``("i", 5, 2, 1)`` dotted/int family, ``("c", 9, "章")`` chapter family,
-    ``("a",)`` front/back matter, ``("x",)`` shape passed but unparsable.
+    ``("i", 5, 2, 1)`` dotted/int family, ``("c", 9, "章")`` chapter family
+    (``第9章`` or bare ``9章``), ``("a",)`` front/back matter, ``("x",)``
+    shape passed but unparsable.
     """
+    match = _BARE_CHAPTER.match(probe)
+    if match:
+        return ("c", int(match.group(1)), match.group(2))
     match = _INT_CHAIN.match(probe)
     if match:
         return ("i", *(int(part) for part in match.group(1).split(".")))
@@ -299,6 +321,57 @@ def _cut_after_title(text: str, w: str, kw: str) -> int:
     return 0
 
 
+def _title_split_hit(tw: str, raw_title: str, wanted: dict) -> str:
+    """R24-C: wanted key the node's OWN title is a dirty version of.
+
+    A built tree sometimes stores the heading line and the sentence
+    glued after it in one dirty title ('11.3.5铝及铝合金波纹板铝及铝合
+    金波纹板的牌号、状态和规格见表11-37。').  A key hits only when the
+    numbering chain agrees, the entry wsn is a strict prefix and the
+    cut exists in the raw text — so a merely longer real title
+    ('12.5 镁及镁合金板材与带材' against entry 12.5.2) is not dirty and
+    stays in-tree coverage; a heading whose characters diverge can
+    never cut.
+    """
+    if raw_title.lstrip()[:1] == "<":
+        return ""
+    tchain = _chain(re.sub(r"\s+", "", raw_title))
+    best = ""
+    for kw in wanted:
+        if len(kw) <= len(best) or len(kw) < 3 or len(tw) <= len(kw) or not tw.startswith(kw):
+            continue
+        if _chain(wanted[kw][0]) != tchain or _cut_after_title(raw_title, tw, kw) == 0:
+            continue
+        best = kw
+    return best
+
+
+def _split_toc_title_in_place(node: dict, wsn: str, wanted: dict) -> bool:
+    """Cut a dirty node title at the entry's end, rest joins the content.
+
+    The node keeps its identity: block_ids stay and the level stays as
+    the build established it — unlike a materialized line this node was
+    already in the tree with a matching place, and R24 showed sentinels
+    (weihai, 出版学基础 ×2) when the entry's TOC level overwrote it.
+    ``finalize_node_ids`` recomputes the id and remaps entry references
+    — R21's contract, same as the in-place edits before it.
+    In reading order the glued sentence follows the heading line, so it
+    heads the node's own content.
+    """
+    raw = str(node.get("title", "") or "")
+    if _title_split_hit(_wsn(raw), raw, wanted) != wsn:
+        return False
+    cut = _cut_after_title(raw, _wsn(raw), wsn)
+    if not cut:
+        return False
+    rest = raw[cut:].strip()
+    content = str(node.get("content", "") or "")
+    node["title"] = raw[:cut].strip()
+    node["content"] = rest + ("\n" + content if content else "") if rest else content
+    node["toc_line_split"] = True
+    return True
+
+
 def _target_entries(entries: list[dict], offset: int | None = None) -> dict[str, tuple[str, int, set[int], set[int]]]:
     """Original entries the aligner did not anchor, keyed by normalized title.
 
@@ -343,7 +416,9 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False) -> list:
     the continuity context: every node's own text is visited before its
     children, titles before their subtrees.  With ``inline`` a line
     whose wsn merely STARTS with a wanted key counts as a hit too
-    (R24-A); off, the counting is R23's exactly.
+    (R24-A); off, the counting is R23's exactly.  With ``inline`` the
+    node's own title also hits when it is a wanted entry with the
+    sentence glued after it (R24-C dirty title).
     """
     out: list = []
 
@@ -372,6 +447,14 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False) -> list:
                     if pages and pages & toc_pages and not pages & body_pages:
                         continue
                     hits[hit_kw] = hits.get(hit_kw, 0) + 1
+            if inline and title:
+                hit_kw = _title_split_hit(_wsn(title), title, wanted)
+                if hit_kw:
+                    _probe, _level, toc_pages, body_pages = wanted[hit_kw]
+                    t_pages = _node_pages(node)
+                    if not (t_pages and t_pages & toc_pages and not t_pages & body_pages):
+                        hits[hit_kw] = hits.get(hit_kw, 0) + 1
+                        pages |= t_pages
             out.append(("TITLE" if title else "TEXT", node, pages, content, hits))
             _walk(node.get("children", []) or [])
 
@@ -408,13 +491,18 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
 
     # in-tree title coverage: the aligner already anchored it, or the
     # line's node is already titled — R22's stricter element matcher
-    # missed exactly these and re-raced the aligner
+    # missed exactly these and re-raced the aligner.  R24-C: a dirty
+    # title (entry verbatim + glued sentence, same numbering chain) is
+    # NOT coverage under the inline switch; the in-place split owns it.
     for kind, node, _pages, _content, _hits in sites_and_titles:
         if kind != "TITLE":
             continue
-        twsn = _wsn(node["title"])
-        tchain = _chain(re.sub(r"\s+", "", node["title"]))
+        raw_title = str(node["title"])
+        twsn = _wsn(raw_title)
+        tchain = _chain(re.sub(r"\s+", "", raw_title))
         for wsn in list(wanted):
+            if inline and _title_split_hit(twsn, raw_title, wanted) == wsn:
+                continue
             if _matches_tree(wsn, twsn, _chain(wanted[wsn][0]), tchain):
                 del wanted[wsn]
     if not wanted:
@@ -445,6 +533,15 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             allowed = body_pages if page_fix else (toc_pages | body_pages)
             if book_counts.get(wsn, 0) == 1 or pages & allowed:
                 keep[wsn] = (level, pages)
+        if kind == "TITLE" and inline:
+            split_any = False
+            for wsn in list(keep):
+                if _split_toc_title_in_place(node, wsn, wanted):
+                    split_any = True
+                    del keep[wsn]
+            if split_any:
+                last_chain = _chain(re.sub(r"\s+", "", str(node["title"])))
+                content = str(node.get("content", "") or "")
         if not keep:
             continue
         wanted_keys = set(keep)

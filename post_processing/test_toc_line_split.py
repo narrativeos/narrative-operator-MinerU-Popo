@@ -375,6 +375,100 @@ with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": 
           len(_flags) == 1 and _flags[0] is _p15 and _p16["content"] == "1.1.2 生铁的分类乙段。",
           [id(f) for f in _flags])
 
+print("\nR24-C in-tree dirty titles split in place under inline")
+_dirty = node(title='11.3.5 铝及铝合金波纹板铝及铝合金波纹板的牌号、状态和规格见表11-37。',
+              content='', level=3, page=266)
+_tree = tree(_dirty)
+_dirty_id, _dirty_blocks = _dirty["node_id"], list(_dirty["block_ids"])
+_dirty_before = repr(_tree)
+with use_pack({"tree": {"toc_line_text_split": False,
+                        "toc_inline_title_split": False,
+                        "toc_body_page_offset": False}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("11.3.5 铝及铝合金波纹板", page=12,
+                                                   content_page=266, level=4)))
+    check("off: dirty title stays in-tree coverage, node untouched",
+          repr(_tree) == _dirty_before)
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("11.3.5 铝及铝合金波纹板", page=12,
+                                                   content_page=266, level=4)))
+    check("on: dirty title cut at the entry end",
+          _dirty["title"] == "11.3.5 铝及铝合金波纹板", _dirty["title"])
+    check("on: glued sentence heads the node's own content",
+          _dirty["content"] == "铝及铝合金波纹板的牌号、状态和规格见表11-37。", _dirty["content"])
+    check("on: node level stays the build level, split flag set",
+          _dirty["level"] == 3 and _dirty.get("toc_line_split") is True,
+          (_dirty["level"], _dirty.get("toc_line_split")))
+    check("on: node identity survives the in-place split",
+          _dirty["node_id"] == _dirty_id and _dirty["block_ids"] == _dirty_blocks,
+          (_dirty["node_id"], _dirty["block_ids"]))
+
+print("\nR24-C a merely longer real title stays in-tree coverage (chain guard)")
+_a = node(title='12.5.2 镁及镁合金板与带', content='镁及镁合金板与带的牌号见表12-5。', page=300)
+_b = node(title='12.5 镁及镁合金板与带', content='', page=301)
+_tree = tree(_a, _b)
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("12.5 镁及镁合金板与带",
+                                                   page=1, content_page=301)))
+    check("on: numbering-chain mismatch never cuts the 12.5.2 node title",
+          not split_nodes(_tree) and _a["title"] == "12.5.2 镁及镁合金板与带",
+          [f["title"] for f in split_nodes(_tree)])
+with use_pack({"tree": {"toc_line_text_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("12.5 镁及镁合金板与带",
+                                                   page=1, content_page=301)))
+    check("off: covered by the in-tree title", not split_nodes(_tree))
+
+print("\nR24-C the dirty-title hit respects the TOC-page and table guards")
+_td = node(title='<td>11.3.5 铝及铝合金波纹板铝及铝合金波纹板的牌号见表11-37。',
+           content='', page=266)
+_tree = tree(_td)
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("11.3.5 铝及铝合金波纹板", page=12,
+                                                   content_page=266)))
+    check("on: table-markup title never cut",
+          not split_nodes(_tree) and _td["title"].startswith("<td>"), _td["title"])
+_tocp = node(title='3.3.10 绘制正式工作图绘制正式工作图如图3-3。', content='', page=8)
+_tree = tree(_tocp)
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("3.3.10 绘制正式工作图", page=8,
+                                                   content_page=3)))
+    check("on: the TOC page's own dirty title is not split",
+          not split_nodes(_tree) and _tocp["title"].startswith("3.3.10 绘制正式工作图绘"),
+          _tocp["title"])
+
+print("\nR24-C bare chapter numbers pass the shape guard and chain in the 第 family")
+_ch1 = node(title='第1章 总论', content='总论正文。', page=2)
+_body = node(content='2章 金属材料\n金属材料按成分分类。', page=15)
+_tree = tree(_ch1, _body)
+_all_off = repr(_tree)
+with use_pack({"tree": {"toc_line_text_split": False,
+                        "toc_inline_title_split": False,
+                        "toc_body_page_offset": False}}):
+    _ret = materialize_toc_lines_in_tree(_tree, toc(entry("2章 金属材料", page=1, content_page=15, level=1)))
+    check("all off: same object returned, tree untouched", _ret is _tree and repr(_tree) == _all_off)
+with use_pack({"tree": {"toc_line_text_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(entry("2章 金属材料", page=1, content_page=15, level=1)))
+    _flags = split_nodes(_tree)
+    check("default pack: bare 2章 materializes at its line (C3 rides no switch)",
+          len(_flags) == 1 and _flags[0] is _body and _body["title"] == "2章 金属材料"
+          and _body["level"] == 1, (_body["title"], _body["level"]))
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    _body = node(content='2章 金属材料\n金属材料按成分分类。', page=15)
+    _tree = tree(node(title='第1章 总论', content='总论正文。', page=2), _body)
+    materialize_toc_lines_in_tree(_tree, toc(entry("2章 金属材料", page=1, content_page=15, level=1)))
+    _flags = split_nodes(_tree)
+    check("on: 2章 金属材料 materializes at its verbatim line under 第1章",
+          len(_flags) == 1 and _flags[0] is _body and _body["title"] == "2章 金属材料"
+          and _body["level"] == 1 and _body["content"] == ""
+          and _body["children"][0]["content"] == "金属材料按成分分类。",
+          (_body["title"], _body["content"], _body["level"]))
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    _t2 = tree(node(content='7-34\n126～179\n', page=15))
+    materialize_toc_lines_in_tree(_t2, toc(entry("7-34", page=1, content_page=15),
+                                           entry("126～179", page=1, content_page=15)))
+    check("on: table-like numeric rows are never targeted",
+          not split_nodes(_t2) and _t2["children"][0]["content"] == "7-34\n126～179\n",
+          split_nodes(_t2))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 
