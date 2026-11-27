@@ -50,6 +50,19 @@ line and stays unsplit, and table markup never starts with the key,
 which keeps table cells out of scope for phase 1.  Off, counting and
 splitting are R23's byte-for-byte.
 
+R24-B (``tree.toc_body_page_offset``): the pipeline's
+``_normalize_toc_pages`` rewrote every original entry's ``page`` to a
+PDF body page, but R23's gates still read ``page`` as the TOC page and
+``content_page`` as a body page — self-cancelling at offset 0 (the
+sentinel books), fatal in offset books where it excluded the body
+site itself and never let the page gate match.  With the switch on the
+gates work in the physical frame: body pages = the entry's ``page``
+plus the printed ``content_page`` lifted by the pipeline's own median
+offset, and the TOC listing pages are detected structurally (pages
+printing >= 3 wanted titles on their own lines, exempted only when
+they are the entry's own body page).  Off, the field use is R23's
+byte-for-byte.
+
 ``level`` follows R21's derivation: the TOC entry's level when
 plausible, a dotted number's own depth when the TOC sits above it, 1
 otherwise.  A standalone line's node is converted in place; a line
@@ -199,6 +212,59 @@ def _entry_pages(entry: dict, key: str) -> set[int]:
     return {page} if isinstance(page, int) and page > 0 else set()
 
 
+def _body_page_offset(entries: list[dict]) -> int:
+    """Printed→physical page offset, the pipeline's own estimator.
+
+    ``_normalize_toc_pages`` has already rewritten every original
+    entry's ``page`` to a PDF page (content_page + offset, or
+    linked_body_page when reliably linked), so R24-B recomputes the
+    same median(linked_body_page - content_page) over reliable
+    originals to lift the printed ``content_page`` into the physical
+    frame for its own gates.
+    """
+    diffs: list[int] = []
+    for e in entries:
+        if e.get("source", "original") != "original":
+            continue
+        score = e.get("linked_score") or 0
+        cp = e.get("content_page")
+        lbp = e.get("linked_body_page")
+        if score >= 0.7 and isinstance(lbp, int) and lbp > 0 and isinstance(cp, int) and cp > 0:
+            diffs.append(lbp - cp)
+    if not diffs:
+        return 0
+    diffs.sort()
+    return diffs[len(diffs) // 2]
+
+
+_TOC_CLUSTER_MIN = 3
+
+
+def _cluster_toc_pages(tree: dict, wanted: dict) -> set[int]:
+    """Pages carrying >= 3 wanted titles on their own lines: TOC lists.
+
+    The pipeline's normalization repurposes the entry's ``page`` to a
+    BODY PDF page, so it no longer names the TOC page; a page that
+    prints several distinct wanted titles as full lines is the listing
+    itself.  A body page with many headings (5.2 in jiaoduitong) also
+    clusters, and the site's own body_pages exemption below is what
+    keeps those sites alive.
+    """
+    counts: dict[int, int] = {}
+
+    def _walk(nodes: list) -> None:
+        for node in nodes:
+            pages = _node_pages(node)
+            for text, _t in _line_tokens(str(node.get("content", "") or "")):
+                if _wsn(text) in wanted:
+                    for p in pages:
+                        counts[p] = counts.get(p, 0) + 1
+            _walk(node.get("children", []) or [])
+
+    _walk(tree.get("children", []) or [])
+    return {p for p, c in counts.items() if c >= _TOC_CLUSTER_MIN}
+
+
 def _inline_hit(w: str, wanted: dict, raw_text: str = "") -> str:
     """R24-A: wanted key the line wsn starts with, if any.
 
@@ -233,7 +299,7 @@ def _cut_after_title(text: str, w: str, kw: str) -> int:
     return 0
 
 
-def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], set[int]]]:
+def _target_entries(entries: list[dict], offset: int | None = None) -> dict[str, tuple[str, int, set[int], set[int]]]:
     """Original entries the aligner did not anchor, keyed by normalized title.
 
     The ``node_ids`` test is the aligner's own verdict, which R22's
@@ -241,7 +307,10 @@ def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], 
     the fully normalized title (dots included, matching how body lines
     normalize); the shape guard and level use the whitespace-only probe
     because _normalize_title strips the dots that make dotted numbering
-    recognizable.
+    recognizable.  With R24-B's ``offset`` the gate's page sets switch
+    to the physical frame: the entry's own (already PDF-normalized)
+    ``page`` plus the printed ``content_page`` lifted by the offset;
+    off, the R23 fields stand unchanged.
     """
     wanted: dict[str, tuple[str, int, set[int], set[int]]] = {}
     for entry in entries:
@@ -259,6 +328,10 @@ def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], 
             level = max(level, number.group(0).count(".") + 1)
         toc_pages = _entry_pages(entry, "page")
         body_pages = _entry_pages(entry, "content_page")
+        if offset is not None:
+            toc_pages = set()  # cluster detection replaces it
+            body_pages |= _entry_pages(entry, "page")
+            body_pages |= {cp + offset for cp in _entry_pages(entry, "content_page")}
         wanted.setdefault(wsn, (probe, level, toc_pages, body_pages))
     return wanted
 
@@ -313,15 +386,23 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     call site in ``build_tree_from_raw`` stays unconditional (R21's
     pattern).
     """
-    if not get_rule("tree.toc_line_text_split") and not get_rule("tree.toc_inline_title_split"):
+    if not get_rule("tree.toc_line_text_split") and not get_rule("tree.toc_inline_title_split") \
+            and not get_rule("tree.toc_body_page_offset"):
         return tree
     if not toc_data:
         return tree
     inline = bool(get_rule("tree.toc_inline_title_split"))
+    page_fix = bool(get_rule("tree.toc_body_page_offset"))
     entries = toc_data.get("entries") or []
-    wanted = _target_entries(entries)
+    wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
         return tree
+
+    if page_fix:
+        cluster = _cluster_toc_pages(tree, wanted)
+        for wsn in list(wanted):
+            probe, level, _toc, body = wanted[wsn]
+            wanted[wsn] = (probe, level, cluster, body)
 
     sites_and_titles = _iter_text_sites(tree, wanted, inline)
 
@@ -361,7 +442,8 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             probe, level, toc_pages, body_pages = entry_wanted
             if not _continues(_chain(probe), last_chain):
                 continue
-            if book_counts.get(wsn, 0) == 1 or pages & (toc_pages | body_pages):
+            allowed = body_pages if page_fix else (toc_pages | body_pages)
+            if book_counts.get(wsn, 0) == 1 or pages & allowed:
                 keep[wsn] = (level, pages)
         if not keep:
             continue

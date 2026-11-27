@@ -16,6 +16,11 @@ per-document rollback via
 R24-A adds ``tree.toc_inline_title_split``: a heading printed at the
 line start and glued into the sentence without any boundary splits at
 the heading's end into [title, rest] — off, behavior is R23's exactly.
+
+R24-B adds ``tree.toc_body_page_offset``: the page gates move to the
+physical frame (body = entry's PDF ``page`` ∪ printed ``content_page``
++ estimated offset) and TOC listing pages are detected structurally —
+off, the field use is R23's exactly.
 """
 
 import os
@@ -55,6 +60,13 @@ def entry(title, page=1, content_page=2, level=2, linked=False):
          "level": level, "source": "original"}
     if linked:
         e["node_ids"] = ["N-linked"]
+    return e
+
+
+def linked_ref(title, content_page, linked_body_page):
+    e = {"title": title, "page": linked_body_page, "content_page": content_page,
+         "level": 2, "source": "original", "node_ids": ["N-ref"],
+         "linked_score": 0.9, "linked_body_page": linked_body_page}
     return e
 
 
@@ -302,6 +314,66 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
     _flags = split_nodes(_tree)
     check("only the entry-page inline fires",
           len(_flags) == 1 and _flags[0] is _b and _a["content"] == "9.1 概述前言A。", _flags)
+
+# ── 12. R24-B page semantics: physical frame + TOC cluster ───────
+print("\nR24-B offset book: the body site is no longer excluded by its own entry page")
+_listing = node(content="1.1.1 纯铁与铁粉的分类\n1.1.2 生铁的分类\n1.1.3 铁合金的分类", page=12)
+_body15 = node(content="1.1.2 生铁的分类正文续写。", page=15)
+_tree = tree(_listing, _body15)
+_entries12 = [entry("1.1.1 纯铁与铁粉的分类", page=16, content_page=3),
+              entry("1.1.2 生铁的分类", page=15, content_page=2),
+              entry("1.1.3 铁合金的分类", page=16, content_page=3)]
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(*_entries12))
+    check("off: body p15 site excluded, listing page materialized instead",
+          not _body15.get("toc_line_split") and len(split_nodes(_tree)) == 3,
+          len(split_nodes(_tree)))
+with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True}}):
+    _listing = node(content="1.1.1 纯铁与铁粉的分类\n1.1.2 生铁的分类\n1.1.3 铁合金的分类", page=12)
+    _body15 = node(content="1.1.2 生铁的分类正文续写。", page=15)
+    _tree = tree(_listing, _body15)
+    materialize_toc_lines_in_tree(_tree, toc(*_entries12))
+    _flags = split_nodes(_tree)
+    check("on: listing page clustered out, only the p15 line fires",
+          len(_flags) == 1 and _flags[0] is _body15
+          and _body15["title"] == "1.1.2 生铁的分类", [f.get("title") for f in _flags])
+
+print("\nR24-B a unique listing page with the body in a table stays unsplit")
+_listing = node(content="第4章丁\n第5章戊\n第6章己", page=12)
+_table = node(content="<td>第4章丁正文。", page=40)
+_tree = tree(_listing, _table)
+_entries12b = [entry("第4章丁", page=40, content_page=40),
+               entry("第5章戊", page=41, content_page=41),
+               entry("第6章己", page=42, content_page=42)]
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    materialize_toc_lines_in_tree(_tree, toc(*_entries12b))
+    check("off: unique listing lines materialize on the TOC page", len(split_nodes(_tree)) == 3)
+with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True}}):
+    _listing = node(content="第4章丁\n第5章戊\n第6章己", page=12)
+    _table = node(content="<td>第4章丁正文。", page=40)
+    _tree = tree(_listing, _table)
+    materialize_toc_lines_in_tree(_tree, toc(*_entries12b))
+    check("on: TOC cluster excluded, table body stays whole",
+          not split_nodes(_tree) and _table["content"] == "<td>第4章丁正文。", split_nodes(_tree))
+
+print("\nR24-B the estimated offset resolves a double body occurrence")
+_p15 = node(content="1.1.2 生铁的分类甲段。", page=15)
+_p16 = node(content="1.1.2 生铁的分类乙段。", page=16)
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    _tree = tree(_p15, _p16)
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.1.2 生铁的分类", page=0, content_page=2),
+                                             linked_ref("1.1.1 纯铁与铁粉的分类", 2, 15)))
+    check("off: neither site passes the printed-page gate", not split_nodes(_tree))
+with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True}}):
+    _p15 = node(content="1.1.2 生铁的分类甲段。", page=15)
+    _p16 = node(content="1.1.2 生铁的分类乙段。", page=16)
+    _tree = tree(_p15, _p16)
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.1.2 生铁的分类", page=0, content_page=2),
+                                             linked_ref("1.1.1 纯铁与铁粉的分类", 2, 15)))
+    _flags = split_nodes(_tree)
+    check("on: only the site on content_page+offset fires",
+          len(_flags) == 1 and _flags[0] is _p15 and _p16["content"] == "1.1.2 生铁的分类乙段。",
+          [id(f) for f in _flags])
 
 print(f"\n{PASS} passed, {FAIL} failed")
 
