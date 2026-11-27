@@ -158,7 +158,12 @@ def _is_garbage_toc_entry(entry: dict) -> bool:
     # below would otherwise systematically delete unlinked chapters.
     # Garbage header/footer lines (e.g. "责任编辑：xxx", "出版：某某出版社",
     # "主管：xxx") never start with these structural numbering patterns.
-    if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部编卷]|\d+(?:\.\d+)+)', title):
+    # The dotted numbering tolerates whitespace after the dots ("16. 2 锡锭"):
+    # extraction inserts them there, and a two-char material name then falls
+    # to the short-title floor in rule 3 while the strict "x.y" regex missed
+    # the exemption (77552: 锡锭/铅锭/钒/铕/铥/镥 and two long 频率元件 titles
+    # were deleted; R24 probe _r24/diag_garbage.py).
+    if re.match(r'(第[一二三四五六七八九十百千\d]+[篇章节部编卷]|\d+(?:\.\s*\d+)+)', title):
         return False
 
     # Canonical front/back-matter headings (前言/参考文献/附录...) are real TOC

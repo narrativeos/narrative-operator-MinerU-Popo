@@ -96,6 +96,35 @@ check("Unlinked dotted 1.2 (含'编辑') kept", _is_garbage_toc_entry(sec_dotted
 garbage_chuban = {"title": "出版：高等教育出版社", "level": 2, "page": 2, "source": "original", "linked_score": None}
 check("Non-numbered '出版：xxx' still removed", _is_garbage_toc_entry(garbage_chuban) == True)
 
+# ── R24-C: dotted numbering with whitespace after the dots ─────
+# Extraction writes '16.2 锡锭' as '16. 2 锡锭'; the strict 'x.y' exemption
+# missed it and the short-title floor in rule 3 deleted the entry
+# (77552: 锡锭/铅锭/钒/铕/铥/铥 gone plus two long rule-1 频率元件 titles;
+# _r24/diag_garbage.py).
+print("\n_is_garbage_toc_entry - R24-C spaced-dot numbering is structural")
+
+for _title in ("16. 2 锡锭", "17. 6 铅锭", "19. 9. 1 钒", "20. 6 铕",
+               "20. 12 铥", "20. 14 镥"):
+    _e = {"title": _title, "level": 3, "page": 90, "source": "original", "linked_score": None}
+    check(f"Short spaced-dot entry {_title} kept", _is_garbage_toc_entry(_e) == False)
+
+for _title in ("21. 3. 6 频率元件用恒弹性合金 3J53 和3J58",
+               "21. 3. 7 频率元件用恒弹性合金 3J60冷拉丝"):
+    _e = {"title": _title, "level": 4, "page": 1058, "source": "original", "linked_score": None}
+    check(f"Long spaced-dot entry kept: {_title[:12]}…", _is_garbage_toc_entry(_e) == False)
+
+_e = {"title": "16 2 锡锭", "level": 3, "page": 90, "source": "original", "linked_score": None}
+check("Space-form numbering '16 2 锡锭' kept", _is_garbage_toc_entry(_e) == False)
+
+_e = {"title": "16.2 锡锭", "level": 3, "page": 90, "source": "original", "linked_score": None}
+check("Strict dotted '16.2 锡锭' still kept", _is_garbage_toc_entry(_e) == False)
+
+_e = {"title": "体系", "level": 5, "page": 35, "source": "original", "linked_score": None}
+check("Bare '体系' still garbage", _is_garbage_toc_entry(_e) == True)
+
+_e = {"title": "16. 责任编辑", "level": 5, "page": 35, "source": "original", "linked_score": None}
+check("Spaced dot before a garbage keyword still removed", _is_garbage_toc_entry(_e) == True)
+
 # ── Rule 3: Title too short (<6 meaningful chars) ──────────────
 print("\n_is_garbage_toc_entry - Rule 3: Title too short")
 
