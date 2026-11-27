@@ -47,8 +47,8 @@ switch on the same dictionary/gate machinery counts such prefix lines
 as hits and cuts them at the heading's end into [title, rest]; a rest
 that itself starts with a number / 第 / 附 is a multi-heading TOC-style
 line and stays unsplit, and table markup never starts with the key,
-which keeps table cells out of scope for phase 1.  Off, counting and
-splitting are R23's byte-for-byte.
+which keeps table cells out of scope for phase 1.  Overridden off,
+counting and splitting are R23's byte-for-byte.
 
 R24-B (``tree.toc_body_page_offset``): the pipeline's
 ``_normalize_toc_pages`` rewrote every original entry's ``page`` to a
@@ -60,8 +60,8 @@ gates work in the physical frame: body pages = the entry's ``page``
 plus the printed ``content_page`` lifted by the pipeline's own median
 offset, and the TOC listing pages are detected structurally (pages
 printing >= 3 wanted titles on their own lines, exempted only when
-they are the entry's own body page).  Off, the field use is R23's
-byte-for-byte.
+they are the entry's own body page).  Overridden off, the field use is
+R23's byte-for-byte.
 
 R24-C (rides ``tree.toc_inline_title_split``): a built tree also stores
 the heading line with the sentence glued right after it inside the
@@ -78,7 +78,7 @@ guard now takes bare chapter numbers ('2章 金属材料', no 第) and chains
 them in the 第-family, and the linking garbage cleaner exempts dotted
 numbering with whitespace after the dots ('16. 2 锡锭'; see
 ``toc_linking``) — those two land flagless, ablation-proven drift-free.
-Off, coverage and splitting are R24-B's byte-for-byte.
+Overridden off, coverage and splitting are R24-B's byte-for-byte.
 
 ``level`` follows R21's derivation: the TOC entry's level when
 plausible, a dotted number's own depth when the TOC sits above it, 1
@@ -90,8 +90,10 @@ carries no block ids so the second ``finalize_node_ids`` assigns it a
 fresh id and remaps every entry reference in one pass (R21's contract).
 
 Gated by ``tree.toc_line_text_split`` (R23, promoted default-on) and
-``tree.toc_inline_title_split`` (R24-A); with both off the pass is not
-called at all, so the tree stays byte-for-byte.
+``tree.toc_inline_title_split`` / ``tree.toc_body_page_offset`` (R24,
+promoted default-on by the gold gate: zero sentinel drift, 77552
+missing 307→296, zero regressions); with all three overridden off the
+pass is not called at all, so the tree stays byte-for-byte.
 """
 
 from __future__ import annotations

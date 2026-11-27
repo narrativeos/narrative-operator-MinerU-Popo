@@ -15,12 +15,14 @@ per-document rollback via
 
 R24-A adds ``tree.toc_inline_title_split``: a heading printed at the
 line start and glued into the sentence without any boundary splits at
-the heading's end into [title, rest] — off, behavior is R23's exactly.
-
-R24-B adds ``tree.toc_body_page_offset``: the page gates move to the
-physical frame (body = entry's PDF ``page`` ∪ printed ``content_page``
-+ estimated offset) and TOC listing pages are detected structurally —
-off, the field use is R23's exactly.
+the heading's end into [title, rest].  R24-B adds
+``tree.toc_body_page_offset``: the page gates move to the physical
+frame (body = entry's PDF ``page`` ∪ printed ``content_page`` +
+estimated offset) and TOC listing pages are detected structurally.
+Both on by default since the R24 promotion (gold gate passed: zero
+sentinel drift, 77552 missing 307→296, zero regressions elsewhere);
+overridden off — alone they restore R24-B's / R23's byte-for-byte
+behavior, all three off the pass never runs.
 """
 
 import os
@@ -94,16 +96,18 @@ def titles(t):
 
 
 # ── 1. Pack override off: identity; default pack: fires ─────────
-print("\nR23 switch off keeps the tree byte-for-byte")
+print("\nFully overridden off keeps the tree byte-for-byte")
 _tree = tree(node(title="第1章 总则", level=1,
                   children=[node(content="1.2 适用范围", page=2)]))
 _before = repr(_tree)
-with use_pack({"tree": {"toc_line_text_split": False}}):
+with use_pack({"tree": {"toc_line_text_split": False,
+                        "toc_inline_title_split": False,
+                        "toc_body_page_offset": False}}):
     _ret = materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
 check("off: same object returned", _ret is _tree)
 check("off: tree untouched", repr(_tree) == _before)
 
-print("\nR23 promoted: the default pack materializes")
+print("\nR23/R24 promoted: the default pack materializes")
 _para = node(content="1.2 适用范围", page=2)
 _tree = tree(node(title="第1章 总则", level=1, children=[_para]))
 _ret = materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
@@ -179,7 +183,11 @@ with use_pack({"tree": {"toc_line_text_split": True}}):
 
 # ── 6. TOC page's own listing line is never a site ─────────────
 print("\nR23 the TOC page's own listing line is not the body heading")
-with use_pack({"tree": {"toc_line_text_split": True}}):
+# Pinned to R23's page frame: R24-B's structural cluster replaced the
+# page-identity exclusion when promoted (pinned in §12; on-pack gate
+# verified the swap).
+with use_pack({"tree": {"toc_line_text_split": True,
+                        "toc_body_page_offset": False}}):
     _listing = node(content="第1章 总则 1\n第2章 各论 12", page=4)
     _tree = tree(_listing, node(title="第1章 总则", level=1, children=[node(content="正文。", page=10)]))
     materialize_toc_lines_in_tree(_tree, toc(entry("第2章 各论 12", page=4, content_page=12, level=1)))
@@ -225,7 +233,11 @@ with use_pack({"tree": {"toc_line_text_split": True}}):
 
 # ── 9. Entry with a matching in-tree title: skipped ────────────
 print("\nR23 entries already covered by an in-tree title never materialize again")
-with use_pack({"tree": {"toc_line_text_split": True}}):
+# The R22 coverage contract pinned under inline-off; R24-C's in-place
+# split of chain-equal dirty titles is the one deliberate exception and
+# is pinned in §13.
+with use_pack({"tree": {"toc_line_text_split": True,
+                        "toc_inline_title_split": False}}):
     _para = node(content="手册里引用。\n4.2.4 齿轮的失效形式\n正文在后。", page=6)
     _tree = tree(node(title="4.2.4 齿轮的失效形式", level=3, children=[_para]))
     materialize_toc_lines_in_tree(_tree, toc(entry("4.2.4 齿轮的失效形式", content_page=6)))
@@ -323,7 +335,8 @@ _tree = tree(_listing, _body15)
 _entries12 = [entry("1.1.1 纯铁与铁粉的分类", page=16, content_page=3),
               entry("1.1.2 生铁的分类", page=15, content_page=2),
               entry("1.1.3 铁合金的分类", page=16, content_page=3)]
-with use_pack({"tree": {"toc_inline_title_split": True}}):
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_body_page_offset": False}}):
     materialize_toc_lines_in_tree(_tree, toc(*_entries12))
     check("off: body p15 site excluded, listing page materialized instead",
           not _body15.get("toc_line_split") and len(split_nodes(_tree)) == 3,
@@ -345,7 +358,8 @@ _tree = tree(_listing, _table)
 _entries12b = [entry("第4章丁", page=40, content_page=40),
                entry("第5章戊", page=41, content_page=41),
                entry("第6章己", page=42, content_page=42)]
-with use_pack({"tree": {"toc_inline_title_split": True}}):
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_body_page_offset": False}}):
     materialize_toc_lines_in_tree(_tree, toc(*_entries12b))
     check("off: unique listing lines materialize on the TOC page", len(split_nodes(_tree)) == 3)
 with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True}}):
@@ -359,7 +373,8 @@ with use_pack({"tree": {"toc_inline_title_split": True, "toc_body_page_offset": 
 print("\nR24-B the estimated offset resolves a double body occurrence")
 _p15 = node(content="1.1.2 生铁的分类甲段。", page=15)
 _p16 = node(content="1.1.2 生铁的分类乙段。", page=16)
-with use_pack({"tree": {"toc_inline_title_split": True}}):
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_body_page_offset": False}}):
     _tree = tree(_p15, _p16)
     materialize_toc_lines_in_tree(_tree, toc(entry("1.1.2 生铁的分类", page=0, content_page=2),
                                              linked_ref("1.1.1 纯铁与铁粉的分类", 2, 15)))
@@ -412,7 +427,7 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
     check("on: numbering-chain mismatch never cuts the 12.5.2 node title",
           not split_nodes(_tree) and _a["title"] == "12.5.2 镁及镁合金板与带",
           [f["title"] for f in split_nodes(_tree)])
-with use_pack({"tree": {"toc_line_text_split": True}}):
+with use_pack({"tree": {"toc_inline_title_split": False}}):
     materialize_toc_lines_in_tree(_tree, toc(entry("12.5 镁及镁合金板与带",
                                                    page=1, content_page=301)))
     check("off: covered by the in-tree title", not split_nodes(_tree))
@@ -428,7 +443,12 @@ with use_pack({"tree": {"toc_inline_title_split": True}}):
           not split_nodes(_tree) and _td["title"].startswith("<td>"), _td["title"])
 _tocp = node(title='3.3.10 绘制正式工作图绘制正式工作图如图3-3。', content='', page=8)
 _tree = tree(_tocp)
-with use_pack({"tree": {"toc_inline_title_split": True}}):
+# R24-A frame: the entry-page identity is what excludes the listing page.
+# Under the promoted page frame (R24-B) the exclusion is structural
+# (cluster) instead, and this bare single-node tree has no cluster — the
+# page-identity guard is the R24-A behavior being pinned here.
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_body_page_offset": False}}):
     materialize_toc_lines_in_tree(_tree, toc(entry("3.3.10 绘制正式工作图", page=8,
                                                    content_page=3)))
     check("on: the TOC page's own dirty title is not split",

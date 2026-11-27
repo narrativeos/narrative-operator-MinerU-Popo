@@ -204,11 +204,17 @@ tree:
   # R24-A inline 题头拆分:题头在行首、后接正文无行边界时,在题头末尾
   # 行内切 [title, 其余](门与 R23 同:未链接/未覆盖/全书唯一/连续性/
   # 目录页排除;行首后接编号或第/附的多题头行与表格单元格不切)。
-  # R24 验证期默认 false。
-  toc_inline_title_split: false
+  # R24-C 就地拆分(脏 title 不视作覆盖、拆时不覆写节点 level)同挂本开关。
+  # R24 转正:gold 全量门禁 on 包通过(四哨兵零漂移、77552 missing
+  # 298→296、其余 gold 零回归)。逐文档回退走
+  # override {"tree": {"toc_inline_title_split": false}}。
+  toc_inline_title_split: true
   # R24-B 页语义修正:normalize 已把原始条目 page 改写为 PDF 正文页，
   # R23 的门禁仍按 TOC 页用 page、按印刷页码用 content_page——零偏移书
   # 自动抵消、偏移书(77552)把正文页站点在命中阶段误杀。开后改物理页
   # 帧:body=条目 page ∪ content_page+offset(median)，TOC 列表页改结构
-  # 判定(整页 ≥3 个题头整行；自身 body 页豁免)。验证期默认 false。
-  toc_body_page_offset: false
+  # 判定(整页 ≥3 个题头整行；自身 body 页豁免)。
+  # R24 转正:gold 全量门禁 on 包通过(同上消融链 307→301→298→296,
+  # 全程零回归零漂移)。逐文档回退走
+  # override {"tree": {"toc_body_page_offset": false}}。
+  toc_body_page_offset: true
