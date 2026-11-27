@@ -424,6 +424,17 @@ OUTPUT_CHANGELOG 同名节）。单 case coverage 0.50，而聚合 coverage 是
 candidate，与 74324 rev6 同列 R23 增益基线；R23 需修目录页→树条目完整
 性、text 块正文标题识别、目录页并块行拆分，coverage 恢复 ≥0.95 后 approve。
 
+**R22 · gb50150 rev2（2026-11-27，A2 裁决）**：并集原则第二次落地。gold
+428→276（C1 删说明区 162；C2 正文整行证据补入 10——含 table_footnote 块内
+破空格条文行新证据类型与 18.0.3 段中整行；C3 层级修正 28 使 level_jump 归
+零、max_depth 3；C4 标题归一/修正；C5 page 修正 3；C6 LD 新增 title/page
+修正形状，old==new + title_old/page_old）。交接记录的 109/123"12.0.1x 重
+复"实测为 8.0.1/9.0.1 真实条目，保留——**删除清单必须以正文实测为准**。7.0.6/
+19.0.4 类"表 x.y.z"引用型条文不补。单 case coverage 0.9638 ≥0.95 →
+approved；R22 门禁 gold_cases=2、聚合 coverage 0.9814、gate passed。
+R23 待办追加：表引用型条文识别、段中整行拆分、目录页→树丢行、text 块标题
+行/table_footnote 条文行收录、相对层级指标。
+
 ---
 
 ## 3. 写域与安全边界
