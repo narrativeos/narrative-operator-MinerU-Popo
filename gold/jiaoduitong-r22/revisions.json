@@ -24,6 +24,358 @@
           "violations": []
         }
       }
+    },
+    {
+      "rev": 2,
+      "at": "2026-11-27T03:16:29.831611+00:00",
+      "source": "user",
+      "rule_pack": {
+        "pack": "default",
+        "schema_version": 1,
+        "fingerprint": "375240b35bfc"
+      },
+      "overrides": {},
+      "level_diff": [
+        {
+          "node_id": "98cf02c0-2d9e-521f-b547-bf045be3d85d",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "5529cd1b-3fe3-5f3e-beca-16e4c318abe3",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "fb114fa8-cd42-5d46-822e-879e044efae1",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "b1f7443d-48b2-56d0-a328-0aab4b59e4d4",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "6580a722-1e99-5542-8451-75c71c9943e5",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "3d67aa25-6148-5c42-84af-f7076c0f4e4f",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "ae54c13f-9868-5abe-b596-1cceb9ea53f6",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "6f3e73dd-62b6-5bcb-bed0-2b65336e32a4",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": "45a66558-8d08-55aa-9886-a3750cc38163",
+          "old": 3,
+          "new": 4
+        },
+        {
+          "node_id": null,
+          "title": "4.2.1 安装方法",
+          "old": null,
+          "new": 3,
+          "page": 8,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 8 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "4.2.2 高级使用",
+          "old": null,
+          "new": 3,
+          "page": 12,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 12 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "4.2.3 常见问题",
+          "old": null,
+          "new": 3,
+          "page": 14,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 14 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1 文字标点差错校对",
+          "old": null,
+          "new": 3,
+          "page": 22,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 22 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2 知识性差错校对",
+          "old": null,
+          "new": 3,
+          "page": 24,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 24 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.4 自定义词",
+          "old": null,
+          "new": 3,
+          "page": 25,
+          "reason": "x.y.z intermediate missing from TOC page rows; body heading at page 25 (text-type block missed by title detection)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.1 语义重复",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.2 语序错误",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.3 量和单位差错",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.4 数字差错",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.5 错别字、词",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.6 多字错误",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.7 少字错误",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.8 序号检查",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.9 句式杂糅",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.10 标点符号差错",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.11 句子查重",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.12 大段内容查重",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.13 英文校对",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.1.14 专项设置",
+          "old": null,
+          "new": 4,
+          "page": 22,
+          "reason": "listed in TOC page and in body at page 22; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.3 地理名词",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.4 机构名称",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.5 专有名词及术语",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.6 时政重点词",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.3.2 涉黄、暴、恐、赌、毒",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.3.3 涉低俗辱骂",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.3.4 涉违法违规",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "listed in TOC page and in body at page 24; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.3.5 涉国家统一、主权和领土完整",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.3.6 其他敏感内容",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.4.1 自定义禁用词",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.4.2 自定义敏感词",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.4.3 自定义正词",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.5.1 两会规范用语校对",
+          "old": null,
+          "new": 4,
+          "page": 25,
+          "reason": "listed in TOC page and in body at page 25; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.9 漏报反馈",
+          "old": null,
+          "new": 2,
+          "page": 32,
+          "reason": "listed in TOC page and in body at page 32; dropped by the tree builder (74324-family TOC-page entry loss)"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.1 重要讲话引用",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "swallowed by a merged TOC block on p3; body heading at p24"
+        },
+        {
+          "node_id": null,
+          "title": "5.2.2.2 姓名和职务信息",
+          "old": null,
+          "new": 4,
+          "page": 24,
+          "reason": "swallowed by a merged TOC block on p3; body heading at p24"
+        }
+      ],
+      "metrics": {
+        "level_jump_violations": 0,
+        "l1_share": 0.0694,
+        "max_depth": 4,
+        "note": "C4: 9 four-level numbers moved L3->L4 (TOC page labels them L4; pyramid consistent); C5: 6 x.y.z intermediates added from body headings (text-type blocks missed by title detection); C7: 27 four-level leaves + 5.9 restored from TOC page with body cross-check; C8: 5.2.2.1/.2 restored from a merged TOC block with body cross-check"
+      }
     }
   ],
   "extensions": {}
