@@ -108,6 +108,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.numbered_fragment_merge": {"type": "bool"},
     "tree.toc_skeleton_materialize": {"type": "bool"},
     "tree.toc_line_text_split": {"type": "bool"},
+    "tree.toc_inline_title_split": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

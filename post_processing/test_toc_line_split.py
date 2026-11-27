@@ -12,6 +12,10 @@ gates.  On by default since the R23 promotion (gold gate passed: zero
 sentinel drift, jiaoduitong missing 36→8, zero regressions elsewhere);
 per-document rollback via
 ``override {"tree": {"toc_line_text_split": false}}``.
+
+R24-A adds ``tree.toc_inline_title_split``: a heading printed at the
+line start and glued into the sentence without any boundary splits at
+the heading's end into [title, rest] — off, behavior is R23's exactly.
 """
 
 import os
@@ -242,6 +246,62 @@ with use_pack({"tree": {"toc_line_text_split": True}}):
     check("1.2 flagged materialized", bool(_n12) and _n12[0].get("toc_line_split") is True)
     _body_ok = find(_tree, lambda n: "机械传动" in str(n.get("content", "")))
     check("following text still in tree", len(_body_ok) == 1, len(_body_ok))
+
+# ── 11. R24-A inline headings: prefix lines cut at the heading end ──
+print("\nR24-A inline: switch off leaves the glued line untouched")
+with use_pack({"tree": {"toc_line_text_split": True, "toc_inline_title_split": False}}):
+    _para = node(content="1.2 适用范围本标准适用于X。", page=2)
+    _tree = tree(node(title="第1章 总则", level=1, children=[_para]))
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
+    check("off: glued line untouched", not split_nodes(_tree)
+          and _para["content"] == "1.2 适用范围本标准适用于X。", _para["content"])
+
+with use_pack({"tree": {"toc_inline_title_split": True}}):
+    print("\nR24-A inline: the glued line becomes a title at its heading's end")
+    _para = node(content="1.2 适用范围本标准适用于X。", page=2)
+    _tree = tree(node(title="第1章 总则", level=1, children=[_para]))
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
+    _kids = _para["children"]
+    check("standalone inline converts in place", _para["title"] == "1.2 适用范围"
+          and _para.get("toc_line_split") is True, (_para["title"], _para.get("toc_line_split")))
+    check("rest joins the children head", len(_kids) == 1 and _kids[0]["content"] == "本标准适用于X。", _kids)
+
+    _para = node(title="5.2 校对类型", level=2,
+                 content="承前启后。\n5.2.1 文字标点差错校对文字标点差错包括如下。", page=21)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(entry("5.2.1 文字标点差错校对", content_page=21, level=3)))
+    _kids = _para["children"]
+    check("titled node keeps title and prefix", _para["title"] == "5.2 校对类型"
+          and _para["content"] == "承前启后。", (_para["title"], _para["content"]))
+    check("inline title spliced at children head", len(_kids) == 2
+          and _kids[0]["title"] == "5.2.1 文字标点差错校对"
+          and _kids[0].get("toc_line_split") is True and _kids[0]["level"] == 3, _kids)
+    check("rest text follows the inline title", _kids[1]["content"] == "文字标点差错包括如下。", _kids)
+
+    print("\nR24-A guards: multi-heading lines and table cells stay whole")
+    _para = node(content="1.1 A篇1.2 B篇内容续写。", page=5)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree,
+                                  toc(entry("1.1 A篇", content_page=5), entry("1.2 B篇", content_page=5)))
+    check("multi-heading line not split", not split_nodes(_tree)
+          and _para["content"] == "1.1 A篇1.2 B篇内容续写。", _para["content"])
+    _para = node(content="<table><tr><td>1.1.3 铁合金的分类铁合金的分类见表1-5。", page=16)
+    _tree = tree(_para)
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.1.3 铁合金的分类", content_page=16, level=4)))
+    check("table cell line stays out of scope", not split_nodes(_tree), _para["content"][:30])
+    _para = node(content="1.2 适用范围正文继续。", page=6)
+    _tree = tree(node(title="1.2 适用范围", level=2, children=[_para]))
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=6)))
+    check("in-tree title suppresses inline too", not split_nodes(_tree), _para["content"])
+
+    print("\nR24-A ambiguous inline hits resolve by the entry page")
+    _a = node(content="9.1 概述前言A。", page=9)
+    _b = node(content="9.1 概述前言B。", page=20)
+    _tree = tree(node(title="9 概述", level=1, children=[_a, _b]))
+    materialize_toc_lines_in_tree(_tree, toc(entry("9.1 概述", page=4, content_page=20)))
+    _flags = split_nodes(_tree)
+    check("only the entry-page inline fires",
+          len(_flags) == 1 and _flags[0] is _b and _a["content"] == "9.1 概述前言A。", _flags)
 
 print(f"\n{PASS} passed, {FAIL} failed")
 

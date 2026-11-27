@@ -40,6 +40,16 @@ line match the entry key exactly); and the line's numbering must
 continue the document position, so a cross-reference line printed
 inside chapter 6 does not materialize there.
 
+R24-A (``tree.toc_inline_title_split``): the 77552 class prints the
+heading at a line start and runs straight into the sentence without
+any boundary ('1. 1. 2 生铁的分类生铁的分类见表 1-4。').  With the
+switch on the same dictionary/gate machinery counts such prefix lines
+as hits and cuts them at the heading's end into [title, rest]; a rest
+that itself starts with a number / 第 / 附 is a multi-heading TOC-style
+line and stays unsplit, and table markup never starts with the key,
+which keeps table cells out of scope for phase 1.  Off, counting and
+splitting are R23's byte-for-byte.
+
 ``level`` follows R21's derivation: the TOC entry's level when
 plausible, a dotted number's own depth when the TOC sits above it, 1
 otherwise.  A standalone line's node is converted in place; a line
@@ -49,10 +59,9 @@ order the node's content precedes its children); the title part
 carries no block ids so the second ``finalize_node_ids`` assigns it a
 fresh id and remaps every entry reference in one pass (R21's contract).
 
-Gated by ``tree.toc_line_text_split``, promoted to default-on by the
-R23 gold gate (zero sentinel drift, jiaoduitong missing 36→8, zero
-regressions elsewhere); overridden off, the pass is not called at all,
-so the tree stays byte-for-byte.
+Gated by ``tree.toc_line_text_split`` (R23, promoted default-on) and
+``tree.toc_inline_title_split`` (R24-A); with both off the pass is not
+called at all, so the tree stays byte-for-byte.
 """
 
 from __future__ import annotations
@@ -67,6 +76,7 @@ __all__ = ["materialize_toc_lines_in_tree"]
 
 _HEADING_SHAPE = re.compile(r"^(?:[0-9]+(?:[.\s]|$)|第\s*[0-9一二三四五六七八九十百千两]+[章回节篇卷部]|附\s*录)")
 _LINE_END = re.compile(r"\n|<\|txt_split\|>")
+_INLINE_REST_GUARD = re.compile(r"^(?:[0-9]|第|附)")
 _TITLE_SIMILAR = 0.85
 _MIN_TITLE_CHARS = 4
 _CN_DIGITS = {"零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
@@ -189,6 +199,40 @@ def _entry_pages(entry: dict, key: str) -> set[int]:
     return {page} if isinstance(page, int) and page > 0 else set()
 
 
+def _inline_hit(w: str, wanted: dict, raw_text: str = "") -> str:
+    """R24-A: wanted key the line wsn starts with, if any.
+
+    The heading sits at the line start and what follows must not read
+    like more headings: a rest starting with a number / 第 / 附 is a
+    TOC-style multi-heading line (or a listing line with its page
+    number glued on), and phase 1 does not split it.  Raw text opening
+    with ``<`` is table markup — its tags normalize away and would
+    fake a line start, so table cells stay out of scope.  The longest
+    key wins so nested numbering ('1.1' vs '1.1.2') picks the specific
+    heading.
+    """
+    if not w or raw_text.lstrip()[:1] == "<":
+        return ""
+    best = ""
+    for kw in wanted:
+        if len(kw) > len(best) and len(kw) >= 3 and w.startswith(kw):
+            best = kw
+    if not best:
+        return ""
+    rest = w[len(best):]
+    if _HEADING_SHAPE.match(rest) or _INLINE_REST_GUARD.match(rest):
+        return ""
+    return best
+
+
+def _cut_after_title(text: str, w: str, kw: str) -> int:
+    """First raw offset where the slice normalizes to exactly kw."""
+    for k in range(len(kw), len(text) + 1):
+        if _wsn(text[:k]) == kw:
+            return k
+    return 0
+
+
 def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], set[int]]]:
     """Original entries the aligner did not anchor, keyed by normalized title.
 
@@ -219,12 +263,14 @@ def _target_entries(entries: list[dict]) -> dict[str, tuple[str, int, set[int], 
     return wanted
 
 
-def _iter_text_sites(tree: dict, wanted: dict) -> list:
+def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False) -> list:
     """Pre-order visits: ('TITLE'/'TEXT', node, pages, content, hits).
 
     The walk keeps the document order R22's linear element order gave
     the continuity context: every node's own text is visited before its
-    children, titles before their subtrees.
+    children, titles before their subtrees.  With ``inline`` a line
+    whose wsn merely STARTS with a wanted key counts as a hit too
+    (R24-A); off, the counting is R23's exactly.
     """
     out: list = []
 
@@ -238,12 +284,21 @@ def _iter_text_sites(tree: dict, wanted: dict) -> list:
                 pages = _node_pages(node)
                 for text, _term in _line_tokens(content):
                     wsn = _wsn(text)
-                    if wsn not in wanted:
+                    if wsn in wanted:
+                        _probe, _level, toc_pages, body_pages = wanted[wsn]
+                        if pages and pages & toc_pages and not pages & body_pages:
+                            continue  # the TOC page's own listing line
+                        hits[wsn] = hits.get(wsn, 0) + 1
                         continue
-                    _probe, _level, toc_pages, body_pages = wanted[wsn]
+                    if not inline:
+                        continue
+                    hit_kw = _inline_hit(wsn, wanted, text)
+                    if not hit_kw:
+                        continue
+                    _probe, _level, toc_pages, body_pages = wanted[hit_kw]
                     if pages and pages & toc_pages and not pages & body_pages:
-                        continue  # the TOC page's own listing line
-                    hits[wsn] = hits.get(wsn, 0) + 1
+                        continue
+                    hits[hit_kw] = hits.get(hit_kw, 0) + 1
             out.append(("TITLE" if title else "TEXT", node, pages, content, hits))
             _walk(node.get("children", []) or [])
 
@@ -258,14 +313,17 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     call site in ``build_tree_from_raw`` stays unconditional (R21's
     pattern).
     """
-    if not get_rule("tree.toc_line_text_split") or not toc_data:
+    if not get_rule("tree.toc_line_text_split") and not get_rule("tree.toc_inline_title_split"):
         return tree
+    if not toc_data:
+        return tree
+    inline = bool(get_rule("tree.toc_inline_title_split"))
     entries = toc_data.get("entries") or []
     wanted = _target_entries(entries)
     if not wanted or not tree:
         return tree
 
-    sites_and_titles = _iter_text_sites(tree, wanted)
+    sites_and_titles = _iter_text_sites(tree, wanted, inline)
 
     # in-tree title coverage: the aligner already anchored it, or the
     # line's node is already titled — R22's stricter element matcher
@@ -308,7 +366,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
         if not keep:
             continue
         wanted_keys = set(keep)
-        parts = _split_lines(content, wanted_keys)
+        parts = _split_lines(content, wanted_keys, inline)
         if not any(kind_part == "title" for kind_part, _ in parts):
             continue
         own_title = str(node.get("title", "") or "").strip()
@@ -354,20 +412,41 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     return tree
 
 
-def _split_lines(content: str, wanted: set[str]) -> list[tuple[str, str]]:
-    """(kind, text) parts: 'keep' keeps text verbatim, 'title' one heading line."""
+def _split_lines(content: str, wanted: set[str], inline: bool = False) -> list[tuple[str, str]]:
+    """(kind, text) parts: 'keep' keeps text verbatim, 'title' one heading line.
+
+    With ``inline`` a line that merely starts with a wanted heading is
+    cut at the heading's end into a title part and a keep part (R24-A);
+    off, only whole-line hits become titles, R23's behavior exactly.
+    """
     parts: list[tuple[str, str]] = []
-    buffer: list[str] = []
-    for text, term in _line_tokens(content):
-        if _wsn(text) in wanted:
-            if buffer:
-                if term:
-                    buffer[-1] = buffer[-1][:-len(term)]  # boundary separator is not text
-                parts.append(("keep", "".join(buffer)))
-                buffer = []
-            parts.append(("title", text))
+    buffer: list[tuple[str, str]] = []
+
+    def flush(drop_term: bool) -> None:
+        if not buffer:
+            return
+        if drop_term:
+            head, _term = buffer[-1]
+            parts.append(("keep", "".join(t + tm for t, tm in buffer[:-1]) + head))
         else:
-            buffer.append(text + term)
-    if buffer:
-        parts.append(("keep", "".join(buffer)))
+            parts.append(("keep", "".join(t + tm for t, tm in buffer)))
+        buffer.clear()
+
+    for text, term in _line_tokens(content):
+        w = _wsn(text)
+        if w in wanted:
+            flush(True)  # the boundary separator is not text
+            parts.append(("title", text))
+            continue
+        if inline:
+            kw = _inline_hit(w, wanted, text)
+            if kw:
+                cut = _cut_after_title(text, w, kw)
+                if cut:
+                    flush(True)
+                    parts.append(("title", text[:cut]))
+                    buffer.append((text[cut:], term))
+                    continue
+        buffer.append((text, term))
+    flush(False)
     return parts

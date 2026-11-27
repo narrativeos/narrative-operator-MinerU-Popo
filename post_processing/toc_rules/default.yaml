@@ -201,3 +201,8 @@ tree:
   # missing 36→8、其余 gold 零回归)。逐文档回退走
   # override {"tree": {"toc_line_text_split": false}}。
   toc_line_text_split: true
+  # R24-A inline 题头拆分:题头在行首、后接正文无行边界时,在题头末尾
+  # 行内切 [title, 其余](门与 R23 同:未链接/未覆盖/全书唯一/连续性/
+  # 目录页排除;行首后接编号或第/附的多题头行与表格单元格不切)。
+  # R24 验证期默认 false。
+  toc_inline_title_split: false
