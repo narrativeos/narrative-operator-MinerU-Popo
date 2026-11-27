@@ -14,6 +14,7 @@ from .clause_split import split_clauses_into_nodes
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
+from .toc_skeleton import materialize_toc_skeleton
 
 
 special_types = ['table_footnote', 'table', 'chart', 'table_caption', 'image_footnote', 'image', 'image_caption', 'seal']
@@ -620,6 +621,13 @@ def build_tree_from_raw(raw_data):
         text_tree, align_decisions = run_class_level_pipeline(text_tree)
         text_tree = rebalance_tree(text_tree)
         vlm_decisions.extend(align_decisions)
+
+    # ── R21 TOC skeleton materialize (tree.toc_skeleton_materialize) ──
+    # Slice books: materialize the whole-book TOC skeleton (卷/编 shells of
+    # the other slices, re-anchored by TOC parent links) into the tree.
+    # Runs after the LAST rebalance (document-order re-nesting would
+    # otherwise undo it) and before the second finalize assigns node ids.
+    text_tree = materialize_toc_skeleton(text_tree, toc_data)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered

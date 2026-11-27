@@ -556,11 +556,13 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
     the tree's page range (± _SLICE_PAGE_MARGIN), so a wrong global offset
     can never drop in-slice entries.
 
-    Returns (kept_entries, removed_count, page_range).
+    Returns (kept_entries, removed_count, page_range, removed_entries);
+    removed_entries is the material an enabled R21 skeleton materialization
+    consumes (empty when nothing was removed).
     """
     rng = _tree_page_range(tree)
     if rng is None:
-        return entries, 0, None
+        return entries, 0, None, []
     lo, hi = rng[0] - _SLICE_PAGE_MARGIN, rng[1] + _SLICE_PAGE_MARGIN
 
     # R20-b: numbering-class span of the slice, built from LINKED originals
@@ -614,7 +616,7 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
         return lo <= p <= hi
 
     kept: list[dict] = []
-    removed = 0
+    removed: list[dict] = []
     for e in entries:
         if e.get("source", "original") != "original":
             kept.append(e)
@@ -625,14 +627,14 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
             continue
         if _in_slice(e.get("page", 0)) or _in_slice(e.get("content_page", e.get("page", 0))):
             if numbering_rule and _pages_undecidable(e) and _numbered_out_of_span(e):
-                removed += 1
+                removed.append(e)
                 continue
             kept.append(e)
             continue
-        removed += 1
-    if removed == 0:
-        return entries, 0, rng
-    return kept, removed, rng
+        removed.append(e)
+    if not removed:
+        return entries, 0, rng, []
+    return kept, len(removed), rng, removed
 
 
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
@@ -713,9 +715,16 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # ── 切片过滤: 剔除页码明显在本 PDF 之外的未链接原始条目 ──
     # 全带式目录（多卷书只切了一卷）会带进其它卷的条目，无法链接且污染
     # 定级/提升信号；双重越界判定（offset 估算 + 原始印刷页）防误删。
-    enriched_entries, out_of_slice_removed, slice_range = _filter_out_of_slice_entries(tree, enriched_entries)
+    enriched_entries, out_of_slice_removed, slice_range, out_of_slice_entries = _filter_out_of_slice_entries(
+        tree, enriched_entries)
     if out_of_slice_removed:
         print(f"[TOC Slice] Removed {out_of_slice_removed} out-of-slice entries (slice pages {slice_range})")
+        # R21: stash the removed whole-book entries as skeleton material for
+        # materialize_toc_skeleton (runs after the final rebalance in
+        # build_tree_from_raw).  Stashed only when the switch is on so the
+        # key can never leak into the output TOC in the default pack.
+        if get_rule("tree.toc_skeleton_materialize"):
+            toc_data["_skeleton_material"] = out_of_slice_entries
 
     final_entries, orphan_nodes = assign_nodes_to_entries(tree, enriched_entries)
 

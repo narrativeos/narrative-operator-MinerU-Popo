@@ -87,7 +87,7 @@ _entries = [
     {"title": "promoted far", "source": "toc_supplement", "page": 400,
      "content_page": 400},
 ]
-kept, removed, rng = _filter_out_of_slice_entries(_tree, _entries)
+kept, removed, rng, _re = _filter_out_of_slice_entries(_tree, _entries)
 kept_titles = [e["title"] for e in kept]
 check("page range returned", rng == (120, 160), rng)
 check("exactly one removal", removed == 1, f"removed={removed} kept={kept_titles}")
@@ -96,7 +96,7 @@ check("only 'out both' removed", kept_titles == [
     "raw wrong", "no page at all", "zero page", "promoted far"], kept_titles)
 
 # No page info anywhere in the tree -> filter is a no-op.
-_k2, r2, rng2 = _filter_out_of_slice_entries({"type": "root", "children": []}, _entries)
+_k2, r2, rng2, _re2 = _filter_out_of_slice_entries({"type": "root", "children": []}, _entries)
 check("no tree range -> no removals", r2 == 0 and rng2 is None, f"{r2} {rng2}")
 
 
@@ -203,7 +203,7 @@ def _r20_entries():
 
 def _run5():
     _t5 = make_tree([120, 160])
-    kept, removed, _rng = _filter_out_of_slice_entries(_t5, _r20_entries())
+    kept, removed, _rng, _re5 = _filter_out_of_slice_entries(_t5, _r20_entries())
     return {e["title"] for e in kept}, removed
 
 

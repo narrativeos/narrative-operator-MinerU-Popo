@@ -106,6 +106,7 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 「第X编 名称」节点是同一编的两个 text 节点,把裸片段折进带名节点。
     # 默认 false:保留现状,转正须经 /toc/evaluate gold 门禁。
     "tree.numbered_fragment_merge": {"type": "bool"},
+    "tree.toc_skeleton_materialize": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

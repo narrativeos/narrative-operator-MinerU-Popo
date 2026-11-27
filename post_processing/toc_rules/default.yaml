@@ -189,3 +189,8 @@ tree:
   # R20-a 编号题头片段合并:把编内目录页裸「第X编」题头节点折进文档序
   # 紧邻的带名「第X编 名称」节点(页距<=2)。默认 false,转正须 gold 门禁。
   numbered_fragment_merge: false
+  # R21 TOC 骨架物化:切片书(如威海市志·卷一)的全书目录在树中物化为
+  # 骨架节点——越界删除的条目 stash + page≤0 未链接条目建空壳,linked
+  # 条目锚既有正文节点并按 TOC 父链重锚(level 随父+1 平移)。in-slice
+  # 未链接条目不物化(缺题头归 P3)。默认 false,转正须 gold 门禁。
+  toc_skeleton_materialize: false
