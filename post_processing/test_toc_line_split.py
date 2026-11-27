@@ -8,7 +8,10 @@ its parts joining the head of the node's children (content precedes
 children in document order).  An entry the aligner anchored
 (node_ids) or an entry with a matching in-tree title is never touched
 — the R22 candidate run regressed exactly where firing bypassed those
-gates.  Off by default: the rule stays false until the gold gate proves it.
+gates.  On by default since the R23 promotion (gold gate passed: zero
+sentinel drift, jiaoduitong missing 36→8, zero regressions elsewhere);
+per-document rollback via
+``override {"tree": {"toc_line_text_split": false}}``.
 """
 
 import os
@@ -74,14 +77,22 @@ def titles(t):
     return [str(c["title"]).strip() for c in find(t, lambda n: bool(str(n.get("title", "")).strip()))]
 
 
-# ── 1. Off by default: identity ────────────────────────────────
+# ── 1. Pack override off: identity; default pack: fires ─────────
 print("\nR23 switch off keeps the tree byte-for-byte")
 _tree = tree(node(title="第1章 总则", level=1,
                   children=[node(content="1.2 适用范围", page=2)]))
 _before = repr(_tree)
-_ret = materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
+with use_pack({"tree": {"toc_line_text_split": False}}):
+    _ret = materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
 check("off: same object returned", _ret is _tree)
 check("off: tree untouched", repr(_tree) == _before)
+
+print("\nR23 promoted: the default pack materializes")
+_para = node(content="1.2 适用范围", page=2)
+_tree = tree(node(title="第1章 总则", level=1, children=[_para]))
+_ret = materialize_toc_lines_in_tree(_tree, toc(entry("1.2 适用范围", content_page=2)))
+check("default: standalone line converted", _para["title"] == "1.2 适用范围"
+      and _para.get("toc_line_split") is True, _para)
 
 # ── 2. Standalone line converts in place ───────────────────────
 print("\nR23 a standalone body line becomes the title node in place")

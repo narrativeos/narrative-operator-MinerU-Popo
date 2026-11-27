@@ -49,8 +49,10 @@ order the node's content precedes its children); the title part
 carries no block ids so the second ``finalize_node_ids`` assigns it a
 fresh id and remaps every entry reference in one pass (R21's contract).
 
-Gated by ``tree.toc_line_text_split``; off, the pass is not called at
-all, so the tree stays byte-for-byte.
+Gated by ``tree.toc_line_text_split``, promoted to default-on by the
+R23 gold gate (zero sentinel drift, jiaoduitong missing 36→8, zero
+regressions elsewhere); overridden off, the pass is not called at all,
+so the tree stays byte-for-byte.
 """
 
 from __future__ import annotations
