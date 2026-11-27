@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from toc_eval import align_and_score, capture_case, evaluate_gold, score_case
-from toc_eval.capture import approve_case, list_cases
+from toc_eval.capture import approve_case, archive_case, list_cases
 from toc_eval.score import extract_title_sequence
 from toc_eval.synthetics import build_case
 
@@ -37,17 +37,33 @@ def _write_case_input(tmp_path, name):
 
 def test_extract_title_sequence_skips_default_title(tmp_path):
     tree = {
-        "type": "root", "children": [
-            {"type": "text", "title": "Default Title", "level": 1,
-             "location": [{"page": 1}], "children": []},
-            {"type": "text", "title": "1 总则", "level": 1,
-             "location": [{"page": 3}], "children": [
-                 {"type": "text", "title": "", "level": -1, "children": []},
-                 {"type": "text", "title": "1.1 范围", "level": 2,
-                  "location": [{"page": 4}], "children": []},
-             ]},
+        "type": "root",
+        "children": [
+            {
+                "type": "text",
+                "title": "Default Title",
+                "level": 1,
+                "location": [{"page": 1}],
+                "children": [],
+            },
+            {
+                "type": "text",
+                "title": "1 总则",
+                "level": 1,
+                "location": [{"page": 3}],
+                "children": [
+                    {"type": "text", "title": "", "level": -1, "children": []},
+                    {
+                        "type": "text",
+                        "title": "1.1 范围",
+                        "level": 2,
+                        "location": [{"page": 4}],
+                        "children": [],
+                    },
+                ],
+            },
             {"type": "image", "title": "图1", "level": -1, "children": []},
-        ]
+        ],
     }
     assert extract_title_sequence(tree) == [
         {"title": "1 总则", "level": 1, "page": 3},
@@ -111,8 +127,16 @@ def test_confidence_flip_detected_as_regression(tmp_path):
         approve_case(name, gold)
 
     # A neutral override: same tree, zero regressions, gate passes.
-    neutral = evaluate_gold(gold, {"signals": {"pattern": {
-        "back_matter_titles": ["条文说明", "编制说明", "修订说明", "勘误表"]}}})
+    neutral = evaluate_gold(
+        gold,
+        {
+            "signals": {
+                "pattern": {
+                    "back_matter_titles": ["条文说明", "编制说明", "修订说明", "勘误表"]
+                }
+            }
+        },
+    )
     assert neutral["gate"]["passed"], neutral
     assert neutral["aggregate"]["regressions"] == []
 
@@ -122,8 +146,13 @@ def test_confidence_flip_detected_as_regression(tmp_path):
     # 2 -> 1 in ONE case only (raising toc confidence would also demote 总则
     # to S1 numbering, so the probe raises the pattern confidence instead —
     # S1/S2 stay put).
-    flipped = evaluate_gold(gold, {"levels": {"inference": {"mode": "pointwise"}},
-                                   "signals": {"confidence": {"pattern": 0.97}}})
+    flipped = evaluate_gold(
+        gold,
+        {
+            "levels": {"inference": {"mode": "pointwise"}},
+            "signals": {"confidence": {"pattern": 0.97}},
+        },
+    )
     assert not flipped["gate"]["passed"]
     assert flipped["aggregate"]["regressions"] == ["back-matter-precedence"]
     by_id = {c["case_id"]: c for c in flipped["cases"]}
@@ -137,6 +166,7 @@ def test_invalid_override_fails_loudly(tmp_path):
     gold = tmp_path / "gold"
     capture_case(input_path, "gb-standard", gold, origin="curated")
     import pytest
+
     with pytest.raises(ValueError):
         evaluate_gold(gold, {"alignment": {"made_up_rule": 1}})
 
@@ -167,13 +197,17 @@ def test_capture_approve_roundtrip(tmp_path):
     # Default pack vs its own capture: the node view sees nothing to change.
     assert score_case(case_dir)["node_diff"] == []
     source = json.loads((case_dir / "source.json").read_text(encoding="utf-8"))
-    assert source == {"origin": "capture", "doc_id": "doc-1",
-                      "captured_by": "toc_eval.capture"}
+    assert source == {
+        "origin": "capture",
+        "doc_id": "doc-1",
+        "captured_by": "toc_eval.capture",
+    }
 
     manifest = json.loads((gold / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["schema"] == 1
-    assert manifest["cases"] == [{"case_id": "bmp-1", "status": "candidate",
-                                  "origin": "capture"}]
+    assert manifest["cases"] == [
+        {"case_id": "bmp-1", "status": "candidate", "origin": "capture"}
+    ]
     assert list_cases(gold) == manifest["cases"]
 
     approve_case("bmp-1", gold)
@@ -181,6 +215,7 @@ def test_capture_approve_roundtrip(tmp_path):
     assert manifest["cases"][0]["status"] == "approved"
 
     import pytest
+
     with pytest.raises(ValueError):
         capture_case(input_path, "bmp-1", gold)  # duplicate case id
 
@@ -193,9 +228,16 @@ def test_capture_with_agent_expected_entries(tmp_path):
         {"title": "1 总则", "level": 1, "page": 1},
         {"title": "条文说明", "level": 1, "page": 2},  # the human-fixed level
     ]
-    capture_case(input_path, "bmp-patch", gold, origin="promoted-agent-patch",
-                 expected_entries=patched)
-    expected = json.loads((gold / "bmp-patch" / "expected.json").read_text(encoding="utf-8"))
+    capture_case(
+        input_path,
+        "bmp-patch",
+        gold,
+        origin="promoted-agent-patch",
+        expected_entries=patched,
+    )
+    expected = json.loads(
+        (gold / "bmp-patch" / "expected.json").read_text(encoding="utf-8")
+    )
     assert expected["entries"] == patched
     # Under the default pack the tree says 条文说明=2 -> this case scores 0.5
     # until a rule change makes the gold reachable: the flywheel in numbers.
@@ -206,7 +248,9 @@ def test_capture_with_agent_expected_entries(tmp_path):
     assert metrics["node_diff"] is None
     # ...while the captured spine still stands: it is the pipeline product,
     # the patch lives only in expected.json.
-    structure = json.loads((gold / "bmp-patch" / "structure.json").read_text(encoding="utf-8"))
+    structure = json.loads(
+        (gold / "bmp-patch" / "structure.json").read_text(encoding="utf-8")
+    )
     assert structure["doc_id"] == "bmp-patch"  # spine_id falls back to the case id
 
 
@@ -216,7 +260,150 @@ def test_missing_case_directory_counts_as_regression(tmp_path):
     capture_case(input_path, "gone", gold, origin="curated")
     approve_case("gone", gold)
     import shutil
+
     shutil.rmtree(gold / "gone")
     report = evaluate_gold(gold)
     assert not report["gate"]["passed"]
     assert "gone" in report["aggregate"]["regressions"]
+
+
+# ── archive lifecycle (docs/weihai-toc-gold-set-intake.md §4) ────────
+
+
+def test_archive_case_marks_manifest_and_keeps_directory(tmp_path):
+    import pytest
+
+    gold = tmp_path / "gold"
+    input_path = _write_case_input(tmp_path, "gb-standard")
+    capture_case(input_path, "keep-1", gold)
+    capture_case(input_path, "old-1", gold)
+    approve_case("keep-1", gold)
+
+    with pytest.raises(KeyError):
+        archive_case("nope", gold)
+
+    assert archive_case("old-1", gold) == {"case_id": "old-1", "status": "archived"}
+    manifest = json.loads((gold / "manifest.json").read_text(encoding="utf-8"))
+    assert {c["case_id"]: c["status"] for c in manifest["cases"]} == {
+        "keep-1": "approved",
+        "old-1": "archived",
+    }
+    assert (gold / "old-1").is_dir()  # 退役不删目录: revisions ledger stays
+
+
+def test_archived_cases_are_skipped_by_the_gate(tmp_path):
+    gold = tmp_path / "gold"
+    input_path = _write_case_input(tmp_path, "gb-standard")
+    capture_case(input_path, "keep-1", gold)
+    capture_case(input_path, "old-1", gold)
+    approve_case("keep-1", gold)
+    archive_case("old-1", gold)
+
+    report = evaluate_gold(gold)
+    by_id = {c["case_id"]: c for c in report["cases"]}
+    # skipped, never scored: no baseline/candidate payloads on the report
+    assert by_id["old-1"] == {"case_id": "old-1", "status": "archived", "skipped": True}
+    assert report["aggregate"]["approved_cases"] == 1
+    assert report["gate"]["passed"]
+
+
+def test_archived_case_with_vanished_directory_is_not_a_regression(tmp_path):
+    import shutil
+
+    gold = tmp_path / "gold"
+    input_path = _write_case_input(tmp_path, "gb-standard")
+    capture_case(input_path, "alive", gold)
+    capture_case(input_path, "gone-archived", gold)
+    approve_case("alive", gold)
+    archive_case("gone-archived", gold)
+    shutil.rmtree(gold / "gone-archived")
+
+    report = evaluate_gold(gold)
+    assert report["aggregate"]["regressions"] == []
+    assert report["gate"]["passed"]
+
+
+# ── R22 C1 gate semantics: coverage hard gate / level trend / sentinel ─
+
+
+def _set_role(gold, case_id, role):
+    manifest = json.loads((gold / "manifest.json").read_text(encoding="utf-8"))
+    for case in manifest["cases"]:
+        if case["case_id"] == case_id:
+            case["role"] = role
+    (gold / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def test_level_accuracy_is_no_longer_an_absolute_gate(tmp_path):
+    """R22 C1: the 0.9 level_accuracy floor was structurally unreachable
+    (level-taxonomy mismatch, not per-entry error). A case at level_accuracy
+    0.5 with full coverage must PASS and stay visible as a trend metric."""
+    input_path = _write_case_input(tmp_path, "back-matter-precedence")
+    gold = tmp_path / "gold"
+    patched = [
+        {"title": "1 总则", "level": 1, "page": 1},
+        {"title": "条文说明", "level": 1, "page": 2},  # the default pack tree says 2
+    ]
+    capture_case(input_path, "lvl-trend", gold, expected_entries=patched)
+    approve_case("lvl-trend", gold)
+    report = evaluate_gold(gold)
+    assert report["gate"]["passed"], report
+    cand = report["cases"][0]["candidate"]
+    assert cand["level_accuracy"] == 0.5 and cand["coverage"] == 1.0
+    assert report["aggregate"]["coverage"] == 1.0
+    assert report["aggregate"]["level_accuracy"] == 0.5  # reported, never gates
+
+
+def test_coverage_below_minimum_fails_the_gate(tmp_path):
+    """The new hard gate: gold-role aggregate coverage < coverage_min fails
+    even when every aligned entry is level-correct."""
+    input_path = _write_case_input(tmp_path, "back-matter-precedence")
+    gold = tmp_path / "gold"
+    patched = [
+        {"title": "1 总则", "level": 1, "page": 1},
+        {"title": "条文说明", "level": 2, "page": 2},
+        {"title": "附录Z 根本不存在的章节", "level": 1, "page": 9},
+    ]
+    capture_case(input_path, "cov-gap", gold, expected_entries=patched)
+    approve_case("cov-gap", gold)
+    report = evaluate_gold(gold)
+    assert not report["gate"]["passed"]
+    assert report["aggregate"]["coverage"] == round(2 / 3, 4)
+    assert report["aggregate"]["level_accuracy"] == 1.0
+    assert any("aggregate coverage" in r for r in report["gate"]["reasons"])
+
+
+def test_sentinel_drift_is_reported_but_never_gates(tmp_path):
+    """A sentinel-role case is the drift canary: its level drop shows in
+    the report and in aggregate.sentinel_drift, but the gate stays green
+    and aggregate.coverage is untouched by it."""
+    gold = tmp_path / "gold"
+    for name, case_id in (
+        ("gb-standard", "gold-1"),
+        ("back-matter-precedence", "sent-1"),
+    ):
+        input_path = _write_case_input(tmp_path, name)
+        capture_case(input_path, case_id, gold, origin="curated")
+        approve_case(case_id, gold)
+    _set_role(gold, "sent-1", "sentinel")
+
+    # The flip probe moves 条文说明 2 -> 1 in the sentinel case only.
+    flipped = evaluate_gold(
+        gold,
+        {
+            "levels": {"inference": {"mode": "pointwise"}},
+            "signals": {"confidence": {"pattern": 0.97}},
+        },
+    )
+    by_id = {c["case_id"]: c for c in flipped["cases"]}
+    assert by_id["sent-1"]["regressed"] is True
+    assert by_id["sent-1"]["role"] == "sentinel"
+    assert by_id["gold-1"]["regressed"] is False
+    assert flipped["aggregate"]["regressions"] == []
+    assert flipped["aggregate"]["sentinel_drift"] == ["sent-1"]
+    assert flipped["aggregate"]["coverage"] == 1.0
+    # The drift is visible as a trend: gold 1.0 + sentinel 0.5 over 2 approved.
+    assert flipped["aggregate"]["level_accuracy"] == 0.75
+    assert flipped["gate"]["passed"], flipped

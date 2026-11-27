@@ -4,6 +4,7 @@ Examples (run with ``post_processing`` importable, e.g. from repo root::
 
     python -m toc_eval capture --input outputs/inferred/DOC.json --case-id doc-2026-11
     python -m toc_eval approve --case-id doc-2026-11
+    python -m toc_eval archive --case-id doc-2026-11
     python -m toc_eval score --overrides '{"alignment":{"linked_score_min":0.9}}' --report report.json
 
 ``score`` prints the gate report JSON to stdout and (with --report) also
@@ -22,7 +23,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from toc_eval.capture import approve_case, capture_case, list_cases
+from toc_eval.capture import archive_case, approve_case, capture_case, list_cases
 from toc_eval.score import default_gold_dir, evaluate_gold
 
 
@@ -40,6 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     p_appr = sub.add_parser("approve", help="mark a captured case approved (human step)")
     p_appr.add_argument("--case-id", required=True)
 
+    p_arch = sub.add_parser("archive", help="retire a case: excluded from gate/scoring, directory kept")
+    p_arch.add_argument("--case-id", required=True)
+
     sub.add_parser("list", help="list gold cases")
 
     p_score = sub.add_parser("score", help="score the gold set under a candidate rule pack")
@@ -56,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "approve":
         result = approve_case(args.case_id, gold_dir)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "archive":
+        result = archive_case(args.case_id, gold_dir)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.cmd == "list":

@@ -181,11 +181,29 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
   "toc": {
     "ranges": [...], "entries": [...], "page_types": {...},
     "metadata": { "is_double_page": false, "page_offset_k": 0, ... },
-    "secondary_toc": {...}, "back_matter_toc": {...}
+    "secondary_toc": {...}, "back_matter_toc": {...},
+    "extension_toc": {...}, "local_tocs": [...]   // 设计稿（R23）
   },
   "reference": [...]
 }
 ```
+
+设计稿（R23，未实现）新增两个旁路成员：
+
+- `extension_toc`：全书级「第二个目录页」的旁路树（多卷本把全套书大纲印在第
+  一本/每本）。`{type: "extension"|"subordinate", source_pages, layout, entries}`，
+  类型由集合判定确定（B=次目录单元集，A=主树单元集）：B=A→并入主树；
+  B⊂A（镜像/子集，锚点本文件内可解析）→`subordinate`；B⊃A 或含跨文件
+  条目→`extension`（扩展的是**覆盖范围**不是层级，跨卷条目保印刷页码+unresolved）。
+  分流前先走定位规则：次语言→`secondary_toc`、本文件后附区→`back_matter_toc`。
+- `local_tocs[]`：卷/编/篇**题注页兼局部目录页**（如 74324 的 p401：第 3 篇起始页
+  同时列出本篇第 8–16 章+作者署名）。`[{anchor: {node_id|page, title},
+  source_pages, layout, entries}]`，可出现多个，各自确定性挂在所属节点之后。
+  页面签名（确定性）：题注大标题 + 同页 ≥2 行「第N章…作者/主审…」+ 无正文。
+- 条目结构升级为四元组 **number-title-author-page**（除 title 外全部可选）：
+  `number` 为印刷序号串（`第8章`/`4.2.1`/`4.`），编号比对走字段不再走标题正则；
+  `author` 收纳署名信息（主审以「主审：」后缀），title 保持匹配身份纯净；
+  四个目录家族（main/extension/subordinate/local）同构，既有 case 零迁移。
 
 ---
 
@@ -199,8 +217,13 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
    `block_id`，可回溯 MinerU 原始块。
 4. **页码统一为 PDF 页**：`_normalize_toc_pages` 把印刷页码（含双页版式）
    统一换算成 PDF 页码，`content_page` 保留原始印刷页码。
-5. **主目录不被污染**：次语言目录、back-matter 目录都存到旁路字段
-   （`secondary_toc` / `back_matter_toc`），不混入主 `entries`。
+5. **主目录不被污染**：次语言目录、back-matter 目录、扩展/附属目录、局部
+   目录都存到旁路字段（`secondary_toc` / `back_matter_toc` / `extension_toc` /
+   `local_tocs`），不混入主 `entries`。题注页/局部目录页上的「第N章…」行**永远
+   不进主树**——署名页行不是章起始锚（74324 p401 教训）。
+5a. **局部 TOC 只归属不并树**（设计稿 R23）：即使局部目录条目集是主树子集，
+   也只挂 anchor 就地保留，不 promote 进主 `entries`（避免给每章再造一个题注页
+   假锚点）。集合判定（B⊂A→并树）只适用于全书级第二个目录。
 6. **正则优先、VLM 兜底**：TOC/条款/参考文献/版权/标题提取均为正则（快、稳）；
    VLM 只用于文本截断、标题级别、图片判断、表格合并。
 
@@ -237,5 +260,7 @@ MinerU 4.x OCR 产物 (middle_json.json, docvortex MiddleJson v2.0)
 | 标题层级错乱 | VLM 级别误判 | 看 `vlm_corrections.json` 中该标题的 `reason`/`signals`（S2 需可靠 TOC-正文链接） |
 | 双页文档页码偏移 | 对开版式未识别 | 看 `toc.metadata.is_double_page` / `page_offset_k` |
 | 目录出现重复/翻译条目 | 双语目录未分离 | 看 `toc.secondary_toc` 是否承接了次语言条目 |
+| 章锚点落在署名页/题注页 | 局部目录页未识别，条目被当正文收编 | 看该页「第N章…作者」行密度；R23 后应落 `toc.local_tocs`（设计稿） |
+| 「N.」小节编号锚定错位 | 编号埋在标题文本里靠正则拆 | R23 条目四元组 `number` 字段化后走编号序列比对（设计稿） |
 
 

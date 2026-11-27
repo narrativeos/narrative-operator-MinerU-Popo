@@ -10,7 +10,10 @@ Contract: docs/toc-self-learning-loop.md §2.2 flywheel:
    so a gold case carries the same sidecars a processed task does).
 2. A human reviews ``expected.json`` and approves the case
    (:func:`approve_case` or editing the manifest) — only approved cases
-   gate rule changes.
+   gate rule changes. A retired case is flagged ``archived``
+   (:func:`archive_case`): the manifest entry and the case directory stay
+   on disk as history, and ``evaluate_gold`` excludes it from scoring and
+   the gate (docs/weihai-toc-gold-set-intake.md §4).
 3. A TraceView agent-adopted TOC patch becomes a case the same way: the
    client re-posts the task's ``inferred_path`` product with
    ``origin="promoted-agent-patch"`` and the *patched* tree as expected.
@@ -26,7 +29,6 @@ from pathlib import Path
 from typing import Any
 
 from .score import (
-    DEFAULT_MANIFEST,
     default_gold_dir,
     extract_title_sequence,
     load_manifest,
@@ -65,7 +67,6 @@ def capture_case(
         raise ValueError("case_id is required")
 
     raw_text = input_path.read_text(encoding="utf-8")
-    raw = json.loads(raw_text)
 
     build_input = json.loads(raw_text)
     if isinstance(build_input, list):
@@ -134,6 +135,22 @@ def approve_case(case_id: str, gold_dir: Path | None = None) -> dict[str, Any]:
             case["status"] = "approved"
             save_manifest(gold_dir, manifest)
             return {"case_id": case_id, "status": "approved"}
+    raise KeyError(f"unknown gold case: {case_id}")
+
+
+def archive_case(case_id: str, gold_dir: Path | None = None) -> dict[str, Any]:
+    """Retire a case: mark it ``archived`` in the manifest.
+
+    The directory is kept (the revisions ledger is historical evidence);
+    the gate skips the case entirely.
+    """
+    gold_dir = Path(gold_dir) if gold_dir else default_gold_dir()
+    manifest = load_manifest(gold_dir)
+    for case in manifest.get("cases", []):
+        if case.get("case_id") == case_id:
+            case["status"] = "archived"
+            save_manifest(gold_dir, manifest)
+            return {"case_id": case_id, "status": "archived"}
     raise KeyError(f"unknown gold case: {case_id}")
 
 

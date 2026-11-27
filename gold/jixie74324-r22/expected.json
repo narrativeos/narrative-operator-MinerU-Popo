@@ -1,0 +1,5924 @@
+{
+  "entries": [
+    {
+      "title": "序",
+      "level": 2,
+      "page": 6,
+      "node_id": "9a818a5d-117a-5b39-9c9d-e5eeebb780b8"
+    },
+    {
+      "title": "数字化手册配套资源说明",
+      "level": 2,
+      "page": 10,
+      "node_id": "95323ffc-e7b6-5fec-a959-26fe1bab14b4"
+    },
+    {
+      "title": "第 1章 液压理论与工作介质基础",
+      "level": 2,
+      "page": 25,
+      "node_id": "f14ca47e-0104-5a4e-a221-19ca30514ed6"
+    },
+    {
+      "title": "1.1 液压流体力学常用公式",
+      "level": 3,
+      "page": 25,
+      "node_id": "3ea0aa96-74d9-5c93-9645-8832c7fe8e32"
+    },
+    {
+      "title": "1.1.1 流体静力学基本方程",
+      "level": 4,
+      "page": 25,
+      "node_id": "45ffe0f3-d86e-5846-8629-bb4d5e17b0bf"
+    },
+    {
+      "title": "1.1.2 静止流体对固体壁面的作用力",
+      "level": 4,
+      "page": 25,
+      "node_id": "6e4b217d-a223-5102-93e6-60ab03b3f3b3"
+    },
+    {
+      "title": "1.静止流体对平面壁的总压力",
+      "level": 5,
+      "page": 25,
+      "node_id": "49f1968b-7291-5540-ada2-3e31bcfae682"
+    },
+    {
+      "title": "2.静止流体对曲面壁的总压力",
+      "level": 5,
+      "page": 26,
+      "node_id": "efa1ed13-ea6f-5dfe-b9c9-37d457eae2dc"
+    },
+    {
+      "title": "1.1.3 流体运动学基础",
+      "level": 4,
+      "page": 28,
+      "node_id": "28cf86e0-733d-5aeb-9feb-968ec7f9fca7"
+    },
+    {
+      "title": "1.流量和平均流速",
+      "level": 5,
+      "page": 28,
+      "node_id": "1c14a5c3-c486-5117-8690-4978af8340c6"
+    },
+    {
+      "title": "2.连续性方程",
+      "level": 5,
+      "page": 28,
+      "node_id": "46fcb0cf-a326-5f40-9eab-e1726901cfce"
+    },
+    {
+      "title": "1.1.4 流体动力学",
+      "level": 4,
+      "page": 29,
+      "node_id": "e367aecf-2229-59d4-99b4-f83f382d39c8"
+    },
+    {
+      "title": "1.理想流体伯努利方程",
+      "level": 5,
+      "page": 29,
+      "node_id": "0be0cf49-bd6c-59d6-8b82-d0417da494b3"
+    },
+    {
+      "title": "2.实际流体总流的伯努利方程",
+      "level": 5,
+      "page": 29,
+      "node_id": "e9a54023-8a14-549a-aae4-2a9097e965c8"
+    },
+    {
+      "title": "3.具有流体机械的伯努利方程",
+      "level": 5,
+      "page": 30,
+      "node_id": "4d15d1ec-6464-528b-ac84-071d3d3ac3d9"
+    },
+    {
+      "title": "1.1.5 流体在管路中的流动",
+      "level": 4,
+      "page": 31,
+      "node_id": "8b848be6-9b80-52b7-91c7-320926600c7f"
+    },
+    {
+      "title": "2.管道中的压力损失",
+      "level": 5,
+      "page": 32,
+      "node_id": "2de20d9e-71e3-5869-a932-590cd46b81fd"
+    },
+    {
+      "title": "局部阻力系数 ξ l/d0",
+      "level": 3,
+      "page": 35,
+      "node_id": "38e4fe00-6c92-5411-a2c9-45f2035af4f8"
+    },
+    {
+      "title": "ξ=ξ′（1-A0/A1）",
+      "level": 3,
+      "page": 35,
+      "node_id": "48f2086c-a6ae-51a5-94b1-558468ff15d9"
+    },
+    {
+      "title": "1.1.6 缝隙流动",
+      "level": 4,
+      "page": 36,
+      "node_id": "3c685773-5230-59fd-853b-d5200fd86f98"
+    },
+    {
+      "title": "1.壁面固定的平行缝隙中的流动",
+      "level": 5,
+      "page": 36,
+      "node_id": "9853c400-7ef8-571b-ac93-0b80a6ba245e"
+    },
+    {
+      "title": "2.壁面移动的平行平板缝隙流动",
+      "level": 5,
+      "page": 37,
+      "node_id": "10518748-40f5-546f-baff-b2ec63d5bdd5"
+    },
+    {
+      "title": "3.环形缝隙中的流体流动",
+      "level": 5,
+      "page": 37,
+      "node_id": "aeb7f548-fd9a-58fa-8dce-41b82ae51ae2"
+    },
+    {
+      "title": "4.平行平板间的径向流动",
+      "level": 5,
+      "page": 37,
+      "node_id": "9ad18cbb-b34e-52e2-9f97-aa23ec48b459"
+    },
+    {
+      "title": "1.1.7 液压冲击",
+      "level": 4,
+      "page": 38,
+      "node_id": "461dd208-c4a3-5185-a364-4ad4028959b6"
+    },
+    {
+      "title": "1.2 液压介质基础与选择",
+      "level": 3,
+      "page": 39,
+      "node_id": "29f238f3-30bf-5422-a236-bfb2268f6f56"
+    },
+    {
+      "title": "1.2.1 液压介质分类与应用",
+      "level": 4,
+      "page": 39,
+      "node_id": "d8572163-bd35-5075-96db-546bd47bc6db"
+    },
+    {
+      "title": "1.2.2 液压介质的特性与性能指标",
+      "level": 4,
+      "page": 41,
+      "node_id": "2db83e6d-8caa-5ca3-84cf-61f352996dbd"
+    },
+    {
+      "title": "1.2.3 减少含气量与介质消泡性",
+      "level": 4,
+      "page": 43,
+      "node_id": "f780692d-cff9-5d77-b835-232907d45738"
+    },
+    {
+      "title": "1.2.4 提高油液安定性与介质抗腐蚀抗氧化抗分子链破坏能力",
+      "level": 4,
+      "page": 44,
+      "node_id": "922facfc-20fc-529a-8711-d7ea569cb6d7"
+    },
+    {
+      "title": "1.2.5 避免水分产生介质乳化",
+      "level": 4,
+      "page": 45,
+      "node_id": "46e67f3e-7cbc-5cfd-8c6d-3d9d830f1bce"
+    },
+    {
+      "title": "1.2.6 注意油液介质与材料的相容性",
+      "level": 4,
+      "page": 45,
+      "node_id": "2f41f026-35ca-5f1c-8197-11d9f9ebf760"
+    },
+    {
+      "title": "1.2.7 介质的难燃性与难燃措施",
+      "level": 4,
+      "page": 46,
+      "node_id": "981668c4-8d43-50fb-a0d0-657d080b851d"
+    },
+    {
+      "title": "表 1-17 防火安全措施",
+      "level": 3,
+      "page": 47,
+      "node_id": "0d53662c-bdc4-5949-87a9-59716de8ea92"
+    },
+    {
+      "title": "1.2.8 油液清洁度与清洁过滤指标",
+      "level": 4,
+      "page": 48,
+      "node_id": "540ece0b-c358-5565-b511-4271af97d7a6"
+    },
+    {
+      "title": "1.油液清洁度是系统减少故障的最重要措施",
+      "level": 5,
+      "page": 48,
+      "node_id": "aff79be7-1cf7-5f47-a405-60bd5f9506d5"
+    },
+    {
+      "title": "2.油液清洁度 ISO国际标准与 NAS美国航空航天工业标准之间的关系",
+      "level": 5,
+      "page": 49,
+      "node_id": "1bc59079-a10f-5411-8d05-13fc1522ddce"
+    },
+    {
+      "title": "3.液压油的过滤比 βx值与纳污容量",
+      "level": 5,
+      "page": 51,
+      "node_id": "95269800-c158-59c4-8ef5-dd4d6f904a0c"
+    },
+    {
+      "title": "1.2.9 液压介质受温度影响与介质的黏温指数",
+      "level": 4,
+      "page": 52,
+      "node_id": "7db746f8-9345-532c-9a0a-ad05ee2b0f89"
+    },
+    {
+      "title": "1.2.10 液压油的选择",
+      "level": 4,
+      "page": 53,
+      "node_id": "7dee1012-52d0-5da2-ba88-4ade3d37614c"
+    },
+    {
+      "title": "1.选择原则和步骤",
+      "level": 5,
+      "page": 53,
+      "node_id": "8c1a4908-596c-546b-aff0-5fa7b529e9dd"
+    },
+    {
+      "title": "物理化学指标 对金属和密封件的适应性",
+      "level": 2,
+      "page": 54,
+      "node_id": "d4225f8b-6630-5bfe-8ecf-f51b7e78558a"
+    },
+    {
+      "title": "经济性 价格及使用寿命",
+      "level": 2,
+      "page": 54,
+      "node_id": "3ce00b01-a1d9-5987-8588-a7cdc6e46a44"
+    },
+    {
+      "title": "2.选择液压油品种",
+      "level": 5,
+      "page": 54,
+      "node_id": "c8f9a621-1817-5f00-b2ee-8f21d1e4c2fe"
+    },
+    {
+      "title": "3.选择油液黏度",
+      "level": 5,
+      "page": 54,
+      "node_id": "6d0cde3c-670c-5e8c-b65d-f9b00c1daa02"
+    },
+    {
+      "title": "4.难燃液压油的选择",
+      "level": 5,
+      "page": 54,
+      "node_id": "de9174a9-b6c2-5606-8ed3-8efefe4d9094"
+    },
+    {
+      "title": "项目 说 明",
+      "level": 2,
+      "page": 57,
+      "node_id": "ac184f66-5d7b-56df-93b9-579efdc1abc8"
+    },
+    {
+      "title": "1.3 液压常用计算公式与单位换算",
+      "level": 3,
+      "page": 58,
+      "node_id": "7fbd20c7-9284-5224-b165-adeed582c55b"
+    },
+    {
+      "title": "1.3.1 液压常用计算公式",
+      "level": 4,
+      "page": 58,
+      "node_id": "6331057e-c33a-5c23-8df7-b27d10a4a13b"
+    },
+    {
+      "title": "1.3.2 常用物理量、符号和单位",
+      "level": 4,
+      "page": 59,
+      "node_id": "7c7dce96-5998-5015-aa5c-ef0948b957f9"
+    },
+    {
+      "title": "1.3.3 常用单位换算",
+      "level": 4,
+      "page": 61,
+      "node_id": "af92cded-f9cc-5a18-9c8b-4129fa50c2cc"
+    },
+    {
+      "title": "第 2章 基于液压系统基本性能参数的 控制回路",
+      "level": 2,
+      "page": 64,
+      "node_id": "68617c09-5590-5c6c-8c74-7ff74fc744d2"
+    },
+    {
+      "title": "2.1 压力与流体的关系及其控制回路",
+      "level": 3,
+      "page": 66,
+      "node_id": "9534cbb1-971a-5f46-aaa7-e96821793441"
+    },
+    {
+      "title": "2.1.1 压力的形成",
+      "level": 4,
+      "page": 66,
+      "node_id": "68f0355d-f9dc-5e5e-8158-6ee110b9ac0d"
+    },
+    {
+      "title": "2.1.2 压力变化遵循伯努利方程",
+      "level": 4,
+      "page": 67,
+      "node_id": "66c66106-601d-5765-963e-e9db7bc9c41b"
+    },
+    {
+      "title": "2.2 压力控制回路",
+      "level": 3,
+      "page": 69,
+      "node_id": "b761ab3c-2c89-5bc4-98de-d4654447c9d0"
+    },
+    {
+      "title": "2.2.1 单负载下压力控制回路",
+      "level": 4,
+      "page": 69,
+      "node_id": "a2a03a40-f63b-559b-89ba-7a160049a6c0"
+    },
+    {
+      "title": "1.单负载下阀控压力控制回路",
+      "level": 5,
+      "page": 69,
+      "node_id": "dff0f065-5fb5-5671-a0cd-3060cd361106"
+    },
+    {
+      "title": "2.单负载下泵控压力控制回路",
+      "level": 5,
+      "page": 75,
+      "node_id": "245fb30b-0847-5c69-94d5-e73ca707443e"
+    },
+    {
+      "title": "2.2.2 液压系统负压产生的问题及其解决办法",
+      "level": 4,
+      "page": 77,
+      "node_id": "324721c5-c40a-5369-80af-dce70946f262"
+    },
+    {
+      "title": "1.吸入管路中的真空状态与气蚀",
+      "level": 5,
+      "page": 77,
+      "node_id": "9b1ebcc9-b4db-5ead-bb56-06583d73bf28"
+    },
+    {
+      "title": "2.油液高速流动产生的真空状态与气蚀",
+      "level": 5,
+      "page": 79,
+      "node_id": "126a0711-0ff2-593c-8675-e3122856592d"
+    },
+    {
+      "title": "3.负负载工况下防止执行机构进油端产生负压的思路",
+      "level": 5,
+      "page": 79,
+      "node_id": "1ff377c0-464b-5453-9b7b-d0334d4a7f79"
+    },
+    {
+      "title": "2.2.3 负负载时防止执行机构进油端产生负压的控制回路",
+      "level": 4,
+      "page": 82,
+      "node_id": "e6249adf-dd5f-5016-9a53-e392c1d9ddc4"
+    },
+    {
+      "title": "2.2.4 多负载下压力控制原则与控制回路",
+      "level": 4,
+      "page": 83,
+      "node_id": "a594af93-37cf-5488-bb86-bf7a1c9adeb2"
+    },
+    {
+      "title": "1.多负载下压力共享的可能性",
+      "level": 5,
+      "page": 83,
+      "node_id": "0678b822-f513-5975-93f5-05042fbf84e2"
+    },
+    {
+      "title": "2.多负载下液压执行机构的控制原则",
+      "level": 5,
+      "page": 84,
+      "node_id": "ee7e958c-8e6a-5234-883e-a8792741511b"
+    },
+    {
+      "title": "2.2.5 压力的感知与压力传感器",
+      "level": 4,
+      "page": 87,
+      "node_id": "ae02c858-be03-500d-b066-7274cbb8a07f"
+    },
+    {
+      "title": "2.3 流量与流体的关系及其控制回路",
+      "level": 3,
+      "page": 88,
+      "node_id": "23b1df93-75ff-5194-bc60-a20de5b75cac"
+    },
+    {
+      "title": "2.3.1 体积流量的定义与排量的形成",
+      "level": 4,
+      "page": 88,
+      "node_id": "f3ed7a78-5ced-5637-b018-423b44356b52"
+    },
+    {
+      "title": "1.体积流量的定义",
+      "level": 5,
+      "page": 88,
+      "node_id": "a6a06ebb-031f-5193-a823-004702eab83a"
+    },
+    {
+      "title": "3.液压泵排量的形成",
+      "level": 5,
+      "page": 90,
+      "node_id": "e20498de-6a03-54ed-b46e-c5e0ac5fb1d0"
+    },
+    {
+      "title": "2.3.2 流量在连续管路中流动遵循连续性方程",
+      "level": 4,
+      "page": 90,
+      "node_id": "8416c54a-0883-52ec-92e0-7b966c8c6ddb"
+    },
+    {
+      "title": "2.4 流量控制回路",
+      "level": 3,
+      "page": 91,
+      "node_id": "a7dd5af8-3c14-58d4-8f9a-de71afc27424"
+    },
+    {
+      "title": "2.4.1 流量控制回路分类与特征",
+      "level": 4,
+      "page": 91,
+      "node_id": "13bfb6eb-c761-5dff-8605-19a52c54ca7d"
+    },
+    {
+      "title": "1.流量控制包括调节控制与方向控制两类",
+      "level": 5,
+      "page": 91,
+      "node_id": "eca6d3c9-6388-51d5-b03f-e8ccb4b43ea2"
+    },
+    {
+      "title": "2.流量控制的模式取决于负载状态",
+      "level": 5,
+      "page": 92,
+      "node_id": "f5290705-6651-5777-986a-6101bf017d12"
+    },
+    {
+      "title": "2.4.2 单负载下阀控与泵控流量控制回路的特征",
+      "level": 4,
+      "page": 92,
+      "node_id": "ba5507c3-d342-54ed-abf9-5461b9f38c72"
+    },
+    {
+      "title": "1.排量外控型泵控流量控制回路",
+      "level": 5,
+      "page": 93,
+      "node_id": "aeff5b18-44df-5281-9f7b-03e2ee0a37e2"
+    },
+    {
+      "title": "2.静液压容积式流量控制回路",
+      "level": 5,
+      "page": 93,
+      "node_id": "c085d69f-3eb1-5dc4-af9e-1b8415bf4d1a"
+    },
+    {
+      "title": "3.数字电动机驱动泵式流量控制回路",
+      "level": 5,
+      "page": 93,
+      "node_id": "9c1b7aa7-f1c7-5d9e-a444-43d123ad8fb6"
+    },
+    {
+      "title": "4.数字泵吸油流量控制回路",
+      "level": 5,
+      "page": 94,
+      "node_id": "06d152d4-40cb-5071-84a6-c9c5e1ca545d"
+    },
+    {
+      "title": "2.4.3 单负载下阀控节流控制回路",
+      "level": 4,
+      "page": 94,
+      "node_id": "6bfcd4a9-9875-53fd-8866-843aba77588b"
+    },
+    {
+      "title": "回路图形",
+      "level": 3,
+      "page": 95,
+      "node_id": "2d29932b-b717-5935-ad12-0d78895cb4d6"
+    },
+    {
+      "title": "将节流阀设置在",
+      "level": 3,
+      "page": 95,
+      "node_id": "783a609f-aea4-5843-bd7d-35634f3f8d73"
+    },
+    {
+      "title": "由差压减压阀与",
+      "level": 3,
+      "page": 95,
+      "node_id": "564a3c02-c813-5e63-8407-309c61520e76"
+    },
+    {
+      "title": "2.4.4 单负载下外控式泵控流量控制",
+      "level": 4,
+      "page": 97,
+      "node_id": "a0ad4464-393b-534b-af06-2906a442de44"
+    },
+    {
+      "title": "2.4.5 单负载下静液压泵控容积式流量控制回路",
+      "level": 4,
+      "page": 98,
+      "node_id": "ab198faa-7590-5075-b395-e9abac525d9f"
+    },
+    {
+      "title": "2.4.6 单负载下伺服电动机泵流量控制回路",
+      "level": 4,
+      "page": 102,
+      "node_id": "a43f09fe-e35d-508e-856c-26d0ada03a2d"
+    },
+    {
+      "title": "1.伺服电动机泵工作原理",
+      "level": 5,
+      "page": 102,
+      "node_id": "44eed2d4-d39f-5fa6-9e2f-4ecbf91625f6"
+    },
+    {
+      "title": "2.4.7 单负载下流量调速微型计算机控制基本概念",
+      "level": 4,
+      "page": 106,
+      "node_id": "614018b0-b79b-57c1-8c9d-23d84e57595a"
+    },
+    {
+      "title": "1.流量调速微型计算机控制的概念",
+      "level": 5,
+      "page": 106,
+      "node_id": "d13ff030-5d17-5f1f-a52f-2be1d8032b0f"
+    },
+    {
+      "title": "2.流量调节微型计算机控制系统与传统流量调节的不同点",
+      "level": 5,
+      "page": 107,
+      "node_id": "6197b1df-d647-59d5-b1ee-1299b2600b00"
+    },
+    {
+      "title": "3.数字泵吸入流量调节控制",
+      "level": 5,
+      "page": 115,
+      "node_id": "1f653c11-a849-566b-979b-a9b1a505a6ed"
+    },
+    {
+      "title": "2.4.8 单负载下可编程与数字互联智能化流量调节微型计算机控制回路",
+      "level": 4,
+      "page": 116,
+      "node_id": "9941094c-baa0-5312-8963-dd0259c477a4"
+    },
+    {
+      "title": "分类 回路图形",
+      "level": 3,
+      "page": 116,
+      "node_id": "63144d67-69bf-5e48-a54a-e0bbe97474ef"
+    },
+    {
+      "title": "说明",
+      "level": 3,
+      "page": 116,
+      "node_id": "bb7e5b3c-de31-5926-bad0-c57969e794c8"
+    },
+    {
+      "title": "2.4.9 负负载下流量共享参数的控制",
+      "level": 4,
+      "page": 120,
+      "node_id": "2184b6f2-2e16-56c1-ac47-d6f7292a48c3"
+    },
+    {
+      "title": "分类 回路图形",
+      "level": 3,
+      "page": 121,
+      "node_id": "8a92334c-3a0b-55ee-98cf-8e5717e88409"
+    },
+    {
+      "title": "说明",
+      "level": 3,
+      "page": 121,
+      "node_id": "aa1f9515-02e1-572c-b7d5-69db2ba03da4"
+    },
+    {
+      "title": "2.4.10 多负载下流量共享参数的控制",
+      "level": 4,
+      "page": 122,
+      "node_id": "83ed2651-dc50-5534-8852-737e6789cc1b"
+    },
+    {
+      "title": "分类 回路图形",
+      "level": 3,
+      "page": 123,
+      "node_id": "cf7c5ad2-ad43-526c-8cd2-25fef6a15d1a"
+    },
+    {
+      "title": "说明",
+      "level": 3,
+      "page": 123,
+      "node_id": "509cdbd5-b370-56d3-a9bb-80119a6e8a0e"
+    },
+    {
+      "title": "2.多负载下耦合运动的网络解耦同步控制",
+      "level": 5,
+      "page": 128,
+      "node_id": "726436a3-212c-5e72-8ed1-64ec49996786"
+    },
+    {
+      "title": "2.4.11 流量感知与动态流量传感器的发展动态",
+      "level": 4,
+      "page": 129,
+      "node_id": "e7a9c8be-ce5c-5722-8e0b-f6f19ec3a2bd"
+    },
+    {
+      "title": "2.5 液流方向与通断的控制",
+      "level": 3,
+      "page": 130,
+      "node_id": "57260c32-1c6f-5aff-a18e-2cf153cea1da"
+    },
+    {
+      "title": "2.6 压差与流体的关系及其控制回路",
+      "level": 3,
+      "page": 136,
+      "node_id": "e9f509e1-9f7d-519d-a0cb-a46b777e8f30"
+    },
+    {
+      "title": "2.6.1 流体流动的成因与利弊分析",
+      "level": 4,
+      "page": 136,
+      "node_id": "cb97ffd1-c220-5481-90f9-61b07e917def"
+    },
+    {
+      "title": "1.压差是流体流动的成因",
+      "level": 5,
+      "page": 136,
+      "node_id": "251f4089-9f4e-5a86-a89b-faf2742122d0"
+    },
+    {
+      "title": "2.压差是流体流动过程的能量损失",
+      "level": 5,
+      "page": 137,
+      "node_id": "3ac21169-e640-56e2-ad11-58466dbb03ab"
+    },
+    {
+      "title": "3.压差损失转换成热量",
+      "level": 5,
+      "page": 137,
+      "node_id": "22d1db8e-bb4b-5037-a5e9-306c3c62bb6f"
+    },
+    {
+      "title": "4.压差是流量的测量信息",
+      "level": 5,
+      "page": 138,
+      "node_id": "2b1f7414-058d-565b-8d73-5b6204c89f49"
+    },
+    {
+      "title": "5.液压元件额定流量下的压差推荐值",
+      "level": 5,
+      "page": 138,
+      "node_id": "dbce5f7a-4652-5fb2-8227-50341e76d81f"
+    },
+    {
+      "title": "2.6.2 压差控制的工作原理",
+      "level": 4,
+      "page": 139,
+      "node_id": "fb84d30b-b4e0-5085-a7b9-ca2d2031c2fb"
+    },
+    {
+      "title": "1.恒压差控制的工作原理",
+      "level": 5,
+      "page": 139,
+      "node_id": "1d5fe89a-25d9-50ed-99dc-1fd7130a7e09"
+    },
+    {
+      "title": "2.变压差/压力控制工作原理",
+      "level": 5,
+      "page": 141,
+      "node_id": "c600d52c-0195-50a5-83e8-cea7c85c00a0"
+    },
+    {
+      "title": "3.压差控制的分类",
+      "level": 5,
+      "page": 142,
+      "node_id": "62eaf9c0-7077-5f37-900a-80e2d2eb50a6"
+    },
+    {
+      "title": "量饱和",
+      "level": 2,
+      "page": 143,
+      "node_id": "fa163f48-a7e7-5db2-8eca-2bf128ef831a"
+    },
+    {
+      "title": "3.四种负载敏感控制回路的优缺点与选用",
+      "level": 5,
+      "page": 149,
+      "node_id": "7a557c52-400f-5f3c-8a02-2b77dcde7a89"
+    },
+    {
+      "title": "2.6.4 压差控制的泵控容积节流调速回路",
+      "level": 4,
+      "page": 150,
+      "node_id": "6f80eaa3-5f0f-53e4-bfe9-7032210318c8"
+    },
+    {
+      "title": "2.7 泄漏与流体的关系及其控制回路",
+      "level": 3,
+      "page": 155,
+      "node_id": "25b5c4e8-a3ef-5132-a84c-7f85db1b6eeb"
+    },
+    {
+      "title": "2.7.1 内泄漏的形成",
+      "level": 4,
+      "page": 155,
+      "node_id": "c7f4adb1-a2e5-5fb2-9658-8eff3597d987"
+    },
+    {
+      "title": "2.7.2 正常内泄漏与正常外泄漏的产生",
+      "level": 4,
+      "page": 156,
+      "node_id": "3ed5e670-da01-5f83-a172-bfc8dd7049cb"
+    },
+    {
+      "title": "1.液压泵阀元件的摩擦副间隙是内泄漏的主要源头",
+      "level": 5,
+      "page": 156,
+      "node_id": "5f26ceb0-7887-562e-959a-faebac85bc22"
+    },
+    {
+      "title": "2.外泄漏由元件与系统控制要求产生",
+      "level": 5,
+      "page": 159,
+      "node_id": "706f594d-ccc1-53e3-9327-6b94604fc708"
+    },
+    {
+      "title": "2.7.3 液压系统不正常泄漏故障的防范与堵截措施",
+      "level": 4,
+      "page": 160,
+      "node_id": "95b6159b-51e5-51bb-a20e-96719802dfef"
+    },
+    {
+      "title": "2.7.4 对于间隙密封泄漏量流场模型的建立与仿真",
+      "level": 4,
+      "page": 161,
+      "node_id": "0403ede1-d8cf-5f3a-be72-43bb0a40596f"
+    },
+    {
+      "title": "2.8 液压功率与流体的关系及其控制回路",
+      "level": 3,
+      "page": 162,
+      "node_id": "19029753-ac9b-50f2-b9b5-6a263b5e1aed"
+    },
+    {
+      "title": "2.8.1 液压功率计算与功重比",
+      "level": 4,
+      "page": 163,
+      "node_id": "beb17481-f190-5f8e-8544-e484953ce30f"
+    },
+    {
+      "title": "1.液压功率计算",
+      "level": 5,
+      "page": 163,
+      "node_id": "8f4b7a0b-a6c7-5a05-867f-9ee8c24c4e5d"
+    },
+    {
+      "title": "3.提高液压功重比",
+      "level": 5,
+      "page": 163,
+      "node_id": "a2b3944d-5356-5aa4-b168-97473a620534"
+    },
+    {
+      "title": "2.8.2 液压功率控制",
+      "level": 4,
+      "page": 166,
+      "node_id": "f904fedf-60c2-58ec-b29b-e011f8629be7"
+    },
+    {
+      "title": "1.恒功率控制的基本要求",
+      "level": 5,
+      "page": 166,
+      "node_id": "57342e38-0f31-53a6-9e4b-e88e6c02ac07"
+    },
+    {
+      "title": "2.恒功率控制的基本机构形式与控制效果",
+      "level": 5,
+      "page": 166,
+      "node_id": "1d8fdb1d-71cf-5d4f-b7bd-0451c79ff85d"
+    },
+    {
+      "title": "3.双泵恒功率控制",
+      "level": 5,
+      "page": 167,
+      "node_id": "fc3c9492-2916-5854-a097-170941edcf95"
+    },
+    {
+      "title": "2.8.3 液压功率控制的分类与回路",
+      "level": 4,
+      "page": 168,
+      "node_id": "b4075e35-45a6-5e4f-8469-74715d208975"
+    },
+    {
+      "title": "2.8.4 液压功率控制的实际应用组合",
+      "level": 4,
+      "page": 170,
+      "node_id": "b2f799e4-b2f6-57e0-9363-c88d50bacaf2"
+    },
+    {
+      "title": "2.9 液压效率综合分析",
+      "level": 3,
+      "page": 171,
+      "node_id": "033f4ad4-1d19-593b-b1b4-06ad2e22b483"
+    },
+    {
+      "title": "2.9.1 液压系统的能量损耗途径与效率的定义",
+      "level": 4,
+      "page": 171,
+      "node_id": "8fafa05c-aa92-552f-8b5d-6d69f1831bd1"
+    },
+    {
+      "title": "2.9.2 液压系统功率损耗图",
+      "level": 4,
+      "page": 174,
+      "node_id": "8ccabcfb-c9a6-52a7-b0b0-a64517f6e95e"
+    },
+    {
+      "title": "2.9.3 提高效率的理念与实施途径",
+      "level": 4,
+      "page": 176,
+      "node_id": "fe5e37b6-4997-51be-9b40-abab738a654b"
+    },
+    {
+      "title": "2.利用负负载节能",
+      "level": 5,
+      "page": 177,
+      "node_id": "b87ece4a-3068-5e74-b998-fab80fca7c3f"
+    },
+    {
+      "title": "2.9.4 效率测试与仿真",
+      "level": 4,
+      "page": 181,
+      "node_id": "d5d6e4e4-e667-5cd6-9be8-8e2096bcd98c"
+    },
+    {
+      "title": "2.9.5 液压油温升与冷却",
+      "level": 4,
+      "page": 181,
+      "node_id": "18522bbf-1e54-537e-9851-1ff72330f206"
+    },
+    {
+      "title": "1.液压油的温升计算",
+      "level": 5,
+      "page": 181,
+      "node_id": "8b8fc086-991e-5cda-a059-0ee75c38183b"
+    },
+    {
+      "title": "2.10 液压元件的动态响应及其对系统性能的影响",
+      "level": 3,
+      "page": 183,
+      "node_id": "ec0f76bf-8c30-5143-8a27-5154eea29392"
+    },
+    {
+      "title": "定义",
+      "level": 3,
+      "page": 183,
+      "node_id": "d12f91d5-e2d1-5992-acb6-6cf1693d1198"
+    },
+    {
+      "title": "2.10.1 液压元件动态响应的概念",
+      "level": 4,
+      "page": 185,
+      "node_id": "da86c2e7-73fd-55de-a29f-d30504466863"
+    },
+    {
+      "title": "2.10.2 限制液压元件动态响应提高的因素",
+      "level": 4,
+      "page": 186,
+      "node_id": "ffd3acc3-8482-5236-bccd-3e9f37d65954"
+    },
+    {
+      "title": "2.10.3 液压元件与系统的响应能力",
+      "level": 4,
+      "page": 189,
+      "node_id": "dcd7027b-93a0-5e3c-bfe3-a5af021ef206"
+    },
+    {
+      "title": "2.11 迟滞及其与控制系统的关系",
+      "level": 3,
+      "page": 190,
+      "node_id": "365acfeb-5f99-540e-9282-ef2d21082da0"
+    },
+    {
+      "title": "2.11.1 动态滞环的概念",
+      "level": 4,
+      "page": 191,
+      "node_id": "d913ae3d-6389-5434-ba10-526f5c3f05a9"
+    },
+    {
+      "title": "2.11.2 独立颤振在 PWM 上的叠加方法",
+      "level": 4,
+      "page": 192,
+      "node_id": "c9262c2d-328c-53d1-b29c-bf8ca410b925"
+    },
+    {
+      "title": "2.11.3 叠加颤振的效果",
+      "level": 4,
+      "page": 194,
+      "node_id": "584e6a22-0b36-51d1-b7e9-b3ded2299eea"
+    },
+    {
+      "title": "2.12 动态过程引发的液压系统故障",
+      "level": 3,
+      "page": 195,
+      "node_id": "faf85f82-e3a0-512f-b41c-26010ccbf53f"
+    },
+    {
+      "title": "2.12.1 控制系统不稳定",
+      "level": 4,
+      "page": 195,
+      "node_id": "b66fd76b-7955-5c52-921e-25a17c48eaad"
+    },
+    {
+      "title": "2.12.2 管道或软管爆裂———避免水锤效应",
+      "level": 4,
+      "page": 198,
+      "node_id": "40c4bdeb-dd39-5c09-8ac4-9c642b18c3ee"
+    },
+    {
+      "title": "2.12.3 液压缸爬行",
+      "level": 4,
+      "page": 200,
+      "node_id": "dbd0eef4-7795-5ef9-b545-8df64531a316"
+    },
+    {
+      "title": "2.12.4 液压缸负负载时向下运动的磕头抖动问题",
+      "level": 4,
+      "page": 201,
+      "node_id": "033ffdf1-6821-59d4-a8ce-f1b84179c495"
+    },
+    {
+      "title": "1.液压负负载下平衡阀的工作原理",
+      "level": 5,
+      "page": 201,
+      "node_id": "6590916c-9131-5d6c-87eb-d3facf07e961"
+    },
+    {
+      "title": "2.液压平衡阀在负负载下产生 “磕头”控制过程分析",
+      "level": 5,
+      "page": 202,
+      "node_id": "4fe76160-711d-5d47-b823-8332eecf0073"
+    },
+    {
+      "title": "3.如何解决产生的 “磕头”问题",
+      "level": 5,
+      "page": 204,
+      "node_id": "377d0932-8fad-5b66-bd69-f170289a39e2"
+    },
+    {
+      "title": "2.12.5 气穴与气蚀",
+      "level": 4,
+      "page": 204,
+      "node_id": "4df12636-4357-5713-8604-bb9f8b088b99"
+    },
+    {
+      "title": "1.液压气穴与气蚀的产生机制",
+      "level": 5,
+      "page": 205,
+      "node_id": "52067600-d2aa-5d43-b687-6f593e5625dd"
+    },
+    {
+      "title": "2.气穴与气蚀的预防",
+      "level": 5,
+      "page": 206,
+      "node_id": "c5f6538d-e37e-5e13-aa4b-03af3428156c"
+    },
+    {
+      "title": "2.12.6 液压共振",
+      "level": 4,
+      "page": 207,
+      "node_id": "70df2d53-3bfd-5cbd-abbc-b45a6660692b"
+    },
+    {
+      "title": "参考 文 献",
+      "level": 3,
+      "page": 208,
+      "node_id": "5e4b0f9f-0d40-5cae-a8de-a571c72eeb52"
+    },
+    {
+      "title": "第2篇 现代液压系统设计方法与应用",
+      "level": 2,
+      "page": 211,
+      "node_id": "59c4e873-7367-5f6f-96a1-2e0b50e29b67"
+    },
+    {
+      "title": "第 3章 液压传动与控制系统设计与 仿真",
+      "level": 2,
+      "page": 213,
+      "node_id": "5bf9e05d-cb6f-577e-a80c-a5178631aba9"
+    },
+    {
+      "title": "3.1 液压传动与控制系统设计流程",
+      "level": 3,
+      "page": 213,
+      "node_id": "9a96a69a-5a90-5da5-85f4-b1722c808eb6"
+    },
+    {
+      "title": "3.2 液压系统设计仿真软件及应用",
+      "level": 3,
+      "page": 213,
+      "node_id": "06ef159d-9e8f-5c9e-9b89-b02d3a9681d4"
+    },
+    {
+      "title": "3.2.1 目前可选液压系统仿真软件",
+      "level": 4,
+      "page": 213,
+      "node_id": "394e52f8-853d-5c97-9ad2-b7e7097fd819"
+    },
+    {
+      "title": "3.2.2 目前可选液压系统仿真软件的功能与特点",
+      "level": 4,
+      "page": 214,
+      "node_id": "f579464a-b0ef-5164-99e2-3c02370c1aee"
+    },
+    {
+      "title": "3.2.3 液压系统仿真软件应用示例",
+      "level": 4,
+      "page": 218,
+      "node_id": "49c052e5-ec0e-50c8-a30e-14a8c3cd5b51"
+    },
+    {
+      "title": "升系统故障的建模",
+      "level": 4,
+      "page": 219,
+      "node_id": "d93d16e4-f9f1-55b4-8821-5ee7bd80acb4"
+    },
+    {
+      "title": "3.3 实用液压传动系统设计过程",
+      "level": 3,
+      "page": 222,
+      "node_id": "496fbcd1-69e2-556c-a38d-fcd1c48e3822"
+    },
+    {
+      "title": "3.3.1 明确主机设计要求，制定基本方案",
+      "level": 4,
+      "page": 222,
+      "node_id": "30d2221e-8628-56b3-a81c-247e38a7c10d"
+    },
+    {
+      "title": "3.3.2 执行机构负载分析",
+      "level": 4,
+      "page": 222,
+      "node_id": "9998238d-fc08-5b5d-89c3-a2f82d012a10"
+    },
+    {
+      "title": "1.负载运动分析",
+      "level": 5,
+      "page": 223,
+      "node_id": "82c722a4-4352-5e56-a6b9-966a52334e27"
+    },
+    {
+      "title": "3.3.3 确定执行机构主要参数",
+      "level": 4,
+      "page": 224,
+      "node_id": "19464cc8-a591-5ca1-99fe-64f6b5ef1028"
+    },
+    {
+      "title": "1.初定液压系统工作压力",
+      "level": 5,
+      "page": 224,
+      "node_id": "d814a9cf-020d-5c4a-af0e-81e3e716717e"
+    },
+    {
+      "title": "2.确定执行机构的几何参数",
+      "level": 5,
+      "page": 225,
+      "node_id": "f15c3c26-3a8a-5fa7-83a2-23862b97a66c"
+    },
+    {
+      "title": "3.3.4 拟定液压系统原理图",
+      "level": 4,
+      "page": 226,
+      "node_id": "7685ccbe-3d05-5dfd-b8e6-ba7356c28f38"
+    },
+    {
+      "title": "1.液压系统回路的选择",
+      "level": 5,
+      "page": 226,
+      "node_id": "ce2653f9-1552-5400-bb6e-d1920fa201d9"
+    },
+    {
+      "title": "2.液压回路的选择与综合",
+      "level": 5,
+      "page": 230,
+      "node_id": "d23cbcca-2ddd-508f-8998-1fab15f1098f"
+    },
+    {
+      "title": "3.3.5 选定液压油及与之兼容的密封材料",
+      "level": 4,
+      "page": 231,
+      "node_id": "d1f17c19-9df3-5de8-9d4d-4433231c1aea"
+    },
+    {
+      "title": "3.3.6 确定液压元件连接方式与选择液压元件",
+      "level": 4,
+      "page": 236,
+      "node_id": "62651089-a4c6-5307-9606-58f320be9600"
+    },
+    {
+      "title": "1.液压阀连接方式的选择",
+      "level": 5,
+      "page": 236,
+      "node_id": "368e3c9a-3534-51e2-89f0-ddf6c57cd5c8"
+    },
+    {
+      "title": "2.液压阀流量与阀口压力损失是相关的",
+      "level": 5,
+      "page": 237,
+      "node_id": "4d3f53c6-5389-5e18-94e3-b1a2fe6883fb"
+    },
+    {
+      "title": "3.方向阀选择要点",
+      "level": 5,
+      "page": 238,
+      "node_id": "b2fde34b-3bbc-5fd6-a27a-efc296f358f9"
+    },
+    {
+      "title": "4.单向阀和液控单向阀选择要点",
+      "level": 5,
+      "page": 239,
+      "node_id": "619a548e-831c-59fb-8cfe-560082d8bf82"
+    },
+    {
+      "title": "5.流量控制阀选择要点",
+      "level": 5,
+      "page": 239,
+      "node_id": "da2b8c32-80ed-5b1b-a9d3-f8a3ccad5b3b"
+    },
+    {
+      "title": "6.溢流阀选择要点",
+      "level": 5,
+      "page": 240,
+      "node_id": "2f5f9372-d092-5dd0-8e76-eaa523997710"
+    },
+    {
+      "title": "7.减压阀选择要点",
+      "level": 5,
+      "page": 240,
+      "node_id": "93b49f2a-acb9-5c22-bbe8-c71b14482bf6"
+    },
+    {
+      "title": "8.顺序阀选择要点",
+      "level": 5,
+      "page": 240,
+      "node_id": "8f16337c-71ea-5ac6-90c9-214d876aa040"
+    },
+    {
+      "title": "9.卸荷溢流阀选择要点",
+      "level": 5,
+      "page": 240,
+      "node_id": "a1d95583-e58e-5623-a30e-e33044616682"
+    },
+    {
+      "title": "10.电液比例、伺服控制阀选择要点",
+      "level": 5,
+      "page": 241,
+      "node_id": "657980e2-0384-5468-b53a-2d532db4cff0"
+    },
+    {
+      "title": "3.3.7 选择液压附件",
+      "level": 4,
+      "page": 241,
+      "node_id": "7f2df01a-4f3a-58ee-a5db-f98627188321"
+    },
+    {
+      "title": "1.确定液压泵用电动机",
+      "level": 5,
+      "page": 241,
+      "node_id": "e5936e6b-4b74-5748-8f28-b392c5bf6980"
+    },
+    {
+      "title": "4.确定管路尺寸",
+      "level": 5,
+      "page": 243,
+      "node_id": "62aa2dcb-1f25-5d28-a9f5-eda503db39ad"
+    },
+    {
+      "title": "5.确定热交换器",
+      "level": 5,
+      "page": 243,
+      "node_id": "390dfee6-9109-5d16-93d6-0a8ae26d746b"
+    },
+    {
+      "title": "6.确定油箱容量",
+      "level": 5,
+      "page": 244,
+      "node_id": "5e19dc01-1751-5aa2-bcb0-d5a3c92e8ea0"
+    },
+    {
+      "title": "3.3.8 电控装置设计",
+      "level": 4,
+      "page": 244,
+      "node_id": "4057c278-5d47-5ef2-861c-e603daeb1879"
+    },
+    {
+      "title": "2.PLC与工业控制计算机控制的软件设计",
+      "level": 5,
+      "page": 246,
+      "node_id": "569e355d-b41c-5a14-97ed-4ac0fdd7cd3f"
+    },
+    {
+      "title": "3.3.9 液压系统性能验算",
+      "level": 4,
+      "page": 248,
+      "node_id": "4fe2ea5b-08c3-5edb-bc25-51fbe56877eb"
+    },
+    {
+      "title": "1.液压系统的压力损失",
+      "level": 5,
+      "page": 248,
+      "node_id": "bfab2ec0-94c4-54d9-bb04-2a1a925fb1ad"
+    },
+    {
+      "title": "2.液压系统的流量平衡",
+      "level": 5,
+      "page": 249,
+      "node_id": "c177dabd-d42e-58b5-bdf0-84926fce242f"
+    },
+    {
+      "title": "3.液压系统的效率",
+      "level": 5,
+      "page": 249,
+      "node_id": "c67f85bd-78ac-53bc-b54f-c0a14bc9d2ea"
+    },
+    {
+      "title": "4.液压系统的热平衡",
+      "level": 5,
+      "page": 249,
+      "node_id": "0c2125bf-bece-552c-a6df-72396a43662c"
+    },
+    {
+      "title": "6.释压流量体积",
+      "level": 5,
+      "page": 253,
+      "node_id": "2f45843c-d37a-5ad5-99cb-dae8b348c6d0"
+    },
+    {
+      "title": "3.4 液压系统施工设计与计算",
+      "level": 3,
+      "page": 254,
+      "node_id": "f052f9f2-30b2-58c0-bed0-71cfb9f033a7"
+    },
+    {
+      "title": "3.4.1 泵装置与油箱的施工设计",
+      "level": 4,
+      "page": 254,
+      "node_id": "049ee781-ca25-5461-9cc3-a412a0e55bd8"
+    },
+    {
+      "title": "3.4.2 液压阀阀块",
+      "level": 4,
+      "page": 255,
+      "node_id": "adf5e95c-7612-5f02-8e8d-9df7d1798622"
+    },
+    {
+      "title": "a）吸油口减振橡胶接管 b）支架减振垫",
+      "level": 4,
+      "page": 256,
+      "node_id": "ce01bd8f-00e6-502a-9ddd-481cd10cfc87"
+    },
+    {
+      "title": "2.液压阀阀块的加工",
+      "level": 5,
+      "page": 259,
+      "node_id": "d233acb2-7c6f-51b6-bfbc-db9df597899e"
+    },
+    {
+      "title": "3.4.3 管路及其布置",
+      "level": 4,
+      "page": 261,
+      "node_id": "ee8736f5-6ef7-5da6-9a69-dfedcacf9cad"
+    },
+    {
+      "title": "a）管箍 b）管夹",
+      "level": 3,
+      "page": 262,
+      "node_id": "b7ad881d-fa0e-595d-8727-71f71b6c6600"
+    },
+    {
+      "title": "a）对焊法兰 b）插焊法兰",
+      "level": 3,
+      "page": 263,
+      "node_id": "0e151e19-1328-54e3-9fbe-ef3e0da93b12"
+    },
+    {
+      "title": "3.4.4 电缆线路应采用总线技术提高可靠性",
+      "level": 4,
+      "page": 264,
+      "node_id": "4fd9c1fe-021f-5caf-81ac-ad6c3ae1ec17"
+    },
+    {
+      "title": "3.4.5 降低噪声的防护罩",
+      "level": 4,
+      "page": 264,
+      "node_id": "9ad1b04b-4174-583c-826a-5be939dd8232"
+    },
+    {
+      "title": "3.5 电液比例控制系统设计流程",
+      "level": 3,
+      "page": 265,
+      "node_id": "ba4bb9f8-63d3-5ee9-93a4-7a867e07b4dd"
+    },
+    {
+      "title": "3.6 实用电液闭环控制系统设计过程",
+      "level": 3,
+      "page": 266,
+      "node_id": "d17c41ae-0b76-5aa1-a0cc-197761ebc2aa"
+    },
+    {
+      "title": "3.6.1 明确主机设计要求，制定基本方案",
+      "level": 4,
+      "page": 266,
+      "node_id": "2137542e-1326-5982-a870-90bfee74ac69"
+    },
+    {
+      "title": "1.确定电液闭环控制系统的控制",
+      "level": 5,
+      "page": 267,
+      "node_id": "e24d56f0-1218-50af-a079-4b58444b39a9"
+    },
+    {
+      "title": "3.6.2 电液闭环控制系统静态设计方法",
+      "level": 4,
+      "page": 269,
+      "node_id": "f5339fa6-e3d2-5507-8c82-44532c143c6e"
+    },
+    {
+      "title": "1.电液闭环控制系统供油压力的选择",
+      "level": 5,
+      "page": 269,
+      "node_id": "705ed89c-7c79-558d-933d-6de18cdcdd81"
+    },
+    {
+      "title": "2.液压执行机构规格尺寸及闭环用比例阀规格的确定",
+      "level": 5,
+      "page": 269,
+      "node_id": "070d5526-61a5-56fe-9a0a-e20baa5c3e63"
+    },
+    {
+      "title": "3.液压缸—负载系统固有频率的估算",
+      "level": 5,
+      "page": 272,
+      "node_id": "43abb25f-e758-5551-8960-f278d8a5fc18"
+    },
+    {
+      "title": "3.6.3 电液闭环控制系统的动态分析",
+      "level": 4,
+      "page": 274,
+      "node_id": "3db97d0b-18e7-5afc-913d-eb192bd87c0b"
+    },
+    {
+      "title": "1.闭环控制系统的开环增益的组成",
+      "level": 5,
+      "page": 274,
+      "node_id": "b5381928-8146-559d-a914-0035aae6ed87"
+    },
+    {
+      "title": "2.闭环控制系统的开环增益的影响",
+      "level": 5,
+      "page": 275,
+      "node_id": "03d36cd5-54c5-5deb-9574-99a53711a4a5"
+    },
+    {
+      "title": "3.闭环控制系统的开环增益的分配",
+      "level": 5,
+      "page": 276,
+      "node_id": "fbe73000-40fa-5d6f-8968-854f8336eaaa"
+    },
+    {
+      "title": "4.闭环控制系统的动态数学模型",
+      "level": 5,
+      "page": 277,
+      "node_id": "40927a32-8f7d-5bc0-a7a7-aa51f8f40588"
+    },
+    {
+      "title": "3.6.4 电液闭环控制系统的误差分析",
+      "level": 4,
+      "page": 282,
+      "node_id": "7a3fad8b-93c1-51ff-ae93-33872d81f99d"
+    },
+    {
+      "title": "1.输入误差含义",
+      "level": 5,
+      "page": 282,
+      "node_id": "3ae9bf73-6b49-5a21-9459-0ff2bdf7f65d"
+    },
+    {
+      "title": "2.指令输入引起的稳态误差",
+      "level": 5,
+      "page": 283,
+      "node_id": "88423f7b-e42a-5597-86d9-d62958612980"
+    },
+    {
+      "title": "3.扰动输入引起的稳态误差",
+      "level": 5,
+      "page": 283,
+      "node_id": "fe465e07-dd55-53de-a1f1-97b554c8fd3b"
+    },
+    {
+      "title": "3.6.5 电液闭环控制系统的液压能源选择",
+      "level": 4,
+      "page": 284,
+      "node_id": "1ce1854c-b4d6-5329-bb03-c789576fd5f9"
+    },
+    {
+      "title": "3.6.6 闭环位置比例控制系统动",
+      "level": 4,
+      "page": 285,
+      "node_id": "7e70488e-ce0e-5662-9615-6b9d9e09e902"
+    },
+    {
+      "title": "1.闭环位置比例控制系统技术 参数与计算",
+      "level": 5,
+      "page": 285,
+      "node_id": "7015c9be-e46e-50d8-8e05-001187138249"
+    },
+    {
+      "title": "第 4章 液压数智技术发展与应用",
+      "level": 2,
+      "page": 294,
+      "node_id": "16854f02-cef7-54b1-8044-2cc090539c89"
+    },
+    {
+      "title": "4.1 概述 实例",
+      "level": 3,
+      "page": 294,
+      "node_id": "196e2132-ae52-572a-a5b3-12e02fd9b2c6"
+    },
+    {
+      "title": "4.2 机器人液压系统及其应用",
+      "level": 3,
+      "page": 295,
+      "node_id": "72408eae-cb2e-55b1-ba41-f8d49ca5d1bc"
+    },
+    {
+      "title": "4.2.1 液压驱动型负重外骨骼机器人液压系统",
+      "level": 4,
+      "page": 295,
+      "node_id": "19c3b0bd-7169-5251-92bf-3ca70e000cd5"
+    },
+    {
+      "title": "1.负重外骨骼机器人结构介绍",
+      "level": 5,
+      "page": 295,
+      "node_id": "593d6de8-0621-5a15-9f29-49b857f8e77c"
+    },
+    {
+      "title": "2.液压系统设计与元件选型",
+      "level": 5,
+      "page": 296,
+      "node_id": "b8980473-3f38-5c73-89e3-8923f3f9e194"
+    },
+    {
+      "title": "4.2.2 基于液压驱动的四足步行机器人设计与仿真",
+      "level": 4,
+      "page": 300,
+      "node_id": "9a15ea69-5889-5ffd-b21d-d37698515af2"
+    },
+    {
+      "title": "2.控制系统与控制方法设计",
+      "level": 5,
+      "page": 301,
+      "node_id": "82dd9ba6-2a21-51b5-8f4a-5edd2b7a8c1c"
+    },
+    {
+      "title": "3.机器人行走能力测试",
+      "level": 5,
+      "page": 303,
+      "node_id": "a4dfc0d5-3e76-582f-b4c7-1a158bc4786d"
+    },
+    {
+      "title": "4.2.3 液压四足机器人驱动器 CAN总线通信",
+      "level": 4,
+      "page": 306,
+      "node_id": "37840c72-7e77-5fc6-9abd-060f558d5650"
+    },
+    {
+      "title": "2.液压四足机器人腿运动的 CAN总线系统设计",
+      "level": 5,
+      "page": 306,
+      "node_id": "97f56c9b-c062-5e9c-b453-a27cd1d599f2"
+    },
+    {
+      "title": "a） 主程序 b） 中断程序",
+      "level": 2,
+      "page": 307,
+      "node_id": "b8117d8e-2362-5626-9541-6cc63eaafdf0"
+    },
+    {
+      "title": "4.2.4 Big Dog 四足机器人液压系统",
+      "level": 4,
+      "page": 308,
+      "node_id": "b2143af5-093d-58dc-b774-cbe5794adf8e"
+    },
+    {
+      "title": "4.3 工程机械无人驾驶与智能液压系统开发",
+      "level": 3,
+      "page": 310,
+      "node_id": "027ee391-f1b9-5fad-8a31-2e010b3930fc"
+    },
+    {
+      "title": "4.3.1 无人驾驶液压轮式挖掘机智能控制系统设计",
+      "level": 4,
+      "page": 310,
+      "node_id": "39080528-1d34-564c-bf58-5fbaafba8635"
+    },
+    {
+      "title": "1.无人驾驶挖掘机智能控制系统的设计要求",
+      "level": 5,
+      "page": 310,
+      "node_id": "97048aac-8c8d-5d97-b8aa-7e3f6adcf27c"
+    },
+    {
+      "title": "2.液压轮式挖掘机智能控制系统",
+      "level": 5,
+      "page": 310,
+      "node_id": "9f9335e3-1b3a-5270-8c15-7345b5174996"
+    },
+    {
+      "title": "3.上位机系统设计",
+      "level": 5,
+      "page": 313,
+      "node_id": "3b68bdd9-b541-5b2f-a3ca-8d89bd5c79f9"
+    },
+    {
+      "title": "4.3.2 挖掘机液压智能控制系统",
+      "level": 4,
+      "page": 314,
+      "node_id": "9d85901d-89a2-5e68-9397-e9117be52ae3"
+    },
+    {
+      "title": "1.挖掘机液压智能控制系统的设计要求",
+      "level": 5,
+      "page": 314,
+      "node_id": "526a53a9-cc8b-586f-af32-c645d8f35b65"
+    },
+    {
+      "title": "2.挖掘机智能控制系统",
+      "level": 5,
+      "page": 314,
+      "node_id": "862a01ce-6d3c-5dd5-93ce-e962540e3202"
+    },
+    {
+      "title": "3.挖掘机智能控制系统主 要部件",
+      "level": 5,
+      "page": 315,
+      "node_id": "c5c34f38-7281-5df2-8abe-bb0ef9221c36"
+    },
+    {
+      "title": "4.应用情况、 效益及市场前景",
+      "level": 5,
+      "page": 315,
+      "node_id": "1c72600a-144a-5a30-b155-e24062d3594e"
+    },
+    {
+      "title": "4.4 智能数字液压装置应用",
+      "level": 3,
+      "page": 315,
+      "node_id": "05b30c34-773e-50a6-b0a6-4b616b5cd66d"
+    },
+    {
+      "title": "4.4.1 智能液压假肢膝关节",
+      "level": 4,
+      "page": 315,
+      "node_id": "18d2cac1-f95f-5317-9cbb-ab9045abe3a3"
+    },
+    {
+      "title": "1.智能液压假肢膝关节控制要求",
+      "level": 5,
+      "page": 315,
+      "node_id": "39549bd9-db12-53c0-a41e-a9b20352ce21"
+    },
+    {
+      "title": "2.液压假肢膝关节结构与功能设置",
+      "level": 5,
+      "page": 316,
+      "node_id": "c48da59f-e9f5-582a-b1ac-7678159fc36d"
+    },
+    {
+      "title": "3.智能液压假肢膝关节控制系统总体设计",
+      "level": 5,
+      "page": 316,
+      "node_id": "fa179c00-a896-5828-9561-0e12b49a25b9"
+    },
+    {
+      "title": "4.系统硬件与软件的设计",
+      "level": 5,
+      "page": 318,
+      "node_id": "e765a0cf-3df4-56e2-bedf-067c11090911"
+    },
+    {
+      "title": "5.假肢测试实验结果",
+      "level": 5,
+      "page": 319,
+      "node_id": "cac96fd4-2c3d-5cf1-bd2f-743f6dfdc13f"
+    },
+    {
+      "title": "4.4.2 液压高速开关阀控制的高速数字控制系统",
+      "level": 4,
+      "page": 320,
+      "node_id": "d1909b87-aebb-5bea-92f2-1fbf190e6139"
+    },
+    {
+      "title": "1.液压高速数字控制系统的应用场合",
+      "level": 5,
+      "page": 320,
+      "node_id": "706d8e0c-8b95-5323-aa67-496e37a86854"
+    },
+    {
+      "title": "2.液压高速数字控制系统的构成",
+      "level": 5,
+      "page": 321,
+      "node_id": "11080388-b590-58fe-a800-f78aabf9a4f3"
+    },
+    {
+      "title": "3.液压高速数字控制系统硬件设计",
+      "level": 5,
+      "page": 321,
+      "node_id": "7c46b69a-6507-5234-b614-af9814321aff"
+    },
+    {
+      "title": "4.系统通信接口电路的设计",
+      "level": 5,
+      "page": 322,
+      "node_id": "4ea826df-fa70-5c34-ae6c-6f9efe05079c"
+    },
+    {
+      "title": "5.液压高速开关数字阀驱 动电路的设计",
+      "level": 5,
+      "page": 322,
+      "node_id": "f7e2ba60-527f-579e-9e6c-bd1b6cc976a9"
+    },
+    {
+      "title": "6.液压高速数字控制系统软件设计",
+      "level": 5,
+      "page": 322,
+      "node_id": "0b46910b-eb7d-5d7f-ad50-e20fd72863ca"
+    },
+    {
+      "title": "7.液压高速开关阀控制的高速数字控制系统性能",
+      "level": 5,
+      "page": 323,
+      "node_id": "e14475eb-30ac-5fea-9cf8-010235083441"
+    },
+    {
+      "title": "4.5 电静液作动器 （EHA） 在飞机制动系统中的应用",
+      "level": 3,
+      "page": 324,
+      "node_id": "e9456af6-29ee-5f0e-82cf-4469c560586c"
+    },
+    {
+      "title": "4.5.1 电静液作动器的优势与发展趋势",
+      "level": 4,
+      "page": 324,
+      "node_id": "0458d96d-7041-5988-9a50-976113b4fe98"
+    },
+    {
+      "title": "4.5.2 新型电静液作动器在飞机制动系统中的应用",
+      "level": 4,
+      "page": 325,
+      "node_id": "afb7179b-cb8d-539d-92a4-d750fed5f32b"
+    },
+    {
+      "title": "4.5.3 电静液作动器性能仿真",
+      "level": 4,
+      "page": 326,
+      "node_id": "06f050bb-7fb2-5fe5-9f4d-e25ef6a0e909"
+    },
+    {
+      "title": "4.6 典型工业液压系统应用简介",
+      "level": 3,
+      "page": 327,
+      "node_id": "94c0f413-e402-5bc6-aae4-b95650c8112c"
+    },
+    {
+      "title": "4.6.1 注塑机",
+      "level": 4,
+      "page": 327,
+      "node_id": "ea425f02-45c5-5036-92dc-ec1c409fd8d9"
+    },
+    {
+      "title": "2.工艺过程与液压回路",
+      "level": 5,
+      "page": 327,
+      "node_id": "230ee61d-6d92-5b0f-93a1-4968ee2842f4"
+    },
+    {
+      "title": "5.机械技术参数",
+      "level": 5,
+      "page": 329,
+      "node_id": "f5c7f03d-4f39-5ad7-ba92-cc3af2a4c86c"
+    },
+    {
+      "title": "6.液压技术参数",
+      "level": 5,
+      "page": 329,
+      "node_id": "dc370bb5-1469-5c3f-a023-a3323df250dd"
+    },
+    {
+      "title": "4.6.2 200t液压机",
+      "level": 4,
+      "page": 329,
+      "node_id": "e1b6103f-1417-51ba-ac4f-f5784b39b506"
+    },
+    {
+      "title": "4.6.3 快速锻造液压机液压系统",
+      "level": 4,
+      "page": 330,
+      "node_id": "983e9038-e0ed-53c9-bde0-ade067f9a088"
+    },
+    {
+      "title": "1.主机功能结构",
+      "level": 5,
+      "page": 330,
+      "node_id": "761bc0a7-4080-5a1e-bd21-0bcf4e2f0ae7"
+    },
+    {
+      "title": "2.液压系统原理",
+      "level": 5,
+      "page": 330,
+      "node_id": "268a7a16-1472-508f-a856-923db74f4055"
+    },
+    {
+      "title": "3.液压系统特点",
+      "level": 5,
+      "page": 332,
+      "node_id": "d09f8e9d-0436-5bbf-a2d1-bfdec0843022"
+    },
+    {
+      "title": "4.6.4 铝箔轧机电液伺服系统",
+      "level": 4,
+      "page": 332,
+      "node_id": "cc8acf33-f224-5be5-920f-8a52e99fc8fb"
+    },
+    {
+      "title": "1.主机功能结构",
+      "level": 5,
+      "page": 332,
+      "node_id": "6d9fc32e-8f54-5ca5-a134-e4e9574094ea"
+    },
+    {
+      "title": "2.电液伺服控制系统原理",
+      "level": 5,
+      "page": 333,
+      "node_id": "cdfd0183-dba1-5a46-9062-88cc4fb82d8f"
+    },
+    {
+      "title": "3.技术特点推广",
+      "level": 5,
+      "page": 335,
+      "node_id": "a3f3ff0d-667a-59b1-93f5-16c81d168433"
+    },
+    {
+      "title": "4.7 典型工程机械液压系统应用简介",
+      "level": 3,
+      "page": 336,
+      "node_id": "0b3a6cf4-c6c6-5c2c-92b8-bb74f8b32d07"
+    },
+    {
+      "title": "4.7.1 HBT40 混凝土泵液压系统",
+      "level": 4,
+      "page": 336,
+      "node_id": "e7ec3b06-6d8c-52df-ada5-3c7366f59808"
+    },
+    {
+      "title": "3.分配阀油路系统",
+      "level": 5,
+      "page": 338,
+      "node_id": "6f79c79e-24a2-57b7-bf12-a5b55475fae4"
+    },
+    {
+      "title": "4.搅拌油路系统",
+      "level": 5,
+      "page": 338,
+      "node_id": "c3f89fc6-b4d6-5099-80dd-195f9c4fbfc7"
+    },
+    {
+      "title": "4.7.2 农用拖拉机的行走装置",
+      "level": 4,
+      "page": 339,
+      "node_id": "28550adc-2e7e-5285-8fd8-50ca6e1feb9e"
+    },
+    {
+      "title": "3.液压系统的组成",
+      "level": 5,
+      "page": 340,
+      "node_id": "50d9252d-20a2-5c79-8bae-93394e93a5f2"
+    },
+    {
+      "title": "4.7.3 线型绞车液压系统",
+      "level": 4,
+      "page": 341,
+      "node_id": "7f3fbad0-babb-5808-b52a-ebe2520c5d14"
+    },
+    {
+      "title": "2.液压系统的组成",
+      "level": 5,
+      "page": 342,
+      "node_id": "599edb8f-ae0c-5d59-b9ef-32eb66f1db55"
+    },
+    {
+      "title": "3.液压系统工作原理",
+      "level": 5,
+      "page": 343,
+      "node_id": "de9d3ce2-5b2b-5404-b94e-344a558bfe48"
+    },
+    {
+      "title": "4.7.4 飞机起落架电液伺服加载系统",
+      "level": 4,
+      "page": 344,
+      "node_id": "09a28ba8-4f4e-5509-887a-2ae8110d2506"
+    },
+    {
+      "title": "1.系统功能结构",
+      "level": 5,
+      "page": 344,
+      "node_id": "1c743d56-d0b7-53c1-ab10-a43e30116e43"
+    },
+    {
+      "title": "2.液压系统原理",
+      "level": 5,
+      "page": 345,
+      "node_id": "384881f2-f10f-5a85-82d5-660dee8e1b69"
+    },
+    {
+      "title": "第 5 章 伺服电动机泵泵控系统设计 应用实例",
+      "level": 2,
+      "page": 347,
+      "node_id": "184a1c86-9fc3-5c7b-9eb5-479749f625b9"
+    },
+    {
+      "title": "5.1 伺服电动机泵泵控系统组成及控制原理",
+      "level": 3,
+      "page": 348,
+      "node_id": "c6bc8e9d-4108-5068-8c7a-d7293f8373d7"
+    },
+    {
+      "title": "5.2 液压伺服电动机泵泵控液压系统的设计",
+      "level": 3,
+      "page": 349,
+      "node_id": "13c0cac4-fdc3-5e1b-9899-7a2c6e39a651"
+    },
+    {
+      "title": "1.设计计算步骤",
+      "level": 4,
+      "page": 350,
+      "node_id": "7da98d93-4b47-570c-a8eb-f6d70e169b2e"
+    },
+    {
+      "title": "5.3 液压伺服电动机泵泵控系统与动力站设计",
+      "level": 3,
+      "page": 352,
+      "node_id": "204f723a-077d-52ed-9795-bd7d891a291f"
+    },
+    {
+      "title": "5.4 液压伺服电动机泵泵控系统的调试实例",
+      "level": 3,
+      "page": 353,
+      "node_id": "00e7ac12-3d2a-524a-900d-00077c6f99a7"
+    },
+    {
+      "title": "5.5 参数调整说明",
+      "level": 3,
+      "page": 356,
+      "node_id": "65a17714-a1d7-5fe2-8ab6-cd39fe0e3fa9"
+    },
+    {
+      "title": "5.6 故障诊断与排除",
+      "level": 3,
+      "page": 357,
+      "node_id": "be42ca4b-93c2-5a72-89a4-9883aa450057"
+    },
+    {
+      "title": "第 6 章 液压系统安装与调试",
+      "level": 2,
+      "page": 358,
+      "node_id": "2785b1b9-4d29-5d2c-8867-3ba1a5fa9aea"
+    },
+    {
+      "title": "6.1 液压系统安装要点",
+      "level": 3,
+      "page": 358,
+      "node_id": "030fe13b-4d02-5766-833d-a032c74889bf"
+    },
+    {
+      "title": "6.1.1 液压系统安装流程与注意事项",
+      "level": 4,
+      "page": 358,
+      "node_id": "19054107-7a88-56e5-8cb4-143d88d1f042"
+    },
+    {
+      "title": "6.1.2 液压系统安装的污染控制",
+      "level": 4,
+      "page": 360,
+      "node_id": "6261d7d4-9c47-5738-a37c-290b9ddf320b"
+    },
+    {
+      "title": "1.安装前对被安装液压件的装配清洗",
+      "level": 5,
+      "page": 360,
+      "node_id": "100b4711-9577-5e38-a6bf-5dc9bae1b8ff"
+    },
+    {
+      "title": "2.液压系统总装的污染控制",
+      "level": 5,
+      "page": 360,
+      "node_id": "3a04dc78-9d07-5398-8295-d93de0222f62"
+    },
+    {
+      "title": "3.管道冲洗的污染控制",
+      "level": 5,
+      "page": 361,
+      "node_id": "57c6a326-b6ee-5970-94ec-3d6970301607"
+    },
+    {
+      "title": "4.油箱的污染控制",
+      "level": 5,
+      "page": 361,
+      "node_id": "27b43551-6e5d-5501-a8fc-753ddd2e3847"
+    },
+    {
+      "title": "5.液压油的污染控制",
+      "level": 5,
+      "page": 362,
+      "node_id": "2d467846-255e-5576-919c-63b2cf40dacc"
+    },
+    {
+      "title": "6.液压系统的污染控制",
+      "level": 5,
+      "page": 362,
+      "node_id": "910da08d-355d-572e-88f8-c1394cb1ebb4"
+    },
+    {
+      "title": "7.液压系统清洁度标准",
+      "level": 5,
+      "page": 362,
+      "node_id": "e3c6a079-4c94-58d9-88a7-3c9a5105b8fd"
+    },
+    {
+      "title": "6.2 液压系统调试",
+      "level": 3,
+      "page": 363,
+      "node_id": "c50e66cb-724e-5137-87d4-c71b1722a103"
+    },
+    {
+      "title": "6.2.1 调试的一般步骤",
+      "level": 4,
+      "page": 363,
+      "node_id": "6b9cd469-cb0c-58f4-99c2-3f6b71fc45c2"
+    },
+    {
+      "title": "6.2.2 调试的主要内容",
+      "level": 4,
+      "page": 364,
+      "node_id": "a8de1bdf-d6ef-5821-b5d7-6dd64ddc6522"
+    },
+    {
+      "title": "6.3 液压分布式系统的安装与调试",
+      "level": 3,
+      "page": 366,
+      "node_id": "362a9d1e-b649-52f1-b8f8-9d5a304d0ec5"
+    },
+    {
+      "title": "第 7 章 液压系统现场诊断与维护",
+      "level": 2,
+      "page": 368,
+      "node_id": "9646d6af-3f28-5a28-a1cb-d5b22bc0ceb6"
+    },
+    {
+      "title": "7.1 液压系统的现场检测",
+      "level": 3,
+      "page": 369,
+      "node_id": "36410dc0-6dd5-5477-ae47-0735c6540fa8"
+    },
+    {
+      "title": "7.1.1 直接感官检测法",
+      "level": 4,
+      "page": 369,
+      "node_id": "a43ab9c5-74d9-5b85-a6d1-c551ec37475d"
+    },
+    {
+      "title": "1.用声音诊断故障",
+      "level": 5,
+      "page": 370,
+      "node_id": "f511d7d4-eb8e-5425-a5ac-516a35813f59"
+    },
+    {
+      "title": "2.用视察诊断故障",
+      "level": 5,
+      "page": 370,
+      "node_id": "d5251853-cd8b-5748-afb3-b3dfe9fc579f"
+    },
+    {
+      "title": "3.用触摸诊断故障",
+      "level": 5,
+      "page": 372,
+      "node_id": "8edefca7-8437-5772-9862-f9a05e8fdd5f"
+    },
+    {
+      "title": "4.用气味诊断故障",
+      "level": 5,
+      "page": 372,
+      "node_id": "dc1d458e-689e-5054-8a3c-f170b8454cd8"
+    },
+    {
+      "title": "7.1.2 液压系统仪器仪表检测法",
+      "level": 4,
+      "page": 373,
+      "node_id": "8cf00a0e-261d-5cd7-a4c3-d704278e6db3"
+    },
+    {
+      "title": "1.传统压力表直接检测法",
+      "level": 5,
+      "page": 373,
+      "node_id": "d8000ac7-0092-5b25-a8a7-25f18022608d"
+    },
+    {
+      "title": "2.便携式液压检测仪",
+      "level": 5,
+      "page": 374,
+      "node_id": "ad62a53a-914f-59e8-84d1-d09bf6641087"
+    },
+    {
+      "title": "7.1.3 液压系统在线监测法",
+      "level": 4,
+      "page": 378,
+      "node_id": "e9b646e0-33dc-5388-b6ae-53e99489f882"
+    },
+    {
+      "title": "7.2 液压系统现场故障判断",
+      "level": 3,
+      "page": 380,
+      "node_id": "252ba377-efb6-5acb-9495-a006d5a270cf"
+    },
+    {
+      "title": "7.2.2 液压故障列表分析法",
+      "level": 4,
+      "page": 382,
+      "node_id": "56a5e8dc-476d-546e-bac6-5d6f9e3c966d"
+    },
+    {
+      "title": "7.2.3 现场故障判断易失误的典型实例",
+      "level": 4,
+      "page": 386,
+      "node_id": "f8908d64-48ab-5cbf-9d6b-8660d9f58ac6"
+    },
+    {
+      "title": "1.液压柱塞泵失压故障的原因不在泵",
+      "level": 5,
+      "page": 386,
+      "node_id": "d4b4f354-2171-53d1-897f-e1ebc89824e7"
+    },
+    {
+      "title": "2.液压系统的流量去向不明",
+      "level": 5,
+      "page": 387,
+      "node_id": "aadb4856-131b-5c29-a7c9-834ef5aca869"
+    },
+    {
+      "title": "3.振动型液压压路机停机但不停振",
+      "level": 5,
+      "page": 387,
+      "node_id": "bf7057c6-9d51-573c-b828-f08de5303900"
+    },
+    {
+      "title": "4.盾构机液压泵与液压马达损坏原因剖析",
+      "level": 5,
+      "page": 390,
+      "node_id": "c4fd5b41-d931-5a24-9dc5-baa4b87ed884"
+    },
+    {
+      "title": "a） 压力冲击波 b） 最强冲击波",
+      "level": 2,
+      "page": 391,
+      "node_id": "7eef9855-3d3f-5043-8170-f56d408bab18"
+    },
+    {
+      "title": "7.3 工业 4.0 下液压故障诊断与健康管理",
+      "level": 3,
+      "page": 394,
+      "node_id": "8bfbdb96-7ce5-5560-b23b-b7ce4d43629d"
+    },
+    {
+      "title": "7.3.1 液压故障预测与健康管理技术的发展",
+      "level": 4,
+      "page": 394,
+      "node_id": "d4bdb1a6-9d2a-5313-966f-1b408c1b97f7"
+    },
+    {
+      "title": "1.基于模型的液压故障预测技术",
+      "level": 5,
+      "page": 394,
+      "node_id": "af99d3e0-79b2-5072-a1f4-4f7389bc7ae0"
+    },
+    {
+      "title": "2.基于知识的故障预测技术",
+      "level": 5,
+      "page": 394,
+      "node_id": "e219f57d-fb00-5a22-a55d-05d37ea5d429"
+    },
+    {
+      "title": "3.基于数据的故障预测技术",
+      "level": 5,
+      "page": 395,
+      "node_id": "c5efd473-c0e7-5855-84e2-951e05dd4acf"
+    },
+    {
+      "title": "7.3.2 液压智能故障诊断",
+      "level": 4,
+      "page": 395,
+      "node_id": "234ede6e-ca86-5f84-a0df-04d8282e466d"
+    },
+    {
+      "title": "7.3.3 液压智能性能健康管理",
+      "level": 4,
+      "page": 397,
+      "node_id": "7e92fd9f-3be5-5414-b151-1e491a371047"
+    },
+    {
+      "title": "7.3.4 智能性能修复",
+      "level": 4,
+      "page": 397,
+      "node_id": "6a4c1f78-720c-5d75-836b-7ae7bed4ce93"
+    },
+    {
+      "title": "参考 文 献",
+      "level": 2,
+      "page": 399,
+      "node_id": "a4b4c1e6-3eb5-5b11-bf5d-a499078d745c"
+    },
+    {
+      "title": "第3篇 数字与数智一体化液压控制元件",
+      "level": 2,
+      "page": 401,
+      "node_id": "c6fceaef-2046-5da7-9bf3-b287a1f5cebe"
+    },
+    {
+      "level": 2,
+      "page": 403,
+      "title": "第8章 液压电磁铁结构、性能与分析"
+    },
+    {
+      "title": "8.1 开关电磁铁",
+      "level": 3,
+      "page": 403,
+      "node_id": "f4be2e2c-9f61-586a-8e45-561b7bb6dd92"
+    },
+    {
+      "title": "8.1.1 直流湿式开关电磁铁",
+      "level": 4,
+      "page": 403,
+      "node_id": "147050c0-fff6-5d26-985b-f3e1da0b5cc5"
+    },
+    {
+      "title": "1.直流湿式电磁铁结构及吸力特性",
+      "level": 5,
+      "page": 404,
+      "node_id": "fd7cd4d3-7800-5c4c-ab27-c89da20e4927"
+    },
+    {
+      "title": "2.直流电磁铁的响应时间",
+      "level": 5,
+      "page": 405,
+      "node_id": "64adb13a-f0f5-5426-8586-3e2c1b080392"
+    },
+    {
+      "title": "3.提高直流电磁铁吸合时间常用的方法",
+      "level": 5,
+      "page": 406,
+      "node_id": "2fe5822f-93fe-55f1-9080-2c9182c0215f"
+    },
+    {
+      "title": "4.消除线圈断电时的反电势对电子电路与开关时间的影响",
+      "level": 5,
+      "page": 408,
+      "node_id": "d1b7accf-7da1-54c8-b2ac-411e1ec3c020"
+    },
+    {
+      "title": "a） 反电势时间特性 b） 续流电流时间特性",
+      "level": 2,
+      "page": 411,
+      "node_id": "9ab151b5-e582-5901-9349-9e297fed1ae3"
+    },
+    {
+      "title": "8.1.2 交流湿式开关电磁铁",
+      "level": 4,
+      "page": 412,
+      "node_id": "94dc9461-3473-5458-888a-f5e6fe76dd89"
+    },
+    {
+      "title": "1.交流开关电磁铁基本结构",
+      "level": 5,
+      "page": 412,
+      "node_id": "87c3f37a-9011-5cb5-b420-080272ac1f57"
+    },
+    {
+      "title": "2.交流开关电磁铁电路方 程式",
+      "level": 5,
+      "page": 413,
+      "node_id": "46d8e24c-bcd8-5be6-a5c9-e75bb2820456"
+    },
+    {
+      "title": "3.交流开关电磁铁磁路方程",
+      "level": 5,
+      "page": 413,
+      "node_id": "b580358f-f612-575d-9910-496f154d9262"
+    },
+    {
+      "title": "4.交流电磁铁吸力特性",
+      "level": 5,
+      "page": 414,
+      "node_id": "ea52b371-7c87-59bc-aa10-f70c3d3ea122"
+    },
+    {
+      "title": "5.交流湿式电磁铁的损耗",
+      "level": 5,
+      "page": 415,
+      "node_id": "c5ea7486-f899-5209-88bd-f73e646248cd"
+    },
+    {
+      "title": "8.1.3 交流本整型电磁铁基本特性",
+      "level": 4,
+      "page": 415,
+      "node_id": "9cbaf176-7337-5635-a444-3e344616d846"
+    },
+    {
+      "title": "1.单相全波整流电路",
+      "level": 5,
+      "page": 415,
+      "node_id": "e17458da-6ccf-5447-bcb8-9fdaa090693a"
+    },
+    {
+      "title": "2.单相半波整流电路",
+      "level": 5,
+      "page": 415,
+      "node_id": "f4121ca4-0e05-55c1-967b-ba8925b870cd"
+    },
+    {
+      "title": "3.交流本整型液压阀用电磁铁特点",
+      "level": 5,
+      "page": 417,
+      "node_id": "37b0c5d1-1c95-54f8-9043-6a28093a1628"
+    },
+    {
+      "title": "8.1.4 影响电磁铁性能的因素",
+      "level": 4,
+      "page": 418,
+      "node_id": "412c7b70-c447-5a1f-8bf3-c2c5508d88f4"
+    },
+    {
+      "title": "1.直流电磁铁对供电电源的要求",
+      "level": 5,
+      "page": 418,
+      "node_id": "0a2fad22-2616-5776-8ee5-24a766b06758"
+    },
+    {
+      "title": "2.交流电磁铁对供电电源的要求",
+      "level": 5,
+      "page": 418,
+      "node_id": "afb81bc5-901b-5411-8c21-4ff017983083"
+    },
+    {
+      "title": "3.影响液压阀用电磁铁换向的因素",
+      "level": 5,
+      "page": 419,
+      "node_id": "e39cefbf-70a1-5fe8-8f73-7ce26f844e1a"
+    },
+    {
+      "title": "8.2 比例电磁铁",
+      "level": 3,
+      "page": 423,
+      "node_id": "e249b20a-545b-566b-951d-3d3a4e98402e"
+    },
+    {
+      "title": "8.2.1 单向比例电磁铁的结构与工作原理",
+      "level": 4,
+      "page": 423,
+      "node_id": "97e81a81-c5b2-502e-9923-397f65e31d77"
+    },
+    {
+      "title": "1.单向比例电磁铁与开关电磁铁的比较",
+      "level": 5,
+      "page": 423,
+      "node_id": "a9a54dcb-652a-588d-9af6-b462c0820208"
+    },
+    {
+      "title": "c） 比例电磁铁气隙结构与特性",
+      "level": 2,
+      "page": 424,
+      "node_id": "62be85f6-dd98-5b78-8cdc-ab005fe1c9a5"
+    },
+    {
+      "title": "2.单向比例电磁铁的结构",
+      "level": 5,
+      "page": 425,
+      "node_id": "83f6b5a6-230f-54d2-a2eb-e1eefcc1f2fa"
+    },
+    {
+      "title": "3.单向比例电磁铁的工作原理",
+      "level": 5,
+      "page": 426,
+      "node_id": "77f93d0c-f877-57ba-8834-c92b94a047a1"
+    },
+    {
+      "title": "8.2.2 比例电磁铁的主要技术参数及其要求",
+      "level": 4,
+      "page": 427,
+      "node_id": "b886c713-9509-5f56-814e-4a486ee01b1d"
+    },
+    {
+      "title": "8.2.3 比例电磁铁的分类与应用",
+      "level": 4,
+      "page": 430,
+      "node_id": "838e0bfb-e1bd-5f85-92d8-1abe35eb2063"
+    },
+    {
+      "title": "1.力控制型比例电磁铁",
+      "level": 5,
+      "page": 430,
+      "node_id": "c0a821bd-e1f4-515d-b257-babcef833fdf"
+    },
+    {
+      "title": "2.行程控制型比例电磁铁",
+      "level": 5,
+      "page": 434,
+      "node_id": "624744b1-12cb-51ea-bfa0-7b7dfa298b1a"
+    },
+    {
+      "title": "3.位置调节型比例电磁铁",
+      "level": 5,
+      "page": 436,
+      "node_id": "213e59f3-3ab4-5a57-aa2f-1ef48ceb67cb"
+    },
+    {
+      "title": "4.耐高压双向极化式比例电磁铁",
+      "level": 5,
+      "page": 438,
+      "node_id": "3d7cb256-3c77-5314-8ed2-f861a0e7b811"
+    },
+    {
+      "title": "b） 耐高压双向极化式比例电磁铁的位移 -力特性",
+      "level": 2,
+      "page": 439,
+      "node_id": "e36b047d-d4b5-5dd9-b194-1a2d46c8785b"
+    },
+    {
+      "title": "8.2.4 影响比例电磁铁输出力的几个重要因素",
+      "level": 4,
+      "page": 439,
+      "node_id": "06bcf8a0-901a-556e-9556-0a801de99d12"
+    },
+    {
+      "title": "1.磁性材料的影响",
+      "level": 5,
+      "page": 439,
+      "node_id": "ec1a916b-dd60-5825-89f5-e84c0d86e90b"
+    },
+    {
+      "title": "2.盆口深度对电磁力的影响",
+      "level": 5,
+      "page": 439,
+      "node_id": "5133b20c-277d-5d59-b05d-e8ec156e1072"
+    },
+    {
+      "title": "3.径向气隙对电磁力的影响",
+      "level": 5,
+      "page": 440,
+      "node_id": "ad71233c-0e47-5af2-897a-731ece86f2a4"
+    },
+    {
+      "title": "8.2.5 比例电磁铁滞环的主要成因及解决办法",
+      "level": 4,
+      "page": 440,
+      "node_id": "a34c58d6-5951-5140-8a60-235390e81ac4"
+    },
+    {
+      "title": "1.电流滞环的主要成因",
+      "level": 5,
+      "page": 440,
+      "node_id": "1f3f0197-16b3-5fd2-93b4-a149f9db264d"
+    },
+    {
+      "title": "2.力滞环的主要成因",
+      "level": 5,
+      "page": 442,
+      "node_id": "4aaa3104-67fd-58ed-9bd2-a37c26932f35"
+    },
+    {
+      "title": "3.降低力滞环的常用的方法",
+      "level": 5,
+      "page": 443,
+      "node_id": "762d31a5-19d9-5040-bd3c-187bc14ed664"
+    },
+    {
+      "title": "8.2.6 比例电磁铁的使用与维护要点",
+      "level": 4,
+      "page": 445,
+      "node_id": "4132f223-c073-5ccd-bc78-a23c6cbb5aa8"
+    },
+    {
+      "title": "8.3 螺纹插装阀用电磁铁",
+      "level": 3,
+      "page": 445,
+      "node_id": "c8b3aa91-c71e-5438-b39a-f40f2fb51885"
+    },
+    {
+      "title": "8.3.1 螺纹插装阀电磁铁导磁套",
+      "level": 4,
+      "page": 446,
+      "node_id": "7d6f826e-be82-5311-80a9-0510782f18d3"
+    },
+    {
+      "title": "1.螺纹插装阀电磁铁导磁套结构",
+      "level": 5,
+      "page": 446,
+      "node_id": "5ca641d3-70bc-5472-93f8-5966f185cb61"
+    },
+    {
+      "title": "2.导磁套釆用的磁性材料",
+      "level": 5,
+      "page": 447,
+      "node_id": "93b92b09-b6cc-518f-878a-6dd3e214fd9f"
+    },
+    {
+      "title": "3.导磁套焊接对性能的影响",
+      "level": 5,
+      "page": 447,
+      "node_id": "60df1953-0fa9-5516-86b0-615f0e4a663f"
+    },
+    {
+      "title": "4.不同导磁套外径电磁铁的吸力 -行程特性",
+      "level": 5,
+      "page": 447,
+      "node_id": "c476eeba-72c6-5e25-8d24-4f485939d107"
+    },
+    {
+      "title": "5.导磁套承受油压的试验",
+      "level": 5,
+      "page": 448,
+      "node_id": "848b7fde-350f-5c96-91b1-6b0f24b89fd2"
+    },
+    {
+      "title": "6.导磁套使用环境要求",
+      "level": 5,
+      "page": 448,
+      "node_id": "062dcf44-778b-5465-87fe-6dd82dea0243"
+    },
+    {
+      "title": "8.3.2 螺纹插装阀电磁铁线圈",
+      "level": 4,
+      "page": 448,
+      "node_id": "0e2e607d-1b2e-5586-b5cd-8e0d101cb6de"
+    },
+    {
+      "title": "1.螺纹插装阀电磁铁线圈结构",
+      "level": 5,
+      "page": 448,
+      "node_id": "705bd164-c076-5b43-8ffc-06ebe2824fc5"
+    },
+    {
+      "title": "2.螺纹插装阀电磁铁线圈性能的测试要求",
+      "level": 5,
+      "page": 449,
+      "node_id": "345bdab4-7fb2-5e06-87a9-dd8fd83c39f1"
+    },
+    {
+      "title": "8.4 高速开关电磁铁",
+      "level": 3,
+      "page": 449,
+      "node_id": "d7b22a98-2863-5f55-939f-abfc07a19663"
+    },
+    {
+      "title": "8.4.1 概述",
+      "level": 4,
+      "page": 449,
+      "node_id": "d66e1eba-2227-58b6-8525-5f252b3b0366"
+    },
+    {
+      "title": "8.4.2 在高速运行时电磁铁中的涡流",
+      "level": 4,
+      "page": 450,
+      "node_id": "42c82555-fae7-5a51-9e70-f703f23073bc"
+    },
+    {
+      "title": "8.4.3 高速电磁铁吸合时的时间特性",
+      "level": 4,
+      "page": 452,
+      "node_id": "472a1efb-fa96-5aff-82aa-70954f06e6de"
+    },
+    {
+      "title": "3.电磁铁的行程 -时间特性",
+      "level": 5,
+      "page": 453,
+      "node_id": "b953e57a-d89d-5855-ac1d-4c5998c87b52"
+    },
+    {
+      "title": "4.高速电磁铁导磁材料的选择",
+      "level": 5,
+      "page": 453,
+      "node_id": "1a8b3ca0-21bc-5a18-ad56-7112de00c7ba"
+    },
+    {
+      "title": "第 9章 电液比例阀与比例放大器",
+      "level": 2,
+      "page": 456,
+      "node_id": "c10f762a-b2d1-5693-aa3b-12129ec0b65b"
+    },
+    {
+      "title": "9.1 比例阀名称及特征",
+      "level": 3,
+      "page": 456,
+      "node_id": "14a3b28f-6df4-5a4d-9a4a-473728bca894"
+    },
+    {
+      "title": "9.2 比例阀分类",
+      "level": 3,
+      "page": 458,
+      "node_id": "8fb3a1d1-62ba-50b3-a450-4783eaab19f4"
+    },
+    {
+      "title": "9.3 比例阀基本性能",
+      "level": 3,
+      "page": 460,
+      "node_id": "8cb82ee4-df02-5e6e-8e98-0a245ce9f959"
+    },
+    {
+      "title": "9.3.1 比例压力控制阀基本性能",
+      "level": 4,
+      "page": 460,
+      "node_id": "1530e9b3-c120-5e88-936f-7641970df51e"
+    },
+    {
+      "title": "9.3.2 比例方向控制阀基本性能",
+      "level": 4,
+      "page": 468,
+      "node_id": "9982a997-1856-5fdc-979d-6a3a8583ced1"
+    },
+    {
+      "title": "9.3.3 比例流量控制阀基本性能",
+      "level": 4,
+      "page": 483,
+      "node_id": "3f0dbb2b-66c4-508f-be25-31b9582fa739"
+    },
+    {
+      "title": "9.4 比例压力控制阀",
+      "level": 3,
+      "page": 485,
+      "node_id": "cb8bd35b-4b39-5576-99b9-f3ea82f4579a"
+    },
+    {
+      "title": "9.4.1 比例压力控制阀的分类",
+      "level": 4,
+      "page": 485,
+      "node_id": "894c65e2-780c-5bd9-b5d7-fb7fde77b760"
+    },
+    {
+      "title": "9.4.2 直动式比例溢流阀",
+      "level": 4,
+      "page": 486,
+      "node_id": "af151079-6981-5392-a727-105f32bdbd78"
+    },
+    {
+      "title": "1.力控制型无传力弹簧的直动式比例溢流阀",
+      "level": 5,
+      "page": 486,
+      "node_id": "51854c94-b5e3-5367-b828-6c6779e71aca"
+    },
+    {
+      "title": "1—阀座 2—锥阀芯 3—阀体 4—比例电磁铁",
+      "level": 2,
+      "page": 491,
+      "node_id": "23013e5e-d297-5705-bd6d-f9cb3a717ba1"
+    },
+    {
+      "title": "2.力控制型有传力弹簧的直动式比例溢流阀",
+      "level": 5,
+      "page": 492,
+      "node_id": "bb5c8aa9-f3c9-500b-868b-920328942043"
+    },
+    {
+      "title": "3.位置调节型直动式比例溢流阀",
+      "level": 5,
+      "page": 493,
+      "node_id": "fc81e152-f9cb-558a-9ac3-e11e74e31c54"
+    },
+    {
+      "title": "4.压力反馈型直动式比例溢流阀",
+      "level": 5,
+      "page": 494,
+      "node_id": "1c701c32-bc4f-5f92-9fed-fe7f8fbda792"
+    },
+    {
+      "title": "5.电动机驱动型弹簧调压比例溢流阀",
+      "level": 5,
+      "page": 496,
+      "node_id": "8adf38db-7a10-5c97-ad2e-3131108f5677"
+    },
+    {
+      "title": "6.平板型直动式比例溢流阀",
+      "level": 5,
+      "page": 497,
+      "node_id": "fe535fdf-ce38-5efa-9f43-a033787c07c9"
+    },
+    {
+      "title": "7.直动式比例溢流阀的应用",
+      "level": 5,
+      "page": 498,
+      "node_id": "0045e116-5570-5d5f-a89f-af33c1459595"
+    },
+    {
+      "title": "9.4.3 先导式比例溢流阀",
+      "level": 4,
+      "page": 501,
+      "node_id": "478805a4-d7f6-5c67-b25f-1bc3b65afc5d"
+    },
+    {
+      "title": "9.4.4 直动式比例减压阀",
+      "level": 4,
+      "page": 506,
+      "node_id": "5e0a6e7f-d33c-5a94-a611-523eab46d612"
+    },
+    {
+      "title": "2.直动式力控制型三通插装比例减压阀",
+      "level": 5,
+      "page": 508,
+      "node_id": "c9f8b640-1efa-5e09-8207-bc695b1e9f06"
+    },
+    {
+      "title": "3.直动式比例减压阀应用",
+      "level": 5,
+      "page": 509,
+      "node_id": "9a98e392-1f1a-5efa-92eb-fbf4d309b89d"
+    },
+    {
+      "title": "9.4.5 先导式比例减压阀",
+      "level": 4,
+      "page": 511,
+      "node_id": "2eb724c2-26c6-5ab1-8e04-22b193f0ef03"
+    },
+    {
+      "title": "6.先导式比例减压阀应用",
+      "level": 5,
+      "page": 518,
+      "node_id": "d136721b-0585-5de6-b245-095e05f9cf90"
+    },
+    {
+      "title": "a）普通减压阀三级减压 b）比例减压阀多级减压",
+      "level": 2,
+      "page": 519,
+      "node_id": "9a824341-1eed-56b5-8347-3bd89353215c"
+    },
+    {
+      "title": "9.5 比例方向控制阀",
+      "level": 3,
+      "page": 520,
+      "node_id": "0ee78085-a54e-5834-b5f9-b1af05bdc1ee"
+    },
+    {
+      "title": "9.5.1 比例方向控制阀的分类",
+      "level": 4,
+      "page": 520,
+      "node_id": "429a49f5-d826-593e-bf8c-c52e5f9de551"
+    },
+    {
+      "title": "9.5.2 直动式比例方向控制阀",
+      "level": 4,
+      "page": 521,
+      "node_id": "e1bc2afd-4782-5af2-8068-b1abab0812a9"
+    },
+    {
+      "title": "a）4WRE（E）…2X产品外形与图形符号 b）4WRE（E）…2X产品结构原理",
+      "level": 3,
+      "page": 527,
+      "node_id": "12a8af3d-e774-5d44-9091-e9cce15bb3e4"
+    },
+    {
+      "title": "9.5.3 先导式比例方向控制阀",
+      "level": 4,
+      "page": 532,
+      "node_id": "064e15db-a761-5e9a-9d51-becbee0e34ff"
+    },
+    {
+      "title": "2.主级阀芯带位置闭环控制的二级比例方向控制阀",
+      "level": 5,
+      "page": 536,
+      "node_id": "189f6b31-a76c-554f-b5d9-79110615193f"
+    },
+    {
+      "title": "9.5.4 选择比例方向控制阀的注意事项",
+      "level": 4,
+      "page": 539,
+      "node_id": "64a551e2-c908-58a6-8225-20910a6c8a2a"
+    },
+    {
+      "title": "1.选择比例方向控制阀的额定流量需要同时兼顾阀的功率域",
+      "level": 5,
+      "page": 539,
+      "node_id": "4a10731d-87bd-5135-a224-3479f7362e3d"
+    },
+    {
+      "title": "2.比例方向控制阀阀口面积比与液压缸面积比的匹配",
+      "level": 5,
+      "page": 540,
+      "node_id": "800d284e-8970-5d1b-ad1b-44aba5dfd4bd"
+    },
+    {
+      "title": "9.6 比例流量控制阀",
+      "level": 3,
+      "page": 541,
+      "node_id": "91f0e5f0-6eee-58fd-b6c1-04dd418c8360"
+    },
+    {
+      "title": "9.6.1 比例流量控制阀的工作原理与分类",
+      "level": 4,
+      "page": 541,
+      "node_id": "486335ad-1ca0-5fe2-b29e-2a0ed69dacd1"
+    },
+    {
+      "title": "1.流量控制的基本原理",
+      "level": 5,
+      "page": 541,
+      "node_id": "f36c9603-58a8-59ec-b1ea-bb5c40a491a4"
+    },
+    {
+      "title": "2.比例流量控制阀的分类",
+      "level": 5,
+      "page": 542,
+      "node_id": "52d3917f-2531-5dcb-8c32-507415d2c2a0"
+    },
+    {
+      "title": "9.6.2 直动式比例节流阀",
+      "level": 4,
+      "page": 542,
+      "node_id": "95d6dfb3-db89-5b48-97ff-288e5e3e7f12"
+    },
+    {
+      "title": "1.带力控制型比例电磁铁的直动式比例节流阀",
+      "level": 5,
+      "page": 542,
+      "node_id": "49fdc857-fa32-5dc1-a45b-c6c7cc34028d"
+    },
+    {
+      "title": "2.带位置调节型比例电磁铁的直动式比例节流阀",
+      "level": 5,
+      "page": 543,
+      "node_id": "315e388b-4fbb-5cfc-b041-32bcfed77ce6"
+    },
+    {
+      "title": "9.6.3 先导式比例节流阀",
+      "level": 4,
+      "page": 545,
+      "node_id": "212e9811-d9cb-5b54-838b-3c8c7f2e49de"
+    },
+    {
+      "title": "b）产品结构 c）简化图形符号",
+      "level": 3,
+      "page": 546,
+      "node_id": "86d01e28-e5d7-5bd4-a8c2-6ac87e592ff6"
+    },
+    {
+      "title": "9.6.4 比例节流阀的性能分析与选用方法",
+      "level": 4,
+      "page": 547,
+      "node_id": "ebd945a9-a58f-5632-a2e1-381403fbe2f5"
+    },
+    {
+      "title": "9.6.5 比例调速阀",
+      "level": 4,
+      "page": 548,
+      "node_id": "d35b8899-a39d-5374-ae49-d24e98d39d96"
+    },
+    {
+      "title": "1.采用行程控制型比例电磁铁的比例调速阀",
+      "level": 5,
+      "page": 548,
+      "node_id": "1c49c18d-a004-5a80-8c89-f970fb0e5149"
+    },
+    {
+      "title": "2.采用位置调节型比例电磁铁的比例调速阀",
+      "level": 5,
+      "page": 550,
+      "node_id": "55d3c0a4-11fc-5227-965b-9cc9c46af38d"
+    },
+    {
+      "title": "9.6.6 比例调速阀的基本性能与应用",
+      "level": 4,
+      "page": 552,
+      "node_id": "6fc8c1d5-6e6f-559e-9f47-eec54be2d61d"
+    },
+    {
+      "title": "1.比例调速阀的基本性能",
+      "level": 5,
+      "page": 552,
+      "node_id": "1c577a91-732d-5dec-b899-6efc80862841"
+    },
+    {
+      "title": "a）比例节流阀 b）比例调速阀",
+      "level": 2,
+      "page": 553,
+      "node_id": "b2e06197-d261-5ef9-9e6b-2eb50e85d5f6"
+    },
+    {
+      "title": "a）二通调速阀、小流量 b）二通调速阀 c）三通调速阀",
+      "level": 2,
+      "page": 554,
+      "node_id": "e34e4820-c0a3-58b1-b126-d736a44103ad"
+    },
+    {
+      "title": "c）负载阶跃响应特性 （出口压力从低于进口压力开始变化）",
+      "level": 2,
+      "page": 555,
+      "node_id": "b228b9df-90aa-545e-b366-84ffc1f03609"
+    },
+    {
+      "title": "2.比例调速阀的特性分析",
+      "level": 5,
+      "page": 555,
+      "node_id": "2c557ba8-2984-53d2-a0a3-3b8623aa517f"
+    },
+    {
+      "title": "3.比例调速阀应用要点",
+      "level": 5,
+      "page": 557,
+      "node_id": "11803406-7188-568c-8df9-f2c80e75c92d"
+    },
+    {
+      "title": "4.比例调速阀在马达调速回路应用实例",
+      "level": 5,
+      "page": 557,
+      "node_id": "1f010076-1f28-508a-be50-f3b07a3f3af3"
+    },
+    {
+      "title": "9.7 比例放大器",
+      "level": 3,
+      "page": 558,
+      "node_id": "e99bb8ac-8fe8-5738-9016-9fcde58827eb"
+    },
+    {
+      "title": "9.7.1 比例放大器的概念",
+      "level": 4,
+      "page": 558,
+      "node_id": "9c202b7e-ba13-5382-96fe-fd96b7d9f33e"
+    },
+    {
+      "title": "9.7.2 比例放大器的分类",
+      "level": 4,
+      "page": 559,
+      "node_id": "92fcc8c4-0a67-539f-928c-c291b5114f8e"
+    },
+    {
+      "title": "9.7.3 电液比例控制元件对比例放大器的技术要求",
+      "level": 4,
+      "page": 559,
+      "node_id": "0b8b82b1-b53e-528e-8e5a-9d4cd097626b"
+    },
+    {
+      "title": "9.7.4 模拟式比例放大器",
+      "level": 4,
+      "page": 560,
+      "node_id": "f6f2f579-4114-5183-a42f-82cd450a22de"
+    },
+    {
+      "title": "1.模拟式比例放大器的基本组成部分",
+      "level": 5,
+      "page": 560,
+      "node_id": "52536bc3-aac0-53f5-8ce3-194a42d1c706"
+    },
+    {
+      "title": "2.关于电源单元",
+      "level": 5,
+      "page": 561,
+      "node_id": "01bcc242-5bf9-5fec-a1e2-8711967dd542"
+    },
+    {
+      "title": "3.关于信号发生单元",
+      "level": 5,
+      "page": 561,
+      "node_id": "73260313-75af-572e-a5ec-3ab832f35cb3"
+    },
+    {
+      "title": "4.关于信号处理单元",
+      "level": 5,
+      "page": 562,
+      "node_id": "6edb8faa-accc-5974-b4dc-5a9e337a397d"
+    },
+    {
+      "title": "5.关于功率放大单元",
+      "level": 5,
+      "page": 562,
+      "node_id": "fb8060c5-f15c-5594-8ab1-eb6742c5bfd4"
+    },
+    {
+      "title": "6.关于反馈检测单元",
+      "level": 5,
+      "page": 562,
+      "node_id": "0005cf44-fbae-5bde-b790-c9f58dca0555"
+    },
+    {
+      "title": "7.关于故障诊断单元",
+      "level": 5,
+      "page": 562,
+      "node_id": "139dc10a-05a1-5ac6-a7c6-191cf8b16891"
+    },
+    {
+      "title": "9.7.5 模拟式比例放大器的使用与调整方法",
+      "level": 4,
+      "page": 563,
+      "node_id": "50e8d01e-6cdf-57c9-bb68-41aed1427415"
+    },
+    {
+      "title": "1.读懂比例放大器原理框图的几个要点",
+      "level": 5,
+      "page": 563,
+      "node_id": "0e6b55f3-74e2-5de6-be9a-016810b39a95"
+    },
+    {
+      "title": "2.掌握放大器的调整方法",
+      "level": 5,
+      "page": 565,
+      "node_id": "3409b8b7-be5a-5108-b8c9-8b786c3ef9cf"
+    },
+    {
+      "title": "9.7.6 比例放大器的使用注意事项",
+      "level": 4,
+      "page": 568,
+      "node_id": "9ea7a597-34e6-508d-8d9b-abfad25e9d39"
+    },
+    {
+      "title": "1.设计电控回路时的注意事项",
+      "level": 5,
+      "page": 568,
+      "node_id": "16a5c226-5d13-53e4-9406-4765863fcf86"
+    },
+    {
+      "title": "2.判断设备故障时的注意事项",
+      "level": 5,
+      "page": 568,
+      "node_id": "540d45e7-8cf0-5f9a-9cbf-a895b4998c4f"
+    },
+    {
+      "title": "3.更换比例放大器的注意事项",
+      "level": 5,
+      "page": 568,
+      "node_id": "32a2b1b3-bb25-5e65-9081-c2145c7db9b8"
+    },
+    {
+      "title": "9.7.7 数字式比例放大器",
+      "level": 4,
+      "page": 568,
+      "node_id": "55c230f6-d9d3-598f-a12e-e09f4ef111cd"
+    },
+    {
+      "title": "1.数字式比例放大器技术优势",
+      "level": 5,
+      "page": 568,
+      "node_id": "1f1cd10a-fcb2-5f10-ab4c-97eaa35b02bd"
+    },
+    {
+      "title": "2.数字式比例放大器分类",
+      "level": 5,
+      "page": 569,
+      "node_id": "4cd1f85f-4391-5f67-9404-70810a483658"
+    },
+    {
+      "title": "3.比例放大器升级换代",
+      "level": 5,
+      "page": 570,
+      "node_id": "2e6585fe-0ea9-541f-b6c9-ce554cd8b723"
+    },
+    {
+      "title": "4.国产数字式比例放大器实例",
+      "level": 5,
+      "page": 571,
+      "node_id": "fe8acd40-1904-5223-8e96-b226f37e3f1b"
+    },
+    {
+      "title": "第 10章 电液伺服比例阀",
+      "level": 2,
+      "page": 574,
+      "node_id": "0501cb4b-0276-5f8f-9c77-80072ab9572a"
+    },
+    {
+      "title": "10.1 伺服比例阀的特征与分类",
+      "level": 3,
+      "page": 574,
+      "node_id": "d50b96c3-7da9-59fb-be89-baff17df7dc0"
+    },
+    {
+      "title": "10.1.1 伺服比例阀的特征",
+      "level": 4,
+      "page": 574,
+      "node_id": "3d226710-b867-513c-b35f-e0aaea58033a"
+    },
+    {
+      "title": "10.1.2 伺服比例阀的分类",
+      "level": 4,
+      "page": 574,
+      "node_id": "410b27fe-bf56-5c28-9804-41d84a2e04af"
+    },
+    {
+      "title": "10.2 伺服比例阀的中位与安全位",
+      "level": 3,
+      "page": 575,
+      "node_id": "00271403-f53c-5731-9de9-7adc33542082"
+    },
+    {
+      "title": "10.2.1 直动式伺服比例阀的中位",
+      "level": 4,
+      "page": 575,
+      "node_id": "c01ac2f4-e056-5f15-aff0-296452569f8b"
+    },
+    {
+      "title": "10.2.2 先导式伺服比例阀的中位",
+      "level": 4,
+      "page": 578,
+      "node_id": "42438b27-ef12-5082-b8fe-f1dd5426251e"
+    },
+    {
+      "title": "10.2.3 伺服比例阀的安全位机能及其表达方式",
+      "level": 4,
+      "page": 578,
+      "node_id": "d1d1110a-1d93-5e61-8df2-094bf4ed63d4"
+    },
+    {
+      "title": "10.3 单级伺服比例阀",
+      "level": 3,
+      "page": 579,
+      "node_id": "7a77abe5-b747-5f8a-917e-a893a7e0b8f8"
+    },
+    {
+      "title": "10.3.1 采用单比例电磁铁的直动式伺服比例阀",
+      "level": 4,
+      "page": 579,
+      "node_id": "b7ca6bbb-b100-53e1-b74c-1b1ffed5cebc"
+    },
+    {
+      "title": "1.集成式单比例电磁铁直动式伺服比例阀",
+      "level": 5,
+      "page": 579,
+      "node_id": "389aa3b7-b8a8-5036-ba33-9b1e448e1304"
+    },
+    {
+      "title": "2.非集成式单比例电磁铁直动式伺服比例阀",
+      "level": 5,
+      "page": 582,
+      "node_id": "5db7a228-f166-5691-8e5f-54f7d01b5efd"
+    },
+    {
+      "title": "10.3.2 采用双比例电磁铁的直动式伺服比例阀",
+      "level": 4,
+      "page": 583,
+      "node_id": "4c3bd651-1a6b-58a9-bb9b-7f65f406b67d"
+    },
+    {
+      "title": "10.3.3 轴控级直动式伺服比例阀",
+      "level": 4,
+      "page": 585,
+      "node_id": "0ddf90ba-d8d9-53a2-9e34-a4dbb08d6daf"
+    },
+    {
+      "title": "10.3.4 单级伺服比例阀的应用",
+      "level": 4,
+      "page": 587,
+      "node_id": "c850cf40-2a3c-5119-a9bc-9c23dac6c6f4"
+    },
+    {
+      "title": "10.4 二级伺服比例阀",
+      "level": 3,
+      "page": 589,
+      "node_id": "5208ae10-f696-5186-9573-ccf73d450104"
+    },
+    {
+      "title": "10.4.1 滑阀式二级伺服比例阀",
+      "level": 4,
+      "page": 590,
+      "node_id": "4d412941-f7b9-561c-a86d-6dc1f968858d"
+    },
+    {
+      "title": "4.采用音圈电动机的先导式伺服比例阀",
+      "level": 5,
+      "page": 598,
+      "node_id": "cc6d8f10-794e-5e85-b4b0-473ffb159c93"
+    },
+    {
+      "title": "10.4.2 插装式二级伺服比例阀",
+      "level": 4,
+      "page": 600,
+      "node_id": "47810e86-0ea3-5280-9ff7-34dd8c9aff48"
+    },
+    {
+      "title": "10.5 三级伺服比例阀",
+      "level": 3,
+      "page": 603,
+      "node_id": "83ca9966-7c04-5b5d-bf57-f7fd0ec7acfc"
+    },
+    {
+      "title": "10.5.1 滑阀式三级伺服比例阀的结构与工作原理",
+      "level": 4,
+      "page": 603,
+      "node_id": "066efd9c-06e0-5024-968b-27395876c442"
+    },
+    {
+      "title": "10.5.2 插装式三级伺服比例阀",
+      "level": 4,
+      "page": 606,
+      "node_id": "d94e0cc4-d1af-5125-9afc-4ec0bf142417"
+    },
+    {
+      "title": "10.6 伺服比例阀使用要点",
+      "level": 3,
+      "page": 610,
+      "node_id": "9e1f9843-587f-5342-b538-7ae1a56891db"
+    },
+    {
+      "title": "10.6.1 伺服比例阀的传递函数",
+      "level": 4,
+      "page": 610,
+      "node_id": "6121f26b-60c5-5f56-b29b-b507697560a8"
+    },
+    {
+      "title": "10.6.2 提取合理的固有频率",
+      "level": 4,
+      "page": 610,
+      "node_id": "aa06317e-f363-5236-ba07-0f11407854a1"
+    },
+    {
+      "title": "第 11章 液压多路阀",
+      "level": 2,
+      "page": 611,
+      "node_id": "d707bbff-c793-5a9a-8eb6-f2db9dda129d"
+    },
+    {
+      "title": "11.1 液压比例多路阀概况",
+      "level": 3,
+      "page": 611,
+      "node_id": "5b09a6b6-d2f3-5987-bfb9-380530983549"
+    },
+    {
+      "title": "11.2 液压比例多路阀技术发展的市场动力与产品代级",
+      "level": 3,
+      "page": 614,
+      "node_id": "09d35a66-d5eb-5816-a4ba-24ad5e1811a2"
+    },
+    {
+      "title": "11.3 六通手动液压多路阀 （液压早期技术）",
+      "level": 3,
+      "page": 616,
+      "node_id": "1af4c594-74df-53e8-83d0-f20a0f00f9be"
+    },
+    {
+      "title": "11.4 液压先导多路阀及其操控 （液压 2.0技术）",
+      "level": 3,
+      "page": 619,
+      "node_id": "28fc749b-9d20-5372-aaac-e17c6dfc9a6f"
+    },
+    {
+      "title": "1.多路阀先导机构",
+      "level": 4,
+      "page": 619,
+      "node_id": "c05bace6-0040-56a2-a02f-2075b67c8e95"
+    },
+    {
+      "title": "2.多路阀操纵形式的多样化",
+      "level": 4,
+      "page": 619,
+      "node_id": "546f4c06-d358-5b28-bbc5-2d7362e72231"
+    },
+    {
+      "title": "11.5 液压多路阀的传感化与比例先导多路阀 （液压3.0技术）",
+      "level": 3,
+      "page": 622,
+      "node_id": "608f7036-255b-5843-90cd-daad474f40ab"
+    },
+    {
+      "title": "11.5.1 负载传感阀的技术发展路线",
+      "level": 4,
+      "page": 622,
+      "node_id": "d682c963-9baa-559e-89f5-04cbfcb7e931"
+    },
+    {
+      "title": "11.5.2 六通阀为基础的 “负流量控制”与 “正流量控制”负载传感多路阀",
+      "level": 4,
+      "page": 624,
+      "node_id": "6968b407-5500-5426-af57-a53ebb1d6dae"
+    },
+    {
+      "title": "1.负流量控制负载传感多路方向阀",
+      "level": 5,
+      "page": 624,
+      "node_id": "8cfaf527-49d4-5380-aa4f-298f3aff60cf"
+    },
+    {
+      "title": "2.正流量控制负载传感多路方向阀",
+      "level": 5,
+      "page": 625,
+      "node_id": "70e04213-7fd0-5282-9e56-1daf35fd8634"
+    },
+    {
+      "title": "11.5.3 四通阀为基础的 “前补偿控制”与 “后补偿控制”负载传感多路阀",
+      "level": 4,
+      "page": 625,
+      "node_id": "3f3c8d71-3d8c-5303-ac03-63dc2e178989"
+    },
+    {
+      "title": "a）阀前补偿控制 （LS） b）阀后补偿控制 （LUDV）",
+      "level": 3,
+      "page": 626,
+      "node_id": "e7dd3ebf-6338-5204-b6f0-0d4cf1acd744"
+    },
+    {
+      "title": "1.“阀前补偿控制”负载传感多路阀",
+      "level": 5,
+      "page": 626,
+      "node_id": "832c8bc7-16e7-5d10-940a-1528cb82108f"
+    },
+    {
+      "title": "2.“阀后补偿控制”负载传感多路阀",
+      "level": 5,
+      "page": 627,
+      "node_id": "479cb806-3c49-5fdf-a1ef-03ba563ef6d9"
+    },
+    {
+      "title": "11.6 液压比例先导多路阀的数智化 （液压 4.0技术）",
+      "level": 3,
+      "page": 629,
+      "node_id": "cecb6216-2f79-525c-ae46-2ee088e454d4"
+    },
+    {
+      "title": "11.6.1 具有嵌入式先导数字电子控制装置的多路阀与计算机辅助操控系统",
+      "level": 4,
+      "page": 630,
+      "node_id": "b5737c50-03ef-50cd-af96-ccf8c6d0cf13"
+    },
+    {
+      "title": "11.6.2 高速开关阀为先导的液压数字比例多路阀",
+      "level": 4,
+      "page": 631,
+      "node_id": "be9a5250-f388-57ce-94f3-4129171ac4ec"
+    },
+    {
+      "title": "11.6.3 总线控制高速开关阀为先导的液压数字比例多路阀",
+      "level": 4,
+      "page": 632,
+      "node_id": "d63e5ba1-dc64-58a7-8ee8-a3829a4903b6"
+    },
+    {
+      "title": "11.6.5 虚拟仿真设计与故障诊断数字孪生技术",
+      "level": 4,
+      "page": 637,
+      "node_id": "a3fc17e3-b5ac-5e53-a698-d40cecf9048e"
+    },
+    {
+      "title": "11.6.6 提高负载能力和可靠性",
+      "level": 4,
+      "page": 638,
+      "node_id": "d15e7aa7-3c31-5011-b908-53c71da794bc"
+    },
+    {
+      "title": "11.7 电液比例多路阀采用不同负载传感技术的产品应用状态",
+      "level": 3,
+      "page": 639,
+      "node_id": "55448666-d440-50e3-b253-72a704df8932"
+    },
+    {
+      "title": "11.8 数字液压比例多路阀典型产品",
+      "level": 3,
+      "page": 642,
+      "node_id": "ee1c32af-e387-53eb-9356-d6946fdbb064"
+    },
+    {
+      "title": "11.8.1 丹佛斯采用高速开关阀为先导的液压比例多路阀",
+      "level": 4,
+      "page": 642,
+      "node_id": "c192d83b-764c-5af6-928d-0b35c61c11e2"
+    },
+    {
+      "title": "2.比例多路阀电控装置 PVE功能与性能的试验验证",
+      "level": 5,
+      "page": 644,
+      "node_id": "544ebd51-7ac9-51ad-8afa-edb37f6bf8c7"
+    },
+    {
+      "title": "11.8.2 派克高速开关数字阀为先导的比例多路阀",
+      "level": 4,
+      "page": 648,
+      "node_id": "77a75377-7a66-56a0-b57f-e15b4343b29e"
+    },
+    {
+      "title": "11.8.4 成都阀智宝防爆总线型数字开关式负载传感比例多路阀",
+      "level": 4,
+      "page": 650,
+      "node_id": "bdc5aacb-bf9f-5bc2-b7bd-4178d11e0b8d"
+    },
+    {
+      "title": "11.9 数智液压比例多路阀典型产品",
+      "level": 3,
+      "page": 652,
+      "node_id": "cd42762e-ea12-5eba-89a9-647e4ebc6767"
+    },
+    {
+      "title": "11.9.1 CMA初级智能阀的工作原理",
+      "level": 4,
+      "page": 652,
+      "node_id": "f84b079f-6b8c-52e6-be65-b2b8599d6481"
+    },
+    {
+      "title": "11.9.2 CMA数智液压比例多路阀的初步智能性分析",
+      "level": 4,
+      "page": 654,
+      "node_id": "24e54e8d-e400-5816-9ca1-9e74b26e8efc"
+    },
+    {
+      "title": "1.CMA比例多路阀具备智能阀的所有硬软件要素",
+      "level": 5,
+      "page": 654,
+      "node_id": "2cfb2d6d-f8ff-5e9a-999c-569f480d0aef"
+    },
+    {
+      "title": "2.对于负载传感由节流传感器发展到嵌入式压力传感器",
+      "level": 5,
+      "page": 654,
+      "node_id": "aeb052cc-8e48-5dba-9643-e330f5faf464"
+    },
+    {
+      "title": "3.用软件编程建立抗流量饱和控制",
+      "level": 5,
+      "page": 655,
+      "node_id": "5ada9e18-17da-50d1-8826-f1b515e15a27"
+    },
+    {
+      "title": "4.形成各种控制组合方式",
+      "level": 5,
+      "page": 657,
+      "node_id": "5c302e42-7814-5d42-ba9d-192752c3d37a"
+    },
+    {
+      "title": "5.在线诊断———全压力流量监控",
+      "level": 5,
+      "page": 657,
+      "node_id": "3ae0ece7-e0c1-59ec-880f-6b70b1371c86"
+    },
+    {
+      "title": "11.9.3 CMA比例多路阀的技术特点",
+      "level": 4,
+      "page": 657,
+      "node_id": "4991fd53-3ff3-541e-bbb2-8671de57cbe4"
+    },
+    {
+      "title": "1.动圈式先导阀",
+      "level": 5,
+      "page": 657,
+      "node_id": "542926d3-1a42-5607-90be-da92ce9c0694"
+    },
+    {
+      "title": "11.9.4 从数字液压 PVG到初始智能液压 CMA的全面比较",
+      "level": 4,
+      "page": 660,
+      "node_id": "f1601959-c75d-503e-a5bb-51e5ccbb9b4b"
+    },
+    {
+      "title": "第 12章 电液伺服阀",
+      "level": 2,
+      "page": 664,
+      "node_id": "e76a7294-543b-5824-b65a-1bc4e6a34767"
+    },
+    {
+      "title": "12.1 电液伺服阀的发展历程",
+      "level": 3,
+      "page": 664,
+      "node_id": "7b88605f-7fc7-59d5-a589-5573fb452a37"
+    },
+    {
+      "title": "12.2 电液伺服阀的分类",
+      "level": 3,
+      "page": 665,
+      "node_id": "82349281-5af0-55e7-b2f9-ac8258288030"
+    },
+    {
+      "title": "12.3 电液伺服阀的组成",
+      "level": 3,
+      "page": 666,
+      "node_id": "1cf2ee78-dd3d-5c88-9bae-666692bf4770"
+    },
+    {
+      "title": "12.4 直动式力马达电液伺服阀",
+      "level": 3,
+      "page": 670,
+      "node_id": "411a12ba-c903-550e-b713-41b42dd4b0a2"
+    },
+    {
+      "title": "12.4.1 DDV结构与工作原理",
+      "level": 4,
+      "page": 670,
+      "node_id": "bbac8bae-9abd-568f-ba2f-2a6a2efb1e62"
+    },
+    {
+      "title": "12.4.2 DDV的应用",
+      "level": 4,
+      "page": 671,
+      "node_id": "f687e1d4-1efb-5922-8024-6ea00bcd9acc"
+    },
+    {
+      "title": "12.4.3 DDV的特点",
+      "level": 4,
+      "page": 672,
+      "node_id": "a78f9de1-8387-5d28-857c-8b02c73c2e6f"
+    },
+    {
+      "title": "12.5 双喷嘴挡板式电液伺服阀",
+      "level": 3,
+      "page": 673,
+      "node_id": "72264a5d-07c6-5a9b-a2d2-35938ba976c9"
+    },
+    {
+      "title": "12.5.1 力矩 （力）马达",
+      "level": 4,
+      "page": 673,
+      "node_id": "53e34daf-012f-53e9-9723-0e7bb06b69fb"
+    },
+    {
+      "title": "1.力矩马达的分类",
+      "level": 5,
+      "page": 673,
+      "node_id": "b43e416f-5ce8-58da-8fcc-c6a23181eb1d"
+    },
+    {
+      "title": "2.对力矩马达的要求",
+      "level": 5,
+      "page": 673,
+      "node_id": "07dbcde0-d6ca-5c22-ae77-f8df7e8a03ce"
+    },
+    {
+      "title": "3.力矩马达的组成和工作原理",
+      "level": 5,
+      "page": 673,
+      "node_id": "dc099263-1193-5d86-96e1-add9e711055f"
+    },
+    {
+      "title": "4.力矩马达的接线",
+      "level": 5,
+      "page": 675,
+      "node_id": "1c21705d-b580-52c1-a613-c74e4fb928fe"
+    },
+    {
+      "title": "12.5.2 位移 -力反馈双喷嘴挡板电液伺服阀",
+      "level": 4,
+      "page": 675,
+      "node_id": "95617662-1e0c-559b-965a-3bee22b2eb8d"
+    },
+    {
+      "title": "12.5.3 电反馈双喷嘴挡板电液伺服阀",
+      "level": 4,
+      "page": 678,
+      "node_id": "2b3fb48b-b3c4-55e2-a36b-e30629c5dac2"
+    },
+    {
+      "title": "12.6 偏转板射流式电液伺服阀",
+      "level": 3,
+      "page": 680,
+      "node_id": "6fc64d87-4ecf-5754-b966-0416d9c01390"
+    },
+    {
+      "title": "12.6.1 偏转板射流式电液伺服阀结构与工作原理",
+      "level": 4,
+      "page": 680,
+      "node_id": "cc093f0d-1c76-5f44-8972-2ce0709a6d94"
+    },
+    {
+      "title": "12.6.2 偏转板射流式电液伺服阀的优点",
+      "level": 4,
+      "page": 681,
+      "node_id": "65477b52-96c7-5dd0-9e4a-7f393e65257e"
+    },
+    {
+      "title": "12.7 射流管电液伺服阀",
+      "level": 3,
+      "page": 682,
+      "node_id": "30c57149-80b6-51fd-bf9d-983f08961ca4"
+    },
+    {
+      "title": "12.7.1 力反馈射流管电液伺服阀",
+      "level": 4,
+      "page": 682,
+      "node_id": "f04a63f4-2c53-5c8e-b861-68ac49007c49"
+    },
+    {
+      "title": "12.7.2 电反馈射流管电液伺服阀",
+      "level": 4,
+      "page": 683,
+      "node_id": "1a814359-80d8-52e2-9574-195ff09bc4fb"
+    },
+    {
+      "title": "1.结构与工作原理",
+      "level": 5,
+      "page": 683,
+      "node_id": "2fff097e-91e4-56c9-bc5d-1e67a1973230"
+    },
+    {
+      "title": "3.电反馈射流管电液伺服阀的安全保护特性",
+      "level": 5,
+      "page": 686,
+      "node_id": "805b6f7c-d5d8-52ed-a8ca-65c83c27121c"
+    },
+    {
+      "title": "12.8 三级电液流量伺服阀",
+      "level": 3,
+      "page": 688,
+      "node_id": "f29820ce-a0f0-56f9-8121-fb4e3ea11bdc"
+    },
+    {
+      "title": "12.8.1 三级电液流量伺服阀结构与工作原理",
+      "level": 4,
+      "page": 688,
+      "node_id": "71983413-cb6d-5a9e-9dbb-7dd2f47f8822"
+    },
+    {
+      "title": "12.8.2 三级电液流量伺服阀的特点",
+      "level": 4,
+      "page": 688,
+      "node_id": "4a98ed22-5807-5fd8-ac3c-97b664b8f212"
+    },
+    {
+      "title": "12.9 电液压力伺服阀",
+      "level": 3,
+      "page": 689,
+      "node_id": "abefa352-9fea-59d5-bf51-8e1601a1c149"
+    },
+    {
+      "title": "12.9.1 阀芯力综合式电液压力伺服阀",
+      "level": 4,
+      "page": 689,
+      "node_id": "4ee83aa0-5244-5dba-ba10-11e34ab9022a"
+    },
+    {
+      "title": "12.9.2 反馈喷嘴式电液压力伺服阀",
+      "level": 4,
+      "page": 690,
+      "node_id": "57016006-8782-5384-808c-59d3487f8788"
+    },
+    {
+      "title": "12.9.3 电液压力伺服阀的特点",
+      "level": 4,
+      "page": 691,
+      "node_id": "81ae9c2b-6612-553d-a41d-48023f91a905"
+    },
+    {
+      "title": "12.10 旋转直驱伺服阀",
+      "level": 3,
+      "page": 692,
+      "node_id": "39e9a542-12e3-5c87-a78c-5fdadd4b9e1b"
+    },
+    {
+      "title": "12.10.1 旋转直驱伺服阀结构与工作原理",
+      "level": 4,
+      "page": 692,
+      "node_id": "6e466f64-517d-566a-a243-8c48663a779d"
+    },
+    {
+      "title": "12.10.2 旋转直驱伺服阀产品性能",
+      "level": 4,
+      "page": 693,
+      "node_id": "53f12ea6-0440-5c72-8c8f-443fa0e02b9e"
+    },
+    {
+      "title": "12.11 电液伺服阀应用领域及选择",
+      "level": 3,
+      "page": 695,
+      "node_id": "4f5f50ab-dc38-564b-b0b3-95862324b0e4"
+    },
+    {
+      "title": "12.11.1 电液伺服阀的应用领域",
+      "level": 4,
+      "page": 695,
+      "node_id": "986d46c9-da60-597f-95d7-0478d6de1aad"
+    },
+    {
+      "title": "12.11.2 电液伺服阀的选型",
+      "level": 4,
+      "page": 696,
+      "node_id": "b9501a87-8582-5d47-8f77-072e42ca1d11"
+    },
+    {
+      "title": "12.12 电液伺服阀的使用",
+      "level": 3,
+      "page": 698,
+      "node_id": "1e9b27fb-c6dd-5c46-aa4e-7314cd50e08b"
+    },
+    {
+      "title": "12.12.1 伺服阀的安装与拆卸",
+      "level": 4,
+      "page": 698,
+      "node_id": "e723f34f-f1ce-5049-9f61-827cdfbfc4d8"
+    },
+    {
+      "title": "12.12.2 伺服阀的使用注意事项",
+      "level": 4,
+      "page": 699,
+      "node_id": "da5422c9-1a86-56f8-95b8-f7e51bf4a403"
+    },
+    {
+      "title": "12.12.3 伺服阀管路安装要求",
+      "level": 4,
+      "page": 700,
+      "node_id": "bdaede99-16c5-505b-8b21-09fd076aa95c"
+    },
+    {
+      "title": "12.12.4 伺服阀工作介质污染度及过滤",
+      "level": 4,
+      "page": 701,
+      "node_id": "ce36274c-89b6-52ff-8d1a-a7cf32780bf4"
+    },
+    {
+      "title": "12.13 电液伺服阀的维护要点与常见故障分析",
+      "level": 3,
+      "page": 702,
+      "node_id": "31db23aa-6e80-553b-900a-43fc3f5a8f40"
+    },
+    {
+      "title": "12.13.1 伺服阀的维护要点",
+      "level": 4,
+      "page": 702,
+      "node_id": "dbfa88c7-59d3-597e-af06-490856982076"
+    },
+    {
+      "title": "3.定期检查密封件及引线失效",
+      "level": 5,
+      "page": 703,
+      "node_id": "1f4b932f-e5ef-5df7-a028-ca2e998b8612"
+    },
+    {
+      "title": "12.13.2 伺服阀常见故障分析",
+      "level": 4,
+      "page": 703,
+      "node_id": "e63e3a99-3c0d-575b-9d58-fd36f26e2643"
+    },
+    {
+      "title": "⑥先导级抖动，不稳定，引起零偏不稳定或增大；⑦电气元 件旋钮调定点变动",
+      "level": 3,
+      "page": 704,
+      "node_id": "76458fc0-d77b-559a-984a-8d427935be95"
+    },
+    {
+      "title": "12.14 国内外常用电液伺服阀产品及其主要性能",
+      "level": 3,
+      "page": 704,
+      "node_id": "c939eb40-7822-5732-95bb-4b7db62037f7"
+    },
+    {
+      "title": "主要技术性能及指标",
+      "level": 3,
+      "page": 705,
+      "node_id": "baf6640c-1ce8-555a-9d5d-60c226b23de3"
+    },
+    {
+      "title": "主要技术性能及指标",
+      "level": 4,
+      "page": 706,
+      "node_id": "bf0af708-d4e7-53b2-8366-e7768766c565"
+    },
+    {
+      "title": "第 13章 液压数字阀与液压数智阀",
+      "level": 2,
+      "page": 717,
+      "node_id": "d532bf20-055f-5dfd-bdd7-616fda680b13"
+    },
+    {
+      "title": "13.1 “数字液压”元件到 “数智液压”元件",
+      "level": 3,
+      "page": 719,
+      "node_id": "d8b629f6-4cd0-57be-ae5c-58c895eb70f8"
+    },
+    {
+      "title": "13.1.1 数字液压与模拟液压的比较",
+      "level": 4,
+      "page": 719,
+      "node_id": "da9562fd-e6a0-5042-88bb-b7052423927a"
+    },
+    {
+      "title": "13.1.2 电液数字液压元件产品的产生",
+      "level": 4,
+      "page": 720,
+      "node_id": "92e197d8-79e5-52e2-b1f4-709e73bfee08"
+    },
+    {
+      "title": "13.1.3 轴控数字液压的产生",
+      "level": 4,
+      "page": 723,
+      "node_id": "ca48abfa-f583-54d6-af39-6c6e09ce867b"
+    },
+    {
+      "title": "13.1.4 数智液压是轴控数字液压的发展",
+      "level": 4,
+      "page": 724,
+      "node_id": "7fcc82ba-39e3-580f-890e-84a8ceac255d"
+    },
+    {
+      "title": "13.2 液压数字元件的分类",
+      "level": 3,
+      "page": 726,
+      "node_id": "18fe3b57-035f-5e52-bdee-0723cf975172"
+    },
+    {
+      "title": "13.2.1 液压数字控制分为功率级与先导级",
+      "level": 4,
+      "page": 726,
+      "node_id": "2b4f07d1-66fe-5d79-b303-3224a666bdb5"
+    },
+    {
+      "title": "13.2.2 液压数字元件的图形符号建议",
+      "level": 4,
+      "page": 726,
+      "node_id": "f417a20c-0bb5-564e-82cb-e2db04715820"
+    },
+    {
+      "title": "13.2.3 数控比例阀归入液压数字元件",
+      "level": 4,
+      "page": 727,
+      "node_id": "d807c95a-ede6-54fa-880f-3ea8cfa2a805"
+    },
+    {
+      "title": "13.3 高速开关阀为先导阀的液压数字阀",
+      "level": 3,
+      "page": 728,
+      "node_id": "478fd012-6b3e-5af8-9c28-e28557dd050b"
+    },
+    {
+      "title": "13.3.1 高速开关阀的定义与名词术语",
+      "level": 4,
+      "page": 729,
+      "node_id": "789eb986-7e8a-5368-8b18-ef1ff1418e9c"
+    },
+    {
+      "title": "13.3.2 高速开关阀结构与外形",
+      "level": 4,
+      "page": 730,
+      "node_id": "05e66e24-38c5-5dee-aaae-cbaf38f9a6e5"
+    },
+    {
+      "title": "13.3.3 高速开关阀的功能与动静态性能",
+      "level": 4,
+      "page": 732,
+      "node_id": "a111475e-9041-54a5-8ba8-d830f63b910c"
+    },
+    {
+      "title": "1.液压高速开关阀具有比例节流阀功能",
+      "level": 5,
+      "page": 732,
+      "node_id": "7d65a1c1-f41c-56c8-bc3e-5b3fa61dd4f1"
+    },
+    {
+      "title": "2.高速开关阀静动态性能",
+      "level": 5,
+      "page": 734,
+      "node_id": "43ec84dd-9615-535c-908a-087d09a6e02e"
+    },
+    {
+      "title": "3.产品的主要性能指标",
+      "level": 5,
+      "page": 741,
+      "node_id": "1d78a4cc-ce30-5ba4-a337-9cd2eb758057"
+    },
+    {
+      "title": "13.3.4 高速开关阀的流量调节",
+      "level": 4,
+      "page": 743,
+      "node_id": "f6104ecf-03ed-53eb-8059-479042d277c3"
+    },
+    {
+      "title": "13.3.5 液压高速开关阀电控驱动工作原理",
+      "level": 4,
+      "page": 744,
+      "node_id": "cf45e5db-2ec4-5cdc-9830-39140f4a964e"
+    },
+    {
+      "title": "1.电控驱动是高速开关阀的核心技术之一",
+      "level": 5,
+      "page": 744,
+      "node_id": "b10a4218-014e-5a11-acf9-42fb8c5018ad"
+    },
+    {
+      "title": "2.高速开关阀电控单元框架",
+      "level": 5,
+      "page": 744,
+      "node_id": "31e14d0c-3f16-57af-934c-78f7d731ffa5"
+    },
+    {
+      "title": "3.高速开关阀的电源部分",
+      "level": 5,
+      "page": 745,
+      "node_id": "96291c20-1823-56c9-8992-2b73209d0c60"
+    },
+    {
+      "title": "4.高速开关阀驱动放大器",
+      "level": 5,
+      "page": 747,
+      "node_id": "0d24392c-ebb8-504f-aaf2-5f5a66b3437b"
+    },
+    {
+      "title": "13.3.6 实用双段电压与多电压源驱动电路",
+      "level": 4,
+      "page": 755,
+      "node_id": "d676b0ef-d133-5499-9a2a-4e5cb8a72d26"
+    },
+    {
+      "title": "1.双段电压驱动电路原理",
+      "level": 5,
+      "page": 755,
+      "node_id": "00bd1b2b-0146-5301-bbc6-2bc071b527d8"
+    },
+    {
+      "title": "a）双段激励电压驱动 b）三电压源激励驱动",
+      "level": 2,
+      "page": 761,
+      "node_id": "b97da206-f92c-5c37-b3f1-a5c1f13fe4c9"
+    },
+    {
+      "title": "13.3.7 高速开关阀控制器硬件电路设计与软件设计",
+      "level": 4,
+      "page": 762,
+      "node_id": "be2ed752-5827-53ad-b5f4-d052a7269875"
+    },
+    {
+      "title": "1.高速开关阀控制器硬件电路设计",
+      "level": 5,
+      "page": 762,
+      "node_id": "f09db397-8dbb-5afb-8100-c31bac8af483"
+    },
+    {
+      "title": "2.控制器软件设计",
+      "level": 5,
+      "page": 763,
+      "node_id": "0d1a3282-853a-5784-8fe7-43f4342b1d68"
+    },
+    {
+      "title": "13.3.8 高速开关阀产品",
+      "level": 4,
+      "page": 764,
+      "node_id": "6173c17b-e1d1-507d-9656-de199cbd8b86"
+    },
+    {
+      "title": "1.贵州红林车用电控技术有限公司 HSV高速开关阀产品",
+      "level": 5,
+      "page": 764,
+      "node_id": "319100fa-ea20-5e6a-9195-3ab2da1325c9"
+    },
+    {
+      "title": "2.宁波赛福汽车制动有限公司高速开关阀元件产品",
+      "level": 5,
+      "page": 766,
+      "node_id": "da4a97cc-d477-5adb-9cd0-3247d2eea695"
+    },
+    {
+      "title": "a）汽车制动装置产品外形 b）液压高速开关阀控制的制动装置",
+      "level": 2,
+      "page": 766,
+      "node_id": "b23bd0bb-b816-5b6f-b213-a58eb4a53b4c"
+    },
+    {
+      "title": "13.3.9 液压高速开关数字元件应用",
+      "level": 4,
+      "page": 768,
+      "node_id": "c986008e-b231-53b6-bd5b-a13ec66f5963"
+    },
+    {
+      "title": "1.数字阀直接控制排量调节数字泵",
+      "level": 5,
+      "page": 769,
+      "node_id": "055792dc-2ef4-5ed9-b8d7-72c1609adb11"
+    },
+    {
+      "title": "2.采用高速开关阀为先导阀的液压比例多路阀",
+      "level": 5,
+      "page": 771,
+      "node_id": "405c17ff-8de3-5a8a-b40b-12a6509b191c"
+    },
+    {
+      "title": "4.高速开关阀并联控制流量的数字阀阀岛",
+      "level": 5,
+      "page": 775,
+      "node_id": "72ca9710-225f-5c0c-b1a6-82aad86bc9dd"
+    },
+    {
+      "title": "6.高速开关阀用于液压冲击器",
+      "level": 5,
+      "page": 779,
+      "node_id": "a5e1d244-436f-5d5b-9101-0fef7413da46"
+    },
+    {
+      "title": "7.高速开关阀数字瓦斯压力控制装置",
+      "level": 5,
+      "page": 779,
+      "node_id": "3d9d57b9-06d5-530a-b3fb-7ee7a9de1d5d"
+    },
+    {
+      "title": "8.液压高速开关阀在微液压中的应用",
+      "level": 5,
+      "page": 780,
+      "node_id": "2cc59dd9-faf7-57a3-b9aa-9dca622c4c6b"
+    },
+    {
+      "title": "13.4 增量式液压数字控制阀",
+      "level": 3,
+      "page": 781,
+      "node_id": "d66c4c51-b6dc-52a3-ab4d-3385da5497f6"
+    },
+    {
+      "title": "13.4.1 增量式液压数字控制阀工作原理",
+      "level": 4,
+      "page": 782,
+      "node_id": "6cbdf8f4-fd4c-5369-b17a-05e468549f24"
+    },
+    {
+      "title": "13.4.2 增量式液压数字元件输入信号",
+      "level": 4,
+      "page": 785,
+      "node_id": "2fcf12b9-75f2-521c-8d8b-718ca355957f"
+    },
+    {
+      "title": "动机控制上的应用",
+      "level": 3,
+      "page": 788,
+      "node_id": "36038264-ff95-5740-a984-1ab0dfec7668"
+    },
+    {
+      "title": "13.4.3 数字二通插装比例多能阀",
+      "level": 4,
+      "page": 788,
+      "node_id": "94ffdb7e-e893-54c5-83d1-f1e25642b034"
+    },
+    {
+      "title": "1.液压数字二通插装比例多能阀",
+      "level": 5,
+      "page": 788,
+      "node_id": "2dc23d88-82be-5b36-9694-1bccb33da4a8"
+    },
+    {
+      "title": "2.增量式数字二通插装丝杠比例阀与数字二通插装比例转阀",
+      "level": 5,
+      "page": 789,
+      "node_id": "bd640d26-87d9-5074-b1af-d81b4ed6ba36"
+    },
+    {
+      "title": "13.4.4 数控旋芯转阀式比例阀",
+      "level": 4,
+      "page": 790,
+      "node_id": "15fe8012-549f-5ef6-9bdd-fd928b157d26"
+    },
+    {
+      "title": "1.数控旋芯转阀式比例阀特点",
+      "level": 5,
+      "page": 791,
+      "node_id": "29b6151f-6cfe-5783-ae58-365f2cad3ac5"
+    },
+    {
+      "title": "2.数控旋芯式比例插装阀",
+      "level": 5,
+      "page": 791,
+      "node_id": "c8985f5c-fbd1-56cb-8852-2064c1dc8682"
+    },
+    {
+      "title": "a）工作油孔处于全关位置 b）被打开一定开度",
+      "level": 2,
+      "page": 792,
+      "node_id": "19a6d499-7699-51ce-a3ab-82840c5fcd76"
+    },
+    {
+      "title": "3.数控旋芯式伺服比例阀",
+      "level": 5,
+      "page": 794,
+      "node_id": "d496ea74-733c-5753-9764-682114aeb07e"
+    },
+    {
+      "title": "4.数控旋芯式直动比例阀",
+      "level": 5,
+      "page": 798,
+      "node_id": "e197540e-4eac-5cd8-9073-eb1c9e1a4083"
+    },
+    {
+      "title": "1.1D液压数字转阀技术的数智性",
+      "level": 3,
+      "page": 800,
+      "node_id": "114a9cb5-8486-5f28-ba35-8c9e25490ce2"
+    },
+    {
+      "title": "2.1D液压数字转阀技术的独特性",
+      "level": 3,
+      "page": 800,
+      "node_id": "b72dbe4b-000e-55ad-9959-2a2b6075afb9"
+    },
+    {
+      "title": "13.5 液压数智元件的开端",
+      "level": 3,
+      "page": 808,
+      "node_id": "66ab1a3d-85b8-5115-b7b2-21a04a1c1539"
+    },
+    {
+      "title": "13.5.1 数智液压即液压数字元件的 “芯片嵌入化 +软件功能化”",
+      "level": 4,
+      "page": 808,
+      "node_id": "1135321e-5919-558f-b7a0-b7c9809b602a"
+    },
+    {
+      "title": "13.5.2 数字液压是数智液压的先驱",
+      "level": 4,
+      "page": 810,
+      "node_id": "8ec98699-1250-5af2-a24e-5af27bebac08"
+    },
+    {
+      "title": "13.5.3 液压智能元件雏形———液压比例多路阀 CMA",
+      "level": 4,
+      "page": 810,
+      "node_id": "f5c67dd9-1b32-521c-a35d-00da84007f4b"
+    },
+    {
+      "title": "13.5.4 液压数智元件前期创新产品",
+      "level": 4,
+      "page": 811,
+      "node_id": "3c62c3c6-b81c-5ecf-a554-edae6b5565e9"
+    },
+    {
+      "title": "13.6 液压数智元件中的液压功能",
+      "level": 3,
+      "page": 815,
+      "node_id": "4353aac2-42d9-5de0-9877-ba382969efcd"
+    },
+    {
+      "title": "13.6.1 液压智能元件的组成",
+      "level": 4,
+      "page": 815,
+      "node_id": "63a8772f-fae1-5cc0-9fda-37fb3b61c6be"
+    },
+    {
+      "title": "13.6.2 智能控制元件工作原理",
+      "level": 4,
+      "page": 816,
+      "node_id": "00c1530b-c933-599e-99f8-5ee297beb5f7"
+    },
+    {
+      "title": "13.6.3 一种智能节流元件可以原理性实现流量、压力与方向控制",
+      "level": 4,
+      "page": 817,
+      "node_id": "2cda4edb-8465-5133-a445-f2b9bb1239ea"
+    },
+    {
+      "title": "13.7 液压数智化数控模拟比例元件",
+      "level": 3,
+      "page": 817,
+      "node_id": "c5ae1e36-b134-573e-aaf2-160e154b6519"
+    },
+    {
+      "title": "13.7.1 数控模拟液压比例元件",
+      "level": 4,
+      "page": 817,
+      "node_id": "3f8dbf37-52c5-567c-a722-0145699176ed"
+    },
+    {
+      "title": "13.7.2 AxisPro伺服比例阀放大器具有数智功能",
+      "level": 4,
+      "page": 819,
+      "node_id": "0d155781-9053-5aa7-a0cc-85608bcfc951"
+    },
+    {
+      "title": "1.数智比例放大器的结构与功能",
+      "level": 5,
+      "page": 819,
+      "node_id": "3d4717a3-00c9-5750-8de4-17209e078a16"
+    },
+    {
+      "title": "3.市场化液压比例阀功能配置策略",
+      "level": 5,
+      "page": 824,
+      "node_id": "61b4e917-a5bc-5686-b8c7-bb3247845808"
+    },
+    {
+      "title": "4.由数智放大器集成的液压伺服比例阀的应用优势",
+      "level": 5,
+      "page": 825,
+      "node_id": "f1a32e60-ba48-5249-8941-caab252c337a"
+    },
+    {
+      "title": "元件",
+      "level": 2,
+      "page": 834,
+      "node_id": "af949dab-b153-5a6b-b43d-1db6678f09b7"
+    },
+    {
+      "title": "14.1 二维液压气动数字元件基本概念与产品体系",
+      "level": 3,
+      "page": 834,
+      "node_id": "04742d0b-f877-500b-84aa-46c809bbaae2"
+    },
+    {
+      "title": "14.2 二维数字伺服阀",
+      "level": 3,
+      "page": 835,
+      "node_id": "f66edd45-26ae-5827-aca9-168842cc1617"
+    },
+    {
+      "title": "14.2.1 二维数字伺服阀的工作原理",
+      "level": 4,
+      "page": 835,
+      "node_id": "9f3b0e2b-6a55-5987-b446-5674c9044f36"
+    },
+    {
+      "title": "14.2.2 二维数字伺服阀的结构",
+      "level": 4,
+      "page": 836,
+      "node_id": "f89b64dc-0058-5960-a4a9-c24801b82b31"
+    },
+    {
+      "title": "14.2.3 二维数字伺服阀的性能",
+      "level": 4,
+      "page": 838,
+      "node_id": "4c9d11e8-98ea-57ad-bb6f-07127087fd79"
+    },
+    {
+      "title": "14.3 二维电液阀",
+      "level": 3,
+      "page": 839,
+      "node_id": "f253856f-dd4b-555a-afd1-eec26104f9d8"
+    },
+    {
+      "title": "14.4 二维高速开关阀",
+      "level": 3,
+      "page": 841,
+      "node_id": "504f35b4-d1b9-5142-9ecd-4776fc47c025"
+    },
+    {
+      "title": "14.4.1 二维高速开关阀工作原理",
+      "level": 4,
+      "page": 841,
+      "node_id": "c620f5b3-1212-5c96-9bc7-0c08ba1083cd"
+    },
+    {
+      "title": "14.4.2 提高二维高速开关阀频响的措施",
+      "level": 4,
+      "page": 842,
+      "node_id": "d47f7fa7-761f-572b-a2c1-dbf7e54cfc75"
+    },
+    {
+      "title": "14.5 二维电液比例阀",
+      "level": 3,
+      "page": 843,
+      "node_id": "27f5e71d-c272-565f-8ab7-1bdd981be3e7"
+    },
+    {
+      "title": "14.5.1 二维电液比例阀的工作原理与优点",
+      "level": 4,
+      "page": 843,
+      "node_id": "35cb2af8-0e82-56f3-8878-06003fdda29c"
+    },
+    {
+      "title": "14.5.2 压扭联轴器的结构原理",
+      "level": 4,
+      "page": 844,
+      "node_id": "1f0b09ba-575c-523e-bb6e-f6ae4cac3993"
+    },
+    {
+      "title": "14.5.3 二维比例阀控制器硬软件系统框架",
+      "level": 4,
+      "page": 845,
+      "node_id": "3e8b5953-e9f8-587f-8ad9-ae315e6d9759"
+    },
+    {
+      "title": "14.5.4 二维比例阀性能曲线",
+      "level": 4,
+      "page": 846,
+      "node_id": "757fa12f-a931-55c6-bf59-f030e02c0e82"
+    },
+    {
+      "title": "14.6 二维液压活塞泵 （马达）",
+      "level": 3,
+      "page": 847,
+      "node_id": "ec1424c8-cc0c-5fee-b045-287d4c83e4cc"
+    },
+    {
+      "title": "14.6.1 二维液压活塞泵工作原理",
+      "level": 4,
+      "page": 847,
+      "node_id": "423ee579-4c7e-5d00-99ae-0777f718b7cd"
+    },
+    {
+      "title": "14.6.2 二维液压活塞泵产品",
+      "level": 4,
+      "page": 850,
+      "node_id": "5299304f-5a72-51ae-aa52-cd5c94a43b47"
+    },
+    {
+      "title": "14.7 二维阀控液压激振器",
+      "level": 3,
+      "page": 853,
+      "node_id": "50dc89ea-ec09-5a8e-b766-63c3aaaad050"
+    },
+    {
+      "title": "14.7.1 二维阀控液压激振器的工作原理",
+      "level": 4,
+      "page": 853,
+      "node_id": "c68b72e4-e82b-5d80-8c39-9e92086aec34"
+    },
+    {
+      "title": "14.7.2 二维阀控液压激振器的应用实例",
+      "level": 4,
+      "page": 854,
+      "node_id": "b7f66a6b-79cf-57d9-a83f-868bd6fa496f"
+    },
+    {
+      "title": "14.8 二维数字伺服阀关键技术",
+      "level": 3,
+      "page": 855,
+      "node_id": "fe006eaa-c323-5ba8-97c4-d3f98e95af8e"
+    },
+    {
+      "title": "14.8.1 电液转换数字控制技术",
+      "level": 4,
+      "page": 855,
+      "node_id": "13915b45-8ed2-5ad1-aa89-0d5c5631afa3"
+    },
+    {
+      "title": "14.8.2 二维数字伺服阀用步进电动机的特点",
+      "level": 4,
+      "page": 855,
+      "node_id": "887c7841-190f-5bdd-aa65-703fff785f15"
+    },
+    {
+      "title": "1.感应子步进电动机介绍",
+      "level": 5,
+      "page": 855,
+      "node_id": "d906a611-45c2-57cf-a272-9e159e2b4d18"
+    },
+    {
+      "title": "2.二相感应子同步电动机的结构",
+      "level": 5,
+      "page": 856,
+      "node_id": "aca45d7f-c892-5f77-b777-1ce88b2571c4"
+    },
+    {
+      "title": "3.二相感应子同步电动机的工作原理",
+      "level": 5,
+      "page": 857,
+      "node_id": "8b30868a-644f-56c8-bc02-66af6375a9e7"
+    },
+    {
+      "title": "14.8.3 减小非线性与滞环的分级控制与闭环控制技术",
+      "level": 4,
+      "page": 858,
+      "node_id": "7e6c7a5c-ea78-53cc-81ef-1f7374b1e877"
+    },
+    {
+      "title": "1.二相感应子同步电动机的输出转矩",
+      "level": 5,
+      "page": 858,
+      "node_id": "b375711e-eb57-523d-87e7-48dec7e7d597"
+    },
+    {
+      "title": "2.二相感应子同步电动机的输入 -输出特性",
+      "level": 5,
+      "page": 859,
+      "node_id": "3fcf6cd1-19e6-5916-935f-d083c1190126"
+    },
+    {
+      "title": "3.采用分级比例控制降低非线性度与滞环",
+      "level": 5,
+      "page": 860,
+      "node_id": "2ddd3570-ad1c-5c83-9a25-a2e80500dbc6"
+    },
+    {
+      "title": "4.采用闭环控制进一步减小滞环的措施",
+      "level": 5,
+      "page": 862,
+      "node_id": "61d9f325-7081-5764-8ad2-649284d9cb0d"
+    },
+    {
+      "title": "14.8.4 提高动态响应的相位补偿技术",
+      "level": 4,
+      "page": 863,
+      "node_id": "3c05d761-61f7-526f-8ec2-f247fa21f757"
+    },
+    {
+      "title": "1.同步电动机的动态特性数学模型",
+      "level": 5,
+      "page": 863,
+      "node_id": "72bb4560-8e29-51fd-a1fa-9f33bf3815c8"
+    },
+    {
+      "title": "2.动态模型线性化求解同步电动机固有频率",
+      "level": 5,
+      "page": 864,
+      "node_id": "69ac216c-c4f0-5e51-ad42-957f24029593"
+    },
+    {
+      "title": "3.电压同步控制下的动态特性",
+      "level": 5,
+      "page": 864,
+      "node_id": "79c257da-ba2a-5a39-8f45-3596d3ab6e9d"
+    },
+    {
+      "title": "4.电流同步控制下的动态特性",
+      "level": 5,
+      "page": 865,
+      "node_id": "877b191c-27da-5ad8-96ed-7a8fe283188e"
+    },
+    {
+      "title": "5.相位补偿参数的确定",
+      "level": 5,
+      "page": 867,
+      "node_id": "34cb745d-6047-5be8-8c98-d4d6548623d5"
+    },
+    {
+      "title": "14.8.5 二维数字伺服阀芯动态特性及其颤振补偿技术",
+      "level": 4,
+      "page": 871,
+      "node_id": "80114501-fe62-5b5b-a0ab-63b655669a1b"
+    },
+    {
+      "title": "1.二维数字伺服阀螺旋机构工作原理",
+      "level": 5,
+      "page": 871,
+      "node_id": "5c8c6f19-8ddf-5684-b6aa-ab4f5e9615af"
+    },
+    {
+      "title": "2.螺旋阀芯的输入 -输出特性",
+      "level": 5,
+      "page": 872,
+      "node_id": "f73991c7-8e4e-5785-9841-ce46009fd095"
+    },
+    {
+      "title": "4.伺服阀滞环和死区非线性数字颤振补偿技术",
+      "level": 5,
+      "page": 875,
+      "node_id": "9a1eda27-89c4-5f5a-94dd-0716d9026cf2"
+    },
+    {
+      "title": "5.阀芯死区颤振补偿原理",
+      "level": 5,
+      "page": 878,
+      "node_id": "90a01ac3-6308-5674-9c27-c4b698a3234c"
+    },
+    {
+      "title": "14.8.6 感应子同步电动机同步跟踪控制算法",
+      "level": 4,
+      "page": 881,
+      "node_id": "4eb923bc-5cc7-53df-955a-f0641a050b31"
+    },
+    {
+      "title": "1.限制感应子同步电动机失调角的同步跟踪思路",
+      "level": 5,
+      "page": 881,
+      "node_id": "d4d0b7e7-45c1-52b9-b71e-b62c52516f22"
+    },
+    {
+      "title": "2.电 -机械转换器同步跟踪控制算法",
+      "level": 5,
+      "page": 883,
+      "node_id": "9de44372-289d-5052-b6dc-4d2f61112a00"
+    },
+    {
+      "title": "3.同步跟踪控制算法的发展",
+      "level": 5,
+      "page": 885,
+      "node_id": "f46b3f31-59db-5782-95b2-21657f98c385"
+    },
+    {
+      "title": "14.9 二维数字伺服阀嵌入式数字控制器",
+      "level": 3,
+      "page": 886,
+      "node_id": "7139db1d-7c30-5a79-b34f-df5c85f7e779"
+    },
+    {
+      "title": "14.9.1 电 -机械转换器嵌入式控制器硬件设计",
+      "level": 4,
+      "page": 887,
+      "node_id": "5cf6ae9d-7ad0-5c28-967c-ba4082e95be8"
+    },
+    {
+      "title": "14.9.2 控制器的软件设计",
+      "level": 4,
+      "page": 893,
+      "node_id": "fca59575-8016-5c3c-95f8-0898dfabbe6d"
+    },
+    {
+      "title": "14.9.3 二维数字伺服阀数字控制器的应用效果",
+      "level": 4,
+      "page": 896,
+      "node_id": "46ecbe8b-caee-54b8-a0ac-638fd8b73bc4"
+    },
+    {
+      "title": "第 15章 网络化全液压数字转向器",
+      "level": 2,
+      "page": 898,
+      "node_id": "e4a677b2-abea-57f4-94b4-16c3d29f3082"
+    },
+    {
+      "title": "15.1 全液压转向器结构与工作原理",
+      "level": 3,
+      "page": 898,
+      "node_id": "1be9df78-1413-5920-9031-a6e37a10c98e"
+    },
+    {
+      "title": "15.1.1 全液压转向器基本结构",
+      "level": 4,
+      "page": 898,
+      "node_id": "91e2eff8-4ce9-59be-b929-ffced7b59529"
+    },
+    {
+      "title": "15.1.2 摆线针轮啮合副工作原理",
+      "level": 4,
+      "page": 900,
+      "node_id": "791665bc-48ab-5907-8121-5e3ee40be068"
+    },
+    {
+      "title": "15.2 国内外全液压转向器产品生产情况",
+      "level": 3,
+      "page": 901,
+      "node_id": "13e3c81d-7072-5ddb-bec6-a72b9bb7a00f"
+    },
+    {
+      "title": "15.3 数字网络化全液压转向器发展",
+      "level": 3,
+      "page": 902,
+      "node_id": "f1dff063-e65a-5552-a980-6cc674488739"
+    },
+    {
+      "title": "15.4 丹佛斯数字网络化电液全液压转向器产品",
+      "level": 3,
+      "page": 905,
+      "node_id": "823b83b1-4cc9-5ec0-8404-cd18bfe537fd"
+    },
+    {
+      "title": "15.4.1 OSP+EHA一体式电液转向器",
+      "level": 4,
+      "page": 905,
+      "node_id": "5cab5097-1b91-58b0-b7ed-5037b76cb99d"
+    },
+    {
+      "title": "15.4.2 OSPE高集成度一体式电液转向器",
+      "level": 4,
+      "page": 906,
+      "node_id": "ac6bb273-34ec-5124-b44b-e1bc7bbbbba3"
+    },
+    {
+      "title": "15.4.3 EHPS先导控制系列电液产品",
+      "level": 4,
+      "page": 908,
+      "node_id": "9c99872f-93db-5a5d-90e3-71529952c18d"
+    },
+    {
+      "title": "OSPCXCN 与 OSPCXLS",
+      "level": 4,
+      "page": 909,
+      "node_id": "8433ee0f-60e9-54fe-9c9b-1093b97b5fda"
+    },
+    {
+      "title": "15.4.4 EHi电液转向阀",
+      "level": 4,
+      "page": 913,
+      "node_id": "6e7c0ac4-04de-5d8d-83bb-51311cd75ce3"
+    },
+    {
+      "title": "a）针脚定义 b）产品外形图",
+      "level": 4,
+      "page": 915,
+      "node_id": "55724c13-9583-5ec5-acc7-239ee2168a81"
+    },
+    {
+      "title": "15.4.5 电子转向盘 e-Wheel100",
+      "level": 4,
+      "page": 916,
+      "node_id": "adbca408-5a8d-5a48-8575-137748ea80d6"
+    },
+    {
+      "title": "15.4.6 OSPEFU先导控制系列电液产品",
+      "level": 4,
+      "page": 918,
+      "node_id": "1836ce7e-e9df-56da-abd5-8e6da00c39be"
+    },
+    {
+      "title": "15.4.7 丹佛斯 （伊顿）电液转向产品",
+      "level": 4,
+      "page": 918,
+      "node_id": "b8f76d92-bdef-5f02-bd14-85717254cba8"
+    },
+    {
+      "title": "a）转向液压系统原理图 b）产品外形图",
+      "level": 4,
+      "page": 919,
+      "node_id": "36b61281-8721-5bf6-906b-600a630e2070"
+    },
+    {
+      "title": "15.5 派克汉尼汾线控液压转向阀",
+      "level": 3,
+      "page": 921,
+      "node_id": "8e7df923-2a26-52ed-a620-0b7d7aa4ce70"
+    },
+    {
+      "title": "15.6 我国公司的全液压转向器",
+      "level": 3,
+      "page": 922,
+      "node_id": "717d0be3-c849-5449-ad6e-704cc08e8732"
+    },
+    {
+      "title": "15.6.1 镇江液压电控系列全液压转向器产品",
+      "level": 4,
+      "page": 922,
+      "node_id": "36535859-28e4-5ad9-9b41-e86ccbafe559"
+    },
+    {
+      "title": "15.6.2 我国其他公司电液转向器产品",
+      "level": 4,
+      "page": 923,
+      "node_id": "bf8beb75-77c3-5005-b4dd-f0245ecbda7f"
+    },
+    {
+      "title": "第 16章 电静液作动器 （EHA）",
+      "level": 2,
+      "page": 926,
+      "node_id": "3020693a-5f3e-54a6-9464-be6a81115864"
+    },
+    {
+      "title": "16.1 电静液作动器的由来与定义",
+      "level": 3,
+      "page": 926,
+      "node_id": "127a0466-c67b-598b-b6f4-c3b3525ce4c9"
+    },
+    {
+      "title": "16.1.1 电静液作动器的由来",
+      "level": 4,
+      "page": 926,
+      "node_id": "b4b883e5-7f68-5731-baf3-31b1ef040c1b"
+    },
+    {
+      "title": "16.1.2 电静液作动器的发展",
+      "level": 4,
+      "page": 928,
+      "node_id": "e18788b1-6c91-5235-b909-088ba01d9ba4"
+    },
+    {
+      "title": "16.1.3 电静液作动器的定义",
+      "level": 4,
+      "page": 928,
+      "node_id": "d3e2a346-abe7-5e65-9c36-af7e72ba03ba"
+    },
+    {
+      "title": "16.2 电静液作动系统的组成与工作原理",
+      "level": 3,
+      "page": 930,
+      "node_id": "4f224c4a-e053-57cf-a726-9f38a18064df"
+    },
+    {
+      "title": "16.3 电静液作动系统理论与设计研究",
+      "level": 3,
+      "page": 934,
+      "node_id": "30ec8314-d45b-5f5c-b71a-13b90785aac6"
+    },
+    {
+      "title": "16.3.1 电静液作动器多目标结构优化设计方法",
+      "level": 4,
+      "page": 934,
+      "node_id": "53540a34-e550-5830-9185-ee68ee5ff597"
+    },
+    {
+      "title": "1.设计电静液作动系统的结构矩阵",
+      "level": 5,
+      "page": 934,
+      "node_id": "fcb6a0bc-ec09-5640-bf77-e1045e7948c9"
+    },
+    {
+      "title": "2.电静液作动器品质功能部署方法及参数关系矩阵",
+      "level": 5,
+      "page": 934,
+      "node_id": "afc9c319-76d2-5a47-831a-0b4334e6ceba"
+    },
+    {
+      "title": "4.采用先进合适的控制理论",
+      "level": 5,
+      "page": 936,
+      "node_id": "9f4045c7-50ef-569e-9a7e-27c1bfa67e05"
+    },
+    {
+      "title": "16.3.2 电静液作动器设计理论",
+      "level": 4,
+      "page": 936,
+      "node_id": "89088a37-ad27-5b06-81a8-e773848d50f8"
+    },
+    {
+      "title": "1.“机、电、液、控”耦合的设计",
+      "level": 5,
+      "page": 937,
+      "node_id": "bc7f29d8-035b-59c5-afe4-9f013b790d63"
+    },
+    {
+      "title": "3.综合指标、仿真设计与优化设计",
+      "level": 5,
+      "page": 938,
+      "node_id": "9218510a-9c40-5340-a2e1-ac83fd928d45"
+    },
+    {
+      "title": "16.3.3 EHA驱动控制器及控制算法设计",
+      "level": 4,
+      "page": 941,
+      "node_id": "e7ce9ec6-a6b4-51c6-84e4-6ceb1387b921"
+    },
+    {
+      "title": "16.4 EHA与其他形式作动器的融合与比较",
+      "level": 3,
+      "page": 943,
+      "node_id": "8473c818-9e0b-5d5e-a6a8-4c5e76fc2113"
+    },
+    {
+      "title": "16.4.1 电液伺服系统、机电作动器与电静液作动器的比较",
+      "level": 4,
+      "page": 943,
+      "node_id": "dd75760a-e295-5a97-a2e0-16360d61c993"
+    },
+    {
+      "title": "16.4.2 EHA与 SHA和 EMA的融合",
+      "level": 4,
+      "page": 944,
+      "node_id": "04de3752-9280-56ae-9bbb-5153a6a9e514"
+    },
+    {
+      "title": "机电作动器 （Electro-Mechanical-Actua-",
+      "level": 3,
+      "page": 944,
+      "node_id": "05393a47-9d07-591a-9fca-b3c991dacb51"
+    },
+    {
+      "title": "16.5 电静液作动器关键技术及其发展",
+      "level": 3,
+      "page": 947,
+      "node_id": "737f3c8d-3427-58cd-98c1-d5947108b25b"
+    },
+    {
+      "title": "16.5.1 电静液作动器控制回路的改进",
+      "level": 4,
+      "page": 947,
+      "node_id": "b1486bdf-9dcb-563e-83ea-7bdd37b1f35a"
+    },
+    {
+      "title": "1.新的电静液作动器构型",
+      "level": 5,
+      "page": 947,
+      "node_id": "ee771610-5cf9-5674-9f08-64eb46217752"
+    },
+    {
+      "title": "2.实现位置、速度与力精确控制",
+      "level": 5,
+      "page": 947,
+      "node_id": "855a5409-efba-51f6-9804-5caed517bb4e"
+    },
+    {
+      "title": "3.采用负载敏感技术",
+      "level": 5,
+      "page": 948,
+      "node_id": "cd3926a3-9604-5fd4-b1ff-0e15d7e5ba49"
+    },
+    {
+      "title": "4.采用高速开关阀的配油单元",
+      "level": 5,
+      "page": 949,
+      "node_id": "5e98b5af-4891-5d84-8f43-058c67e2009f"
+    },
+    {
+      "title": "16.5.2 寻求提高控制性能的算法",
+      "level": 4,
+      "page": 949,
+      "node_id": "28c0a858-c6ac-570c-9e0f-eac7d6abcada"
+    },
+    {
+      "title": "1.多参量复合控制机制",
+      "level": 5,
+      "page": 949,
+      "node_id": "e4be0426-866a-52b9-a8e4-5997f1ae2d13"
+    },
+    {
+      "title": "2.提高电静液作动器动态响应速度",
+      "level": 5,
+      "page": 950,
+      "node_id": "288c5d72-234b-5751-8908-8834b819d55c"
+    },
+    {
+      "title": "3.改善电静液作动器的低速特性",
+      "level": 5,
+      "page": 950,
+      "node_id": "22894d6d-ca37-5821-8d4d-355443633c64"
+    },
+    {
+      "title": "4.解决电静液作动器的非线性问题",
+      "level": 5,
+      "page": 950,
+      "node_id": "7ccbdbb6-2199-5654-aba8-2b947a7ec473"
+    },
+    {
+      "title": "16.5.3 采用高度集成一体化结构设计提高功重比",
+      "level": 4,
+      "page": 951,
+      "node_id": "da7f9703-4151-5038-8855-9c9536844888"
+    },
+    {
+      "title": "2.检测作动集成技术",
+      "level": 5,
+      "page": 952,
+      "node_id": "d1e824be-7d18-570d-8081-7e8f982daaf4"
+    },
+    {
+      "title": "16.5.4 采用更高压力更高转速的液压泵",
+      "level": 4,
+      "page": 952,
+      "node_id": "95646a12-7170-515a-961d-f9066d7478f7"
+    },
+    {
+      "title": "1.提高液压泵的工作压力",
+      "level": 5,
+      "page": 952,
+      "node_id": "10ffba83-ce19-5a1b-9f51-22feff7871b8"
+    },
+    {
+      "title": "2.提高液压泵的最高转速",
+      "level": 5,
+      "page": 953,
+      "node_id": "b6a6ccb7-60a6-50db-9c68-223fa641f8a3"
+    },
+    {
+      "title": "3.高压高速液压泵的关键技术开发",
+      "level": 5,
+      "page": 954,
+      "node_id": "c9a74306-1fd2-5a5a-9b7b-2f8b6f244f8f"
+    },
+    {
+      "title": "① 降低摩擦功耗的结构设 计。高速高压工况下，由于高速滑",
+      "level": 2,
+      "page": 954,
+      "node_id": "8485c4bb-730e-5416-b4c1-dc12c4779f7b"
+    },
+    {
+      "title": "动摩擦带来的功率损失剧增。可采 用斜盘滚动式构形，如图 16-25",
+      "level": 2,
+      "page": 954,
+      "node_id": "cce9ea44-69f4-5fad-97b9-368977235ca6"
+    },
+    {
+      "title": "所示。该结构变滑动摩擦为滚动摩擦，相较传统固定式滑靴/斜盘副，能有效降低摩擦功耗，有利于泵压力及转速等级的提高。",
+      "level": 2,
+      "page": 954,
+      "node_id": "1d7c4257-d347-5e8c-857e-3341c2e1dd68"
+    },
+    {
+      "title": "该结构型式存在斜盘副材料",
+      "level": 2,
+      "page": 954,
+      "node_id": "dfd0a948-3b24-5e93-baab-57a0d9a48da9"
+    },
+    {
+      "title": "16.5.5 电静液作动器发热及散热",
+      "level": 4,
+      "page": 955,
+      "node_id": "3bc2780b-4b1f-5605-b2b0-94f8ba60ba6c"
+    },
+    {
+      "title": "16.5.6 向大功率方向发展",
+      "level": 4,
+      "page": 956,
+      "node_id": "87427e2b-4547-5e2d-afef-1f8d7e461f0a"
+    },
+    {
+      "title": "16.6 国内外电静液作动器产品及其发展",
+      "level": 3,
+      "page": 957,
+      "node_id": "823c204b-f0c2-5ee6-b6f6-948afd2500c8"
+    },
+    {
+      "title": "16.6.1 国外电静液作动器产品及其发展",
+      "level": 4,
+      "page": 957,
+      "node_id": "827adda7-73a1-5429-8adb-2bfb18d84781"
+    },
+    {
+      "title": "6.博世力士乐电静液作动器",
+      "level": 5,
+      "page": 959,
+      "node_id": "6f3f2066-2ae2-5cd5-b2f4-067a9e58f817"
+    },
+    {
+      "title": "7.派克紧凑型电液作动器",
+      "level": 5,
+      "page": 960,
+      "node_id": "407f9956-e4ee-51ca-a176-233b5fd7f2bd"
+    },
+    {
+      "title": "16.6.2 我国 EHA产品及发展",
+      "level": 4,
+      "page": 961,
+      "node_id": "4c8c5fa6-3d14-5ad9-9485-91e4ef632294"
+    },
+    {
+      "title": "a）3kW三余度产品 b）40kW双余度产品",
+      "level": 3,
+      "page": 962,
+      "node_id": "355ae3ad-5e54-5c1e-8f97-687ecec9bb0e"
+    },
+    {
+      "title": "16.6.3 我国 EHA产品简介",
+      "level": 4,
+      "page": 967,
+      "node_id": "5cc7998c-6785-504b-b81b-ef5cecb0a82f"
+    },
+    {
+      "title": "16.6.4 液压泵高压高转速产品",
+      "level": 4,
+      "page": 969,
+      "node_id": "84ac4394-30ea-559c-be4b-3cdb1918b1e6"
+    },
+    {
+      "title": "16.7 电静液作动器的工程应用",
+      "level": 3,
+      "page": 970,
+      "node_id": "2575a78b-86d3-5e48-9c12-4eb5f3ffb915"
+    },
+    {
+      "title": "16.7.1 在航空航天的应用",
+      "level": 4,
+      "page": 970,
+      "node_id": "763a51b3-3732-53d3-9d26-6ad1e2f0be15"
+    },
+    {
+      "title": "16.7.2 飞机二级发动机摆动伺服控制",
+      "level": 4,
+      "page": 971,
+      "node_id": "fa4e61f8-19ce-5cb9-8410-c7af25b65246"
+    },
+    {
+      "title": "16.7.3 外骨骼机器人液压伺服驱动装置",
+      "level": 4,
+      "page": 972,
+      "node_id": "cc8647ea-04de-54f5-9156-b7ec512768fa"
+    },
+    {
+      "title": "16.7.4 博世力士乐应用电静液作动器场景",
+      "level": 4,
+      "page": 972,
+      "node_id": "b3cb994b-9f92-5402-82b6-6a29cd4d000f"
+    },
+    {
+      "title": "16.7.6 汽车电静液作动器可控悬架系统",
+      "level": 4,
+      "page": 973,
+      "node_id": "aefb26fb-c975-59e3-b904-ee3eaafd6449"
+    },
+    {
+      "title": "16.7.7 电静液作动器在工程机械挖掘机方面的发展",
+      "level": 4,
+      "page": 974,
+      "node_id": "42de8667-8b0d-5b28-b41f-964db33d90ac"
+    },
+    {
+      "title": "参考 文 献",
+      "level": 4,
+      "page": 975,
+      "node_id": "672c9cac-18b2-5fb4-8052-62291b66ae7e"
+    },
+    {
+      "title": "第4篇",
+      "level": 2,
+      "page": 981,
+      "node_id": "8ce3a82a-86a6-5d43-9c05-2bab7980d4aa"
+    },
+    {
+      "title": "第 17章 液气建模与仿真技术及软 件介绍",
+      "level": 2,
+      "page": 983,
+      "node_id": "94f5e1fa-9e35-5309-a258-ab69f5560ac6"
+    },
+    {
+      "title": "17.1 液气系统的分析研究方法",
+      "level": 3,
+      "page": 984,
+      "node_id": "8abd036b-3620-5025-9434-8ade23b5f583"
+    },
+    {
+      "title": "17.1.1 系统的试验研究方法",
+      "level": 4,
+      "page": 984,
+      "node_id": "06c42f51-83d3-5ccd-b962-9a2e31a08633"
+    },
+    {
+      "title": "17.1.2 仿真技术分类",
+      "level": 4,
+      "page": 985,
+      "node_id": "3b9f755f-fade-5fce-b5f4-6ea760394a9e"
+    },
+    {
+      "title": "17.1.3 仿真技术定位",
+      "level": 4,
+      "page": 986,
+      "node_id": "4aa1681c-020f-516b-8f4c-d5b437fc5144"
+    },
+    {
+      "title": "17.2 液压系统的建模与仿真",
+      "level": 3,
+      "page": 988,
+      "node_id": "ef54e154-7792-5009-8bc3-4e104bf98871"
+    },
+    {
+      "title": "17.2.1 液压系统分析的特点",
+      "level": 4,
+      "page": 988,
+      "node_id": "54cbb26f-5438-52d6-9bdc-16cfa8f46d45"
+    },
+    {
+      "title": "17.2.2 数学建模要点",
+      "level": 4,
+      "page": 990,
+      "node_id": "c6b9c7ea-cdc5-515b-86c0-08b7369ecca8"
+    },
+    {
+      "title": "17.2.3 数学模型形式",
+      "level": 4,
+      "page": 992,
+      "node_id": "a49666e2-1213-5a73-b7ff-888b396a4ba2"
+    },
+    {
+      "title": "17.3 功率键合图建模方法",
+      "level": 3,
+      "page": 994,
+      "node_id": "7b1750a3-d3ab-533d-be74-b37af6dcd2b0"
+    },
+    {
+      "title": "17.3.1 功率键合图理论概述",
+      "level": 4,
+      "page": 995,
+      "node_id": "b3bd617d-5b81-5df5-b3ac-a973955081dd"
+    },
+    {
+      "title": "17.3.2 功率键合图常用变量",
+      "level": 4,
+      "page": 996,
+      "node_id": "0753ee76-a632-5f1e-8382-d42d80598d2f"
+    },
+    {
+      "title": "17.3.3 功率键合图的构成元素",
+      "level": 4,
+      "page": 998,
+      "node_id": "b3766bc1-2b3f-599a-be89-3288bcf32493"
+    },
+    {
+      "title": "17.3.4 功率流向与因果关系",
+      "level": 4,
+      "page": 1005,
+      "node_id": "ce2973f1-fa80-5068-b927-bc99ddfe54e2"
+    },
+    {
+      "title": "17.3.5 控制关系",
+      "level": 4,
+      "page": 1008,
+      "node_id": "7a393329-5e83-594c-91c0-1804aeb8a6c0"
+    },
+    {
+      "title": "17.3.6 功率键合图的建立",
+      "level": 4,
+      "page": 1008,
+      "node_id": "c26df624-68f4-5618-ab29-ce5cb6412698"
+    },
+    {
+      "title": "数学模型可分为显式、代数隐式和微分隐式类系统。① 显式系统数学模型为",
+      "level": 3,
+      "page": 1009,
+      "node_id": "80316f34-16e6-5d7f-8ff0-26c4b546d77d"
+    },
+    {
+      "title": "② 代数隐式系统数学模型为",
+      "level": 3,
+      "page": 1009,
+      "node_id": "25267a45-dab3-545b-8df5-1e3d7a663fb2"
+    },
+    {
+      "title": "③ 微分隐式系统数学模型为",
+      "level": 3,
+      "page": 1009,
+      "node_id": "da3970b9-af10-55fa-b876-44070953d18f"
+    },
+    {
+      "title": "17.3.7 液压系统功率键合图举例",
+      "level": 4,
+      "page": 1009,
+      "node_id": "aaa8abeb-dfe7-59aa-ab74-d80c2e01de14"
+    },
+    {
+      "title": "17.3.8 由键合图推导系统状态方程",
+      "level": 4,
+      "page": 1010,
+      "node_id": "3299faa7-4dda-5db5-864b-df8751749809"
+    },
+    {
+      "title": "④ 将贮能元件和阻性元件的输出变量带 入各势方程和流方程中，整理得到系统状态",
+      "level": 3,
+      "page": 1011,
+      "node_id": "085f3f58-6f46-5d1c-9e62-2fb005b2efb7"
+    },
+    {
+      "title": "方程。",
+      "level": 3,
+      "page": 1011,
+      "node_id": "935a7da2-d24f-5681-a7f3-d73270e9c05a"
+    },
+    {
+      "title": "17.4 基于 Modelica多领域物理系统建模",
+      "level": 3,
+      "page": 1014,
+      "node_id": "1a453cb6-bdad-5489-a6d0-e2cac135ae34"
+    },
+    {
+      "title": "17.4.1 多领域物理系统建模技术概述",
+      "level": 4,
+      "page": 1015,
+      "node_id": "5b3fe8de-9a42-5485-b9dd-70ab87e9f4d9"
+    },
+    {
+      "title": "17.4.2 Modelica语言的发展",
+      "level": 4,
+      "page": 1016,
+      "node_id": "55bd3abd-5f9f-5bb8-a9a8-bcc0704aeadb"
+    },
+    {
+      "title": "17.4.3 Modelica语言基础",
+      "level": 4,
+      "page": 1018,
+      "node_id": "dbd02fea-f58e-5c71-8eb0-50c13ce1d5a0"
+    },
+    {
+      "title": "equation der（x） =y；",
+      "level": 2,
+      "page": 1019,
+      "node_id": "4edd7e85-c7ae-5353-be3a-71b8bdf2e8b4"
+    },
+    {
+      "title": "connectorPin“electricconnector” Realv“voltage”；",
+      "level": 2,
+      "page": 1020,
+      "node_id": "ff27e4be-4dac-5c1b-b4cc-216c0425a70b"
+    },
+    {
+      "title": "flowReali“current”； endPin；",
+      "level": 3,
+      "page": 1020,
+      "node_id": "868cad8e-50ce-52c8-a198-0fb6a05f242f"
+    },
+    {
+      "title": "modelSpace endSpace；",
+      "level": 2,
+      "page": 1021,
+      "node_id": "a8c52f50-1e9a-5ed3-90ba-9688eb27d013"
+    },
+    {
+      "title": "partialmodelTwoPin Pinp，n；",
+      "level": 2,
+      "page": 1022,
+      "node_id": "cc9b4c38-4cd1-5143-aedb-8d405d211535"
+    },
+    {
+      "title": "Voltagev； equation",
+      "level": 3,
+      "page": 1022,
+      "node_id": "741ae950-453a-5f2a-8751-7fa8200b88bc"
+    },
+    {
+      "title": "endTwoPin；",
+      "level": 2,
+      "page": 1022,
+      "node_id": "e24a9d14-a8a6-5a79-8b41-f050a90119b7"
+    },
+    {
+      "title": "modelResistor extendsTwoPin；",
+      "level": 2,
+      "page": 1022,
+      "node_id": "2d12a6ef-bb3e-5611-aefa-43268ddb80dd"
+    },
+    {
+      "title": "parameterResistanceR； equation",
+      "level": 3,
+      "page": 1022,
+      "node_id": "1a4ed50b-29a2-52a4-aa6c-bf67d94fb91c"
+    },
+    {
+      "title": "R*p.i=v； endResistor；",
+      "level": 3,
+      "page": 1022,
+      "node_id": "0954c77e-ff9a-5401-aa66-737496411c2f"
+    },
+    {
+      "title": "17.4.4 Modelica语言特点",
+      "level": 4,
+      "page": 1022,
+      "node_id": "45095729-9d58-5a46-b7a2-fdf21cd53fd2"
+    },
+    {
+      "title": "modelCircuit",
+      "level": 2,
+      "page": 1023,
+      "node_id": "94861a93-0cc9-5bfc-94d9-fd96b9c0f1cd"
+    },
+    {
+      "title": "Modelica.Electrical.Analog.Sources.SineVoltageVS（V =220）； Modelica.Electrical.Analog.Basic.ResistorR1（R =10）；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "47e2c332-7e0a-5abb-9998-36664d772637"
+    },
+    {
+      "title": "Modelica.Electrical.Analog.Basic.CapacitorC1（C =0.01）； Modelica.Electrical.Analog.Basic.ResistorR2（R =100）；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "0942125c-9e34-57c9-81e9-cd210c568aed"
+    },
+    {
+      "title": "Modelica.Electrical.Analog.Basic.InductorL1（L =0.1）； Modelica.Electrical.Analog.Basic.GroundG1；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "dd4bfb96-8633-5e6d-8339-14dc4e070f8b"
+    },
+    {
+      "title": "equation connect（L1.n，G1.p）；",
+      "level": 2,
+      "page": 1023,
+      "node_id": "b39b3898-a975-5a9a-a46e-90c6229dced9"
+    },
+    {
+      "title": "connect（C1.n，G1.p）； connect（VS.n，G1.p）；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "1deb400d-50c9-5e10-9978-96a7c288d451"
+    },
+    {
+      "title": "connect（R2.n，L1.p）； connect（R1.n，C1.p）；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "44f7b163-acb0-5b47-b176-fda5067d3c5c"
+    },
+    {
+      "title": "connect（R2.p，R1.p）； connect（VS.p，R1.p）；",
+      "level": 3,
+      "page": 1023,
+      "node_id": "6c96a54c-5ca9-5f9c-be21-9af21ef5b749"
+    },
+    {
+      "title": "endCircuit；",
+      "level": 2,
+      "page": 1023,
+      "node_id": "c783f148-7557-5212-9517-1f84536613f7"
+    },
+    {
+      "title": "4.多领域统一建模",
+      "level": 5,
+      "page": 1025,
+      "node_id": "107a9ad9-4cbd-5598-8797-b8f70bae2ac5"
+    },
+    {
+      "title": "modelEMF parameterRealk=1；",
+      "level": 2,
+      "page": 1025,
+      "node_id": "dc98997c-3439-5857-b539-d1e76cc64a85"
+    },
+    {
+      "title": "classBouncingBall constantRealg=9.81；",
+      "level": 2,
+      "page": 1027,
+      "node_id": "f7faff91-14dd-5977-bd64-c5a1a830cef9"
+    },
+    {
+      "title": "parameterRealc=0.9； parameterRealradius=0.1；",
+      "level": 2,
+      "page": 1027,
+      "node_id": "5e3d73ff-214d-5be5-b360-25dc51fbbd5a"
+    },
+    {
+      "title": "Realheight（start=1.0）； Realvelocity（start=0.0）；",
+      "level": 2,
+      "page": 1027,
+      "node_id": "9d084130-9758-5cff-9d98-19abb698f77e"
+    },
+    {
+      "title": "equation der（height） =velocity；",
+      "level": 2,
+      "page": 1027,
+      "node_id": "2d24fa5d-9565-5c72-bf9a-089ddbef65f7"
+    },
+    {
+      "title": "der（velocity） = -8.0； whenheight＜=radiusthen",
+      "level": 3,
+      "page": 1027,
+      "node_id": "74d78e28-5fbb-58fc-96bb-863a53607f38"
+    },
+    {
+      "title": "reinit（velocity，（-c）* pre（velocity））； endwhen；",
+      "level": 3,
+      "page": 1027,
+      "node_id": "b8aff666-2b2a-5eaf-8f9c-5ee0bf9dd01d"
+    },
+    {
+      "title": "endBouncingBall；",
+      "level": 2,
+      "page": 1027,
+      "node_id": "ba3b4299-be39-5e44-b0a9-759517b988c3"
+    },
+    {
+      "title": "17.4.5 液压系统的 Modelica语言建模",
+      "level": 4,
+      "page": 1027,
+      "node_id": "4582c1f9-99e8-5444-9489-6e1f101916c0"
+    },
+    {
+      "title": "//Constants constantRealpi=Modelica.Constants.pi；",
+      "level": 2,
+      "page": 1029,
+      "node_id": "979fd717-b99d-504a-9ec0-e8ac4de34091"
+    },
+    {
+      "title": "constantRealg=Modelica.Constants.g_n； //Parameters",
+      "level": 3,
+      "page": 1029,
+      "node_id": "73e95796-9a74-52c1-a26d-df5943bf754a"
+    },
+    {
+      "title": "parameterSIunits.LengthL=0.1＂Pipelength＂； parameterSIunits.LengthD=0.2＂Pipediameter＂；",
+      "level": 3,
+      "page": 1029,
+      "node_id": "729bc254-62c3-5ba0-a92d-8be311af9270"
+    },
+    {
+      "title": "parameterSIunits.Densityrho=0.2＂Fluiddensity＂； parameterSIunits.DynamicViscositymu=2e-3；",
+      "level": 3,
+      "page": 1029,
+      "node_id": "d905b214-2228-5908-a112-1ca58612641b"
+    },
+    {
+      "title": "parameterSIunits.AreaAl=1.0＂Areaoflefttank＂； parameterSIunits.AreaA2=2.0＂Areaofrighttank＂；",
+      "level": 3,
+      "page": 1029,
+      "node_id": "0c9f92b9-7b55-5d00-914b-4c78147b42b7"
+    },
+    {
+      "title": "17.5 数值计算方法",
+      "level": 3,
+      "page": 1030,
+      "node_id": "ca7db739-b659-5a9a-85db-61260f18239f"
+    },
+    {
+      "title": "17.5.1 数值积分法的基本原理与概念",
+      "level": 4,
+      "page": 1030,
+      "node_id": "d55e7249-6e3d-5a8b-a94d-c8d0b5b987b1"
+    },
+    {
+      "title": "1.数值积分法的基本原理",
+      "level": 5,
+      "page": 1030,
+      "node_id": "4a53ed7b-3928-58c8-a106-a1c07eec8ff1"
+    },
+    {
+      "title": "17.5.2 常规仿真方法简介",
+      "level": 4,
+      "page": 1033,
+      "node_id": "b32827aa-e079-5d1d-9eca-4a3f62507a9c"
+    },
+    {
+      "title": "17.5.3 刚性系统的数字仿真方法",
+      "level": 4,
+      "page": 1036,
+      "node_id": "b986327c-ebc0-5403-a4cc-7e4ae427c217"
+    },
+    {
+      "title": "17.5.4 计算方法的选择",
+      "level": 4,
+      "page": 1037,
+      "node_id": "0990d874-30bc-5559-b208-855a18b541c5"
+    },
+    {
+      "title": "17.5.5 计算步长的确定",
+      "level": 4,
+      "page": 1038,
+      "node_id": "3ecfdbad-0e4e-5680-aca5-685260a91b75"
+    },
+    {
+      "title": "17.5.6 变步长方法",
+      "level": 4,
+      "page": 1040,
+      "node_id": "3417bae7-3671-5657-9114-f37b789b8b49"
+    },
+    {
+      "title": "17.6 液气系统仿真软件介绍",
+      "level": 3,
+      "page": 1041,
+      "node_id": "3fb9af84-4f01-52c7-9ff2-a3e246c86c26"
+    },
+    {
+      "title": "17.6.1 Amesim",
+      "level": 4,
+      "page": 1042,
+      "node_id": "e5024923-9c50-5006-a865-3962a8488cc7"
+    },
+    {
+      "title": "① 脚本语言:Matlab、Python、MicrosoftVisualBasic、Scilab。 ② 控制:Simulink、SystemBuild。",
+      "level": 2,
+      "page": 1045,
+      "node_id": "71901a2b-c35b-5eef-972f-2ecc1bf372f1"
+    },
+    {
+      "title": "③ 实时目标:dSPACE，xPCTarget，RT-LAB。",
+      "level": 2,
+      "page": 1045,
+      "node_id": "c1f5e389-a6ad-5bce-a5d1-f33687351705"
+    },
+    {
+      "title": "⑧ 过程综合与设计优化:HEEDS、NOESISOptimus、iSIGHT。 ⑨ 通用共仿真接口:Genericco-simulationinterface。",
+      "level": 2,
+      "page": 1045,
+      "node_id": "c80fbc3f-34d8-599b-9618-49e0a4d5bfe1"
+    },
+    {
+      "title": "⑩ Modelica输入:ModelicaPlatform。",
+      "level": 2,
+      "page": 1045,
+      "node_id": "11fddfc7-47b9-54c4-8ccf-02d4d5973daa"
+    },
+    {
+      "title": "17.6.2 Dymola",
+      "level": 4,
+      "page": 1052,
+      "node_id": "021b02b3-eec5-56b0-997c-081e83d3a0d4"
+    },
+    {
+      "title": "18.1 数字孪生与液压数字孪生",
+      "level": 3,
+      "page": 1060,
+      "node_id": "dbf2ebc0-d72c-5fef-99f9-4c789062acb7"
+    },
+    {
+      "title": "18.1.1 数字孪生技术的产生及对液压技术的影响",
+      "level": 4,
+      "page": 1060,
+      "node_id": "77ceea0c-c3e7-5707-ba1e-6dec0e8b2111"
+    },
+    {
+      "title": "18.1.2 数字孪生与网络技术结合的技术体系架构",
+      "level": 4,
+      "page": 1062,
+      "node_id": "b9a54922-8e7a-57bf-a51f-e726dc1768a6"
+    },
+    {
+      "title": "1.工业数字孪生技术体系架构",
+      "level": 5,
+      "page": 1062,
+      "node_id": "540b6fff-46d1-5cc1-988e-7948aa3b74b1"
+    },
+    {
+      "title": "2.数字线程技术体系",
+      "level": 5,
+      "page": 1062,
+      "node_id": "01986b36-5fba-515b-990f-3885afc6173f"
+    },
+    {
+      "title": "3.数字孪生及其模型的五大特征与三大层次",
+      "level": 5,
+      "page": 1064,
+      "node_id": "33b1e247-c601-50f6-8c39-460f35d44d1f"
+    },
+    {
+      "title": "18.2 用液压数字孪生技术解决液压运动控制中的健康管理 问题",
+      "level": 3,
+      "page": 1068,
+      "node_id": "2a8327a5-a7a0-50e1-a3ae-46891df1f8f4"
+    },
+    {
+      "title": "18.2.1 液压运动控制元件健康管理尚无简易解决途径",
+      "level": 4,
+      "page": 1068,
+      "node_id": "958b614f-bad5-513e-b3fe-68d64b3b2745"
+    },
+    {
+      "title": "18.2.2 液压数字孪生技术工程软件解决方案",
+      "level": 4,
+      "page": 1069,
+      "node_id": "669fb280-18ec-5f07-9f7b-2902e8a5b8d6"
+    },
+    {
+      "title": "1.液压数字孪生技术的发展路径",
+      "level": 5,
+      "page": 1069,
+      "node_id": "2309eeba-fd71-5f66-bab4-2bab6cf21986"
+    },
+    {
+      "title": "2.液压仿真软件框架向液压数字孪生方向的发展",
+      "level": 5,
+      "page": 1070,
+      "node_id": "980138f4-e414-5b30-8bd5-4bae6e5e2b98"
+    },
+    {
+      "title": "18.3 面向液压系统原理图建模与仿真软件的形成",
+      "level": 3,
+      "page": 1072,
+      "node_id": "163adf25-a1a4-5556-9ae9-9686248db209"
+    },
+    {
+      "title": "18.3.1 面向液压系统原理图建模方法",
+      "level": 4,
+      "page": 1072,
+      "node_id": "559812de-5582-577e-b2fd-6ff2a9d0364b"
+    },
+    {
+      "title": "1.面向液压系统原理图建模方法的产生过程",
+      "level": 5,
+      "page": 1072,
+      "node_id": "bb710ea2-3a33-5549-be18-c1376c46abfc"
+    },
+    {
+      "title": "2.现有世界知名仿真软件包输入方法汇集",
+      "level": 5,
+      "page": 1073,
+      "node_id": "1788f65c-0e97-5651-95a4-9ab5586e2eb9"
+    },
+    {
+      "title": "18.3.2 面向液压系统原理图建模基础",
+      "level": 4,
+      "page": 1076,
+      "node_id": "043962e0-c0ba-58e2-8f3a-5ebd91255aa3"
+    },
+    {
+      "title": "1.面向液压系统原理图建模目的",
+      "level": 5,
+      "page": 1076,
+      "node_id": "244b606d-2929-57ea-a731-b8d345b4707f"
+    },
+    {
+      "title": "2.建立面向液压系统原理图数学模型的两大准则",
+      "level": 5,
+      "page": 1077,
+      "node_id": "97aad59c-b2d9-5c5a-aeb6-4aa87cbff6a5"
+    },
+    {
+      "title": "3.液压元件子数学模型唯有液阻型节流阀模型与液容型液压缸模型",
+      "level": 5,
+      "page": 1077,
+      "node_id": "4c92ce4c-22e5-5c75-97fd-d2b3f544b6f3"
+    },
+    {
+      "title": "4.液压系统节点流量方程的建立",
+      "level": 5,
+      "page": 1079,
+      "node_id": "e22c625a-62a1-5e87-a697-520a4d7fdffe"
+    },
+    {
+      "title": "18.3.3 液压系统原理图生成过程与建模过程同步的方法",
+      "level": 4,
+      "page": 1079,
+      "node_id": "4ce91be2-3569-5f4d-b316-f16bc325c8ef"
+    },
+    {
+      "title": "2.元件子系统的 “拓扑 特征值” 与 “拓扑序号值”",
+      "level": 5,
+      "page": 1080,
+      "node_id": "379ebccb-f733-5306-9d8e-c2a30ab55e7f"
+    },
+    {
+      "title": "举例",
+      "level": 2,
+      "page": 1080,
+      "node_id": "07f97724-d770-5983-b47c-09f7c20cc3b0"
+    },
+    {
+      "title": "3.自动连线功能",
+      "level": 5,
+      "page": 1081,
+      "node_id": "7961c824-d868-5266-b430-917c2c89b73a"
+    },
+    {
+      "title": "4.数据模块构建",
+      "level": 5,
+      "page": 1082,
+      "node_id": "71a19e5f-75b1-5c85-930b-834dd1528550"
+    },
+    {
+      "title": "5.仿真模块的构建",
+      "level": 5,
+      "page": 1084,
+      "node_id": "96db27f2-02f4-5295-9c24-349aa8c610c3"
+    },
+    {
+      "title": "6.仿真结果输出模块",
+      "level": 5,
+      "page": 1084,
+      "node_id": "cae0f9d7-d8e2-5c10-9af9-b706b70e1283"
+    },
+    {
+      "title": "18.4 面向液压系统原理图建模理论与应用",
+      "level": 3,
+      "page": 1085,
+      "node_id": "39e360b9-c02b-5531-9c15-0ae254f7903d"
+    },
+    {
+      "title": "18.4.1 面向液压调速系统原理图建模应用实例",
+      "level": 4,
+      "page": 1085,
+      "node_id": "f10da432-b0b0-5032-81d0-b1f2abbe3c8b"
+    },
+    {
+      "title": "1.液压调速系统原理图上的拓扑值",
+      "level": 5,
+      "page": 1085,
+      "node_id": "1ea601cf-67b5-5e73-8e9e-1abcfac5c3e2"
+    },
+    {
+      "title": "2.液压调速系统原理图中各子系统 （元件）数学模型",
+      "level": 5,
+      "page": 1086,
+      "node_id": "ab56959e-91c1-52f0-bff9-0ff035f1fdf8"
+    },
+    {
+      "title": "4.面向液压调速系统原理图的系统数学模型形成",
+      "level": 5,
+      "page": 1087,
+      "node_id": "1c90199e-2646-5cd8-9f1a-ed02dc1987a8"
+    },
+    {
+      "title": "18.4.2 面向溢流阀等价系统原理图建模应用实例",
+      "level": 4,
+      "page": 1089,
+      "node_id": "173f3798-5007-5043-b8c8-f61422898091"
+    },
+    {
+      "title": "1.溢流阀等价系统原理图上的拓扑值",
+      "level": 5,
+      "page": 1089,
+      "node_id": "9d5b6b8a-dc2f-51b5-9245-f7cd52b520d1"
+    },
+    {
+      "title": "2.溢流阀等价系统原理图中各子系统 （元件）数学模型",
+      "level": 5,
+      "page": 1090,
+      "node_id": "3e277554-5266-522d-95c1-e55faf990eb2"
+    },
+    {
+      "title": "3.溢流阀等价系统原理图各节点的数学模型形成",
+      "level": 5,
+      "page": 1091,
+      "node_id": "6fe23430-18ae-5485-8bc6-35fc685c691c"
+    },
+    {
+      "title": "4.面向溢流阀等价系统原理图数学模型的形成",
+      "level": 5,
+      "page": 1092,
+      "node_id": "e040c91d-0705-5c56-a756-8c6db09b485d"
+    },
+    {
+      "title": "5.面向溢流阀等价系统原理图建模后的仿真结果验证",
+      "level": 5,
+      "page": 1093,
+      "node_id": "f6e41044-2bda-5361-9b20-ca5fedf44cb3"
+    },
+    {
+      "title": "18.4.3 面向液压系统原理图建模中元件拓扑值的作用",
+      "level": 4,
+      "page": 1093,
+      "node_id": "941b38e6-930c-521a-95c3-c9fa352e6dad"
+    },
+    {
+      "title": "1.液压系统原理图中元件拓扑值的意义",
+      "level": 5,
+      "page": 1093,
+      "node_id": "a97343da-c571-5f06-b56b-3835f1bdccd4"
+    },
+    {
+      "title": "2.元件拓扑值类型与输入信息",
+      "level": 5,
+      "page": 1093,
+      "node_id": "d6962b39-81b7-56fa-a2ee-76833a4e93ad"
+    },
+    {
+      "title": "4.在拓扑值基础上组建系统模型",
+      "level": 5,
+      "page": 1095,
+      "node_id": "8140c2e2-be9b-52da-b6c7-4bfc0621d5c0"
+    },
+    {
+      "title": "1.传统仿真建模的显式状态空间方程",
+      "level": 5,
+      "page": 1095,
+      "node_id": "5d3e18ba-df11-5bbb-a288-8d3dfda8656e"
+    },
+    {
+      "title": "18.4.5 面向液压系统原理图建模的规则",
+      "level": 4,
+      "page": 1098,
+      "node_id": "47570117-3df1-5a1c-bc59-ce13bdf34076"
+    },
+    {
+      "title": "2.液压元件转化成等价液压系统原理图规则",
+      "level": 5,
+      "page": 1099,
+      "node_id": "c87a1974-93c8-53e2-9354-af30f09b6c3b"
+    },
+    {
+      "title": "3.系统建模规则",
+      "level": 5,
+      "page": 1100,
+      "node_id": "d48165d0-2185-5564-994e-97bb0a712040"
+    },
+    {
+      "title": "18.5 面向液压系统原理图建模方法应用的扩展",
+      "level": 3,
+      "page": 1101,
+      "node_id": "3535c221-2e50-57b3-9ae3-a45ab47767fa"
+    },
+    {
+      "title": "基础",
+      "level": 3,
+      "page": 1101,
+      "node_id": "2dcd06ca-150d-5314-b691-7846b1394e03"
+    },
+    {
+      "title": "1.数学模型建模过程证明是自主可控智能元件的理论基础",
+      "level": 4,
+      "page": 1101,
+      "node_id": "4dbc1697-e57b-596e-9294-3e57fe590031"
+    },
+    {
+      "title": "2.液压智能通用元件的算法基础",
+      "level": 4,
+      "page": 1103,
+      "node_id": "26e6554a-2ec5-53df-a664-77614322c44a"
+    },
+    {
+      "title": "3.液压智能元件的工作原理",
+      "level": 4,
+      "page": 1104,
+      "node_id": "15c5b202-8cc4-5b2b-958d-ed021d0e7113"
+    },
+    {
+      "title": "4.液压智能元件的作用之一是今后液压数字孪生的载体",
+      "level": 4,
+      "page": 1105,
+      "node_id": "34b59a80-a837-55d5-8279-1247d5e3da1a"
+    },
+    {
+      "title": "的研发基础",
+      "level": 2,
+      "page": 1106,
+      "node_id": "5ff7344f-2247-5401-b086-3d1b04cf039b"
+    },
+    {
+      "title": "2.面向液压系统原理图数学模型的辨识方程与解法",
+      "level": 4,
+      "page": 1108,
+      "node_id": "02968326-9256-57b6-ac2e-b422a4cccd92"
+    },
+    {
+      "title": "18.6 HyPneu液压气动仿真软件介绍与液压健康管理软件 系统",
+      "level": 3,
+      "page": 1109,
+      "node_id": "4d3f507f-85d3-5b49-b918-e701029b9042"
+    },
+    {
+      "title": "18.6.1 HyPneu液压气动仿真软件的形成",
+      "level": 4,
+      "page": 1110,
+      "node_id": "ba8ef1d0-5b78-5e47-a95b-c7d2d33b9f08"
+    },
+    {
+      "title": "18.6.2 集成系统健康管理 （ISHM）V形孪生建模流程",
+      "level": 4,
+      "page": 1112,
+      "node_id": "fa4f70ed-cb8e-507c-ac25-f35b3434adb4"
+    },
+    {
+      "title": "1.仿真分析平台",
+      "level": 5,
+      "page": 1112,
+      "node_id": "59820d44-80a3-50ff-8a56-d209f8d9d5a8"
+    },
+    {
+      "title": "2.集成设计平台",
+      "level": 5,
+      "page": 1113,
+      "node_id": "e8ea1aa6-9b39-5fc7-8ad8-fc66e4e8a595"
+    },
+    {
+      "title": "3.实践保障平台",
+      "level": 5,
+      "page": 1114,
+      "node_id": "fa5866e2-e975-5367-939a-b7bca38244ab"
+    },
+    {
+      "title": "18.7 HyPneu软件在数字孪生仿真领域的实践",
+      "level": 3,
+      "page": 1115,
+      "node_id": "098eb416-4230-5b5c-bc76-bea72d31c249"
+    },
+    {
+      "title": "18.7.1 塑料注射成型机液压控制系统",
+      "level": 4,
+      "page": 1115,
+      "node_id": "c5d86124-b708-5821-adbe-8beec2fffbc8"
+    },
+    {
+      "title": "18.7.2 转子泵集成设计样机",
+      "level": 4,
+      "page": 1116,
+      "node_id": "c6d515d0-c5c9-58c9-90b2-04f7b5fe16bd"
+    },
+    {
+      "title": "18.7.3 伺服阀污染卡滞仿真",
+      "level": 4,
+      "page": 1120,
+      "node_id": "7b2fa191-7410-5d29-9dd3-ecc055efea21"
+    },
+    {
+      "title": "18.7.4 饮料铝罐回收自动处理机由软件虚拟成实体",
+      "level": 4,
+      "page": 1123,
+      "node_id": "51523bf1-50e7-5081-ae90-e56ca07e2512"
+    },
+    {
+      "title": "18.7.5 伺服阀控马达健康管理软件系统上实施数字孪生实体管理",
+      "level": 4,
+      "page": 1124,
+      "node_id": "ab5c4ef8-35b8-512d-91ba-cf28fa3fb725"
+    },
+    {
+      "title": "参考 文 献",
+      "level": 3,
+      "page": 1126,
+      "node_id": "2d2cf9df-7f36-53e4-be0a-1650ddf0d55d"
+    }
+  ],
+  "extension": {
+    "type": "extension",
+    "source_pages": [
+      3
+    ],
+    "layout": {
+      "columns": 2,
+      "column_boundary_x": 0.5
+    },
+    "entries": [
+      {
+        "title": "第 1 卷",
+        "level": 1,
+        "page": 3
+      },
+      {
+        "title": "第 1 篇 液压技术基础",
+        "level": 2,
+        "page": 3
+      },
+      {
+        "title": "第 2 篇 现代液压系统设计方法与应用",
+        "level": 2,
+        "page": 3,
+        "node_id": "8f7161de-0acc-5b00-82ad-f62857f4a392"
+      },
+      {
+        "title": "第 3 篇 数字与数智一体化液压控制元件",
+        "level": 2,
+        "page": 3,
+        "node_id": "9084e010-7e10-53e4-913a-6480c2dd8307"
+      },
+      {
+        "title": "第 4 篇 液压建模、仿真与数字孪生",
+        "level": 2,
+        "page": 3,
+        "node_id": "7c027854-75a9-5433-ad75-74f053eebde8"
+      },
+      {
+        "title": "第 2 卷",
+        "level": 1,
+        "page": 3
+      },
+      {
+        "title": "第 5 篇 液压4.0生态技术与产品",
+        "level": 2,
+        "page": 3
+      },
+      {
+        "title": "第 6 篇 液压元件新型分类方法及新型产品",
+        "level": 2,
+        "page": 3
+      },
+      {
+        "title": "第 7 篇 水液压传动与控制",
+        "level": 2,
+        "page": 3,
+        "node_id": "1a018406-beb5-57c1-80c7-488a81eca659"
+      },
+      {
+        "title": "第 3 卷",
+        "level": 1,
+        "page": 3
+      },
+      {
+        "title": "第 8 篇 现代气动技术",
+        "level": 2,
+        "page": 3
+      },
+      {
+        "title": "第 9 篇 现代气动元件",
+        "level": 2,
+        "page": 3,
+        "node_id": "6f751d4b-463b-576f-8e86-a00fb01dca80"
+      },
+      {
+        "title": "第 10 篇 液压气动技术标准",
+        "level": 2,
+        "page": 3,
+        "node_id": "b3535fca-9705-5cfd-8d14-91a53a621c64"
+      },
+      {
+        "title": "第11篇 液压工业4.0发展与展望",
+        "level": 2,
+        "page": 3,
+        "node_id": "5ec7e4b6-2e2f-575b-a69f-b49911a9e422"
+      },
+      {
+        "title": "第12篇 液压工业智能制造",
+        "level": 2,
+        "page": 3,
+        "node_id": "b6a3576a-c3cb-55cb-9e65-d21f44874801"
+      }
+    ]
+  },
+  "local_tocs": [
+    {
+      "anchor": {
+        "node_id": "c6fceaef-2046-5da7-9bf3-b287a1f5cebe",
+        "page": 401,
+        "title": "第3篇 数字与数智一体化液压控制元件"
+      },
+      "source_pages": [
+        401
+      ],
+      "layout": {
+        "columns": 2,
+        "column_boundary_x": 0.5
+      },
+      "entries": [
+        {
+          "number": "第8章",
+          "level": 2,
+          "title": "液压电磁铁结构、性能与分析",
+          "author": "王之炊（主审：许仰曾 许益民）"
+        },
+        {
+          "number": "第9章",
+          "level": 2,
+          "title": "电液比例阀与比例放大器",
+          "author": "孙瑞辉 林广 吴晓明 陆林海（主审：许益民）"
+        },
+        {
+          "number": "第10章",
+          "level": 2,
+          "title": "电液伺服比例阀",
+          "author": "孙瑞辉 林广 吴晓明（主审：许益民）"
+        },
+        {
+          "number": "第11章",
+          "level": 2,
+          "title": "液压多路阀",
+          "author": "孙瑞辉 林广 吴晓明 谭泽华（主审：许仰曾 许益民）"
+        },
+        {
+          "number": "第12章",
+          "level": 2,
+          "title": "电液伺服阀",
+          "author": "俞璐（主审：訚耀保）"
+        },
+        {
+          "number": "第13章",
+          "level": 2,
+          "title": "液压数字阀与液压数智阀",
+          "author": "许仰曾 单东升 司国雷 苗建中 郭建业 骆明辉 胡伟民 常学森 吴海明 张斌 熊熙程 杨世详 杨涛（主审：许仰曾 欧阳小平）"
+        },
+        {
+          "number": "第14章",
+          "level": 2,
+          "title": "二维（2D）液压气动数字元件",
+          "author": "阮健 李胜（主审：阮健 许仰曾）"
+        },
+        {
+          "number": "第15章",
+          "level": 2,
+          "title": "网络化全液压数字转向器",
+          "author": "焦文瑞 吕立强（主审：吕立强 许仰曾）"
+        },
+        {
+          "number": "第16章",
+          "level": 2,
+          "title": "电静液作动器（EHA）",
+          "author": "付永领 王兆强 许仰曾 腾益登 马金星（主审：姚静 付永领 许仰曾）"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "popo.revisions",
+  "schema_version": "1.0",
+  "doc_id": "b6757419a6fcf2c1031aed104ba87b86-a3648469",
+  "revisions": [
+    {
+      "rev": 1,
+      "at": "2026-11-26T14:58:47.285088+00:00",
+      "source": "baseline",
+      "rule_pack": {
+        "pack": "default",
+        "schema_version": 1,
+        "fingerprint": "375240b35bfc"
+      },
+      "overrides": {},
+      "level_diff": [],
+      "metrics": {
+        "level_jump_violations": 0,
+        "l1_share": 0.0534,
+        "max_depth": 4,
+        "numbering": {
+          "mode": "flat",
+          "checked": 0,
+          "violations": []
+        }
+      }
+    }
+  ],
+  "extensions": {}
+}

@@ -487,6 +487,53 @@ GB 标准类文档在正文之后常有「附:条文说明」等后附章节，�
 
 ---
 
+## 10. 局部目录页与条目四元组（`toc.local_tocs`，设计稿 R23，未实现）
+
+### 背景
+
+多卷本手册在卷/编/**篇**的起始**题注页**上，常同时印一份**本篇局部目录**
+（章名 + 作者 + 主审，无页码）。实证：《现代液压气动手册》第 1 卷 p401 为
+第 3 篇起始页，双栏列出第 8–16 章署名。此前该页无页型、条目被当作正文
+章起始收编进主 TOC，造成三类错误：锚点落在署名页（非章正文起始）、标题
+携带作者人名污染匹配、每章出现双重锚点。与 §9 back_matter_toc 同属“第二份
+目录”问题家族，但位置在正文内部、面向卷/编/篇节点。
+
+### 设计行为
+
+- **页型识别**：新增确定性签名——题注大标题块 + 同页 ≥2 行
+  「第N章…作者/主审…」 + 无正文，判为题注页兼局部目录页。
+**旁路存储**：条目存 `toc.local_tocs[]`（可多个，一篇一个），每项带
+  确定性 `anchor`（所属卷/编/篇节点 node_id + PDF 页）、`source_pages`、
+  分栏 `layout`。不进主 `entries`，不驱动主树（与 secondary/back_matter 同族）。
+- **只归属不并树**：即使局部目录条目集是主树子集也不 promote（避免再造署名页
+  假锚点）；集合判定只适用于全书级第二个目录（→ `extension_toc`，见
+  `docs/toc_tree_pipeline.md` §4.6）。
+- **条目四元组**：目录条目结构升级为 number-title-author-page，除 title 外
+  全可选；署名从标题剥离进 `author` 字段（价值保留、匹配身份不变），序号
+  进 `number` 字段供编号序列比对（兼治「N.」残片锚定 bug）。
+
+### 字段说明
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `toc.local_tocs` | `list[dict]` | 局部目录，按 anchor 出现顺序排列；无题注页时不输出 |
+| `toc.local_tocs[].anchor` | `dict` | 所属节点：`node_id` + `page` + `title`，确定性锤定 |
+| `toc.local_tocs[].source_pages` | `list[int]` | 局部目录页 PDF 页码 |
+| `toc.local_tocs[].layout` | `dict` | 分栏信息（`columns`/`column_boundary_x`），抽取时按栏 x 分栏、栏内 y 排序 |
+| `toc.local_tocs[].entries[]` | `list[dict]` | 条目，四元组结构（`number`/`title`/`author`/`page`，除 title 外可选；署名页无页码则 `page` 缺席） |
+
+### 兼容性
+
+- 主 TOC 与 `secondary_toc`/`back_matter_toc` 不受影响；新字段仅增不改，API 层
+  `Optional[Dict]` 自动透传。
+- 既有 gold case 零迁移：`number`/`author` 缺席即兼容，匹配身份仍为
+  node_id→title 兑底，新字段不参与 level/匹配。
+- 评分器暂不读旁路字段；gold 侧先行采用同构 schema 做前向锚定
+  （首个实例：`gold/jixie74324-r22` expected `local_tocs`，rev5）。
+- 状态：本节为 R23 设计稿；实现后按 §9 惯例补回归测试与排障行。
+
+---
+
 ## TOC 顺序对齐通道（编号 ↔ 页码一致性）
 
 **位置**：`get_json_tree._align_toc_order`，在 `align_toc_and_body` 末尾（条款条目

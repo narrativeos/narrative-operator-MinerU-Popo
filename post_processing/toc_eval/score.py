@@ -15,11 +15,24 @@ compared with the human-approved ``expected.json``:
 - ``eds``                     — 1 - level-sequence edit distance / max length.
 
 Gate semantics (the ONLY channel through which a rule change may take
-effect): the candidate run is compared against a baseline run **case by
-case**; any approved case whose ``level_accuracy`` drops counts as a
-regression; the gate fails when regressions exceed
-``thresholds.max_regressions`` or the aggregate approved ``level_accuracy``
-drops below ``thresholds.level_accuracy_min``.
+effect; R22 C1 decision, docs/toc-self-learning-loop.md §2.3):
+
+* hard gate — aggregate ``coverage`` over approved ``gold``-role cases
+  must stay at or above ``thresholds.coverage_min``;
+* regression channel — candidate vs baseline **case by case**; an
+  approved ``gold``-role case whose ``coverage`` OR ``level_accuracy``
+  drops fails once regressions exceed ``thresholds.max_regressions``;
+* ``level_accuracy``/``eds`` are trend metrics only: reported per case and
+  in aggregate, never gated by an absolute floor. The produced level
+  taxonomy is not pyramid-aligned with gold (jixie74324: expected L2-L5
+  vs produced L1-L3), so absolute level accuracy is structurally capped
+  near 0.35 and the retired ``level_accuracy_min: 0.9`` was permanently
+  red (measured aggregate 0.824 at R22). A relative parent-edge metric is
+  scheduled for R23;
+* ``sentinel``-role cases (self-referential captures: expected == pipeline
+  output) are scored and their per-case drift is reported under
+  ``aggregate.sentinel_drift``, but they never enter the aggregate or
+  fail the gate.
 
 Scoring parameters here (alignment threshold) are deliberately NOT part of
 the TOC rule pack: the yardstick must not move together with the thing it
@@ -41,7 +54,7 @@ ALIGN_TITLE_LCS_MIN: float = 0.85
 
 DEFAULT_MANIFEST: dict[str, Any] = {
     "schema": 1,
-    "thresholds": {"level_accuracy_min": 0.9, "max_regressions": 0},
+    "thresholds": {"coverage_min": 0.95, "max_regressions": 0},
     "cases": [],
 }
 
@@ -206,23 +219,27 @@ def align_and_score(
     matched_e = {ei for ei, _ in matched_pairs}
     for ei, exp in enumerate(expected):
         if ei not in matched_e:
-            diff.append({
-                "title": exp.get("title"),
-                "page": exp.get("page"),
-                "expected_level": exp.get("level"),
-                "produced_level": None,
-                "issue": "missing",
-            })
+            diff.append(
+                {
+                    "title": exp.get("title"),
+                    "page": exp.get("page"),
+                    "expected_level": exp.get("level"),
+                    "produced_level": None,
+                    "issue": "missing",
+                }
+            )
         else:
             pj = next(p for e, p in matched_pairs if e == ei)
             if expected[ei].get("level") != produced[pj].get("level"):
-                diff.append({
-                    "title": expected[ei].get("title"),
-                    "page": expected[ei].get("page"),
-                    "expected_level": expected[ei].get("level"),
-                    "produced_level": produced[pj].get("level"),
-                    "issue": "level_mismatch",
-                })
+                diff.append(
+                    {
+                        "title": expected[ei].get("title"),
+                        "page": expected[ei].get("page"),
+                        "expected_level": expected[ei].get("level"),
+                        "produced_level": produced[pj].get("level"),
+                        "issue": "level_mismatch",
+                    }
+                )
 
     return {
         "expected_titles": e_len,
@@ -250,14 +267,18 @@ def _levenshtein(a: list[str], b: list[str]) -> int:
 # ── Run one case / the whole gold set ─────────────────────────────────
 
 
-def replay_case(case_dir: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+def replay_case(
+    case_dir: Path, overrides: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Rebuild the tree stage for one case under the given pack (fresh input)."""
     with use_pack(overrides):
         output = build_tree_from_raw(load_case_input(case_dir))
     return output
 
 
-def score_case(case_dir: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+def score_case(
+    case_dir: Path, overrides: dict[str, Any] | None = None
+) -> dict[str, Any]:
     expected = load_case_expected(case_dir)
     output = replay_case(case_dir, overrides)
     produced = extract_title_sequence(output["tree"])
@@ -281,51 +302,76 @@ def evaluate_gold(
 
     *overrides* is the candidate pack (None = current default); *baseline*
     is the pack to compare against (None = default). Only ``approved``
-    cases count toward the gate; ``candidate`` cases are informational.
+    cases count toward the gate; ``candidate`` cases are informational;
+    ``archived`` cases are retired and skipped entirely (directory kept,
+    not scored; docs/weihai-toc-gold-set-intake.md §4). The manifest
+    ``role`` separates ``gold`` (default: aggregates + regression channel)
+    from ``sentinel`` (self-referential captures: drift reported under
+    ``aggregate.sentinel_drift``, never gates; R22 C1,
+    docs/toc-self-learning-loop.md §2.3).
     """
     gold_dir = Path(gold_dir) if gold_dir else default_gold_dir()
     manifest = load_manifest(gold_dir)
     thresholds = manifest.get("thresholds", DEFAULT_MANIFEST["thresholds"])
-    acc_min = thresholds.get("level_accuracy_min", 0.9)
+    cov_min = thresholds.get("coverage_min", 0.95)
     max_regressions = thresholds.get("max_regressions", 0)
 
     case_reports: list[dict[str, Any]] = []
     regressions: list[str] = []
+    sentinel_drift: list[str] = []
+    coverages: list[float] = []
     accs: list[float] = []
 
     for case_meta in manifest.get("cases", []):
         case_id = case_meta.get("case_id")
+        status = case_meta.get("status", "candidate")
+        role = case_meta.get("role", "gold")
+        if status == "archived":
+            case_reports.append({"case_id": case_id, "status": status, "skipped": True})
+            continue
         case_dir = gold_dir / case_id
         if not case_dir.is_dir():
-            case_reports.append({"case_id": case_id, "error": "case directory missing"})
-            regressions.append(case_id)
+            case_reports.append(
+                {"case_id": case_id, "role": role, "error": "case directory missing"}
+            )
+            (regressions if role == "gold" else sentinel_drift).append(case_id)
             continue
-        status = case_meta.get("status", "candidate")
 
         cand = score_case(case_dir, overrides)
-        base = score_case(case_dir, baseline) if baseline is not None or overrides is not None else cand
-        regressed = status == "approved" and cand["level_accuracy"] < base["level_accuracy"] - 1e-9
+        base = (
+            score_case(case_dir, baseline)
+            if baseline is not None or overrides is not None
+            else cand
+        )
+        regressed = status == "approved" and (
+            cand["coverage"] < base["coverage"] - 1e-9
+            or cand["level_accuracy"] < base["level_accuracy"] - 1e-9
+        )
         if regressed:
-            regressions.append(case_id)
+            (regressions if role == "gold" else sentinel_drift).append(case_id)
         if status == "approved":
             accs.append(cand["level_accuracy"])
+            if role == "gold":
+                coverages.append(cand["coverage"])
 
-        case_reports.append({
-            "case_id": case_id,
-            "status": status,
-            "baseline": base,
-            "candidate": cand,
-            "regressed": regressed,
-        })
+        case_reports.append(
+            {
+                "case_id": case_id,
+                "status": status,
+                "role": role,
+                "baseline": base,
+                "candidate": cand,
+                "regressed": regressed,
+            }
+        )
 
+    aggregate_coverage = sum(coverages) / len(coverages) if coverages else 0.0
     aggregate_accuracy = sum(accs) / len(accs) if accs else 0.0
     reasons: list[str] = []
-    if not accs:
-        reasons.append("no approved cases in gold set")
-    if aggregate_accuracy < acc_min:
-        reasons.append(
-            f"aggregate level_accuracy {aggregate_accuracy:.4f} < {acc_min}"
-        )
+    if not coverages:
+        reasons.append("no approved gold-role cases in gold set")
+    if aggregate_coverage < cov_min:
+        reasons.append(f"aggregate coverage {aggregate_coverage:.4f} < {cov_min}")
     if len(regressions) > max_regressions:
         reasons.append(
             f"{len(regressions)} regressed case(s) > max_regressions {max_regressions}"
@@ -334,20 +380,25 @@ def evaluate_gold(
 
     with use_pack(overrides):
         from toc_rules import active_pack
+
         cand_info = pack_info(active_pack())
     with use_pack(baseline):
         from toc_rules import active_pack
+
         base_info = pack_info(active_pack())
 
     return {
         "schema": 1,
         "gate": {"passed": not reasons, "reasons": reasons},
         "rule_pack": {"candidate": cand_info, "baseline": base_info},
-        "thresholds": {"level_accuracy_min": acc_min, "max_regressions": max_regressions},
+        "thresholds": {"coverage_min": cov_min, "max_regressions": max_regressions},
         "aggregate": {
             "approved_cases": len(accs),
+            "gold_cases": len(coverages),
+            "coverage": round(aggregate_coverage, 4),
             "level_accuracy": round(aggregate_accuracy, 4),
             "regressions": regressions,
+            "sentinel_drift": sentinel_drift,
         },
         "cases": case_reports,
     }

@@ -2,8 +2,9 @@
 
 Contract: docs/toc-self-learning-loop.md §2.2–2.3.  Public surface:
 
-- :func:`capture_case` / :func:`approve_case` / :func:`list_cases` — gold
-  corpus growth (capture -> human approval -> gate).
+- :func:`capture_case` / :func:`approve_case` / :func:`archive_case` /
+  :func:`list_cases` — gold corpus growth (capture -> human approval ->
+  gate; archived cases leave the gate while the directory stays).
 - :func:`score_case` / :func:`evaluate_gold` — replay + metrics + the
   zero-regression gate that every rule change must pass before it can take
   effect anywhere.
@@ -14,7 +15,7 @@ Contract: docs/toc-self-learning-loop.md §2.2–2.3.  Public surface:
 
 from __future__ import annotations
 
-from .capture import approve_case, capture_case, list_cases
+from .capture import archive_case, approve_case, capture_case, list_cases
 from .distill import OverrideRecord, approved_gold_doc_ids, distill
 from .score import (
     ALIGN_TITLE_LCS_MIN,
@@ -36,6 +37,7 @@ __all__ = [
     "align_and_score",
     "approve_case",
     "approved_gold_doc_ids",
+    "archive_case",
     "capture_case",
     "default_gold_dir",
     "distill",

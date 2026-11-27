@@ -26,7 +26,8 @@
   - **MUST（硬不变式）**: 违反即 validator 报错；gold 四本全部满足，未来规则
     变更也必须在 replay 后继续满足。
   - **REPORT（校准报告）**: 在四本语料上校准过的观察量；**不进 gold 门禁**。
-    门禁只由 `level_accuracy_min` 与 `max_regressions` 驱动（现状不变）。
+    门禁由 `coverage_min` 与 `max_regressions` 驱动（R22 C1；
+    level_accuracy 降为趋势指标，见 toc-self-learning-loop §2.3）。
 - 目录树的 `level` 是**推断结果**（viterbi 全局路径），不是文档声明；本标准评价
   的是推断出的结构是否自洽、可寻址、可挂接。
 
@@ -138,8 +139,8 @@ gold 四本的证据测试：`test_gold_cases_pass_the_standard_and_match_the_ba
 
 | 指标 | 定义 / 来源 | 年鉴 | 市志 | 正文 | 教程 | 档位 |
 |---|---|---|---|---|---|---|
-| coverage | 打分器：命中 gold 标题比例 | 1.0 | 1.0 | 1.0 | 1.0 | 门禁（acc 阈值连坐） |
-| level_accuracy | 打分器：对齐条目层级正确率 | 1.0 | 1.0 | 1.0 | 1.0 | 门禁 ≥0.9、零回归 |
+| coverage | 打分器：命中 gold 标题比例 | 1.0 | 1.0 | 1.0 | 1.0 | 硬门 ≥coverage_min（R22 C1） |
+| level_accuracy | 打分器：对齐条目层级正确率 | 1.0 | 1.0 | 1.0 | 1.0 | 趋势指标；gold role 零回归 |
 | level_jump_violations | 打分器同源（§3） | 3 | 43 | 3 | 0 | REPORT |
 | l1_share | L1 条目占比（压平哨兵） | 0.2383 | 0.0124 | 0.049 | 0.0057 | REPORT |
 | max_depth | 树最大层级 | 5 | 13 | 5 | 5 | REPORT |

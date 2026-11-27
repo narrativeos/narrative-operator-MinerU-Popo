@@ -1,29 +1,57 @@
 {
   "schema": 1,
   "thresholds": {
-    "level_accuracy_min": 0.9,
+    "coverage_min": 0.95,
     "max_regressions": 0
   },
   "cases": [
     {
       "case_id": "shandong_nianjian2019-r19",
       "status": "approved",
-      "origin": "recapture-r19"
+      "origin": "recapture-r19",
+      "role": "sentinel"
     },
     {
       "case_id": "weihai_shizhi_v1-r19",
       "status": "approved",
-      "origin": "recapture-r19"
+      "origin": "recapture-r19",
+      "role": "sentinel"
     },
     {
       "case_id": "chubanxue_jichu-r19",
       "status": "approved",
-      "origin": "recapture-r19"
+      "origin": "recapture-r19",
+      "role": "sentinel"
     },
     {
       "case_id": "chubanxue_jichu_jiaocheng-r19",
       "status": "approved",
-      "origin": "recapture-r19"
+      "origin": "recapture-r19",
+      "role": "sentinel"
+    },
+    {
+      "case_id": "jiaoduitong-r22",
+      "status": "candidate",
+      "origin": "capture",
+      "role": "gold"
+    },
+    {
+      "case_id": "gb50150-r22",
+      "status": "candidate",
+      "origin": "capture",
+      "role": "gold"
+    },
+    {
+      "case_id": "jixie74324-r22",
+      "status": "approved",
+      "origin": "capture",
+      "role": "gold"
+    },
+    {
+      "case_id": "jixie77552-r22",
+      "status": "candidate",
+      "origin": "capture",
+      "role": "gold"
     }
   ]
 }

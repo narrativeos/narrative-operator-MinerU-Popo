@@ -1,0 +1,2572 @@
+{
+  "entries": [
+    {
+      "title": "电气装置安装工程电气设备交接试验标准 Electric equipment installation engineeringstandard for hand-over test of electric equipment",
+      "level": 1,
+      "page": 1,
+      "node_id": "956edc10-5740-50d8-a76e-b74a6b49edc0"
+    },
+    {
+      "title": "中华人民共和国住房和城乡建设部公告",
+      "level": 1,
+      "page": 4,
+      "node_id": "e1d9cf2f-d2a3-58cc-a3cf-83f643e29142"
+    },
+    {
+      "title": "住房城乡建设部关于发布国家标准《电气装置安装工程电气设备交接试验标准》的公告",
+      "level": 1,
+      "page": 4,
+      "node_id": "8bb497e5-9cc0-5142-b1c9-7bb0095fc393"
+    },
+    {
+      "title": "前 言",
+      "level": 1,
+      "page": 5,
+      "node_id": "4c271bc7-d94e-57ad-b61b-9508f991ce01"
+    },
+    {
+      "title": "1 总 则",
+      "level": 2,
+      "page": 12,
+      "node_id": "d835fb14-50e1-5190-b245-03e03a43eb8b"
+    },
+    {
+      "title": "1.0.1 为适应电气装置安装工程电气设备",
+      "level": 3,
+      "page": 12,
+      "node_id": "1edc2765-cb6d-5edc-b0b0-2845e2ec2f36"
+    },
+    {
+      "title": "1.0.2 本标准适用于750kV",
+      "level": 3,
+      "page": 12,
+      "node_id": "98072735-f4da-58b7-bf7c-ec48b188b636"
+    },
+    {
+      "title": "1.0.3 继电保护、自动、远动、通信、测",
+      "level": 3,
+      "page": 12,
+      "node_id": "d076b613-c469-52d5-a22a-b5d6ab06b123"
+    },
+    {
+      "title": "1.0.4 电气装置安装工程电气设备交接试验",
+      "level": 3,
+      "page": 12,
+      "node_id": "a40aae97-495e-580b-b164-f2c3b37ccf71"
+    },
+    {
+      "title": "2 术",
+      "level": 2,
+      "page": 13,
+      "node_id": "309f90fa-0cbf-55e4-9f15-4c7d3cc079ab"
+    },
+    {
+      "title": "2.0.1 自动灭磁装置",
+      "level": 3,
+      "page": 13,
+      "node_id": "271bf492-1efb-581c-8ab6-3fdc4af4529a"
+    },
+    {
+      "title": "2.0.2 电磁式电压互感器",
+      "level": 3,
+      "page": null,
+      "node_id": "fb4f520d-bae6-55a3-9458-68824011e7c2"
+    },
+    {
+      "title": "2.0.3 电容式电压互感器",
+      "level": 3,
+      "page": 13,
+      "node_id": "14e2caa3-0ad9-50ca-8dfe-7eeaeb1e4025"
+    },
+    {
+      "title": "2.0.4 倒立式电流互感器",
+      "level": 3,
+      "page": 13,
+      "node_id": "c1a0ebb1-df25-52ce-b7ee-0276f4849da0"
+    },
+    {
+      "title": "2.0.5 自容式充油电缆",
+      "level": 3,
+      "page": 13,
+      "node_id": "d5b19edf-bef1-59b7-a652-81d065cac2d2"
+    },
+    {
+      "title": "2.0.6 耦合电容器",
+      "level": 3,
+      "page": 13,
+      "node_id": "69cc63c3-334e-5abb-94d9-b5fc145ca6ef"
+    },
+    {
+      "title": "2.0.7 电除尘器",
+      "level": 3,
+      "page": 13,
+      "node_id": "830f8d2d-ee71-5d1f-83fa-afcc649ccba0"
+    },
+    {
+      "title": "2.0.8 二次回路",
+      "level": 3,
+      "page": 13,
+      "node_id": "783ff6fe-4319-5bb1-b7a3-5112faef6a72"
+    },
+    {
+      "title": "2.0.9 馈电线路 feederline",
+      "level": 3,
+      "page": 13,
+      "node_id": "be6c25e4-84d9-5f37-9a91-3c8173f2e991"
+    },
+    {
+      "title": "2. 0. 1 0 大型接地装置 large-scalegroundingconnection",
+      "level": 2,
+      "page": 14,
+      "node_id": "eebc7fe0-b743-5213-8005-4442e758c14c"
+    },
+    {
+      "title": "3 基 本 规 定",
+      "level": 2,
+      "page": 15,
+      "node_id": "d1c5181c-5d2e-5146-9b0c-72d5271b7cd9"
+    },
+    {
+      "title": "3.0.1 电气设备应按本标准进行交流耐压试验，",
+      "level": 3,
+      "page": 15,
+      "node_id": "50a66b3b-0960-501e-8bc7-a4d56dc7eaca"
+    },
+    {
+      "title": "3.0.2 进行绝缘试验时，除制造厂装配的",
+      "level": 3,
+      "page": 15,
+      "node_id": "dc16aa91-ec92-56ef-8aed-0e82ce60e848"
+    },
+    {
+      "title": "3.0.3 油浸式变压器及电抗器的绝缘试验",
+      "level": 3,
+      "page": 15,
+      "node_id": "13eb2907-c817-592a-88b7-e9d9c1c3c7fb"
+    },
+    {
+      "title": "3.0.4 进行电气绝缘的测量和试验时，当",
+      "level": 3,
+      "page": 15,
+      "node_id": "e6a87d84-3dd6-5c45-a95c-3fd8bd32c292"
+    },
+    {
+      "title": "3.0.5 当电气设备的额定电压与实际使用",
+      "level": 3,
+      "page": 16,
+      "node_id": "61469732-9167-5550-bb9e-74bc472d3f72"
+    },
+    {
+      "title": "3.0.6 在进行与温度及湿度有关的各种试",
+      "level": 3,
+      "page": 16,
+      "node_id": "91b83768-1091-5295-8fe7-87a47f2ccfad"
+    },
+    {
+      "title": "3.0.7 本标准中所列的绝缘电阻测量，应",
+      "level": 3,
+      "page": 16,
+      "node_id": "0b65eeae-947c-579b-a252-0a20227be364"
+    },
+    {
+      "title": "3.0.8 多绕组设备进行绝缘试验时，非被",
+      "level": 3,
+      "page": 16,
+      "node_id": "e366402c-9755-5abf-9176-bbb37f48419f"
+    },
+    {
+      "title": "3.0.9 测量绝缘电阻时，采用兆欧表的电",
+      "level": 3,
+      "page": 16,
+      "node_id": "49ba53b0-423a-5b9a-9ea9-310365d78ea5"
+    },
+    {
+      "title": "3.0.10 本标准的高压试验方法，应按国家",
+      "level": 3,
+      "page": 17,
+      "node_id": "860718fe-7cd6-53f6-9fe1-db3a661c5223"
+    },
+    {
+      "title": "3.0.11 对进口设备的交接试验，应按合同",
+      "level": 3,
+      "page": 17,
+      "node_id": "98e57ee6-2e11-5336-ad1c-83a80353085f"
+    },
+    {
+      "title": "3.0.12 承受运行电压的在线监测装置，其",
+      "level": 3,
+      "page": 17,
+      "node_id": "66bd2c31-b080-5781-ac5b-114f0a034ce0"
+    },
+    {
+      "title": "3.0.13 特殊进线设备的交接试验宜在与周",
+      "level": 3,
+      "page": 17,
+      "node_id": "40196995-1420-5d10-92e8-662f49cc3974"
+    },
+    {
+      "title": "3.0.14 技术难度大、需要特殊的试验设备",
+      "level": 3,
+      "page": 17,
+      "node_id": "2bbed3f3-1abd-520c-a357-0c9d3ccb7044"
+    },
+    {
+      "title": "4 同步发电机及调相机",
+      "level": 2,
+      "page": 18,
+      "node_id": "b0f06ba1-a7d5-5232-b651-81afac8d0297"
+    },
+    {
+      "title": "4.0.1 容量6000kW",
+      "level": 3,
+      "page": 18,
+      "node_id": "2a7142a5-0f78-59da-8250-8ab9a67db357"
+    },
+    {
+      "title": "4.0.2 各类同步发电机及调相机的交接试",
+      "level": 3,
+      "page": 19,
+      "node_id": "0bed007e-a8a2-5f5c-93c1-a0edc5561855"
+    },
+    {
+      "title": "4.0.3 测量定子绕组的绝缘电阻和吸收比",
+      "level": 3,
+      "page": 19,
+      "node_id": "3f93cf4d-8f78-5136-bf63-e71793f7e5ba"
+    },
+    {
+      "title": "4.0.4 测量定子绕组的直流电阻，应符合下列规定",
+      "level": 3,
+      "page": 20,
+      "node_id": "6b9ebfe1-7365-593f-8abb-16886ef32565"
+    },
+    {
+      "title": "4.0.5 定",
+      "level": 3,
+      "page": 20,
+      "node_id": "7fd3aaf9-5f32-59f2-a87d-aeff95fb41ad"
+    },
+    {
+      "title": "4.0.6 定子绕组交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 21,
+      "node_id": "584c083b-2138-5ae4-a4fb-9a1af545cfb2"
+    },
+    {
+      "title": "4.0.7 测量转子绕组的绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 21,
+      "node_id": "ccb3cff8-3223-5e3c-8ace-71c9bead2ff2"
+    },
+    {
+      "title": "4.0.8 测量转子绕组的直流电阻，应符合下列规定",
+      "level": 3,
+      "page": 22,
+      "node_id": "6f54d698-a3d8-5f57-902c-cc6be5e0a4d5"
+    },
+    {
+      "title": "4.0.9 转子绕组交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 22,
+      "node_id": "b4c38108-31d6-5bfa-9768-a2e3be939af4"
+    },
+    {
+      "title": "4.0.10 测量发电机和励磁机的励磁回路连",
+      "level": 3,
+      "page": 22,
+      "node_id": "c78776d9-ad79-5dc1-8563-02e72ebad7c6"
+    },
+    {
+      "title": "4.0.11 发电机和励磁机的励磁回路连同所",
+      "level": 3,
+      "page": 22,
+      "node_id": "9483cdc8-5e11-5792-9c26-086eaaff15ec"
+    },
+    {
+      "title": "4.0.12 测量发电机、励磁机的绝缘轴承和",
+      "level": 3,
+      "page": 23,
+      "node_id": "93982ee6-e1e7-56f8-9a76-1125f0a9937e"
+    },
+    {
+      "title": "4.0.13 测量埋入式测温计的绝缘电阻并检",
+      "level": 3,
+      "page": 23,
+      "node_id": "441d1654-efdb-58e9-bd73-b35d19c564e8"
+    },
+    {
+      "title": "4.0.14 发电机励磁回路的自动灭磁装置试",
+      "level": 3,
+      "page": 23,
+      "node_id": "71e6a5c2-fd59-5e9b-96b9-42615b4b3d1d"
+    },
+    {
+      "title": "4.0.15 测量转子绕组的交流阻抗和功率损",
+      "level": 3,
+      "page": 23,
+      "node_id": "48f2a381-65d0-545d-aea9-4a01ab1821ca"
+    },
+    {
+      "title": "4.0.16 测量三相短路特性曲线，应符合下列规定",
+      "level": 3,
+      "page": 23,
+      "node_id": "fc8d39ad-387c-5d82-ad19-5fd69810601d"
+    },
+    {
+      "title": "4.0.17 测量空载特性曲线，应符合下列规定",
+      "level": 3,
+      "page": 24,
+      "node_id": "60554fb1-3b7f-5def-a037-34ae388d5ba6"
+    },
+    {
+      "title": "4.0.18 测量发电机空载额定电压下灭磁时",
+      "level": 3,
+      "page": 24,
+      "node_id": "8b3d1721-e734-534d-abe3-2b7541351b22"
+    },
+    {
+      "title": "4.0.19 测量发电机定子残压，应符合下列规定",
+      "level": 3,
+      "page": 24,
+      "node_id": "f0de34ee-8580-556a-9d2f-3dbad0d77dbe"
+    },
+    {
+      "title": "4.0.20 测量发电机的相序，应与电网相序一致",
+      "level": 3,
+      "page": 24,
+      "node_id": "7bdbff8f-82d7-5a2a-b842-81ac1c5806f1"
+    },
+    {
+      "title": "4.0.21 测量轴电压，应符合下列规定",
+      "level": 3,
+      "page": 24,
+      "node_id": "54502e52-1ee2-5764-8706-77aa6b77d78d"
+    },
+    {
+      "title": "4. 0. 22 定子绕组端部动态特性测试，应符合下列规定 :",
+      "level": 3,
+      "page": 25,
+      "node_id": "7c70c74c-3e2c-587e-b68e-16f52fef69ce"
+    },
+    {
+      "title": "4. 0. 23 定子绕组端部手包绝缘施加直流电压测量，应符合下列规 定 :",
+      "level": 3,
+      "page": 25,
+      "node_id": "3d312f0e-734f-50fd-b41b-d578194cc1c0"
+    },
+    {
+      "title": "4.0.24 转子通风试验方法和限值应按现行",
+      "level": 4,
+      "page": 25,
+      "node_id": "ba25bbd4-e841-5ea8-87e9-ae1800ee6664"
+    },
+    {
+      "title": "4.0.25 水流量试验方法和限值应按现行行",
+      "level": 4,
+      "page": 26,
+      "node_id": "e53163b9-55b4-5a17-8ba7-f67ca9edda14"
+    },
+    {
+      "title": "5 直 流 电 机",
+      "level": 2,
+      "page": 27,
+      "node_id": "14f076d1-b346-5d52-bb8e-a4f531db3f3e"
+    },
+    {
+      "title": "5.0.1 直流电机的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 27,
+      "node_id": "f719f545-54f0-538f-890e-b402e82eb104"
+    },
+    {
+      "title": "5.0.2 各类直流电机的交接试验项目应符合下列规定",
+      "level": 3,
+      "page": 27,
+      "node_id": "687a255d-ab95-5a3d-add5-9cc096f0f226"
+    },
+    {
+      "title": "5.0.3 测量励磁绕组和电枢的绝缘电阻值",
+      "level": 3,
+      "page": 27,
+      "node_id": "b5c2c0c6-605a-504e-ba29-2919dd58271c"
+    },
+    {
+      "title": "5.0.4 测量励磁绕组的直流电阻值，与出",
+      "level": 3,
+      "page": 27,
+      "node_id": "745dd98e-6e2b-5dd2-9222-656ed25327fd"
+    },
+    {
+      "title": "5.0.5 励磁绕组对外壳和电枢绕组对轴的",
+      "level": 3,
+      "page": 27,
+      "node_id": "6875f81e-17b9-5f40-abfa-d6336eabc6c5"
+    },
+    {
+      "title": "5.0.6 测量励磁可变电阻器的直流电阻值",
+      "level": 3,
+      "page": 28,
+      "node_id": "adf368a3-20ee-579c-9b92-b22076cc4d41"
+    },
+    {
+      "title": "5.0.7 测量励磁回路连同所有连接设备的",
+      "level": 3,
+      "page": 28,
+      "node_id": "15e931a7-17ab-5670-a0d4-2099ed6997b0"
+    },
+    {
+      "title": "5.0.8 励磁回路连同所有连接设备的交流",
+      "level": 3,
+      "page": 28,
+      "node_id": "7b80432e-5344-5dfd-afc1-454c9204fee7"
+    },
+    {
+      "title": "5.0.9 检查电机绕组的极性及其连接，应正确",
+      "level": 3,
+      "page": 28,
+      "node_id": "40dcd2c0-0258-50a1-8f42-58dd8c891d3f"
+    },
+    {
+      "title": "5.0.10 电机电刷磁场中性位置检查，应符合下列规定",
+      "level": 3,
+      "page": 28,
+      "node_id": "98275ae9-42c6-5c28-aad0-626bd425bfa3"
+    },
+    {
+      "title": "5.0.11 测录直流发电机的空载特性和以转",
+      "level": 3,
+      "page": 28,
+      "node_id": "94e8b231-1117-5250-81a6-8b1856b0b8a1"
+    },
+    {
+      "title": "5.0.12 直流电动机的空转检查和空载电流",
+      "level": 3,
+      "page": 28,
+      "node_id": "94a7122a-6faf-5b4e-8402-49b9f8b6d080"
+    },
+    {
+      "title": "6 中频发电机",
+      "level": 2,
+      "page": 29,
+      "node_id": "6e824e30-b2ab-57c6-ab0b-895497851c6e"
+    },
+    {
+      "title": "6.0.1 中频发电机的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 29,
+      "node_id": "256596c5-c119-5e75-9af6-89b4995ae290"
+    },
+    {
+      "title": "6.0.2 测量绕组的绝缘电阻值，不应低于",
+      "level": 3,
+      "page": 29,
+      "node_id": "066a1caf-bc4a-5390-bf14-3167435bca87"
+    },
+    {
+      "title": "6.0.3 测量绕组的直流电阻，应符合下列规定",
+      "level": 3,
+      "page": 29,
+      "node_id": "256dad93-cc4a-58ee-b283-80425d5506ca"
+    },
+    {
+      "title": "6.0.4 绕",
+      "level": 3,
+      "page": 29,
+      "node_id": "0f5824df-00d6-56ca-8f0f-2849ff63468a"
+    },
+    {
+      "title": "6.0.5 测录空载特性曲线，应符合下列规定",
+      "level": 3,
+      "page": 29,
+      "node_id": "f7d0d7eb-988a-563e-afe1-98657adaccc4"
+    },
+    {
+      "title": "6.0.6 测量相序，电机出线端子标号应与相序一致。",
+      "level": 3,
+      "page": 29,
+      "node_id": "29566a32-07ad-5b09-b13f-919bedd63396"
+    },
+    {
+      "title": "6.0.7 测量检温计绝缘电阻并检查是否完",
+      "level": 3,
+      "page": 29,
+      "node_id": "1510fc09-afbc-577c-9aff-ac884b0665ab"
+    },
+    {
+      "title": "7 交流电动机",
+      "level": 2,
+      "page": 30,
+      "node_id": "8efe24f3-1254-5267-820f-9407bf782831"
+    },
+    {
+      "title": "7.0.1 交流电动机的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 30,
+      "node_id": "8aaec74a-19f9-5d9b-b9ee-4bd492e85c47"
+    },
+    {
+      "title": "7.0.2 电压1000V",
+      "level": 3,
+      "page": 30,
+      "node_id": "d91ed2d1-3886-5623-896b-b91392308766"
+    },
+    {
+      "title": "7.0.3 测量绕组的绝缘电阻和吸收比，应",
+      "level": 3,
+      "page": 30,
+      "node_id": "5c1a0a47-4396-57c0-bd58-ba3be858b755"
+    },
+    {
+      "title": "7.0.4 测量绕组的直流电阻，应符合下列规定",
+      "level": 3,
+      "page": 31,
+      "node_id": "5bbcbad1-2992-50c5-be75-8e5214853f2a"
+    },
+    {
+      "title": "7.0.5 定",
+      "level": 3,
+      "page": 31,
+      "node_id": "4a91e3a2-f72c-54e5-b564-12559b81991d"
+    },
+    {
+      "title": "7.0.7 绕线式电动机的转子绕组交流耐压试验电压，",
+      "level": 3,
+      "page": 31,
+      "node_id": "f9704688-66bc-57bd-a7e1-2f0f0e72c36e"
+    },
+    {
+      "title": "7.0.8 同步电动机转子绕组的交流耐压试",
+      "level": 3,
+      "page": 32,
+      "node_id": "b7695186-8834-5448-9d26-c14801e7030b"
+    },
+    {
+      "title": "7.0.9 可变电阻器、起动电阻器、灭磁电",
+      "level": 3,
+      "page": 32,
+      "node_id": "f7e56f5b-edbe-571e-869c-8fe91ed036e1"
+    },
+    {
+      "title": "7.0.10 测量可变电阻器、起动电阻器、灭",
+      "level": 3,
+      "page": 32,
+      "node_id": "97190a9c-7d0d-5721-b97f-90efe876dcaa"
+    },
+    {
+      "title": "7.0.11 测量电动机轴承的绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 32,
+      "node_id": "2ddb2395-78c9-5e6c-857a-a42c4fa5e309"
+    },
+    {
+      "title": "7.0.12 检查定子绕组的极性及其连接的正确性，",
+      "level": 3,
+      "page": 32,
+      "node_id": "73e7f9b2-781a-579a-952a-ea68d0b15578"
+    },
+    {
+      "title": "7.0.13 电动机空载转动检查和空载电流测",
+      "level": 3,
+      "page": 32,
+      "node_id": "1d117348-e8aa-5c66-8dee-384017ed5be6"
+    },
+    {
+      "title": "8 电力变压器",
+      "level": 2,
+      "page": 33,
+      "node_id": "68d379c0-2d47-5af6-8014-54e83097e27b"
+    },
+    {
+      "title": "8.0.1 电力变压器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 33,
+      "node_id": "5d2c53b7-4ba8-5dca-926a-4b3f1b73f2d4"
+    },
+    {
+      "title": "8.0.2 各类变压器试验项目应符合下列规定",
+      "level": 3,
+      "page": 33,
+      "node_id": "7cf6e673-7746-5990-97e3-a2d2d2bbdafa"
+    },
+    {
+      "title": "8.0.3 油浸式变压器中绝缘油及",
+      "level": 3,
+      "page": 34,
+      "node_id": "99d35703-b8c6-5798-a210-2a24f14d6591"
+    },
+    {
+      "title": "8.0.4 测量绕组连同套管的直流电阻，应",
+      "level": 3,
+      "page": 35,
+      "node_id": "704a5a05-61d9-5c20-8d23-092d738ccfb5"
+    },
+    {
+      "title": "8.0.5 检查所有分接的电压比，应符合下列规定",
+      "level": 3,
+      "page": 35,
+      "node_id": "4c242b32-04a2-5207-af2e-295035faad67"
+    },
+    {
+      "title": "8.0.6 检查变压器的三相接线组别和单相",
+      "level": 3,
+      "page": 36,
+      "node_id": "f7e23fa7-863e-5458-8b89-a1b077150ae7"
+    },
+    {
+      "title": "8.0.7 测量铁心及夹件的绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 36,
+      "node_id": "af967fb9-9925-5944-b1e2-90a7b007eadb"
+    },
+    {
+      "title": "8.0.8 非纯瓷套管的试验，应按本标准第",
+      "level": 3,
+      "page": 36,
+      "node_id": "ad08b925-8730-57ab-a8b6-24703b3cc593"
+    },
+    {
+      "title": "8.0.9 有载调压切换装置的检查和试验，",
+      "level": 3,
+      "page": 36,
+      "node_id": "2bdc06b5-1fd2-511c-95a6-7d5f64ce4e4b"
+    },
+    {
+      "title": "8.0.10 测量绕组连同套管的绝缘电阻、吸",
+      "level": 3,
+      "page": 37,
+      "node_id": "d32dff7b-4a27-545c-9fe3-df4e1cfd4c44"
+    },
+    {
+      "title": "8.0.11 测量绕组连同套管的介质损耗因数",
+      "level": 3,
+      "page": 38,
+      "node_id": "6410208f-3436-533a-a265-b01d05c5f0fd"
+    },
+    {
+      "title": "8.0.12 变压器绕组变形试验，应符合下列规定",
+      "level": 3,
+      "page": 38,
+      "node_id": "ad5085c2-44c2-50c5-992c-117ac2a1c90e"
+    },
+    {
+      "title": "8.0.13 绕组连同套管的交流耐压试验，应",
+      "level": 3,
+      "page": 38,
+      "node_id": "eac89c50-5d32-533b-b053-2013dac4e9bf"
+    },
+    {
+      "title": "8.0.1 电力变压器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 33,
+      "node_id": "1fa00cc9-7337-56a4-80b2-21e7661879c1"
+    },
+    {
+      "title": "8.0.15 额定电压下的冲击合闸试验，应符合下列规定",
+      "level": 3,
+      "page": 39,
+      "node_id": "5b22551e-b08a-5412-8d6b-51128620ebd0"
+    },
+    {
+      "title": "8.0.16 检查变压器的相位，应与电网相位一致",
+      "level": 3,
+      "page": 40,
+      "node_id": "72257b25-0ce3-54d5-8c31-53c4416aed3b"
+    },
+    {
+      "title": "8.0.17 测量噪声 ， 应符合下列规定",
+      "level": 3,
+      "page": 40,
+      "node_id": "8c6aca45-94a4-5af0-a241-2be7cc0334c2"
+    },
+    {
+      "title": "9 电抗器及消弧线圈",
+      "level": 2,
+      "page": 41,
+      "node_id": "58adca40-6c1d-55eb-90a3-cab81d14f300"
+    },
+    {
+      "title": "9.0.1 电抗器及消弧线圈的试验项目，应",
+      "level": 3,
+      "page": 41,
+      "node_id": "acdfc8f1-ba1a-539e-a2f5-58d43dbf91bd"
+    },
+    {
+      "title": "9.0.2 各类电抗器和消弧线圈试验项目，",
+      "level": 3,
+      "page": 41,
+      "node_id": "29bf8d8f-b506-57f2-949d-b3b0ab252d92"
+    },
+    {
+      "title": "9.0.3 测量绕组连同套管的直流电阻，应",
+      "level": 3,
+      "page": 41,
+      "node_id": "c7ac6ff5-942a-55b2-bc3b-1716450fc459"
+    },
+    {
+      "title": "9.0.4 测量绕组连同套管的绝缘电阻、吸",
+      "level": 3,
+      "page": 42,
+      "node_id": "207abe23-211f-5433-9831-9b62cb629bf4"
+    },
+    {
+      "title": "9.0.5 测量绕组连同套管的介质损耗因数",
+      "level": 3,
+      "page": 42,
+      "node_id": "1d4b0476-a0df-5797-b55b-4f8a004c2216"
+    },
+    {
+      "title": "9.0.6 绕组连同套管的交流耐压试验，应",
+      "level": 3,
+      "page": 42,
+      "node_id": "c15c8ddc-459b-5a96-8bcb-5fe167c4d137"
+    },
+    {
+      "title": "9.0.7 测量与铁心绝缘的各紧固件的绝缘",
+      "level": 3,
+      "page": 42,
+      "node_id": "a16c5ce4-c4b3-5068-b30f-25a3ee39a05d"
+    },
+    {
+      "title": "9.0.8 绝缘油的试验，应符合本标准第1",
+      "level": 3,
+      "page": 42,
+      "node_id": "fdda67e8-461c-55a0-b615-d03805d854e8"
+    },
+    {
+      "title": "9.0.9 非纯瓷套管的试验，应符合本标准",
+      "level": 3,
+      "page": 42,
+      "node_id": "47aed8b5-f6c0-58e8-bf2e-2c5ad3a47910"
+    },
+    {
+      "title": "9.0.1 电抗器及消弧线圈的试验项目，应",
+      "level": 3,
+      "page": 41,
+      "node_id": "aae359cc-f181-57ac-800b-5ddd38cf6d5b"
+    },
+    {
+      "title": "9.0.11 测量噪声应符合本标准第8.0.",
+      "level": 3,
+      "page": 42,
+      "node_id": "3405baf6-2399-572a-a68a-84d4e907b62a"
+    },
+    {
+      "title": "9.0.12 电压等级为330kV",
+      "level": 3,
+      "page": 42,
+      "node_id": "a39f6c53-8998-5559-afaf-e645c1f8bf09"
+    },
+    {
+      "title": "9.0.13 电压等级为330kV",
+      "level": 3,
+      "page": 42,
+      "node_id": "ab5067da-1af3-5929-87fe-0b74f6ef786e"
+    },
+    {
+      "title": "1 0 互 感 器",
+      "level": 2,
+      "page": 43,
+      "node_id": "ec3e2f1a-68a0-5e99-bf1b-48ca2f2a3109"
+    },
+    {
+      "title": "10.0.1 互感器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 43,
+      "node_id": "201fe2c1-b177-54cf-b466-68b002a682d5"
+    },
+    {
+      "title": "10.0.2 各类互感器的交接试验项目，应符合下列规定",
+      "level": 3,
+      "page": 43,
+      "node_id": "0aacf845-a112-569a-a0dc-8b7bf2966b59"
+    },
+    {
+      "title": "10.0.3 测量绕组的绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 44,
+      "node_id": "5e07226c-b129-5d66-8a43-ef4de77a92dc"
+    },
+    {
+      "title": "10.0.4 电压等级",
+      "level": 3,
+      "page": 44,
+      "node_id": "b6ff76db-fad5-5d02-8c10-0b54ca2a71f9"
+    },
+    {
+      "title": "10.0.5 互感器的局部放电测量，应符合下列规定",
+      "level": 3,
+      "page": 45,
+      "node_id": "099f8b4d-7b65-501d-a5a4-ee82b087f48a"
+    },
+    {
+      "title": "10.0.7 绝缘介质性能试验，应符合下列规定",
+      "level": 3,
+      "page": 46,
+      "node_id": "37730609-187a-58c7-8f01-6c92777327d5"
+    },
+    {
+      "title": "10.0.8 绕组直流电阻测量，应符合下列规定",
+      "level": 3,
+      "page": 47,
+      "node_id": "d6482efb-fbff-5043-b4a8-16b47d1012a4"
+    },
+    {
+      "title": "10.0.9 检查互感器的接线绕组组别和极性",
+      "level": 3,
+      "page": 47,
+      "node_id": "16071c1a-6600-5827-9dcc-a798f7ac09c0"
+    },
+    {
+      "title": "10.0.10 互感器误差及变比测量，应符合下列规定",
+      "level": 3,
+      "page": 47,
+      "node_id": "014c9662-5e65-5422-952c-e7a97469c022"
+    },
+    {
+      "title": "10.0.11 测量电流互感器的励磁特性曲线，",
+      "level": 3,
+      "page": 47,
+      "node_id": "fed32a2d-c61f-583a-a92c-916cff2ef8c5"
+    },
+    {
+      "title": "10.0.12 电磁式电压互感器的励磁曲线测量",
+      "level": 3,
+      "page": 48,
+      "node_id": "a5e56536-0779-5ec5-846f-260ca362cae6"
+    },
+    {
+      "title": "10.0.13 电容式电压互感器（CVT）检测",
+      "level": 3,
+      "page": 48,
+      "node_id": "cf1e8dae-9d69-5ace-9825-39055d83a69f"
+    },
+    {
+      "title": "10.0.14 密封性能检查，应符合下列规定",
+      "level": 3,
+      "page": 49,
+      "node_id": "6a454703-6174-54b0-82ab-c75ea41e6f8d"
+    },
+    {
+      "title": "11 真空断路器",
+      "level": 2,
+      "page": 50,
+      "node_id": "7ca55f0a-4ad7-53f3-8f91-3f754ede1c26"
+    },
+    {
+      "title": "11.0.1 真空断路器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 50,
+      "node_id": "da915e17-5120-5598-9ae7-01506f0e6f6d"
+    },
+    {
+      "title": "11.0.2 整体绝缘电阻值测量，应符合制造厂规定。",
+      "level": 3,
+      "page": 50,
+      "node_id": "184d74cd-679a-5fe3-a3c2-7dbd5227e53a"
+    },
+    {
+      "title": "11.0.3 测量每相导电回路的电阻值，应符合下列规定",
+      "level": 3,
+      "page": 50,
+      "node_id": "9bd9e73c-ddea-58da-8b82-297cf31a3df2"
+    },
+    {
+      "title": "11.0.4 交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 50,
+      "node_id": "6914f29c-471d-55a2-91b4-b5815a15373b"
+    },
+    {
+      "title": "11.0.5 测量断路器主触头的分、合闸时间",
+      "level": 3,
+      "page": 51,
+      "node_id": "9078eaa2-8d77-5677-a575-69646ab30d67"
+    },
+    {
+      "title": "11.0.6 测量分、合闸线圈及合闸接触器线",
+      "level": 3,
+      "page": 51,
+      "node_id": "d9001f48-7a6d-5491-b88c-2373736a33d9"
+    },
+    {
+      "title": "11.0.7 断路器操动机构（不包括液压操作",
+      "level": 3,
+      "page": 51,
+      "node_id": "2534fc0e-2fa7-5972-afa2-e6970ca05870"
+    },
+    {
+      "title": "12 六氟化硫断路器",
+      "level": 2,
+      "page": 52,
+      "node_id": "44b4640b-4184-5a6a-b775-9c9857e44c97"
+    },
+    {
+      "title": "12.0.1 六氟化硫",
+      "level": 3,
+      "page": 52,
+      "node_id": "0c287482-537e-59dc-9f29-fdbebcf8b7cf"
+    },
+    {
+      "title": "12.0.2 测量整体绝缘电阻值，应符合产品",
+      "level": 3,
+      "page": 52,
+      "node_id": "dac2789c-ec1f-5f16-9c71-8c45930eafbd"
+    },
+    {
+      "title": "12.0.3 每相导电回路的电阻值测量，",
+      "level": 3,
+      "page": 52,
+      "node_id": "e978542a-3b48-52e7-b2f4-7a7d532e3a83"
+    },
+    {
+      "title": "12.0.4 交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 52,
+      "node_id": "7885981a-d9e0-5aa5-8d14-941d683493b6"
+    },
+    {
+      "title": "12.0.5 断路器均压电容器的试验，应符合下列规定",
+      "level": 3,
+      "page": 53,
+      "node_id": "bf8da11c-7f0d-52e8-85f4-89dab13db423"
+    },
+    {
+      "title": "12.0.6 测量断路器的分、合闸时间，应符合下列规定",
+      "level": 3,
+      "page": 53,
+      "node_id": "af3552ce-f2a2-5cd4-a6e4-36690db38590"
+    },
+    {
+      "title": "12.0.7 测量断路器的分、合闸速度，应符合下列规定",
+      "level": 3,
+      "page": 53,
+      "node_id": "98eb8aab-d523-5b45-9551-433207d59c00"
+    },
+    {
+      "title": "12.0.8 测量断路器主、辅触头三相及同相",
+      "level": 3,
+      "page": 53,
+      "node_id": "f8f47300-c6e8-5dbe-a831-bf3bf7e66034"
+    },
+    {
+      "title": "12.0.9 测量断路器合闸电阻的投入时间及电阻值，",
+      "level": 3,
+      "page": 53,
+      "node_id": "db654d52-5d82-539c-a744-ab472a10e20f"
+    },
+    {
+      "title": "12.0.1 六氟化硫",
+      "level": 3,
+      "page": 52,
+      "node_id": "28a98177-c51b-582e-bcc5-6f7649a8120c"
+    },
+    {
+      "title": "12.0.11 断路器操动机构（不包括永磁操作",
+      "level": 3,
+      "page": 53,
+      "node_id": "7427c639-b0d0-53ea-9736-2f2a5284c1f2"
+    },
+    {
+      "title": "12.0.12 套管式电流互感器的试验，应按本",
+      "level": 3,
+      "page": 53,
+      "node_id": "f382a591-13e3-5132-aeed-5693f2c805ca"
+    },
+    {
+      "title": "12.0.1 六氟化硫",
+      "level": 3,
+      "page": 52,
+      "node_id": "5eade4e4-056d-5745-98a7-da95b0eb6171"
+    },
+    {
+      "title": "1 2. 0. 1 4 密封试验 ， 应符合下列规定 :",
+      "level": 1,
+      "page": 54,
+      "node_id": "6f0f7ec4-296c-52ea-87a1-4cd17f3b690e"
+    },
+    {
+      "title": "13 六氟化硫封闭式组合电器",
+      "level": 2,
+      "page": 55,
+      "node_id": "e7226108-ece7-584a-ab14-3a4c3c2ceb11"
+    },
+    {
+      "title": "13.0.1 六氟化硫封闭式组合电器的试验项",
+      "level": 3,
+      "page": 55,
+      "node_id": "32dc9951-8759-5c68-a6f5-a6abf8899aa5"
+    },
+    {
+      "title": "13.0.2 测量主回路的导电电阻值，应符合下列规定",
+      "level": 3,
+      "page": 55,
+      "node_id": "7c879ca8-969e-5ea5-bd9e-fd78e713f81e"
+    },
+    {
+      "title": "13.0.3 封闭式组合电器内各元件的试验，",
+      "level": 3,
+      "page": 55,
+      "node_id": "5f3e975c-4701-5853-bdb3-fbf949cc3508"
+    },
+    {
+      "title": "13.0.4 密封性试验，应符合下列规定",
+      "level": 3,
+      "page": 55,
+      "node_id": "bfa9bec0-2a6e-5884-ba6f-09bde6beb348"
+    },
+    {
+      "title": "13.0.5 测量六氟化硫气体含水量，应符合下列规定",
+      "level": 3,
+      "page": 56,
+      "node_id": "36b97e40-24e4-5cb4-a822-a411d7a25fcc"
+    },
+    {
+      "title": "13.0.6 交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 56,
+      "node_id": "80692195-5ed2-5653-b81d-6a481061c88a"
+    },
+    {
+      "title": "13.0.7 组合电器的操动试验，应符合下列规定",
+      "level": 3,
+      "page": 56,
+      "node_id": "c158191f-6aa8-5e34-b10a-ddab1d6253ff"
+    },
+    {
+      "title": "13.0.8 气体密度继电器、压力表和压力动",
+      "level": 3,
+      "page": 56,
+      "node_id": "355d0ac3-ef70-5b41-9f58-0858cfce80d0"
+    },
+    {
+      "title": "14 隔离开关、负荷开关及高压熔断器",
+      "level": 2,
+      "page": 57,
+      "node_id": "2437a8f5-0789-579e-8ed8-cb426f5e390b"
+    },
+    {
+      "title": "14. 0. 2 测量绝缘电阻，应符合下列规定 :",
+      "level": 3,
+      "page": 57,
+      "node_id": "2ece5b1d-a4ca-58e3-a9c6-a3f78af4830b"
+    },
+    {
+      "title": "14.0.3 测量高压限流熔丝管熔丝的直流电",
+      "level": 4,
+      "page": 57,
+      "node_id": "4243a508-b54c-5f1c-b08c-4fb9ae148c05"
+    },
+    {
+      "title": "14.0.4 测量负荷开关导电回路的电阻值，",
+      "level": 4,
+      "page": 57,
+      "node_id": "a63a582e-8e2a-54e2-8a6b-5b0023c694d9"
+    },
+    {
+      "title": "14.0.5 交流耐压试验，应符合下列规定",
+      "level": 4,
+      "page": 57,
+      "node_id": "2287018b-8eac-52fd-bb7e-24b226563ec7"
+    },
+    {
+      "title": "14.0.6 检查操动机构线圈的最低动作电压，",
+      "level": 4,
+      "page": 58,
+      "node_id": "bd4d92d2-4959-516f-907d-45f1345bd4b3"
+    },
+    {
+      "title": "14. 0. 7 操动机构的试验，应符合下列规定 :",
+      "level": 3,
+      "page": 58,
+      "node_id": "57f0fe22-c4d6-5f1e-a670-c4eb4faa1412"
+    },
+    {
+      "title": "1 5 套 管",
+      "level": 2,
+      "page": 59,
+      "node_id": "b7ef34b4-6ee5-5a76-9078-62016704771b"
+    },
+    {
+      "title": "15.0.1 套管的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 59,
+      "node_id": "23241408-be4e-5db1-b745-0fd7f24f9263"
+    },
+    {
+      "title": "15.0.2 测量绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 59,
+      "node_id": "532bfa8c-266b-55f9-b82f-7a9a2238d784"
+    },
+    {
+      "title": "15.0.3 测量20kV",
+      "level": 3,
+      "page": 59,
+      "node_id": "e0939fb8-7f97-5ede-a78b-4ec9fdc22266"
+    },
+    {
+      "title": "15. 0. 4 交流耐压试验，应符合下列规定 :",
+      "level": 3,
+      "page": 60,
+      "node_id": "4e928fa6-ad29-5601-b488-0a657d97664c"
+    },
+    {
+      "title": "15. 0. 5 绝缘油的试验，应符合下列规定 :",
+      "level": 3,
+      "page": 60,
+      "node_id": "64ae734a-92f1-59b2-8737-b5b7a1d9dbcd"
+    },
+    {
+      "title": "16 悬式绝缘子和支柱绝缘子",
+      "level": 2,
+      "page": 62,
+      "node_id": "d00ddfbc-edf1-559d-92ca-3114ab2d7224"
+    },
+    {
+      "title": "16.0.1 悬式绝缘子和支柱绝缘子的试验项",
+      "level": 3,
+      "page": 62,
+      "node_id": "d16172f2-9bf5-5fcc-adae-b65f7480d539"
+    },
+    {
+      "title": "16.0.2 测量绝缘电阻值，应符合下列规定",
+      "level": 3,
+      "page": 62,
+      "node_id": "e8523fc5-4f98-5051-9816-d0547ca6046a"
+    },
+    {
+      "title": "16.0.3 交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 62,
+      "node_id": "51c34127-3a6c-565c-a26b-b060c63e9c48"
+    },
+    {
+      "title": "17 电力电缆线路",
+      "level": 2,
+      "page": 63,
+      "node_id": "0cc2f164-f2dd-5819-a547-4678f4d5d04b"
+    },
+    {
+      "title": "17.0.1 电力电缆线路的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 63,
+      "node_id": "bdebb2fc-92ed-5826-838f-5b72d68486f1"
+    },
+    {
+      "title": "17.0.2 电力电缆线路交接试验，应符合下列规定",
+      "level": 3,
+      "page": 63,
+      "node_id": "13503e00-3954-5a7b-aca9-081133175998"
+    },
+    {
+      "title": "17. 0. 3 绝缘电阻测量，应符合下列规定 :",
+      "level": 3,
+      "page": 64,
+      "node_id": "c4ad870d-5a5f-5159-a6c5-a6fd35e74f50"
+    },
+    {
+      "title": "17. 0. 4 直流耐压试验及泄漏电流测量，应符合下列规定 :",
+      "level": 3,
+      "page": 64,
+      "node_id": "054c1096-f0c0-5c10-ae16-0d37b1c44b38"
+    },
+    {
+      "title": "17.0.5 交流耐压试验，应符合下列规定",
+      "level": 4,
+      "page": 65,
+      "node_id": "2625864e-baa6-55d9-b322-5c469f0fa994"
+    },
+    {
+      "title": "17.0.6 检查电缆线路的两端相位，应与电",
+      "level": 4,
+      "page": 66,
+      "node_id": "8118f402-2ad2-5a0d-8a31-befea4ee697f"
+    },
+    {
+      "title": "17.0.7 充油电缆的绝缘油试验项目和要求",
+      "level": 4,
+      "page": 66,
+      "node_id": "62d9ed35-926b-5d6b-9285-371a05fee182"
+    },
+    {
+      "title": "17.0.9 66kV",
+      "level": 4,
+      "page": 66,
+      "node_id": "e8d8bb8a-3750-5513-a6b2-c11e964a154c"
+    },
+    {
+      "title": "1 8 电 容 器",
+      "level": 2,
+      "page": 67,
+      "node_id": "927ee0a7-80b5-5722-ae9c-90da7da9177c"
+    },
+    {
+      "title": "18.0.1 电容器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 67,
+      "node_id": "73ef51a2-1c7e-55ce-b194-c87b5cd79994"
+    },
+    {
+      "title": "18.0.2 测量绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 67,
+      "node_id": "ba8aef28-487c-5a2f-807d-312099eae768"
+    },
+    {
+      "title": "18.0.4 电容测量 ， 应符合下列规定",
+      "level": 3,
+      "page": 67,
+      "node_id": "0e1b30b6-720e-5815-9e75-9d90ec639db7"
+    },
+    {
+      "title": "18.0.5 并联电容器的交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 68,
+      "node_id": "8fc0837a-248d-56a4-a246-a1caace1be28"
+    },
+    {
+      "title": "18.0.6 在电网额定电压下，对电力电容器",
+      "level": 3,
+      "page": 68,
+      "node_id": "aa072ffb-e4b8-51fd-9f5b-616ccd83cfde"
+    },
+    {
+      "title": "19 绝缘油和 \\mathrm { S F _ { 6 } } 气体",
+      "level": 2,
+      "page": 69,
+      "node_id": "a1c3b8e8-14f6-5b89-a0f9-96bf84a62fd7"
+    },
+    {
+      "title": "19.0.1 绝缘油的试验项目及标准，应符合",
+      "level": 3,
+      "page": 69,
+      "node_id": "106419a7-673a-5b6b-8a23-0d7c0ff0478b"
+    },
+    {
+      "title": "19.0.2 新油验收及充油电气设备的绝缘油",
+      "level": 3,
+      "page": 71,
+      "node_id": "d72c773c-6e3d-5d55-aed7-6795e002abf5"
+    },
+    {
+      "title": "19.0.3 当绝缘油需要进行混合时，在混合",
+      "level": 3,
+      "page": 71,
+      "node_id": "e2179d31-ced1-567c-88a6-08f071332da3"
+    },
+    {
+      "title": "20 避 雷 器",
+      "level": 2,
+      "page": 73,
+      "node_id": "29efb4d6-eb41-5b85-ab4c-e419e2f12cef"
+    },
+    {
+      "title": "20.0.1 金属氧化物避雷器的试验项目，应",
+      "level": 3,
+      "page": 73,
+      "node_id": "26ad3721-daa5-5be5-a864-d4aadd64efbe"
+    },
+    {
+      "title": "20.0.2 各类金属氧化物避雷器的交接试验项目，",
+      "level": 3,
+      "page": 73,
+      "node_id": "1ca766eb-22a7-5ad5-b99c-f5f968829c9f"
+    },
+    {
+      "title": "20.0.3 测量金属氧化物避雷器及基座绝缘电阻，",
+      "level": 3,
+      "page": 73,
+      "node_id": "8ad6a848-0877-5958-9805-6a325ea8cb5d"
+    },
+    {
+      "title": "20.0.4 测量金属氧化物避雷器的工频参考",
+      "level": 3,
+      "page": 74,
+      "node_id": "db5ea53e-8214-564b-83a2-79547fe02a0b"
+    },
+    {
+      "title": "20.0.5 测量金属氧化物避雷器直流参考电",
+      "level": 3,
+      "page": 74,
+      "node_id": "19ae02b3-15c3-5613-97df-2f5dc91f1c2c"
+    },
+    {
+      "title": "20.0.6 检查放电计数器的动作应可靠，避",
+      "level": 3,
+      "page": 74,
+      "node_id": "bdf4d2be-4def-56d5-abb4-6d15f3861a7b"
+    },
+    {
+      "title": "20.0.7 工频放电电压试验，应符合下列规定",
+      "level": 3,
+      "page": 74,
+      "node_id": "4760bec3-6d5f-53ed-9ee4-6f04da290807"
+    },
+    {
+      "title": "2 1 电 除 尘 器",
+      "level": 2,
+      "page": 75,
+      "node_id": "8a13b265-5eb0-55f5-873f-9fbe53547665"
+    },
+    {
+      "title": "21.0.1 电除尘器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 75,
+      "node_id": "776a9baf-fb5a-5ede-9f65-5026873e81ba"
+    },
+    {
+      "title": "21.0.2 电除尘整流变压器试验，应符合下列规定",
+      "level": 3,
+      "page": 75,
+      "node_id": "4b05fb0a-f353-59e4-b803-20f70652e821"
+    },
+    {
+      "title": "21.0.3 绝缘子、隔离开关及瓷套管的绝缘",
+      "level": 3,
+      "page": 76,
+      "node_id": "00df74a9-dec8-59e1-a685-915fe375de19"
+    },
+    {
+      "title": "21.0.4 电除尘器振打及加热装置的电气设",
+      "level": 3,
+      "page": 76,
+      "node_id": "a1ba7213-aad4-54b4-8ca6-06fc80a214b8"
+    },
+    {
+      "title": "21.0.5 测量电除尘器本体的接地电阻不应大于1Ω。",
+      "level": 3,
+      "page": 76,
+      "node_id": "6ebbbe62-3636-50d2-b8e1-9a03d693bb29"
+    },
+    {
+      "title": "21. 0. 6 空载升压试验，应符合下列规定 :",
+      "level": 3,
+      "page": 76,
+      "node_id": "06bf531a-0e26-5941-b8e2-8ba5ebd132ac"
+    },
+    {
+      "title": "2 2 二 次 回 路",
+      "level": 2,
+      "page": 77,
+      "node_id": "d05fac1c-59c0-5ec9-afc4-4742e8cc4937"
+    },
+    {
+      "title": "22.0.1 二次回路的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 77,
+      "node_id": "1c9e89ac-d081-5015-be32-5c2f74b48945"
+    },
+    {
+      "title": "22.0.2 测量绝缘电阻，应符合下列规定",
+      "level": 3,
+      "page": 77,
+      "node_id": "3523c07c-b471-5236-9443-ada61b969198"
+    },
+    {
+      "title": "22.0.3 交流耐压试验，应符合下列规定",
+      "level": 3,
+      "page": 77,
+      "node_id": "fc2674c1-05de-5cd6-b269-b82d469075d6"
+    },
+    {
+      "title": "23 1kV 及以下电压等级配电装置和馈电线路",
+      "level": 1,
+      "page": 78,
+      "node_id": "6c751fa7-71d0-597f-979b-9981a5e797b6"
+    },
+    {
+      "title": "23.0.1 1kV",
+      "level": 2,
+      "page": 78,
+      "node_id": "eccc4699-dacc-59f5-ba5b-2266bcde861f"
+    },
+    {
+      "title": "23.0.2 测量绝缘电阻，应符合下列规定",
+      "level": 2,
+      "page": 78,
+      "node_id": "b77d3ef5-bb98-5088-8699-7cd48acb6ce1"
+    },
+    {
+      "title": "23.0.3 动力配电装置的交流耐压试验，应",
+      "level": 2,
+      "page": 78,
+      "node_id": "d4e2d968-7471-5e5a-a054-5c76980b631e"
+    },
+    {
+      "title": "23.0.4 检查配电装置内不同电源的馈线间",
+      "level": 2,
+      "page": 78,
+      "node_id": "4188d203-3553-5be7-8fff-472b69e58294"
+    },
+    {
+      "title": "24 1kV 以上架空电力线路",
+      "level": 1,
+      "page": 79,
+      "node_id": "cbda937c-68b1-5465-92f2-51fc2796a305"
+    },
+    {
+      "title": "24.0.1 1kV",
+      "level": 2,
+      "page": 79,
+      "node_id": "3a5c5822-e446-53d6-97fe-67e804f849f6"
+    },
+    {
+      "title": "24.0.2 测量绝缘子和线路的绝缘电阻，应",
+      "level": 2,
+      "page": 79,
+      "node_id": "05bfbc48-6136-52a1-bca3-1e00a5057b54"
+    },
+    {
+      "title": "24.0.3 测量110（66）kV",
+      "level": 2,
+      "page": 79,
+      "node_id": "3f369e20-6d6a-58a5-a0a5-52de8ce4e803"
+    },
+    {
+      "title": "24.0.4 检查各相两侧的相位应一致",
+      "level": 2,
+      "page": 79,
+      "node_id": "f595f35f-329e-58ed-92fd-ffd747fe9b44"
+    },
+    {
+      "title": "24.0.5 在额定电压下对空载线路的冲击合",
+      "level": 2,
+      "page": 79,
+      "node_id": "2a66bbe9-a2c6-59c3-9d67-8a9e6dde0845"
+    },
+    {
+      "title": "24.0.6 测量杆塔的接地电阻值，应符合设",
+      "level": 2,
+      "page": 79,
+      "node_id": "80283b37-b0ec-5e95-a50f-96f22b8eb01f"
+    },
+    {
+      "title": "25 接 地 装 置",
+      "level": 2,
+      "page": 80,
+      "node_id": "ae27b425-d81f-58b9-a1e4-1b85be02d65e"
+    },
+    {
+      "title": "25.0.1 电气设备和防雷设施的接地装置的",
+      "level": 3,
+      "page": 80,
+      "node_id": "10cbe515-9e97-5225-a2d8-a6257dd7fa3f"
+    },
+    {
+      "title": "25.0.2 接地网电气完整性测试，应符合下列规定",
+      "level": 3,
+      "page": 80,
+      "node_id": "2c667289-e259-5d3a-a82c-bad5eaa856ef"
+    },
+    {
+      "title": "25.0.3 接地阻抗测量，应符合下列规定",
+      "level": 3,
+      "page": 80,
+      "node_id": "af8e6e43-c812-5aba-8ac8-26f877980778"
+    },
+    {
+      "title": "25.0.4 场区地表电位梯度、接触电位差、",
+      "level": 3,
+      "page": 82,
+      "node_id": "8d2df1c6-5ce7-5e9e-81ca-04767db7356c"
+    },
+    {
+      "title": "2 6 低 压 电 器",
+      "level": 2,
+      "page": 83,
+      "node_id": "d6f2a1d5-913d-58ea-b86f-c15b21e8d46c"
+    },
+    {
+      "title": "26.0.1 低压电器的试验项目，应包括下列内容",
+      "level": 3,
+      "page": 83,
+      "node_id": "c6d9272c-4d06-5ef5-93e1-e2d7e3abaf53"
+    },
+    {
+      "title": "26.0.2 对安装在一、二级负荷场所的低压电器，",
+      "level": 3,
+      "page": 83,
+      "node_id": "171db7b5-a36b-58f7-a5b2-a4ca73ee19df"
+    },
+    {
+      "title": "26.0.3 测量低压电器连同所连接电缆及二",
+      "level": 3,
+      "page": 83,
+      "node_id": "8ebe4ba6-7305-5dfe-a3c3-63909e3ea09e"
+    },
+    {
+      "title": "26.0.4 对电压线圈动作值进行校验时，线",
+      "level": 3,
+      "page": 83,
+      "node_id": "a335c40e-0fde-5abb-9fe4-994aabdc32ca"
+    },
+    {
+      "title": "26.0.5 对低压电器动作情况进行检查时，",
+      "level": 3,
+      "page": 83,
+      "node_id": "6cb5a62f-d9ed-513f-80a4-fffbc3b31e24"
+    },
+    {
+      "title": "26.0.6 对低压电器采用的脱扣器的整定，",
+      "level": 3,
+      "page": 83,
+      "node_id": "d2f91f38-bdb1-5a17-bc05-a38138a7e6d0"
+    },
+    {
+      "title": "26.0.7 测量电阻器和变阻器的直流电阻值",
+      "level": 3,
+      "page": 83,
+      "node_id": "5b4e1168-35fa-5f09-ac7e-5d2ebeb23e7c"
+    },
+    {
+      "title": "26.0.8 对低压电器连同所连接电缆及二次",
+      "level": 3,
+      "page": 84,
+      "node_id": "e31fb7f7-661c-5593-98a3-804dcf7c5a64"
+    },
+    {
+      "title": "附录 A 特殊试验项目",
+      "level": 1,
+      "page": 85,
+      "node_id": "053e4f84-897f-5565-ac28-1e10905b159f"
+    },
+    {
+      "title": "附录B 电机定子绕组绝缘电阻值换算至运行温度时的换算系数",
+      "level": 1,
+      "page": 87,
+      "node_id": "0dabea5f-34d4-5664-abe5-65156df5c952"
+    },
+    {
+      "title": "附录C 绕组连同套管的介质损耗因数tanδ（%）温度换算",
+      "level": 1,
+      "page": 88,
+      "node_id": "0dbafcef-94da-5c12-9c36-1fbf63a2426b"
+    },
+    {
+      "title": "附录 D 电力变压器和电抗器交流耐压试验电压",
+      "level": 1,
+      "page": 89,
+      "node_id": "70deb146-4ac8-58a9-9b40-5382e876d410"
+    },
+    {
+      "title": "附录 E 断路器操动机构的试验",
+      "level": 1,
+      "page": 91,
+      "node_id": "c618aa6e-19f9-53a3-b4a4-cdd795d907ff"
+    },
+    {
+      "title": "附录F 高压电气设备绝缘的工频耐压试验电压",
+      "level": 1,
+      "page": 94,
+      "node_id": "2808ca4c-3949-5de6-9e73-957d3f5fed1f"
+    },
+    {
+      "title": "附录 G 电力电缆线路交叉互联系统试验方法和要求",
+      "level": 1,
+      "page": 96,
+      "node_id": "9b168067-5088-5a6e-bbb9-b80577cdbccb"
+    },
+    {
+      "title": "G. 0. 4 互联箱试验，应符合下列规定 :",
+      "level": 2,
+      "page": 97,
+      "node_id": "2db49dda-dda3-57b3-a3b2-09469f886b68"
+    },
+    {
+      "title": "本标准用词说明",
+      "level": 3,
+      "page": 98,
+      "node_id": "e08df004-f31d-56fa-b8a4-3b51087e2f8d"
+    },
+    {
+      "title": "引用标准名录",
+      "level": 3,
+      "page": 99,
+      "node_id": "d95ae356-b602-53ee-9332-f45118c59c51"
+    },
+    {
+      "title": "电气装置安装工程电气设备交接试验标准",
+      "level": 3,
+      "page": 102,
+      "node_id": "b42d8295-89d3-5acd-987c-44f95cba9531"
+    },
+    {
+      "title": "修 订 说 明",
+      "level": 4,
+      "page": 104,
+      "node_id": "c2ad8d8c-e06d-50b9-b359-2e857977b3db"
+    },
+    {
+      "title": "1 总 则",
+      "level": 5,
+      "page": 108,
+      "node_id": "d2071bb9-de53-5b51-9a4b-61fa361f1ba6"
+    },
+    {
+      "title": "1.0.2 本条规定了本标准的适用范围。",
+      "level": 6,
+      "page": null,
+      "node_id": "b6bc8d49-cecd-5afc-9c8c-8e0ff95f4ed4"
+    },
+    {
+      "title": "1.0.3 本条所列继电保护等，规定其交接",
+      "level": 6,
+      "page": null,
+      "node_id": "46d5e177-c3c3-5ffd-b7fc-83d5af3aea0a"
+    },
+    {
+      "title": "2 术 语",
+      "level": 5,
+      "page": 109,
+      "node_id": "ef6da3bb-a7b3-564d-acb1-4dbee7f756ca"
+    },
+    {
+      "title": "3 基 本 规 定",
+      "level": 5,
+      "page": 110,
+      "node_id": "86175d95-2f8e-58f1-9257-2ef043abdcfe"
+    },
+    {
+      "title": "3.0.1 本条中的“进行交流耐压试验”",
+      "level": 6,
+      "page": null,
+      "node_id": "d1569a27-a210-5844-95c8-f1695ad3790a"
+    },
+    {
+      "title": "3.0.3 本条对变压器、电抗器及消弧线圈",
+      "level": 6,
+      "page": null,
+      "node_id": "a57b809b-81c7-5165-afaa-047b41e82321"
+    },
+    {
+      "title": "3.0.6 本条是对进行与湿度及温度有关的",
+      "level": 6,
+      "page": null,
+      "node_id": "40ce20a3-a61e-5b25-8845-7ecd0f4d4e98"
+    },
+    {
+      "title": "3.0.7 经过多年试验工作的实践，试验单",
+      "level": 6,
+      "page": null,
+      "node_id": "9b0ee1ea-c6f8-5d75-8bfb-a8d6435d2e42"
+    },
+    {
+      "title": "3.0.9 为了与国家标准中关于低压电器的",
+      "level": 6,
+      "page": null,
+      "node_id": "9f68e973-9d5b-5663-a1f7-7918a2d36ad2"
+    },
+    {
+      "title": "3.0.10 规定了本标准的高压试验方法应按",
+      "level": 6,
+      "page": null,
+      "node_id": "05b0f899-44f7-558a-a6f6-ab6435262bd6"
+    },
+    {
+      "title": "3.0.11 对进口设备的交接试验，应按合同",
+      "level": 6,
+      "page": null,
+      "node_id": "9e6a1587-f226-5c67-8a68-1d083e5cd8d0"
+    },
+    {
+      "title": "3.0.13 特殊进线的设备是指电缆进线的",
+      "level": 6,
+      "page": null,
+      "node_id": "45374153-0e99-5013-a176-dcbb9d2a32fd"
+    },
+    {
+      "title": "3.0.14 对技术难度大、需要特殊的试验设",
+      "level": 6,
+      "page": null,
+      "node_id": "b830e2f6-e05f-55b7-95fb-13a938903698"
+    },
+    {
+      "title": "4 同步发电机及调相机",
+      "level": 5,
+      "page": 113,
+      "node_id": "852584f2-6bb8-5168-99c3-5adcc8e54c7a"
+    },
+    {
+      "title": "4.0.1 本条规定了同步发电机及调相机的试验项目。",
+      "level": 6,
+      "page": null,
+      "node_id": "f33ebf76-bd44-52cd-abdd-c84bd0b57527"
+    },
+    {
+      "title": "4.0.3 对于容量200MW",
+      "level": 6,
+      "page": null,
+      "node_id": "3e7b24a8-48c9-5b14-98f0-5c1035dbb4b3"
+    },
+    {
+      "title": "4.0.4 修订后本条第3款要求对于现场组",
+      "level": 6,
+      "page": null,
+      "node_id": "5ac93187-5c01-5594-b243-7f6cc2d54f29"
+    },
+    {
+      "title": "4.0.5 本条规定了定子绕组直流耐压试验",
+      "level": 6,
+      "page": null,
+      "node_id": "7529c2b8-fd48-5739-8cc5-278a44c35533"
+    },
+    {
+      "title": "4.0.6 本条表4.0.6是根据现行国家",
+      "level": 6,
+      "page": null,
+      "node_id": "118ad8c9-11b4-5bad-8621-3382eb6041b3"
+    },
+    {
+      "title": "4.0.9 关于转子绕组交流耐压试验，沿用原标准，",
+      "level": 6,
+      "page": null,
+      "node_id": "2f54eb64-d421-561a-be83-d757d318d8e8"
+    },
+    {
+      "title": "4.0.10 本条指出了励磁回路中有电子元器件时，",
+      "level": 6,
+      "page": null,
+      "node_id": "bcad0606-8a6d-5c6a-b6d5-1450d165bf24"
+    },
+    {
+      "title": "4.0.11 本条交流耐压试验的试验电压沿用原标准",
+      "level": 6,
+      "page": null,
+      "node_id": "fef0a06d-556d-50b0-9c9c-8933c3a7ee39"
+    },
+    {
+      "title": "4.0.13 本条文要求对埋入式测温计测量绝缘电阻，",
+      "level": 6,
+      "page": null,
+      "node_id": "4dcb9f17-9b7b-5ac3-b989-cf571eb81bba"
+    },
+    {
+      "title": "4.0.1 4",
+      "level": 6,
+      "page": null,
+      "node_id": "ade72d5e-de0a-5ef2-bfda-8d7dd51a82cc"
+    },
+    {
+      "title": "4.0.15 本条测量转子交流阻抗沿用原标准",
+      "level": 6,
+      "page": null,
+      "node_id": "1aceaae2-388e-588d-bf23-6559108faeb5"
+    },
+    {
+      "title": "4.0.16 对于发电机变压器组，若发电机本",
+      "level": 6,
+      "page": null,
+      "node_id": "7089f2c8-97dc-54b1-820a-245fd5a32874"
+    },
+    {
+      "title": "4.0.17 将原条文4.0.16中第4款修",
+      "level": 6,
+      "page": null,
+      "node_id": "75a8b769-ff17-5444-a5af-ef1367b15d17"
+    },
+    {
+      "title": "4.0.18 本条保留原条款内容，",
+      "level": 6,
+      "page": null,
+      "node_id": "9dd1c1a6-f974-59ed-bf3c-45d89e63cfa2"
+    },
+    {
+      "title": "4.0.21 本条对汽轮发电机及水轮发电机测",
+      "level": 6,
+      "page": null,
+      "node_id": "17eec0d8-febb-5f5e-9e26-f0d7a1fb9332"
+    },
+    {
+      "title": "4.0.22 本条在原条款内容上，增加了对200MW",
+      "level": 6,
+      "page": null,
+      "node_id": "50e9822a-ab41-5c8d-b56b-47e371caeb9e"
+    },
+    {
+      "title": "4.0.23 本条对定子绕组端部手包绝缘施加",
+      "level": 6,
+      "page": null,
+      "node_id": "9a9e52d5-5980-507b-b466-864c75b547a0"
+    },
+    {
+      "title": "5 直 流 电 机",
+      "level": 5,
+      "page": 118,
+      "node_id": "483f7ebc-7f17-514f-830e-532362349b9e"
+    },
+    {
+      "title": "5.0.1 删除了原条款测量电枢整流片间的",
+      "level": 6,
+      "page": null,
+      "node_id": "1efb94f5-e1eb-5144-b069-a6a204bb1ad3"
+    },
+    {
+      "title": "5.0.4 本条规定了直流电阻测量值与制造",
+      "level": 6,
+      "page": null,
+      "node_id": "44063e21-4361-510a-97e4-ec6fa900c10b"
+    },
+    {
+      "title": "5.0.8 本条规定励磁回路连同所有连接设",
+      "level": 6,
+      "page": null,
+      "node_id": "30b9c597-f39b-5167-b197-a5bbadc56328"
+    },
+    {
+      "title": "5.0.11 本条规定测录“以转子绕组为负载",
+      "level": 6,
+      "page": null,
+      "node_id": "2be09b31-3c9b-52e9-bffa-c33c997c308a"
+    },
+    {
+      "title": "5.0.12 规定“空载运转时间一般不小于30min”",
+      "level": 6,
+      "page": null,
+      "node_id": "7a327436-3ece-528b-998f-829b833f096d"
+    },
+    {
+      "title": "6 中频发电机",
+      "level": 5,
+      "page": 119,
+      "node_id": "2d59b130-1518-525f-9a4d-31e60854392d"
+    },
+    {
+      "title": "6.0.3 测量绕组的直流电阻时，应注意有",
+      "level": 6,
+      "page": null,
+      "node_id": "e886ed15-55f9-5473-ba82-74478ae4e2f4"
+    },
+    {
+      "title": "6.0.5 永磁式中频发电机现已开始在新建",
+      "level": 6,
+      "page": null,
+      "node_id": "ba75762f-8d52-5979-badd-da5978f7913b"
+    },
+    {
+      "title": "6.0.7 本条修订为“测量检温计绝缘电阻",
+      "level": 6,
+      "page": null,
+      "node_id": "a724cef3-eefe-5eda-97e6-ac7edf180361"
+    },
+    {
+      "title": "7 交流电动机",
+      "level": 5,
+      "page": 120,
+      "node_id": "67e9fb6a-760b-5ad1-816a-b9c067b5e8ed"
+    },
+    {
+      "title": "7.0.2 本条中的电压1000V",
+      "level": 6,
+      "page": null,
+      "node_id": "43ae9c91-4a58-5575-a532-a887ebdeb0d1"
+    },
+    {
+      "title": "7.0.3 电动机绝缘多为",
+      "level": 6,
+      "page": null,
+      "node_id": "e4c8e343-d062-5ec0-8c5f-b820bb067b8a"
+    },
+    {
+      "title": "7.0.5 目前交流电动机的容量已达6000kW",
+      "level": 6,
+      "page": null,
+      "node_id": "50266e05-963b-5020-9a57-d093f8689d58"
+    },
+    {
+      "title": "7.0.10 本条规定测量可变电阻器、起动电",
+      "level": 6,
+      "page": null,
+      "node_id": "eba75f34-24e9-518c-a997-da82c99af618"
+    },
+    {
+      "title": "7.0.13 沿用原标准要求，规定了电动机空",
+      "level": 6,
+      "page": null,
+      "node_id": "e9f16648-f05d-5086-8a0e-e4d6ce3605cd"
+    },
+    {
+      "title": "8 电力变压器",
+      "level": 5,
+      "page": 123,
+      "node_id": "f5654a47-893f-5a4a-9f24-e632299034d4"
+    },
+    {
+      "title": "8.0.1 本条规定了电力变压器的试验项目。",
+      "level": 6,
+      "page": null,
+      "node_id": "77e57055-1567-55d0-ae9e-b378c421868d"
+    },
+    {
+      "title": "8.0.2 本条第2、3、4、5款是按照不",
+      "level": 6,
+      "page": null,
+      "node_id": "cd9eab37-a819-5c56-856d-0ee40d82e47f"
+    },
+    {
+      "title": "8.0.3 油浸式变压器油中色谱分析对放电",
+      "level": 6,
+      "page": null,
+      "node_id": "38bfaebb-0fc9-528d-9858-fb439951d1e9"
+    },
+    {
+      "title": "8.0.4 测量绕组连同套管的直流电阻条款",
+      "level": 6,
+      "page": null,
+      "node_id": "429d926f-9dee-5c01-9e07-f8c92e6cc9bb"
+    },
+    {
+      "title": "8.0.5 本条规定了所有电压等级变压器的",
+      "level": 6,
+      "page": null,
+      "node_id": "641e891f-ad15-5609-9faa-305ca9243b2a"
+    },
+    {
+      "title": "8.0.6 检查变压器接线组别或极性必须与",
+      "level": 6,
+      "page": null,
+      "node_id": "1bbe4995-eab5-5757-8d1e-01cab4ac2809"
+    },
+    {
+      "title": "8.0.7 本条题目修改为“铁心对地绝缘电",
+      "level": 6,
+      "page": null,
+      "node_id": "186cf840-d625-54b8-9553-382ebd2d3831"
+    },
+    {
+      "title": "8.0.9 有载调压切换装置的检查和试验，",
+      "level": 6,
+      "page": null,
+      "node_id": "3f8210b3-3d58-5120-8960-6d9af4679c73"
+    },
+    {
+      "title": "8.0.10 由于考虑到变压器的选用材料、产",
+      "level": 6,
+      "page": null,
+      "node_id": "cb90878f-c51c-5195-b500-26e81b8bce98"
+    },
+    {
+      "title": "8.0.11 从测试的必要性考虑将原条文中的",
+      "level": 6,
+      "page": null,
+      "node_id": "9820cda0-110c-548a-ac56-29e5cf7142a6"
+    },
+    {
+      "title": "8.0.12 变压器抗短路能力评价目前还没有",
+      "level": 6,
+      "page": null,
+      "node_id": "81600829-472a-51b7-9d88-be1a90ef4698"
+    },
+    {
+      "title": "8.0.13 外施耐压试验用来验证线端和中性",
+      "level": 6,
+      "page": null,
+      "node_id": "acb31db7-8ca3-5bc1-8b14-d66925967db4"
+    },
+    {
+      "title": "8.0.14 长时感应电压试验（ACLD）用",
+      "level": 6,
+      "page": null,
+      "node_id": "d0636419-7e17-5e1f-8f3e-6d2a4d084f3f"
+    },
+    {
+      "title": "8.0.15 750kV",
+      "level": 6,
+      "page": null,
+      "node_id": "0548cbaf-ffc0-5ba1-8d97-740ee6d696ac"
+    },
+    {
+      "title": "8.0.17 新条文是参照了现行国家标准《电力变压器",
+      "level": 6,
+      "page": null,
+      "node_id": "88135682-50e3-5951-9c9c-328de1ab5dbf"
+    },
+    {
+      "title": "9 电抗器及消弧线圈",
+      "level": 5,
+      "page": 132,
+      "node_id": "9dd9a871-6d82-5667-9227-e476ebc8e812"
+    },
+    {
+      "title": "9.0.1 本条规定了电抗器及消弧线圈的试验项目。",
+      "level": 6,
+      "page": null,
+      "node_id": "75649192-82ff-5f26-8517-f2a2d2a3352c"
+    },
+    {
+      "title": "9.0.3 并联电容器装置中的串联电抗，",
+      "level": 6,
+      "page": null,
+      "node_id": "1f557179-f97b-5ba4-a10a-d1a73af2ed7a"
+    },
+    {
+      "title": "9.0.10 条文中规定并联电抗器的冲击合闸",
+      "level": 6,
+      "page": null,
+      "node_id": "64437853-1911-5eee-8e40-1cc53e8509c8"
+    },
+    {
+      "title": "9.0.12 箱壳的振动标准是参照了IEC",
+      "level": 6,
+      "page": null,
+      "node_id": "52c6d952-0725-58b6-91a9-ce495b1afc7e"
+    },
+    {
+      "title": "9.0.13 测量箱壳表面的温度分布，主要是",
+      "level": 6,
+      "page": null,
+      "node_id": "af89e66d-356c-5e23-892e-dbfda578d47e"
+    },
+    {
+      "title": "1 0 互 感 器",
+      "level": 5,
+      "page": 133,
+      "node_id": "2d33ecdc-a5f4-562e-b93a-9ec326f3691b"
+    },
+    {
+      "title": "10.0.1 本条规定了互感器的试验项目。",
+      "level": 6,
+      "page": null,
+      "node_id": "ea1ce61a-a5ef-542e-8cd7-7a2ac2bed2da"
+    },
+    {
+      "title": "10.0.3 合格的互感器绝缘电阻均大于1000MΩ，",
+      "level": 6,
+      "page": null,
+      "node_id": "bb3fb5f7-281c-5782-93ef-99e7cf4fa6d9"
+    },
+    {
+      "title": "10.0.4 考虑到交接试验工作量较大，",
+      "level": 6,
+      "page": null,
+      "node_id": "bad3f990-5fc9-543d-a709-73bd0f8cc8b8"
+    },
+    {
+      "title": "10.0.5 互感器的局部放电水平是反映其绝",
+      "level": 6,
+      "page": null,
+      "node_id": "dee13bfd-c2e4-5827-9a48-fe40d820b8dd"
+    },
+    {
+      "title": "10.0.6 对原标准中的互感器交流耐受试验",
+      "level": 6,
+      "page": null,
+      "node_id": "11d125dc-9e70-54e8-8810-5b026c15ee3c"
+    },
+    {
+      "title": "10.0.7 某些结构的互感器（如倒立式少油",
+      "level": 6,
+      "page": null,
+      "node_id": "54d67d5c-5545-5d95-bbac-9d343228793c"
+    },
+    {
+      "title": "1.0.0 8",
+      "level": 6,
+      "page": null,
+      "node_id": "124ee390-1493-5adf-aa1a-ab40e3896044"
+    },
+    {
+      "title": "10.0.9 极性检查可以和误差试验一并进行。",
+      "level": 6,
+      "page": null,
+      "node_id": "77ee4261-f628-561b-980a-42ce39a3aabb"
+    },
+    {
+      "title": "10.0.10 运行部门非常注重关口计量用互感",
+      "level": 6,
+      "page": null,
+      "node_id": "a913d2e1-e808-5757-aca4-f0741217e681"
+    },
+    {
+      "title": "10.0.11 考虑到",
+      "level": 6,
+      "page": null,
+      "node_id": "67c5ba9f-c725-5a8c-91f5-6c2509056e4f"
+    },
+    {
+      "title": "10.0.12 我国66kV",
+      "level": 6,
+      "page": null,
+      "node_id": "c3fa0cdd-4285-56d4-a7e2-a14a2792e29f"
+    },
+    {
+      "title": "1.0.0 1",
+      "level": 6,
+      "page": null,
+      "node_id": "b69a942e-1ba0-517a-bb4e-3ebeabcae356"
+    },
+    {
+      "title": "10.0.14 油浸式互感器的密封性能主要是目",
+      "level": 6,
+      "page": null,
+      "node_id": "1932cd35-d9f2-541d-90eb-0f56b24fcb57"
+    },
+    {
+      "title": "11 真空断路器",
+      "level": 5,
+      "page": 146,
+      "node_id": "51197927-8f36-572d-b483-dfde0053af24"
+    },
+    {
+      "title": "11.0.1 真空断路器的试验项目基本上同其",
+      "level": 6,
+      "page": null,
+      "node_id": "235cec3d-1409-58e4-8c54-9b2ba19360f7"
+    },
+    {
+      "title": "11.0.4 现行行业标准《高压开关设备和控",
+      "level": 6,
+      "page": null,
+      "node_id": "9cf499b1-b237-5f2f-8101-9b590535e37c"
+    },
+    {
+      "title": "11.0.5 在合闸过程中，真空断路器的触头",
+      "level": 6,
+      "page": null,
+      "node_id": "6f2034e5-5ecd-5a1a-9c21-ad7be856b1ce"
+    },
+    {
+      "title": "12 六氟化硫断路器",
+      "level": 5,
+      "page": 148,
+      "node_id": "d95d3971-3b11-51e2-88a7-c9cad3d51ca7"
+    },
+    {
+      "title": "12.0.4 本条第3款罐式断路器应进行耐压试验，",
+      "level": 6,
+      "page": null,
+      "node_id": "74dd055c-69b2-54a2-ba0a-278cce4e191b"
+    },
+    {
+      "title": "12.0.9 合闸电阻一般均是碳质烧结电阻片",
+      "level": 6,
+      "page": null,
+      "node_id": "f6f3a2f1-f512-5d7c-bc06-143baccbf00f"
+    },
+    {
+      "title": "12.0.14 泄漏值标准是参照现行国家标准《",
+      "level": 6,
+      "page": null,
+      "node_id": "fb6e96b3-c8c0-51ec-bd96-b43e60e3bd3c"
+    },
+    {
+      "title": "12.0.15 SF6气体密度继电器是带有温度",
+      "level": 6,
+      "page": null,
+      "node_id": "bc3acbc2-cf91-5f38-a2d5-a3ac70c2df2a"
+    },
+    {
+      "title": "13 六氟化硫封闭式组合电器",
+      "level": 5,
+      "page": 151,
+      "node_id": "63835aad-87f0-5b3e-b506-1083995d3903"
+    },
+    {
+      "title": "13.0.4 同本标准第12.0.14条的条文说明。",
+      "level": 6,
+      "page": null,
+      "node_id": "4e815b7c-5d92-54a9-bb6b-57d8e48c5070"
+    },
+    {
+      "title": "13.0.5 同本标准第12.0.13条的条文说明。",
+      "level": 6,
+      "page": null,
+      "node_id": "dbc300c4-7bcf-5e8f-a3c9-16341da8655b"
+    },
+    {
+      "title": "13.0.6 同本标准第",
+      "level": 6,
+      "page": null,
+      "node_id": "23302b81-d2bd-53b4-ae46-ffe3922b1c06"
+    },
+    {
+      "title": "13.0.7 本条规定的试验项目是验证六氟化",
+      "level": 6,
+      "page": null,
+      "node_id": "4154b114-6169-52c0-9291-03f6fea11a31"
+    },
+    {
+      "title": "14 隔离开关、负荷开关及高压熔断器",
+      "level": 5,
+      "page": 152,
+      "node_id": "4c087f0f-d405-5476-b2ae-61f863243fc3"
+    },
+    {
+      "title": "14.0.2 绝缘电阻值是参照现行行业标准《",
+      "level": 6,
+      "page": null,
+      "node_id": "bb427ccd-06e3-5e2c-ae3a-376bf21ba1ab"
+    },
+    {
+      "title": "14.0.3 这一条规定的目的是发现熔丝在运",
+      "level": 6,
+      "page": null,
+      "node_id": "79e572e4-2949-5f0f-93bd-cec8d1cc13d2"
+    },
+    {
+      "title": "14.0.4 隔离开关导电部分的接触好坏可以",
+      "level": 6,
+      "page": null,
+      "node_id": "e31b9a7b-00ab-55a5-8e02-2ffd4730a86f"
+    },
+    {
+      "title": "1 5 套 管",
+      "level": 5,
+      "page": 153,
+      "node_id": "77934e6f-0a96-55b2-b039-d8c896368fb9"
+    },
+    {
+      "title": "15.0.1 由于目前35kV",
+      "level": 6,
+      "page": null,
+      "node_id": "9bbe990f-fa1e-5e27-9f80-42380cd6156b"
+    },
+    {
+      "title": "15.0.2 应在安装前测量电容型套管的抽压",
+      "level": 6,
+      "page": null,
+      "node_id": "5e05a9ab-3ee0-52b6-a9f5-e36cbeae66b0"
+    },
+    {
+      "title": "15.0.3 本条是参照现行国家标准《交流电",
+      "level": 6,
+      "page": null,
+      "node_id": "a407e165-0c65-5b21-b681-7822303667a1"
+    },
+    {
+      "title": "15.0.5 套管中的绝缘油质量好坏是直接关",
+      "level": 6,
+      "page": null,
+      "node_id": "ed636071-4aff-58f8-af23-83d7f32cad55"
+    },
+    {
+      "title": "16 悬式绝缘子和支柱绝缘子",
+      "level": 5,
+      "page": 155,
+      "node_id": "c9c8bcd0-a1d9-5816-84b2-3f5e2aacf84f"
+    },
+    {
+      "title": "16.0.2 明确对悬式绝缘子和35kV",
+      "level": 6,
+      "page": null,
+      "node_id": "13ef3c3c-8197-518b-bee0-04bb027716a4"
+    },
+    {
+      "title": "16.0.3 本条第1款中规定“35kV",
+      "level": 6,
+      "page": null,
+      "node_id": "e6057885-2ce0-5034-99c7-a2dd0663ac9b"
+    },
+    {
+      "title": "17 电力电缆线路",
+      "level": 5,
+      "page": 156,
+      "node_id": "2669e4de-bb90-5ff4-9977-716da292ffad"
+    },
+    {
+      "title": "17.0.1 橡塑绝缘电力电缆采用直流耐压存在明显缺点",
+      "level": 6,
+      "page": null,
+      "node_id": "59b51edd-8c39-5a0f-8ba4-bd30047c96b1"
+    },
+    {
+      "title": "17.0.2 本条对电缆试验的注意事项作了规",
+      "level": 6,
+      "page": null,
+      "node_id": "94128683-8062-52c9-95c2-42d973ef1c02"
+    },
+    {
+      "title": "17.0.4 标准中引进了",
+      "level": 6,
+      "page": null,
+      "node_id": "2ffc6d84-e911-5725-a259-c0e6682f8d23"
+    },
+    {
+      "title": "17.0.5 本条的试验标准是参照最新版IEC",
+      "level": 6,
+      "page": null,
+      "node_id": "512c1569-abb5-57f3-88bc-de73dfccebb7"
+    },
+    {
+      "title": "17.0.8 交叉互联系统试验，方法和要求在本规范附录",
+      "level": 6,
+      "page": null,
+      "node_id": "169a2ea1-78bb-54b5-9da7-0f347f1c2e57"
+    },
+    {
+      "title": "17.0.9 考虑到电缆局部放电现场测试技术",
+      "level": 6,
+      "page": null,
+      "node_id": "941f489b-59e7-5141-b4e3-a4341c6c6e35"
+    },
+    {
+      "title": "1 8 电 容 器",
+      "level": 5,
+      "page": 162,
+      "node_id": "b4b63199-e4cf-5639-86e0-88e0ae6c33eb"
+    },
+    {
+      "title": "18.0.1 新增“电容测量”试验，删除了原",
+      "level": 6,
+      "page": null,
+      "node_id": "62fed73c-21b8-5b0f-b44c-13f1ce669c37"
+    },
+    {
+      "title": "18.0.2 新条文要求绝缘电阻均应不低于500MΩ",
+      "level": 6,
+      "page": null,
+      "node_id": "0c768ae4-387b-5738-8bbe-6d7e0771ba33"
+    },
+    {
+      "title": "18.0.3 第1款中“测得的介质损耗因数（",
+      "level": 6,
+      "page": null,
+      "node_id": "2cfb50bf-00f9-5b9c-9946-d622cf91c607"
+    },
+    {
+      "title": "18.0.4 现行国家标准《标称电压1000V",
+      "level": 6,
+      "page": null,
+      "node_id": "22accdfc-6f0a-5d00-83b1-a6e97dbb7f1a"
+    },
+    {
+      "title": "18.0.5 参照现行国家标准《标称电压1kV",
+      "level": 6,
+      "page": null,
+      "node_id": "f8a09b55-1f3b-5915-a282-dcc21456c6ed"
+    },
+    {
+      "title": "19 绝缘油和SF6气体",
+      "level": 5,
+      "page": 164,
+      "node_id": "a3ad2a31-7b26-5814-8209-d03a40fcc99d"
+    },
+    {
+      "title": "19.0.1 本条主要是参照现行行业标准《运",
+      "level": 6,
+      "page": null,
+      "node_id": "1c4a5036-e68c-594b-9349-8a0071e67078"
+    },
+    {
+      "title": "19.0.2 表19.0.2中简化分析试验栏",
+      "level": 6,
+      "page": null,
+      "node_id": "cfbb74ae-8036-5f9b-821e-dcbba972ba1c"
+    },
+    {
+      "title": "19.0.3 本条是采用了水利电力部西安热工",
+      "level": 6,
+      "page": null,
+      "node_id": "7d954f7f-8c07-5223-8d99-f1304eff2025"
+    },
+    {
+      "title": "19.0.4 由",
+      "level": 6,
+      "page": null,
+      "node_id": "bf68ccdc-a82c-574c-b810-44afe0afac6f"
+    },
+    {
+      "title": "20 避 雷 器",
+      "level": 5,
+      "page": 166,
+      "node_id": "e84c714e-e12b-5c8e-a908-b2beeda35d51"
+    },
+    {
+      "title": "20.0.1 本条有关金属氧化物避雷器的试验",
+      "level": 6,
+      "page": null,
+      "node_id": "a4450b2b-fd09-5108-9cbc-ca7885cae3b4"
+    },
+    {
+      "title": "20.0.3 本条综合了我国各地区经验，规定",
+      "level": 6,
+      "page": null,
+      "node_id": "054820e5-5530-5b10-b5db-67eb74ef5fd8"
+    },
+    {
+      "title": "20.0.4 工频参考电压是无间隙金属氧化物",
+      "level": 6,
+      "page": null,
+      "node_id": "2b3a84db-0b61-50f9-a0ff-4b4b57ff34f9"
+    },
+    {
+      "title": "20.0.5 直流参考电压是在对应于直流参考电流下，",
+      "level": 6,
+      "page": null,
+      "node_id": "b34671a3-ebe1-5b80-b6a7-311855a98855"
+    },
+    {
+      "title": "20.0.6 放电计数器是避雷器动作时记录其",
+      "level": 6,
+      "page": null,
+      "node_id": "52b4c7b8-da31-5299-8ebc-cf560ab92a17"
+    },
+    {
+      "title": "20.0.7 工频放电电压，过去在国家现行试",
+      "level": 6,
+      "page": null,
+      "node_id": "e8e9c87e-e474-5aaf-8ee3-de2544c478a3"
+    },
+    {
+      "title": "2 1 电 除 尘 器",
+      "level": 5,
+      "page": 172,
+      "node_id": "e894d83a-3924-5898-8b1a-ad9f729c68c5"
+    },
+    {
+      "title": "21.0.1 修订后本条为5款试验项目，原条",
+      "level": 6,
+      "page": null,
+      "node_id": "d3e819b5-81d7-5367-a01b-63da1c9ac46a"
+    },
+    {
+      "title": "21.0.2 如果不进行器身检查，",
+      "level": 6,
+      "page": null,
+      "node_id": "a8a38430-d64e-5824-866f-4387cc79448d"
+    },
+    {
+      "title": "21.0.3 本条增加了绝缘子、隔离开关及瓷",
+      "level": 6,
+      "page": null,
+      "node_id": "3e65c3fe-dce6-5d80-9454-7387f90d52d1"
+    },
+    {
+      "title": "21.0.5 电",
+      "level": 6,
+      "page": null,
+      "node_id": "861a6741-ad31-5cd0-b9f3-a472c432a3ad"
+    },
+    {
+      "title": "21.0.6 空载升压试验是指在整个电除尘器",
+      "level": 6,
+      "page": null,
+      "node_id": "2fd94495-f2e5-5692-b115-a83df3ef541c"
+    },
+    {
+      "title": "2 2 二 次 回 路",
+      "level": 5,
+      "page": 173,
+      "node_id": "4012ed02-e034-57a6-80af-0aa5c6a84be5"
+    },
+    {
+      "title": "22.0.2 本条第2款中的“小母线”可分为",
+      "level": 6,
+      "page": null,
+      "node_id": "9c3e420e-4fc6-54b5-96ab-fa10c2b2b157"
+    },
+    {
+      "title": "22.0.3 关于二次回路的交流耐压试验，为",
+      "level": 6,
+      "page": null,
+      "node_id": "8fefc2b3-e94c-5279-ae89-46bf7c3e276f"
+    },
+    {
+      "title": "23 1kV 及以下电压等级配电装置和馈电线路",
+      "level": 5,
+      "page": 174,
+      "node_id": "d3a51b6d-c7d9-5aad-8c02-6bd3e7dd0a0f"
+    },
+    {
+      "title": "23.0.2 本条规定了配电装置和馈电线路的",
+      "level": 6,
+      "page": null,
+      "node_id": "17084081-7a37-5d01-967d-605e2558e48e"
+    },
+    {
+      "title": "23.0.4 本条规定“配电装置内不同电源的",
+      "level": 6,
+      "page": null,
+      "node_id": "28844023-bf86-55c5-8cf8-b95925e8122e"
+    },
+    {
+      "title": "24 1kV 以上架空电力线路",
+      "level": 5,
+      "page": 175,
+      "node_id": "daf34d3e-5987-50ea-b7ca-df536de5a13f"
+    },
+    {
+      "title": "24.0.1 从测试的必要性考虑，本条规定了1kV",
+      "level": 6,
+      "page": null,
+      "node_id": "df7e12da-3b51-5cc9-9fa4-3d745b53a3db"
+    },
+    {
+      "title": "24.0.2 本条明确绝缘子的试验按本标准第",
+      "level": 6,
+      "page": null,
+      "node_id": "63103194-2d4e-53d4-a038-ad80e665421e"
+    },
+    {
+      "title": "24.0.3 本条对需测试的工频参数的依据作了规定",
+      "level": 6,
+      "page": null,
+      "node_id": "ec5e3d14-153c-55e2-b1c8-e12ab87e279e"
+    },
+    {
+      "title": "24.0.5 本条是参照现行国家标准《110",
+      "level": 6,
+      "page": null,
+      "node_id": "9c3c4aa6-720c-5bc5-937f-50590f73386f"
+    },
+    {
+      "title": "25 接 地 装 置",
+      "level": 5,
+      "page": 176,
+      "node_id": "f060bd5f-9d7d-5d1a-afa6-ce4594f1a3de"
+    },
+    {
+      "title": "25.0.1 本次修订更加重视接地装置对于电",
+      "level": 6,
+      "page": null,
+      "node_id": "415ba5ea-4830-5209-a2ee-59a73538a810"
+    },
+    {
+      "title": "25.0.2 本条对以直流电阻值表示的电气导",
+      "level": 6,
+      "page": null,
+      "node_id": "4bf2b28d-b53c-51f0-8e6f-e061207361f5"
+    },
+    {
+      "title": "25.0.3 接地阻抗不满足要求时必须进行场",
+      "level": 6,
+      "page": null,
+      "node_id": "81dacc49-2ab5-5580-80ea-a7951def55a3"
+    },
+    {
+      "title": "2 6 低 压 电 器",
+      "level": 5,
+      "page": 177,
+      "node_id": "4ffb6989-2363-5f74-897b-7f706aed3af8"
+    },
+    {
+      "title": "26.0.1 低压电器包括电压为",
+      "level": 6,
+      "page": null,
+      "node_id": "9ecf1bbb-1c35-5557-9b59-16ab0d5f8cce"
+    },
+    {
+      "title": "26.0.7 本条中电阻值应满足回路使用的要",
+      "level": 6,
+      "page": null,
+      "node_id": "d3123317-15ff-548f-a2f9-0f3cdbbc6830"
+    },
+    {
+      "title": "附录B 电机定子绕组绝缘电阻值换算至运行温度时的换算系数",
+      "level": 5,
+      "page": 178,
+      "node_id": "94708eb6-3dcb-5e9c-a1fb-3118379bfda6"
+    },
+    {
+      "title": "附录 D 电力变压器和电抗器交流耐压试验电压",
+      "level": 5,
+      "page": 179,
+      "node_id": "94cb8dc3-5eba-5405-9bc3-6d68030cad9e"
+    },
+    {
+      "title": "附录F 高压电气设备绝缘的工频耐压试验电压",
+      "level": 5,
+      "page": 180,
+      "node_id": "f6eb4eea-31ad-59c5-a64f-32954f157108"
+    }
+  ]
+}

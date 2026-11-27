@@ -63,8 +63,10 @@
   - `source.json` — 出处(doc_id/task、来源: capture | promoted-agent-patch
     | curated),供语料溯源。
 - `gold/manifest.json` — case 列表 + 文档类别 + 阈值:
-  `{"schema": 1, "thresholds": {"level_accuracy_min": 0.9,
-  "max_regressions": 0}, "cases": [...]}`。
+  `{"schema": 1, "thresholds": {"coverage_min": 0.95,
+  "max_regressions": 0}, "cases": [...]}`。case 条目带 `role`:
+  gold(默认,进聚合与回归通道)或 sentinel(自反 capture,只做漂移
+  报警,不进门禁;R22 C1)。
 - 语料增长来源(飞轮):
   1. `toc_eval.capture` 从当前 `inferred/{doc_id}.json` 快照,人工确认后入库;
   2. TraceView 内智能体经人审批的 `TocAlignmentPatch` / 规则调整,
@@ -83,8 +85,14 @@
   - `level_jump_violations` — 文档序相邻跳级(Δ>1)次数;
   - `coverage` — 期望条目被 tree 覆盖的比例;
   - `eds` — level 序列编辑距离 / max(len)(1−)归一。
-- 门禁语义:相对**基线包**逐 case 比较,任何 case 的 `level_accuracy`
-  下降即 `regressed=true`;报告 = 逐 case 指标 + diff + PASS/FAIL。
+- 门禁语义(R22 C1 裁决,替换旧 level_accuracy 绝对阈值):硬门 =
+  approved 且 role=gold 的 case 聚合 `coverage` ≥ `coverage_min`
+  (默认 0.95);candidate 相对 **基线包** 逐 case 比较,gold-role 的
+  approved case 任何 `coverage` 或 `level_accuracy` 下降即
+  `regressed=true`,超过 `max_regressions` 即 FAIL;`level_accuracy`/
+  `eds` 降为趋势指标——只上报不设绝对下限(见 R22 段:层级税制差使
+  绝对正确率结构性不可达);sentinel-role 的漂移只上报
+  `aggregate.sentinel_drift`。报告 = 逐 case 指标 + diff + PASS/FAIL。
   报告 JSON 同时落盘,供智能体与 UI 读取。
 
 ### 2.4 重放与门禁端点(已实现)
@@ -392,6 +400,21 @@ V6 与 §3 同步转正。**残余**：威海冻结 input 的 TOC 条目不含�
 viterbi/pointwise；次序不变量是第一道免费回归。回滚=关掉对应开关，
 无需改代码。规则名以本 commit 的 RULE_SCHEMA 为准（设计图内标注“待
 RULE_SCHEMA 评审定稿”）。
+
+**R22 门禁语义更正（C1 裁决）**（2026-11-27，用户批准先 (a) 止血、R23
+落 (b)）：manifest 阈值由 `level_accuracy_min: 0.9` 改为
+`coverage_min: 0.95` + 原 `max_regressions: 0`；硬门 = approved 且
+role=gold 的 case 聚合 `coverage`。`level_accuracy`/`eds` 降为趋势
+指标：只上报、不设绝对下限——produced 侧层级税制与 gold 金字塔不对
+齐（74324：expected L2–L5 vs produced 主用 L1–L3，绝对层级正确率上限
+≈ 0.35），959 条错配中 825 条为系统性降档、真逐条错误约 23 条；旧
+阈值在 R22 实测已结构性常红（aggregate 0.8236 < 0.9），且 r19 归档后
+会更红（0.118）。回归通道保留并扩为 coverage+level_accuracy 双指标
+（仅 gold role；普通门禁路径 regressed 结构上不变，R18 裁定依旧）。
+r19 四例自反 capture 标注 `role: "sentinel"`：照常打分并上报漂移
+（`aggregate.sentinel_drift`），不进聚合、不触发门禁失败（对应 B4
+漂移哨兵分区；书目齐后择机 archive）。R23 待办：以父子边相对层级指
+标替换绝对聚合门（对层级税制与树整体平移不变，真实坍缩仍计错）。
 
 ---
 
