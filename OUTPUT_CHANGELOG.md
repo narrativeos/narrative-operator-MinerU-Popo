@@ -1450,3 +1450,25 @@ R22 门禁继续由 74324 保持绿（gold_cases=1，coverage 0.999，gate passe
   manifest 留 **candidate**（与 A1 jiaoduitong 先例一致：gold 忠实存盘、
   不进 R22 门禁，列 R23 增益基线）。门禁仍 gold_cases=2、聚合 coverage
   0.9814、gate passed。测试 40 passed。
+
+
+## R22 · jixie74324 rev6 裁决落盘（并集原则，B1-B3+C3/C5，2026-11-27）
+
+- **B1 p834 正文主锚修复（titlefix 1）**：第14章正文 opener 在 p834 拆为
+  text+title 两块，主树条目仅存残片"元件"→修正为"第14章 二维（2D）液压气动
+  数字元件"（p401 local_toc 仅存署名，不替代正文主锚）。
+- **B2 第1篇 锚 ADD 1**：p23 title 块"第1篇液压技术基础"为篇正文 opener，
+  第2/3/4篇锚均在树、独缺第1篇（p23 整页 mineru type=cover，目录页→树链路
+  丢失）→ADD {L2, p23}"第1篇 液压技术基础"，插入第1章之前。
+- **C3 第4篇副题补齐（titlefix 1）**：p981 篇题块+text 副题"液压建模、仿真
+  与数字孪生"与 p3 sidecar 行印证，对齐第2/3篇合并锚先例。
+- **B3 local_tocs 新增 2**：p211（第3-7章 5 条）、p981（第17-18章 2 条），
+  照 p401 rev5 形状 number/level2/title/author，署名线为篇题页正文证据。
+- **C5 p23 local_toc 新增（对称补齐）**：第1章、第2章 2 条（第2章主审跨块
+  续行归属第2章）；p23/p211/p401/p981 四个篇题页 local_toc 全齐。人名归一
+  照 p401 先例去词内空格（刘 珊→刘珊、涂 琴→涂琴、吴 杨→吴杨、徐 兵→徐兵）。
+- 结果：entries 959→**960**，local_tocs 1→**4**（LT 条目 9→16），rev6。
+  level_jump_violations 19 持平（该 case 篇锚与章同为 L2，rev2 起即有）。
+  74324 单 case coverage 0.999→**0.9979**（titlefix+1 新锚为管线侧未产，
+  均为已知缺口）仍 approved。门禁 gold_cases=2、聚合 coverage **0.9808**、
+  gate passed、regressed false。测试 363 passed + 7 xfailed。
