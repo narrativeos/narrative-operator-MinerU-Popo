@@ -6,12 +6,12 @@ import argparse
 import re
 from table_merge_utils import merge_cross_page_tables
 from table_decompose import decompose_table_html, extract_table_grid, extract_table_toc
-from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
+from page_type_detect import detect_layout_orientation, extract_toc_entries_from_blocks, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
 from extract_ordered_lists import extract_ordered_lists
 from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
-from .toc_line_split import materialize_toc_lines_in_tree
+from .toc_line_split import _wsn, materialize_toc_lines_in_tree
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
@@ -144,6 +144,44 @@ def _subtable_locations(element, row_range):
         result = [{'page': locations[0]['page'], 'bbox': locations[0]['bbox'],
                    'row_range': [start, end]}]
     return result
+
+
+def _salvage_glued_toc_listing_entries(elements: list[dict], toc_data: dict) -> None:
+    """R25-C: recover TOC listing lines that glue 2-3 entries side by side.
+
+    Front-TOC pages often print several entries on one physical line
+    ('18. 3. 2 铂及铂合金板和带…… 917 18. 3. 3 铂及铂合金箔…… 918').  The
+    inference-time extractor matches one TOC line per raw line, so the
+    tail entries never reach ``toc_data`` and the line-materialize pass
+    below can never anchor them.  Re-running the extraction (whose pass 1
+    now splits glued lines) over the document's TOC pages yields the
+    tails; append the wsn-novel ones as original entries.  Both ``page``
+    and ``content_page`` carry the printed page so R24-B's offset frame
+    still reaches the body page; no ``node_ids``, so materialize treats
+    them as unlinked originals.  Runs over the full block list so the
+    numbering-scheme discovery reproduces the frozen sibling levels.
+    Shallow copies only: permanently stamping ``page_type`` on the shared
+    blocks would activate the TOC-page skip in get_text_components and
+    change tree construction itself.
+    """
+    if not get_rule("tree.toc_listing_salvage"):
+        return
+    entries = (toc_data or {}).get("entries")
+    if not entries:
+        return
+    copies = [{**b, "page_type": b.get("mineru_page_type")} for b in elements]
+    have = {_wsn(e.get("title", "")) for e in entries}
+    for e in extract_toc_entries_from_blocks(copies):
+        w = _wsn(e.get("title", ""))
+        if not w or w in have:
+            continue
+        have.add(w)
+        entries.append({
+            "title": e["title"],
+            "level": e.get("level", -1),
+            "page": e.get("page", 0),
+            "content_page": e.get("content_page", e.get("page", 0)),
+        })
 
 
 def build_tree_from_raw(raw_data):
@@ -637,6 +675,11 @@ def build_tree_from_raw(raw_data):
     # Runs after the final align so the gate is the aligner's own
     # linked-state verdict, and before the second finalize assigns ids
     # to the nodes created here.
+    # ── R25-C TOC listing salvage (tree.toc_listing_salvage) ──────
+    # Glued listing lines lost their tail entries in the frozen TOC;
+    # recover them right before the materialize pass that anchors them.
+    _salvage_glued_toc_listing_entries(elements, toc_data)
+
     text_tree = materialize_toc_lines_in_tree(text_tree, toc_data)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────

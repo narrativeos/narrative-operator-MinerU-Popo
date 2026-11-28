@@ -230,3 +230,14 @@ tree:
   # R24-C 逐字节)。逐文档回退走
   # override {"tree": {"toc_line_site_expand": false}}。
   toc_line_site_expand: true
+  # R25-C 目录列表粘连回收:前目录页文本块常把 2-3 条条目粘连在同一物理行
+  # ('18. 3. 2 铂及铂合金板和带……917 18. 3. 3 铂及铂合金箔……918')，推理期
+  # 抽取每行只取首个匹配，行尾条目从未进入 toc，materialize 无从锚定。
+  # 开后在 materialize 前对 blocks 浅拷贝重跑带行拆分的抽取(blocks 浅拷贝、
+  # page_type=mineru_page_type，不改共享 blocks 以免激活 tree_build 的
+  # TOC 页跳过)，wsn 差分追加缺失条目 {title, level, page,
+  # content_page}(均为印刷页；无 node_ids → 按未链接 original 处理，
+  # R24-B offset 框才能命中正文页)。gold 门禁通过：on 包即默认包零回归，
+  # 77552 missing 141→115、净损伤 521→499，其余包逐字节一致，默认 true。
+  # 逐文档回退走 override {"tree": {"toc_listing_salvage": false}}。
+  toc_listing_salvage: true

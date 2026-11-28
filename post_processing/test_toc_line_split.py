@@ -581,6 +581,77 @@ with use_pack({"tree": {"toc_line_site_expand": True}}):
           and _kids[0]["type"] == "text" and _kids[0]["title"] == "7.4.23 合金结构钢薄钢板"
           and _kids[1]["type"] == "table", [_k.get("type") for _k in _kids])
 
+# ══ R25-C listing salvage ═══════════════════════════════════════════
+# Front-TOC listing pages glue entries on one physical line; the frozen
+# toc lost the tails. With the flag on the build re-extracts the TOC
+# pages (line splitting in pass 1) over shallow copies and appends the
+# wsn-novel entries so the materialize pass below anchors them.
+from get_json_tree.tree_build import _salvage_glued_toc_listing_entries
+
+_glue_elements = [
+    {"id": 2, "type": "text", "page": 2, "mineru_page_type": "toc",
+     "content": "第1篇 金属材料 …… 1\n18. 铂及铂合金 …… 913\n18. 3 铂及铂合金板带 …… 917"},
+    {"id": 0, "type": "text", "page": 11, "mineru_page_type": "toc",
+     "content": "18. 3. 2 铂及铂合金板和带………………… 917 18. 3. 3 铂及铂合金箔……………………… 918"},
+    {"id": 1, "type": "title", "page": 932, "level": 4, "mineru_page_type": "body",
+     "content": "18. 3. 3 铂及铂合金箔"},
+]
+
+print("\nR25-C off: toc_data unchanged")
+_e = [dict(b) for b in _glue_elements]
+_t = toc(entry("18.3.2 铂及铂合金板和带", page=931, content_page=917, level=4))
+with use_pack({"tree": {"toc_listing_salvage": False}}):
+    _salvage_glued_toc_listing_entries(_e, _t)
+check("off: no appended entries", len(_t["entries"]) == 1, _t["entries"])
+check("off: blocks untouched", all("page_type" not in b for b in _e), _e)
+
+print("\nR25-C on: glued tail appended as an original entry")
+_e = [dict(b) for b in _glue_elements]
+_t = toc(entry("18.3.2 铂及铂合金板和带", page=931, content_page=917, level=4))
+with use_pack({"tree": {"toc_listing_salvage": True}}):
+    _salvage_glued_toc_listing_entries(_e, _t)
+    _s = next((e for e in _t["entries"] if e["title"].replace(" ", "").startswith("18.3.3")), None)
+    check("on: 18.3.3 appended", _s is not None, _t["entries"])
+    check("on: printed page on both keys, no node_ids",
+          _s is not None and _s["page"] == 918 and _s.get("content_page") == 918
+          and "node_ids" not in _s, _s)
+    check("on: existing entry untouched",
+          _t["entries"][0]["title"] == "18.3.2 铂及铂合金板和带", _t["entries"])
+    # Extraction level on this synthetic probe is lv2: _discover_numbering_
+    # scheme collapses the spaced '18. 3 …' lines to the '18.' prefix. That
+    # does not decide the node level — materialize re-floors it with
+    # max(entry.level, dotted_depth+1) against the body-tree context, and on
+    # the real doc the body siblings sit at lv4, so any entry.level<4 lands
+    # at 4. Do not gate the node level on the extraction level here.
+    check("on: appended entry carries a positive extraction level",
+          _s is not None and isinstance(_s["level"], int) and _s["level"] >= 1,
+          _s)
+    check("on: shared blocks never stamped", all("page_type" not in b for b in _e), _e)
+    _n = len(_t["entries"])
+    _salvage_glued_toc_listing_entries(_e, _t)
+    check("on: second run adds no duplicates", len(_t["entries"]) == _n, _t["entries"])
+    _t0 = toc()
+    _salvage_glued_toc_listing_entries(_e, _t0)
+    _salvage_glued_toc_listing_entries(_e, {})
+    check("on: empty toc_data is a no-op", len(_t0["entries"]) == 0, _t0["entries"])
+
+print("\nR25-C the salvaged entry materializes at its body line")
+_e = [dict(b) for b in _glue_elements]
+_row = node(content="18.3.3 铂及铂合金箔\n铂及铂合金箔的化学成分见表18-26。", page=932)
+_tree = tree(node("18.3.2 铂及铂合金板和带", content="", page=931, level=4), _row)
+_t = toc(entry("18.3.2 铂及铂合金板和带", page=931, content_page=917, level=4),
+         linked_ref("18.3.4 铂及铂合金管", 918, 932))
+with use_pack({"tree": {"toc_listing_salvage": True}}):
+    _salvage_glued_toc_listing_entries(_e, _t)
+    materialize_toc_lines_in_tree(_tree, _t)
+# The synthetic tree floors the node at max(2, dots(18.3.3)+1)=3; on the real
+# 77552 body tree the sibling context floors it at 4. Accept either.
+check("salvaged entry materializes at its body line",
+      _row["title"].replace(" ", "").startswith("18.3.3") and _row["level"] in (3, 4)
+      and "表18-26" in (_row["content"] + "\n".join(
+          str(_c.get("content", "")) for _c in _row.get("children", []))),
+      (_row["title"], _row.get("level"), _row["content"], _row.get("children")))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

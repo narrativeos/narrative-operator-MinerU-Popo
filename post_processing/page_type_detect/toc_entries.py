@@ -35,6 +35,34 @@ _MAGAZINE_SUBTOPIC_PATTERN = re.compile(r'^([\u4e00-\u9fff]{2,10})：(.+)$')
 _SECTION_GAP_THRESHOLD = 0.08  # 8% of page height in normalized coordinates
 
 
+def _split_glued_toc_line(line: str) -> list[str]:
+    """Split a physical TOC line that glues 2-3 entries side by side.
+
+    Front-TOC listing pages often print several entries on one physical
+    line ('18. 3. 2 铂及铂合金板和带……………… 917 18. 3. 3 铂及铂合金箔……… 918');
+    pass 3's TOC_LINE_PATTERN.search would take the first match only and
+    lose the tail entries.  Cut at the end of the first TOC-line match
+    while the tail is itself a TOC line starting with a chain head
+    (_is_new_toc_line) — a wrapped fragment or prose tail is left
+    untouched, and a single-match line returns byte-identical, so
+    non-glued lines are unaffected.
+    """
+    parts: list[str] = []
+    rest = line
+    while True:
+        m = TOC_LINE_PATTERN.search(rest)
+        if not m or not m.end():
+            break
+        tail = rest[m.end():].strip()
+        if tail and TOC_LINE_PATTERN.search(tail) and _is_new_toc_line(tail):
+            parts.append(rest[:m.end()].strip())
+            rest = tail
+            continue
+        break
+    parts.append(rest.strip())
+    return parts
+
+
 def extract_toc_entries_from_blocks(
     blocks: list[dict],
 ) -> list[dict]:
@@ -83,8 +111,15 @@ def extract_toc_entries_from_blocks(
 
         # Count lines in this block.  When a block contains multiple
         # TOC lines they all share the same block-level bbox, so the
-        # per-line indent is meaningless — mark as multi_line.
-        lines_in_block = [ln.strip() for ln in content.split("\n") if ln.strip()]
+        # per-line indent is meaningless — mark as multi_line.  Physical
+        # lines that glue several entries side by side are split here so
+        # pass 2's continuation absorb and pass 3's one-match-per-line
+        # each see a single entry.
+        lines_in_block: list[str] = []
+        for _raw_ln in content.split("\n"):
+            _raw_ln = _raw_ln.strip()
+            if _raw_ln:
+                lines_in_block.extend(_split_glued_toc_line(_raw_ln))
         multi_line = len(lines_in_block) > 1
         for _ln in lines_in_block:
             raw_lines.append((_ln, block_id, block_level, list(block_bbox), multi_line))

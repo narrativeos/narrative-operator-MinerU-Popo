@@ -151,6 +151,33 @@ check("First entry title", entries[0]["title"] == "第1章 液压理论")
 check("First entry page", entries[0]["page"] == 25)
 check("Garbage filtered", all(len(e["title"]) >= 4 for e in entries))
 
+# R25-C: front-TOC listing pages glue 2-3 entries on one physical line;
+# the extractor must emit every tail entry, not just the first match.
+glue_blocks = [
+    {"id": 0, "type": "text",
+     "content": "18. 3. 2 铂及铂合金板和带………………… 917 18. 3. 3 铂及铂合金箔……………………… 918",
+     "page": 11, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+    {"id": 1, "type": "text",
+     "content": "12. 5 镁及镁合金板带材……………………… 789 12. 5. 1 镁及镁合金板……………………… 789 12. 5. 2 镁及镁合金带……………………… 789",
+     "page": 10, "bbox": [0, 0, 1, 1], "page_type": PAGE_TYPE_TOC, "level": -1},
+]
+glue_entries = extract_toc_entries_from_blocks(glue_blocks)
+_gt = [e["title"] for e in glue_entries]
+check("Glued 2-entry line emits tail", any(t.replace(" ", "").startswith("18.3.3") for t in _gt),
+      f"got {_gt}")
+check("Glued 3-entry line emits both tails",
+      any(t.replace(" ", "").startswith("12.5.1") for t in _gt)
+      and any(t.replace(" ", "").startswith("12.5.2") for t in _gt),
+      f"got {_gt}")
+check("Glued entries carry their printed page",
+      all(e["page"] in (789, 917, 918) for e in glue_entries), f"got {_gt}")
+# A single-entry line must return byte-identically to the pre-split extractor.
+single_entries = extract_toc_entries_from_blocks([glue_blocks[0] | {
+    "content": "18. 3. 2 铂及铂合金板和带………………… 917"}])
+check("Single-entry line unchanged", len(single_entries) == 1
+      and single_entries[0]["title"].replace(" ", "").startswith("18.3.2"),
+      f"got {single_entries}")
+
 # 章/节/一、 book TOC: the Chinese-ordinal third level must survive extraction
 cn_toc_blocks = [
     {"id": 0, "type": "text",
