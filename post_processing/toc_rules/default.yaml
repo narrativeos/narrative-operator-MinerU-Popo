@@ -252,3 +252,12 @@ tree:
   # band 在子树边界而非列表内部，不转正；后续若新 gold 出现列表内交错
   # 收益再评估转正。
   toc_materialize_page_order: false
+  # R26-B 物化题头落页修正:materialize 题头 part 的 location 是宿主全量
+  # location 的 deepcopy，page 沿用宿主首页；宿主跨目录页+正文时题头报页
+  # 为前页（77552 e6 p15 真实 17、e145 148→154、e735 1065→1072、e684
+  # 1008→1009，_r26/RECON.md）。开后对新建 title part 取宿主页集合与条目
+  # 正文框页集合（R24-B）交集的 max 作为落页，并把该页 location 排到首位
+  # 使 page_of 报真实页；无交集不动。单独开 B 不改 matched/missing（评分
+  # 只看标题），价值在配合 A 让页序排序看到真实页。默认 false。
+  # 消融裁决（_r26/RECON.md §七）：待 8 例 × off/A/B/A+B 四模式消融后回填。
+  toc_materialize_site_page: false

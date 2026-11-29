@@ -560,6 +560,9 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     inline = bool(get_rule("tree.toc_inline_title_split"))
     site = inline and bool(get_rule("tree.toc_line_site_expand"))
     page_fix = bool(get_rule("tree.toc_body_page_offset"))
+    # R26-B: materialized title parts ride the host's first page; carry the
+    # entry's body-frame page instead (needs the R24-B frame to exist).
+    page_carry = page_fix and bool(get_rule("tree.toc_materialize_site_page"))
     entries = toc_data.get("entries") or []
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
@@ -674,6 +677,8 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
                           "last=", last_chain)
             if part is not node:
                 part["location"] = [dict(loc) for loc in part.get("location", []) or []]
+                if page_carry and kind_part == "title":
+                    _carry_part_page(part, wanted[_wsn(text)][3])
                 replacements.append(part)
         node.setdefault("children", [])
         node["children"][0:0] = replacements
@@ -727,6 +732,25 @@ def _sort_materialized_by_page(tree: dict) -> None:
             walk(child)
 
     walk(tree)
+
+
+def _carry_part_page(part: dict, body_pages: set[int]) -> None:
+    """R26-B: give a materialized title part the page it is printed on.
+
+    A part's location is a deepcopy of the host's full location, so its page
+    rides the host's FIRST page; when the host spans the TOC page and the
+    body, the part reports the wrong page (77552 e6 p15 vs true 17, e145
+    148 vs 154, e735 1065 vs 1072, e684 1008 vs 1009, _r26/RECON.md).  Take
+    the LATEST host-page candidate the entry's body frame also claims — the
+    carried front page is always earlier than the body-printed page — and
+    stable-sort the location so page_of reports it.  No candidate: leave the
+    part untouched.
+    """
+    cand = {loc.get("page") for loc in part.get("location") or []} & body_pages
+    if not cand:
+        return
+    p_new = max(cand)
+    part["location"].sort(key=lambda loc: 0 if loc.get("page") == p_new else 1)
 
 
 def _split_lines(content: str, wanted: set[str], inline: bool = False,

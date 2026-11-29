@@ -114,6 +114,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_listing_salvage": {"type": "bool"},
     # R26-A 物化节点页序修正:含物化节点的 children 列表按页稳定排序。
     "tree.toc_materialize_page_order": {"type": "bool"},
+    # R26-B 物化题头落页修正:题头 part 的 location 改为携带正文框页。
+    "tree.toc_materialize_site_page": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None
