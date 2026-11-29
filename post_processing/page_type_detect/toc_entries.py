@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from toc_rules import get_rule
+
 from .page_types import PAGE_TYPE_TOC
 from .toc_levels import _GENERIC_NUMBERING_RE, _discover_numbering_scheme, _extract_numbering, _fuse_spatial_and_text_levels, _infer_level_from_title, _infer_levels_from_context, _infer_levels_from_spatial, _is_top_level_section, _score_toc_entries
 from .toc_lines import TOC_LINE_PATTERN, _clean_toc_title, _detect_line_language, _extract_target_page, _is_new_toc_line, _is_toc_heading_title, _is_toc_table_figure_caption, _is_toc_title_line, _is_valid_toc_entry, _line_ends_with_page, _page_system_of, _sanitize_page_numbers_by_language
@@ -35,18 +37,56 @@ _MAGAZINE_SUBTOPIC_PATTERN = re.compile(r'^([\u4e00-\u9fff]{2,10})：(.+)$')
 _SECTION_GAP_THRESHOLD = 0.08  # 8% of page height in normalized coordinates
 
 
+# R28-A: spaced numbering shapes in glued TOC lines. 77552-style
+# front-TOC listings glue heads without separators ('…… 64第 5 章 铸铁
+# …… 65') and space the dotted head ('5. 6. 2 铬锰…'); _is_new_toc_line
+# accepts neither ('第5章' unspaced only; the digit alternative needs a
+# space right after the number and so stops at the first '.').  When
+# tree.toc_listing_spaced_head is on the tail gate also accepts, at the
+# line start: a spaced 第/附录 head, or a spaced dotted head, with the
+# tail's own leader+page required after it.  The leader requirement is
+# what keeps a wrapped prose fragment from being cut at a bare digit.
+# 第-form heads at every chain position the loop sees are then space-
+# normalized ('第 5 章' -> '第5章') so pass 3 matches the whole entry
+# instead of a bare-digit prefix + tail.  Cut positions stay where R25
+# put them (right after a matched entry's page number), so no new cut
+# site ever appears inside an entry; off is byte-for-byte R27.
+_SPACED_TOC_HEAD_PATTERN = re.compile(
+    r"(?:(?:第\s*[零一二三四五六七八九十百千\d][\s零一二三四五六七八九十百千\d]*[篇章节部编卷]"
+    r"|附\s*录\s*[A-Z0-9]"
+    r"|\d+(?:\.\s*\d+)+)"
+    r"\s*.*(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?)"
+)
+_DI_HEAD_NORMALIZE = re.compile(
+    r"^(第\s*)([零一二三四五六七八九十百千\d]+(?:\s+[零一二三四五六七八九十百千\d]+)*)(\s*)([篇章节部编卷])")
+
+
+def _normalize_glued_head(part: str) -> str:
+    """R28-A: fold a spaced 第 head ('第 5 章') at the start of a part."""
+    return _DI_HEAD_NORMALIZE.sub(lambda m: "第" + m.group(2).replace(" ", "") + m.group(4),
+                                  part, count=1)
+
+
 def _split_glued_toc_line(line: str) -> list[str]:
     """Split a physical TOC line that glues 2-3 entries side by side.
 
     Front-TOC listing pages often print several entries on one physical
-    line ('18. 3. 2 铂及铂合金板和带……………… 917 18. 3. 3 铂及铂合金箔……… 918');
+    line ('18. 3. 2 铂及铂合金板和带…… 917 18. 3. 3 铂及铂合金箔……… 918');
     pass 3's TOC_LINE_PATTERN.search would take the first match only and
     lose the tail entries.  Cut at the end of the first TOC-line match
     while the tail is itself a TOC line starting with a chain head
     (_is_new_toc_line) — a wrapped fragment or prose tail is left
     untouched, and a single-match line returns byte-identical, so
     non-glued lines are unaffected.
+
+    R28-A (tree.toc_listing_spaced_head, on only): the tail gate
+    additionally accepts spaced 第/附录 heads, and a spaced 第 head at a
+    chain position the loop cuts to is normalized to its unspaced shape.
+    A line the loop never cuts is returned byte-for-byte even when on,
+    so the already-extractable standalone spaced-head lines are
+    untouched.  Off is byte-for-byte R27.
     """
+    spaced_head = get_rule("tree.toc_listing_spaced_head")
     parts: list[str] = []
     rest = line
     while True:
@@ -54,9 +94,11 @@ def _split_glued_toc_line(line: str) -> list[str]:
         if not m or not m.end():
             break
         tail = rest[m.end():].strip()
-        if tail and TOC_LINE_PATTERN.search(tail) and _is_new_toc_line(tail):
+        if tail and TOC_LINE_PATTERN.search(tail) and (
+                _is_new_toc_line(tail)
+                or (spaced_head and bool(_SPACED_TOC_HEAD_PATTERN.match(tail)))):
             parts.append(rest[:m.end()].strip())
-            rest = tail
+            rest = _normalize_glued_head(tail) if spaced_head else tail
             continue
         break
     parts.append(rest.strip())

@@ -282,3 +282,14 @@ tree:
   # lm +2 系 e36/e564 物化层级沿用提取条目级，非本规则职责。逐文档
   # 回退走 override {"tree": {"toc_materialize_di_alias": false}}。
   toc_materialize_di_alias: true
+  # R28-A 粘连行带空格行首容错:前目录页粘连行常把带空格题头粘在切点
+  # 行首('…… 64第 5 章 铸铁 …… 65' / '…… 87 5. 6. 3 铬锰钨系抗磨铸
+  # 铁的应用…… 88')，R25 切分的行首门槛 _is_new_toc_line 两种带空格形
+  # 都不接受('第 5 章' 第后带空格；'5. 6. 2' 点后带空格)，链式切分到此
+  # 中断，行尾条目丢失。开后行首门槛额外接受带空格第/附录/点号题头
+  # (题头后须有引导点+页码)，并在切到的每个链位把带空格第字头归一为
+  # 不带空格形(只影响 salvage 提取的条目键形，未切行文本逐字节不变)；
+  # 包裹碎片/正文尾巴仍不切，未发生切点的行即使 on 也逐字节不变，off
+  # 逐字节 R27。消融裁决见 _r28/RECON.md，转正前默认 false。
+  # 逐文档回退走 override {"tree": {"toc_listing_spaced_head": false}}。
+  toc_listing_spaced_head: false

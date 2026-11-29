@@ -721,6 +721,55 @@ with use_pack({"tree": {"toc_inline_title_split": True,
           and _flags[0]["level"] == 1 and _flags[0]["location"][0]["page"] == 21,
           [(_f["title"], _f["level"], _f["location"]) for _f in _flags])
 
+# ── 17. R28-A: glued TOC line with spaced chain heads ───────────
+from page_type_detect.toc_entries import _split_glued_toc_line
+
+_GLUED_SPACED = "4. 2. 31 稀土镁硅铁合金 ………………… 64第 5 章 铸铁 ………………………………… 65"
+_GLUED_SPACED_DOTTED = ("5. 6. 2 铬锰钨系抗磨铸铁……………………………………87"
+                        " 5. 6. 3 铬锰钨系抗磨铸铁的应用………………88")
+_GLUED_NOSPACE = ("第1章 绪论…………………………………………………………1"
+                  "第2章 材料的力学性能………………12")
+_WRAP = "而铸铁的石墨形态对性能有重要影响……………………………………该方法的优点在于工艺简"
+_SINGLE_SPACED = "第 5 章 铸铁 ………………………………………………………65"
+_GLUED_3RD_SPACED = "第1章 A……1第2章 B……10第 3 章 C……20"
+
+_OFF = {}
+with use_pack({}):
+    for _k, _v in (("glued", _GLUED_SPACED), ("dotted", _GLUED_SPACED_DOTTED),
+                   ("nospace", _GLUED_NOSPACE), ("wrap", _WRAP),
+                   ("single", _SINGLE_SPACED), ("3rd", _GLUED_3RD_SPACED)):
+        _OFF[_k] = _split_glued_toc_line(_v)
+
+with use_pack({"tree": {"toc_listing_spaced_head": True}}):
+    check("on: spaced 第 tail cut at the joint, tail head normalized",
+          _split_glued_toc_line(_GLUED_SPACED) ==
+          ["4. 2. 31 稀土镁硅铁合金 ………………… 64",
+           "第5章 铸铁 ………………………………… 65"],
+          _split_glued_toc_line(_GLUED_SPACED))
+    check("on: spaced dotted chain cut into the raw entries",
+          _split_glued_toc_line(_GLUED_SPACED_DOTTED) ==
+          ["5. 6. 2 铬锰钨系抗磨铸铁……………………………………87",
+           "5. 6. 3 铬锰钨系抗磨铸铁的应用………………88"],
+          _split_glued_toc_line(_GLUED_SPACED_DOTTED))
+    check("on: R25 no-space glued line byte-for-byte",
+          _split_glued_toc_line(_GLUED_NOSPACE) == _OFF["nospace"],
+          _split_glued_toc_line(_GLUED_NOSPACE))
+    check("on: wrapped fragment stays uncut",
+          _split_glued_toc_line(_WRAP) == [_WRAP], _split_glued_toc_line(_WRAP))
+    check("on: standalone spaced line never normalized without a cut",
+          _split_glued_toc_line(_SINGLE_SPACED) == [_SINGLE_SPACED],
+          _split_glued_toc_line(_SINGLE_SPACED))
+    check("on: 3-entry chain with spaced last head cuts to 3",
+          _split_glued_toc_line(_GLUED_3RD_SPACED) ==
+          ["第1章 A……1", "第2章 B……10", "第3章 C……20"],
+          _split_glued_toc_line(_GLUED_3RD_SPACED))
+
+with use_pack({"tree": {"toc_listing_spaced_head": False}}):
+    for _k, _v in (("glued", _GLUED_SPACED), ("dotted", _GLUED_SPACED_DOTTED),
+                   ("wrap", _WRAP), ("single", _SINGLE_SPACED), ("3rd", _GLUED_3RD_SPACED)):
+        check(f"off: {_k} line byte-for-byte R27",
+              _split_glued_toc_line(_v) == _OFF[_k], _split_glued_toc_line(_v))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 
