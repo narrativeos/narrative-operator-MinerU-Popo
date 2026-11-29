@@ -290,6 +290,7 @@ tree:
   # (题头后须有引导点+页码)，并在切到的每个链位把带空格第字头归一为
   # 不带空格形(只影响 salvage 提取的条目键形，未切行文本逐字节不变)；
   # 包裹碎片/正文尾巴仍不切，未发生切点的行即使 on 也逐字节不变，off
-  # 逐字节 R27。消融裁决见 _r28/RECON.md，转正前默认 false。
+  # 逐字节 R27。消融裁决:77552 missing 137→97(找回 42)、la
+  # 0.3776→0.4060，其余 7 例逐字节一致(_r28/RECON.md)，转正默认 true。
   # 逐文档回退走 override {"tree": {"toc_listing_spaced_head": false}}。
-  toc_listing_spaced_head: false
+  toc_listing_spaced_head: true

@@ -734,7 +734,7 @@ _SINGLE_SPACED = "第 5 章 铸铁 ………………………………………
 _GLUED_3RD_SPACED = "第1章 A……1第2章 B……10第 3 章 C……20"
 
 _OFF = {}
-with use_pack({}):
+with use_pack({"tree": {"toc_listing_spaced_head": False}}):
     for _k, _v in (("glued", _GLUED_SPACED), ("dotted", _GLUED_SPACED_DOTTED),
                    ("nospace", _GLUED_NOSPACE), ("wrap", _WRAP),
                    ("single", _SINGLE_SPACED), ("3rd", _GLUED_3RD_SPACED)):
