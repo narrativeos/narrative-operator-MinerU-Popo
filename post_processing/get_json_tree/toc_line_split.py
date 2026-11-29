@@ -137,6 +137,8 @@ _CN_NUMBER = re.compile(r"^第\s*([0-9]+|[零一二三四五六七八九十百]+
 _BARE_CHAPTER = re.compile(r"^([0-9]+)([章回节篇卷部])")
 _APP_NUMBER = re.compile(r"^附录\s*[A-Z]?")
 _INT_CHAIN = re.compile(r"^([0-9]+(?:\.[0-9]+)*)(?=[.。\s]|$|[\u4e00-\u9fff])")
+# R27-A: the body prints 「第2章 …」 while TOC extraction dropped the 「第」
+_DI_HEAD = re.compile(r"^第(?=[0-9零一二三四五六七八九十百千两])")
 
 
 def _cn_to_int(text: str) -> int | None:
@@ -209,6 +211,24 @@ def _continues(line_chain: tuple, last_chain: tuple | None) -> bool:
 def _wsn(text: str) -> str:
     """Whitespace-stripped normalized title for exact line comparison."""
     return re.sub(r"\s+", "", _normalize_title(text))
+
+
+def _strip_di(w: str) -> str:
+    """R27-A: 「第2章 …」 line wsn seen through the entry's 「第」-less form."""
+    return _DI_HEAD.sub("", w, count=1)
+
+
+def _resolve_key(w: str, keys) -> str:
+    """R27-A: keep-phase text→key lookup tolerates the body-printed 「第」.
+
+    With the switch off every title part's wsn already equals its hit key
+    (exact / inline cut / site cut all normalize back to the key), so
+    this is the identity and the pass stays byte-for-byte.
+    """
+    if w in keys:
+        return w
+    alt = _strip_di(w)
+    return alt if alt in keys else w
 
 
 def _line_tokens(content: str) -> list[tuple[str, str]]:
@@ -490,7 +510,7 @@ def _site_cut(text: str, w: str, wanted: dict | set) -> tuple[str, int, int]:
 
 
 def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
-                     site: bool = False) -> list:
+                     site: bool = False, di_alias: bool = False) -> list:
     """Pre-order visits: ('TITLE'/'TEXT', node, pages, content, hits).
 
     The walk keeps the document order R22's linear element order gave
@@ -499,7 +519,10 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
     whose wsn merely STARTS with a wanted key counts as a hit too
     (R24-A); off, the counting is R23's exactly.  With ``inline`` the
     node's own title also hits when it is a wanted entry with the
-    sentence glued after it (R24-C dirty title).
+    sentence glued after it (R24-C dirty title).  With ``di_alias`` a
+    line whose wsn is 「第+number …」 hits by whole-line equality against
+    the key with the leading 「第」 dropped (R27-A: TOC extraction wrote
+    77552's chapter entries 「第」-less while the body prints 「第2章 …」).
     """
     out: list = []
 
@@ -519,13 +542,19 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
                             continue  # the TOC page's own listing line
                         hits[wsn] = hits.get(wsn, 0) + 1
                         continue
-                    if not inline:
-                        continue
-                    hit_kw = _inline_hit(wsn, wanted, text)
-                    if not hit_kw and site:
-                        hit_kw, _s, _k = _site_cut(text, wsn, wanted)
+                    hit_kw = ""
+                    if di_alias:  # R27-A: 「第」-dropping whole-line equality
+                        alt = _strip_di(wsn)
+                        if alt != wsn and alt in wanted:
+                            hit_kw = alt
                     if not hit_kw:
-                        continue
+                        if not inline:
+                            continue
+                        hit_kw = _inline_hit(wsn, wanted, text)
+                        if not hit_kw and site:
+                            hit_kw, _s, _k = _site_cut(text, wsn, wanted)
+                        if not hit_kw:
+                            continue
                     _probe, _level, toc_pages, body_pages = wanted[hit_kw]
                     if pages and pages & toc_pages and not pages & body_pages:
                         continue
@@ -563,6 +592,8 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
     # R26-B: materialized title parts ride the host's first page; carry the
     # entry's body-frame page instead (needs the R24-B frame to exist).
     page_carry = page_fix and bool(get_rule("tree.toc_materialize_site_page"))
+    # R27-A: scan/split tolerance for 第-form body lines vs 「第」-less keys.
+    di_alias = bool(get_rule("tree.toc_materialize_di_alias"))
     entries = toc_data.get("entries") or []
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
@@ -574,7 +605,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             probe, level, _toc, body = wanted[wsn]
             wanted[wsn] = (probe, level, cluster, body)
 
-    sites_and_titles = _iter_text_sites(tree, wanted, inline, site)
+    sites_and_titles = _iter_text_sites(tree, wanted, inline, site, di_alias)
 
     # in-tree title coverage: the aligner already anchored it, or the
     # line's node is already titled — R22's stricter element matcher
@@ -632,7 +663,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
         if not keep:
             continue
         wanted_keys = set(keep)
-        parts = _split_lines(content, wanted_keys, inline, site)
+        parts = _split_lines(content, wanted_keys, inline, site, di_alias)
         if not any(kind_part == "title" for kind_part, _ in parts):
             continue
         own_title = str(node.get("title", "") or "").strip()
@@ -663,7 +694,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             else:
                 part["title"] = text.strip()
                 part["content"] = ""
-                part["level"] = keep[_wsn(text)][0]
+                part["level"] = keep[_resolve_key(_wsn(text), keep)][0]
                 part["block_ids"] = []
                 part["toc_line_split"] = True
                 if site:
@@ -678,7 +709,7 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
             if part is not node:
                 part["location"] = [dict(loc) for loc in part.get("location", []) or []]
                 if page_carry and kind_part == "title":
-                    _carry_part_page(part, wanted[_wsn(text)][3])
+                    _carry_part_page(part, wanted[_resolve_key(_wsn(text), wanted)][3])
                 replacements.append(part)
         node.setdefault("children", [])
         node["children"][0:0] = replacements
@@ -754,7 +785,7 @@ def _carry_part_page(part: dict, body_pages: set[int]) -> None:
 
 
 def _split_lines(content: str, wanted: set[str], inline: bool = False,
-                 site: bool = False) -> list[tuple[str, str]]:
+                 site: bool = False, di_alias: bool = False) -> list[tuple[str, str]]:
     """(kind, text) parts: 'keep' keeps text verbatim, 'title' one heading line.
 
     With ``inline`` a line that merely starts with a wanted heading is
@@ -786,6 +817,14 @@ def _split_lines(content: str, wanted: set[str], inline: bool = False,
             flush(True)  # the boundary separator is not text
             parts.append(("title", text))
             continue
+        if di_alias:
+            alt = _strip_di(w)
+            if alt != w and alt in wanted:
+                # R27-A: the 第-form line IS the heading; the title part keeps
+                # the verbatim body print (第 included), the wanted key does not.
+                flush(True)
+                parts.append(("title", text))
+                continue
         if inline:
             kw = _inline_hit(w, wanted, text)
             if kw:

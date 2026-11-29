@@ -116,6 +116,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_materialize_page_order": {"type": "bool"},
     # R26-B 物化题头落页修正:题头 part 的 location 改为携带正文框页。
     "tree.toc_materialize_site_page": {"type": "bool"},
+    # R27-A 题头行「第」字容错:题头行去第 wsn 精确命中未带「第」的条目键。
+    "tree.toc_materialize_di_alias": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

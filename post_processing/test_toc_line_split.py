@@ -652,6 +652,75 @@ check("salvaged entry materializes at its body line",
           str(_c.get("content", "")) for _c in _row.get("children", []))),
       (_row["title"], _row.get("level"), _row["content"], _row.get("children")))
 
+# ── 16. R27-A: 第-form body line vs 「第」-less entry key ───────
+print("\nR27-A off: the 第-form line never hits the 第-less key (R26 byte-for-byte)")
+with use_pack({"tree": {"toc_materialize_di_alias": False}}):
+    _body = node(content="第2章 金属材料的牌号和代号\n金属材料按成分分类。", page=21)
+    _tree = tree(node(title="第1章 金属材料的分类", content="正文", level=1, page=19), _body)
+    _before = repr(_tree)
+    materialize_toc_lines_in_tree(_tree, toc(entry("2 章 金属材料的牌号和代号",
+                                                   page=1, content_page=21, level=1)))
+    check("off: no materialization, tree byte-for-byte",
+          not split_nodes(_tree) and repr(_tree) == _before, split_nodes(_tree))
+
+print("\nR27-A on: the 第-form line materializes at itself, title keeps 第")
+with use_pack({"tree": {"toc_materialize_di_alias": True}}):
+    _body = node(content="第2章 金属材料的牌号和代号\n金属材料按成分分类。", page=21)
+    _tree = tree(node(title="第1章 金属材料的分类", content="正文", level=1, page=19), _body)
+    materialize_toc_lines_in_tree(_tree, toc(entry("2 章 金属材料的牌号和代号",
+                                                   page=1, content_page=21, level=1)))
+    _flags = split_nodes(_tree)
+    check("on: in-place at the line, title keeps 第, level from entry",
+          len(_flags) == 1 and _flags[0] is _body
+          and _body["title"] == "第2章 金属材料的牌号和代号" and _body["level"] == 1
+          and _body["content"] == ""
+          and _body["children"][0]["content"] == "金属材料按成分分类。",
+          (_body["title"], _body["level"], _body["content"], _body.get("children")))
+
+print("\nR27-A on: gates and other paths unchanged")
+with use_pack({"tree": {"toc_materialize_di_alias": True}}):
+    _ch = node(title="第2章 金属材料的牌号和代号", content="分类正文。", level=1, page=21)
+    _tree = tree(node(title="第1章 金属材料的分类", content="正文", level=1, page=19), _ch)
+    materialize_toc_lines_in_tree(_tree, toc(entry("2 章 金属材料的牌号和代号",
+                                                   page=1, content_page=21, level=1)))
+    check("on: in-tree 第-form title is still coverage, no double node",
+          not split_nodes(_tree) and len(titles(_tree)) == 2, titles(_tree))
+with use_pack({"tree": {"toc_materialize_di_alias": True}}):
+    _body = node(content="第附录 A 资料性附录\n附录正文。", page=30)
+    _tree = tree(node(title="第1章 总则", content="正文", level=1, page=2), _body)
+    materialize_toc_lines_in_tree(_tree, toc(entry("2 章 金属材料的牌号和代号",
+                                                   page=1, content_page=21, level=1)))
+    check("on: a 第-form line matching no key stays untouched",
+          not split_nodes(_tree) and _body["content"].startswith("第附录 A"), _body["content"])
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_materialize_di_alias": True}}):
+    _body = node(content="1.1.2 生铁的分类生铁的分类见表 1-4。", page=2)
+    _tree = tree(node(title="第1章 金属材料的分类", content="正文", level=1, page=1), _body)
+    materialize_toc_lines_in_tree(_tree, toc(entry("1.1.2 生铁的分类",
+                                                   page=1, content_page=2, level=4)))
+    _flags = split_nodes(_tree)
+    check("on: the R24-A inline cut is byte-for-byte under the alias",
+          len(_flags) == 1 and _body["title"] == "1.1.2 生铁的分类"
+          and _body["content"] == "" and "见表" in _body["children"][0]["content"],
+          (_body["title"], _body["content"], _body.get("children")))
+with use_pack({"tree": {"toc_inline_title_split": True,
+                        "toc_body_page_offset": True,
+                        "toc_materialize_site_page": True,
+                        "toc_materialize_di_alias": True}}):
+    _host = node(title="第1章 金属材料的分类", level=1,
+                 content="本章介绍牌号与代号。\n第2章 金属材料的牌号和代号\n分类正文。",
+                 page=15, children=[node(content="旧正文", page=21)])
+    _host["location"] = [{"page": 15}, {"page": 21}]
+    _tree = tree(_host)
+    materialize_toc_lines_in_tree(
+        _tree, toc(entry("2 章 金属材料的牌号和代号", page=0, content_page=7, level=1),
+                   linked_ref("2 章 金属材料的牌号和代号", 7, 21)))
+    _flags = split_nodes(_tree)
+    check("on: keep-phase page carry resolves the 第-form text to the alias key",
+          len(_flags) == 1 and _flags[0]["title"] == "第2章 金属材料的牌号和代号"
+          and _flags[0]["level"] == 1 and _flags[0]["location"][0]["page"] == 21,
+          [(_f["title"], _f["level"], _f["location"]) for _f in _flags])
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

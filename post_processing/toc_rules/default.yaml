@@ -266,3 +266,18 @@ tree:
   # 零漂移；与 A 配套转正，默认 true。逐文档回退走 override
   # {"tree": {"toc_materialize_site_page": false, "toc_materialize_page_order": false}}。
   toc_materialize_site_page: true
+  # R27-A 题头行「第」字容错:77552 的章条目在提取层落成了去「第」形
+  # （raw T=「2 章 金属材料的牌号和代号」，e8/e36，_r27/RECON.md §三
+  # ec-strip），而正文题头行印作「第2章 …」；materialize 逐行比对用的
+  # 是条目 wsn 键，`_normalize_title` 不去「第」（node_ids.py:98），题头
+  # 行 wsn 恒多出首字 → 扫描 0 命中，两行从未物化。开后扫描与切分对
+  # 「第+数字」开头的题头行额外用去第 wsn 查一次 wanted 键（仅整行精确
+  # 命中；inline/site 命中后才走的路径与所有 R23–R26 gate 不变，产出
+  # 文本仍为题头行原文含「第」，键注册与 coverage 不动；e268/e511/
+  # e564 经 `<|txt_split|>` 分段后同为整行，一并命中，§三原「串不在
+  # 行上」判断已按消融修正）。
+  # 默认 false，inert；消融裁决（_r27/RECON.md §五，8 例 × off/A 全新
+  # 进程）：77552 gained {e8,e36,e268,e511,e564}、lost ∅、pdrops 不变，
+  # 其余 7 例逐字节一致零漂移；待转正。逐文档回退走 override
+  # {"tree": {"toc_materialize_di_alias": false}}。
+  toc_materialize_di_alias: false
