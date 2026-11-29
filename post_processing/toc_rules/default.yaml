@@ -248,7 +248,7 @@ tree:
   # 保持原顺序=materialize 顺序)；列表内只要有一个无页节点就整表不动，
   # 也不碰不含物化节点的列表。默认 false。
   # R26-A 消融裁决（_r26/RECON.md §六）：规则修复真实列表内页交错
-  # （77552 p77/p613 两处已证），但 4 gold 案例消融零杠杆——8 个 p-drop
+  # （77552 p77/p613 两处已证），但 8 gold 案例消融零杠杆——8 个 p-drop
   # band 在子树边界而非列表内部，不转正；后续若新 gold 出现列表内交错
   # 收益再评估转正。
   toc_materialize_page_order: false
