@@ -276,8 +276,9 @@ tree:
   # 文本仍为题头行原文含「第」，键注册与 coverage 不动；e268/e511/
   # e564 经 `<|txt_split|>` 分段后同为整行，一并命中，§三原「串不在
   # 行上」判断已按消融修正）。
-  # 默认 false，inert；消融裁决（_r27/RECON.md §五，8 例 × off/A 全新
-  # 进程）：77552 gained {e8,e36,e268,e511,e564}、lost ∅、pdrops 不变，
-  # 其余 7 例逐字节一致零漂移；待转正。逐文档回退走 override
-  # {"tree": {"toc_materialize_di_alias": false}}。
+  # 消融裁决（_r27/RECON.md §五，8 例 × off/A 全新进程）：77552 gained
+  # {e8,e36,e268,e511,e564}（missing 142→137）、lost ∅、pdrops 8 处不变、
+  # la 0.3760→0.3776；其余 7 例逐字节一致零漂移；转正，默认 true。
+  # lm +2 系 e36/e564 物化层级沿用提取条目级，非本规则职责。逐文档
+  # 回退走 override {"tree": {"toc_materialize_di_alias": false}}。
   toc_materialize_di_alias: false
