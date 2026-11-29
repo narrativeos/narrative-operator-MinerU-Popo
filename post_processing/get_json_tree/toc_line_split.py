@@ -677,7 +677,56 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
                 replacements.append(part)
         node.setdefault("children", [])
         node["children"][0:0] = replacements
+    if get_rule("tree.toc_materialize_page_order"):
+        _sort_materialized_by_page(tree)
     return tree
+
+
+def _sort_materialized_by_page(tree: dict) -> None:
+    """Stable-sort children lists that hold materialized nodes by page (R26-A).
+
+    Materialize splices title parts at the head of the host's children
+    while each part's page rides the host's location, so a p70 heading can
+    precede p55 body siblings in the extracted title sequence (the eight
+    page-drop bands on 77552, _r26/RECON.md). Sorting every children list
+    that contains at least one materialized node by page removes the drops
+    inside those lists; ties keep the current order (materialize splice
+    order first, then document order), and in-page tie order is left as
+    unrecoverable per recon4. Lists with a page-less child and lists
+    without materialized nodes are never touched.
+    """
+
+    def page_of(node: dict):
+        for loc in node.get("location") or []:
+            if loc.get("page") is not None:
+                return loc["page"]
+        return node.get("page")
+
+    def walk(node: dict) -> None:
+        children = node.get("children") or []
+        if children and any(c.get("toc_line_split") for c in children):
+            if all(isinstance(page_of(c), int) for c in children):
+                before = list(children)
+                node["children"] = sorted(children, key=page_of)
+                if os.environ.get("R26_DEBUG") and before != node["children"]:
+                    subtree_mat = sum(
+                        1 for c in before
+                        if c.get("toc_line_split") and (c.get("children") or [])
+                    )
+                    print(
+                        "[R26 sort] n=%d mat=%d with_children=%d pages=%s -> %s"
+                        % (
+                            len(before),
+                            sum(1 for c in before if c.get("toc_line_split")),
+                            subtree_mat,
+                            [page_of(c) for c in before][:24],
+                            [page_of(c) for c in node["children"]][:24],
+                        )
+                    )
+        for child in children:
+            walk(child)
+
+    walk(tree)
 
 
 def _split_lines(content: str, wanted: set[str], inline: bool = False,

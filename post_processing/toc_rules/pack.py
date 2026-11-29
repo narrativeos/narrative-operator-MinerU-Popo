@@ -112,6 +112,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_body_page_offset": {"type": "bool"},
     "tree.toc_line_site_expand": {"type": "bool"},
     "tree.toc_listing_salvage": {"type": "bool"},
+    # R26-A 物化节点页序修正:含物化节点的 children 列表按页稳定排序。
+    "tree.toc_materialize_page_order": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

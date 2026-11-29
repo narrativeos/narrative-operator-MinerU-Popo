@@ -241,3 +241,14 @@ tree:
   # 77552 missing 141→115、净损伤 521→499，其余包逐字节一致，默认 true。
   # 逐文档回退走 override {"tree": {"toc_listing_salvage": false}}。
   toc_listing_salvage: true
+  # R26-A 物化节点页序修正:materialize 把题头 part 插到宿主 children 头部，
+  # part 的 page 沿用宿主(可能比宿主原有正文兄弟大很多)，题头序列因此出现
+  # 页码倒退带。开后在 materialize 结束时，对每个「含物化节点的 children
+  # 列表」按页稳定排序(page=首个 location.page，缺省回落 node.page，同页
+  # 保持原顺序=materialize 顺序)；列表内只要有一个无页节点就整表不动，
+  # 也不碰不含物化节点的列表。默认 false。
+  # R26-A 消融裁决（_r26/RECON.md §六）：规则修复真实列表内页交错
+  # （77552 p77/p613 两处已证），但 4 gold 案例消融零杠杆——8 个 p-drop
+  # band 在子树边界而非列表内部，不转正；后续若新 gold 出现列表内交错
+  # 收益再评估转正。
+  toc_materialize_page_order: false
