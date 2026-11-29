@@ -246,18 +246,23 @@ tree:
   # 页码倒退带。开后在 materialize 结束时，对每个「含物化节点的 children
   # 列表」按页稳定排序(page=首个 location.page，缺省回落 node.page，同页
   # 保持原顺序=materialize 顺序)；列表内只要有一个无页节点就整表不动，
-  # 也不碰不含物化节点的列表。默认 false。
-  # R26-A 消融裁决（_r26/RECON.md §六）：规则修复真实列表内页交错
-  # （77552 p77/p613 两处已证），但 8 gold 案例消融零杠杆——8 个 p-drop
-  # band 在子树边界而非列表内部，不转正；后续若新 gold 出现列表内交错
-  # 收益再评估转正。
-  toc_materialize_page_order: false
+  # 也不碰不含物化节点的列表。
+  # R26-A 消融（_r26/RECON.md §六）：8 例零杠杆——p-drop band 在子树边界
+  # 非列表内，不单独转正，留钩子「新 gold 出现列表内交错收益再评估」。
+  # R26-B 消融（§七）兑现钩子：B 给出真实页后 A 的列表内页序排序才真正
+  # 产生收益（77552 matched 653→657），其余 7 例逐字节一致；与
+  # toc_materialize_site_page 配套转正，默认 true。
+  toc_materialize_page_order: true
   # R26-B 物化题头落页修正:materialize 题头 part 的 location 是宿主全量
   # location 的 deepcopy，page 沿用宿主首页；宿主跨目录页+正文时题头报页
   # 为前页（77552 e6 p15 真实 17、e145 148→154、e735 1065→1072、e684
   # 1008→1009，_r26/RECON.md）。开后对新建 title part 取宿主页集合与条目
   # 正文框页集合（R24-B）交集的 max 作为落页，并把该页 location 排到首位
-  # 使 page_of 报真实页；无交集不动。单独开 B 不改 matched/missing（评分
-  # 只看标题），价值在配合 A 让页序排序看到真实页。默认 false。
-  # 消融裁决（_r26/RECON.md §七）：待 8 例 × off/A/B/A+B 四模式消融后回填。
-  toc_materialize_site_page: false
+  # 使 page_of 报真实页；无交集不动。
+  # R26-B 消融裁决（_r26/RECON.md §七，8 例 × off/A/B/A+B 全新进程）：
+  # B 单独 8 例 matched/missing 逐字节一致（评分只看标题，价值是给 A 提供
+  # 真实页）；A+B 77552 matched 653→657、missing 146→142、lm 408→410、
+  # 净损伤 554→552、pdrops 逐字节一致 8 处，其余 7 例四模式一致零回归
+  # 零漂移；与 A 配套转正，默认 true。逐文档回退走 override
+  # {"tree": {"toc_materialize_site_page": false, "toc_materialize_page_order": false}}。
+  toc_materialize_site_page: true
