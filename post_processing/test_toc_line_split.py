@@ -770,6 +770,95 @@ with use_pack({"tree": {"toc_listing_spaced_head": False}}):
         check(f"off: {_k} line byte-for-byte R27",
               _split_glued_toc_line(_v) == _OFF[_k], _split_glued_toc_line(_v))
 
+# ── 18. R29-A: glued TOC line with an in-line chain-head seam ─────
+# 77552-style front-TOC lines glue the next entry's spaced head INSIDE
+# the line, past where the R28 full-match cut point can reach; the seam
+# gate (head side ends with leader+page or starts with a spaced head,
+# tail side is a spaced numbered/附录 head with its own leader+page)
+# cuts there; a spaced 第-form tail never cuts the seam.
+_MID_E61 = "方法………………………………… 21 4. 2. 4 金属锰 ……………………………… 51"
+_MID_E64 = "2. 2. 10 高温合金和金属间化合物高温 4. 2. 7 锰铁 ……………………………… 53"
+_MID_E154 = ("轴承钢 ……………………… 158 7. 2. 6 冷镦和冷挤压用钢 …………… 158"
+             " 7. 2. 7 涡轮机高温螺栓用钢 … 161")
+_MID_E794 = ("附录……………………… 1153附录 A 金属材料常用力学性能的符号 ……… 1153"
+             "附录 B ……………………1154")
+_MID_STD = "4. 2. 5 依据 GB/T 1222.1-2012 的规定 ……………………………… 45"
+# 74324 front TOC glues a 第-form chapter line after a page; its tree
+# merges chapter entries from body headings, so the seam must stay uncut.
+_MID_DI = ("智能选型与仿真软件xProPneu ………………… 1037"
+           "第 18章 液压数字孪生建模与HyPneu仿真软件……… 1038")
+# 74324 two-column interleaving: left-column head is unspaced and the
+# right-column head is too; the seam must not fire there.
+_TWCOL_A = "8.2.1 单向比例电磁铁的结构与工作 9.5 比例方向控制阀 ………………… 498"
+_TWCOL_B = "原理………………………… 401 9.5.1 比例方向控制阀的分类 …… 498"
+
+_OFF18 = {}
+with use_pack({"tree": {"toc_listing_spaced_head": True,
+                        "toc_listing_midline_head": False}}):
+    for _k, _v in (("glued", _GLUED_SPACED), ("dotted", _GLUED_SPACED_DOTTED),
+                   ("nospace", _GLUED_NOSPACE), ("wrap", _WRAP),
+                   ("single", _SINGLE_SPACED), ("3rd", _GLUED_3RD_SPACED),
+                   ("e61", _MID_E61), ("e64", _MID_E64), ("e154", _MID_E154),
+                   ("e794", _MID_E794), ("std", _MID_STD), ("di", _MID_DI),
+                   ("twcol_a", _TWCOL_A), ("twcol_b", _TWCOL_B)):
+        _OFF18[_k] = _split_glued_toc_line(_v)
+
+with use_pack({"tree": {"toc_listing_spaced_head": True,
+                        "toc_listing_midline_head": True}}):
+    check("on: page-bounded head cuts at the spaced dotted seam (e61)",
+          _split_glued_toc_line(_MID_E61) ==
+          ["方法………………………………… 21",
+           "4. 2. 4 金属锰 ……………………………… 51"],
+          _split_glued_toc_line(_MID_E61))
+    check("on: head-starting side cuts at the in-line seam (e64)",
+          _split_glued_toc_line(_MID_E64) ==
+          ["2. 2. 10 高温合金和金属间化合物高温",
+           "4. 2. 7 锰铁 ……………………………… 53"],
+          _split_glued_toc_line(_MID_E64))
+    check("on: seam earlier than the R28 point wins and chains (e154)",
+          _split_glued_toc_line(_MID_E154) ==
+          ["轴承钢 ……………………… 158",
+           "7. 2. 6 冷镦和冷挤压用钢 …………… 158",
+           "7. 2. 7 涡轮机高温螺栓用钢 … 161"],
+          _split_glued_toc_line(_MID_E154))
+    check("on: digit-adjacent 附录 seam cuts to three parts (e794)",
+          _split_glued_toc_line(_MID_E794) ==
+          ["附录……………………… 1153",
+           "附录 A 金属材料常用力学性能的符号 ……… 1153",
+           "附录 B ……………………1154"],
+          _split_glued_toc_line(_MID_E794))
+    check("on: dotted standard code never cut mid-token",
+          _split_glued_toc_line(_MID_STD) == [_MID_STD],
+          _split_glued_toc_line(_MID_STD))
+    check("on: page-glued spaced 第-form tail never cuts the seam (74324 shape)",
+          _split_glued_toc_line(_MID_DI) == [_MID_DI],
+          _split_glued_toc_line(_MID_DI))
+    check("on: two-column glued line stays uncut (74324 shape)",
+          _split_glued_toc_line(_TWCOL_A) == [_TWCOL_A],
+          _split_glued_toc_line(_TWCOL_A))
+    check("on: wrapped left column with unspaced right head stays uncut",
+          _split_glued_toc_line(_TWCOL_B) == _OFF18["twcol_b"],
+          _split_glued_toc_line(_TWCOL_B))
+    for _k in ("glued", "dotted", "nospace", "wrap", "single", "3rd", "di",
+               "twcol_a", "twcol_b"):
+        _v = {"glued": _GLUED_SPACED, "dotted": _GLUED_SPACED_DOTTED,
+              "nospace": _GLUED_NOSPACE, "wrap": _WRAP,
+              "single": _SINGLE_SPACED, "3rd": _GLUED_3RD_SPACED,
+              "di": _MID_DI,
+              "twcol_a": _TWCOL_A, "twcol_b": _TWCOL_B}[_k]
+        check(f"on: R28 golden {_k} line byte-for-byte",
+              _split_glued_toc_line(_v) == _OFF18[_k],
+              _split_glued_toc_line(_v))
+
+with use_pack({"tree": {"toc_listing_spaced_head": True,
+                        "toc_listing_midline_head": False}}):
+    for _k, _v in (("e61", _MID_E61), ("e64", _MID_E64), ("e154", _MID_E154),
+                   ("e794", _MID_E794), ("std", _MID_STD), ("di", _MID_DI),
+                   ("twcol_a", _TWCOL_A), ("twcol_b", _TWCOL_B)):
+        check(f"off: {_k} line byte-for-byte R28",
+              _split_glued_toc_line(_v) == _OFF18[_k],
+              _split_glued_toc_line(_v))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

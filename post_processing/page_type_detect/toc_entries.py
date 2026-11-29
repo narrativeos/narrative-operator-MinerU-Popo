@@ -51,12 +51,39 @@ _SECTION_GAP_THRESHOLD = 0.08  # 8% of page height in normalized coordinates
 # instead of a bare-digit prefix + tail.  Cut positions stay where R25
 # put them (right after a matched entry's page number), so no new cut
 # site ever appears inside an entry; off is byte-for-byte R27.
-_SPACED_TOC_HEAD_PATTERN = re.compile(
-    r"(?:(?:第\s*[零一二三四五六七八九十百千\d][\s零一二三四五六七八九十百千\d]*[篇章节部编卷]"
+_MIDLINE_HEAD_ALTERNATION = (
+    r"(?:第\s*[零一二三四五六七八九十百千\d][\s零一二三四五六七八九十百千\d]*[篇章节部编卷]"
     r"|附\s*录\s*[A-Z0-9]"
-    r"|\d+(?:\.\s*\d+)+)"
-    r"\s*.*(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?)"
-)
+    r"|\d+(?:\.\s*\d+)+)")
+_SPACED_TOC_HEAD_PATTERN = re.compile(
+    _MIDLINE_HEAD_ALTERNATION
+    + r"\s*.*(?:[……·]{1,}|\.{2,})\s*\(?\s*[\dIVXivx]+\s*\)?")
+# R29-A: in-line seam scan finds where the NEXT entry starts inside the
+# line, before the R28 cut point (which sits at the end of the first full
+# TOC-line match).  A seam is a legal cut only when both sides prove it:
+# the head side ends with a leader+page ('…… 21 ' / '153附录 A') or
+# already starts with a chain head ('2. 2. 10 高温…高温 4. 2. 7 锰铁
+# …… 53'), and the tail side is a SPACED head carrying its OWN
+# leader+page.  Requiring the SPACED numbering shape at the seam head is
+# what keeps two-column interleaved listings out: 74324's front TOC
+# prints the columns glued with unspaced heads ('8.2.1 单向比例电磁铁的
+# 结构与工作 9.5 比例方向控制阀 …… 498' / '原理…… 401 9.5.1 …… 498'),
+# and cutting there truncates the left-column entry whose continuation
+# lives on the next line; 77552's front TOC — the case the rule targets —
+# numbers its heads spaced ('2. 2. 7 … 4. 2. 3 …… 50'), so only its
+# seams survive the shape gate.  A dotted standard code ('GB/T
+# 1222.1-2012') stays excluded by the boundary guards: the seam must
+# start after whitespace, a digit or ')' (a page boundary), and the head
+# must not continue into '-digit' (version suffix).  The 第-form is kept
+# out of the seam gate: 74324's front TOC glues a 第-form chapter line
+# after a page ('xProPneu ……… 1037第 18章 液压数字孪生建模与HyPneu仿真软件
+# ……… 1038'); its tree builder merges 第-form chapter entries into the
+# body headings, so cutting that seam injects a level-1 entry gold does
+# not have (ablation: +1 produced, +0 matched).  77552's gains come from
+# the spaced numbered and 附录 seams alone, which the gate keeps.
+_MIDLINE_HEAD_START_PATTERN = re.compile(_MIDLINE_HEAD_ALTERNATION)
+_MIDLINE_SPACED_HEAD_START = re.compile(r"(?:附\s*录\s+[A-Z0-9]|\d+\.\s+\d+)")
+_MIDLINE_SEAM_STOP_DASH = "-－—–"
 _DI_HEAD_NORMALIZE = re.compile(
     r"^(第\s*)([零一二三四五六七八九十百千\d]+(?:\s+[零一二三四五六七八九十百千\d]+)*)(\s*)([篇章节部编卷])")
 
@@ -65,6 +92,35 @@ def _normalize_glued_head(part: str) -> str:
     """R28-A: fold a spaced 第 head ('第 5 章') at the start of a part."""
     return _DI_HEAD_NORMALIZE.sub(lambda m: "第" + m.group(2).replace(" ", "") + m.group(4),
                                   part, count=1)
+
+
+def _midline_glued_seam(rest: str) -> int | None:
+    """R29-A: earliest in-line position where a glued next entry starts.
+
+    Scans spaced chain-head shapes inside ``rest``; position 0 is skipped
+    (that is the line's own head).  Returns the earliest seam whose head
+    side ends with a leader+page or starts with a chain head, and whose
+    tail side is a spaced numbered/附录 head with its own leader+page
+    (spaced 第-form tails are excluded — see the pattern comment).
+    """
+    for match in _MIDLINE_HEAD_START_PATTERN.finditer(rest):
+        j = match.start()
+        if j <= 0:
+            continue
+        prev = rest[j - 1]
+        if not (prev.isspace() or prev.isdigit() or prev == ")"):
+            continue
+        tail = rest[j:].strip()
+        head_at_tail = _MIDLINE_SPACED_HEAD_START.match(tail)
+        if not head_at_tail or not _SPACED_TOC_HEAD_PATTERN.match(tail):
+            continue
+        end = head_at_tail.end()
+        if end < len(tail) and tail[end] in _MIDLINE_SEAM_STOP_DASH:
+            continue
+        head_part = rest[:j].rstrip()
+        if _line_ends_with_page(head_part) or _MIDLINE_SPACED_HEAD_START.match(head_part):
+            return j
+    return None
 
 
 def _split_glued_toc_line(line: str) -> list[str]:
@@ -85,22 +141,37 @@ def _split_glued_toc_line(line: str) -> list[str]:
     A line the loop never cuts is returned byte-for-byte even when on,
     so the already-extractable standalone spaced-head lines are
     untouched.  Off is byte-for-byte R27.
+
+    R29-A (tree.toc_listing_midline_head, on only): the loop may also
+    cut at the earliest in-line seam (_midline_glued_seam) where the
+    next entry's spaced chain head starts inside the line, which the
+    R28 cut point (end of the first full match) cannot reach when that
+    match already swallowed the glued tail entry.  The earliest legal
+    cut wins; where the seam coincides with or trails the R28 point the
+    output is byte-for-byte R28, and off is byte-for-byte R28 as well.
     """
     spaced_head = get_rule("tree.toc_listing_spaced_head")
+    midline_head = get_rule("tree.toc_listing_midline_head")
     parts: list[str] = []
     rest = line
     while True:
         m = TOC_LINE_PATTERN.search(rest)
         if not m or not m.end():
             break
+        cut: int | None = None
         tail = rest[m.end():].strip()
         if tail and TOC_LINE_PATTERN.search(tail) and (
                 _is_new_toc_line(tail)
                 or (spaced_head and bool(_SPACED_TOC_HEAD_PATTERN.match(tail)))):
-            parts.append(rest[:m.end()].strip())
-            rest = _normalize_glued_head(tail) if spaced_head else tail
-            continue
-        break
+            cut = m.end()
+        if midline_head:
+            seam = _midline_glued_seam(rest)
+            if seam is not None and (cut is None or seam < cut):
+                cut = seam
+        if cut is None:
+            break
+        parts.append(rest[:cut].strip())
+        rest = _normalize_glued_head(rest[cut:].strip()) if spaced_head else rest[cut:].strip()
     parts.append(rest.strip())
     return parts
 

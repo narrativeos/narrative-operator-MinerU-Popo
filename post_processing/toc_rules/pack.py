@@ -120,6 +120,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_materialize_di_alias": {"type": "bool"},
     # R28-A 粘连行带空格行首容错:粘连切分接受带空格第/附录行首并归一。
     "tree.toc_listing_spaced_head": {"type": "bool"},
+    # R29-A 粘连行行内接缝容错:切点扩为链式题头在行内的最早合法起点。
+    "tree.toc_listing_midline_head": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None
