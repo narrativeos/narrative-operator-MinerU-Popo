@@ -125,6 +125,9 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # R30-A special-block materialize 站点:表格族块内的题头行按块文档序
     # 重新进站，位置基上下文 + 序列序 tie 门。
     "tree.toc_materialize_special_sites": {"type": "bool"},
+    # R31-A 跨 children 列表页序修正:R26-A 排序触发扩到子树含物化节点的
+    # 列表，首个页序反转的带旗一侧按 (页, 旧展平序) 移入对侧 children 列表。
+    "tree.toc_materialize_page_lift": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

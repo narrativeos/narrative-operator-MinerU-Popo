@@ -1038,6 +1038,106 @@ def _sort_materialized_by_page(tree: dict) -> None:
     walk(tree)
 
 
+def _lift_materialized_page_order(tree: dict) -> None:
+    """R31-A: fix page inversions ACROSS children lists (R26-A's two blind spots).
+
+    R26-A triggers on DIRECT materialized children and sorts only within one
+    list, so the 9 residual page drops on 77552 survive at children-list
+    boundaries (_r31/recon3).  Pass one extends the trigger to every list
+    whose children hold materialized nodes anywhere in their subtree: the
+    R30 wrapper itself carries no flag yet rides in the same list above
+    4.1.1 p60 (band49), and the page sort alone settles it.  Pass two walks
+    the title flatten for the FIRST inversion (x before y, page(y) <
+    page(x)) whose x or y side itself carries the toc_line_split flag and
+    moves that side into the other side's children list at its sorted
+    (page, old-flatten-pos) place: p56/p57 parts nested under 3.2 jump past
+    host-level 3.2.1 p55 (band43).  Only flagged nodes ever move, so
+    gb50150's drops riding between NON-materialized rows — the ones the
+    global sequence sort of _r31/proto_a cost 4 matches on — stay
+    byte-for-byte untouched, and a tree whose flatten already has no page
+    drops is a no-op by construction.  A pair whose other side already sits
+    in the mover's own subtree blocks that mover for the rest of the walk,
+    and the whole pass is capped, so neither shape can spin.
+    """
+
+    def page_of(node: dict):
+        for loc in node.get("location") or []:
+            if loc.get("page") is not None:
+                return loc["page"]
+        return node.get("page")
+
+    def holds_materialized(node: dict) -> bool:
+        if node.get("toc_line_split"):
+            return True
+        return any(holds_materialized(c) for c in node.get("children") or [])
+
+    def is_title(node: dict) -> bool:
+        if node.get("type") != "text":
+            return False
+        t = str(node.get("title") or "").strip()
+        return bool(t) and t != "Default Title"
+
+    def flatten(node: dict, out: list) -> list:
+        for c in node.get("children") or []:
+            if is_title(c):
+                out.append((c, node))
+            flatten(c, out)
+        return out
+
+    def ext_sort(node: dict) -> None:
+        children = node.get("children") or []
+        if children and any(holds_materialized(c) for c in children):
+            if all(isinstance(page_of(c), int) for c in children):
+                node["children"] = sorted(children, key=page_of)
+        for child in children:
+            ext_sort(child)
+
+    ext_sort(tree)
+
+    blocked: set[int] = set()
+    for _step in range(4000):
+        flat: list = flatten(tree, [])
+        moved = False
+        for k in range(len(flat) - 1):
+            x, x_parent = flat[k]
+            y, y_parent = flat[k + 1]
+            p_x, p_y = page_of(x), page_of(y)
+            if p_x is None or p_y is None or not p_y < p_x:
+                continue
+            if x.get("toc_line_split"):
+                mover, src, tgt = x, x_parent, y_parent
+            elif y.get("toc_line_split"):
+                mover, src, tgt = y, y_parent, x_parent
+            else:
+                continue
+            if id(mover) in blocked:
+                continue
+            if any(n is y for n, _parent in flatten(x, [])):
+                blocked.add(id(mover))
+                continue
+            old_pos = {id(n): i for i, (n, _parent) in enumerate(flat)}
+            for child in src["children"]:
+                if child is mover:
+                    src["children"].remove(mover)
+                    break
+            key_mover = (page_of(mover), old_pos[id(mover)])
+            idx = 0
+            for i, sibling in enumerate(tgt["children"]):
+                p_sib = page_of(sibling)
+                key_sib = (p_sib if p_sib is not None else -1,
+                           old_pos.get(id(sibling), len(old_pos) + i))
+                if key_sib <= key_mover:
+                    idx = i + 1
+            tgt["children"].insert(idx, mover)
+            if os.environ.get("R31_DEBUG"):
+                print("[R31 lift]", repr(str(mover.get("title"))[:40]),
+                      page_of(mover), "->", str(tgt.get("title"))[:40])
+            moved = True
+            break
+        if not moved:
+            break
+
+
 def _carry_part_page(part: dict, body_pages: set[int]) -> None:
     """R26-B: give a materialized title part the page it is printed on.
 

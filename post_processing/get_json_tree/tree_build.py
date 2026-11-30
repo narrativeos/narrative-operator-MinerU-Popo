@@ -11,7 +11,7 @@ from extract_ordered_lists import extract_ordered_lists
 from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
-from .toc_line_split import _wsn, materialize_toc_lines_in_tree
+from .toc_line_split import _lift_materialized_page_order, _wsn, materialize_toc_lines_in_tree
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
@@ -715,6 +715,14 @@ def build_tree_from_raw(raw_data):
     for entry in (toc_data or {}).get("entries", []):
         if entry.get("node_ids"):
             entry["node_ids"] = [remap.get(str(n), str(n)) for n in entry["node_ids"]]
+
+    # R31-A: materialized page-order fix ACROSS children lists
+    # (tree.toc_materialize_page_lift).  Runs on the FINISHED tree, like the
+    # ablation (_r31/proto_b.py mode c scored build output): after
+    # clause_split / ordered lists / re-finalize no later pass can splice a
+    # fresh part back across a page boundary.
+    if get_rule("tree.toc_materialize_page_lift"):
+        _lift_materialized_page_order(text_tree)
 
     # Build output: always wrap with tree+toc for consistency
     output = {

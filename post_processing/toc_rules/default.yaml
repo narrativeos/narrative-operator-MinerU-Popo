@@ -333,3 +333,14 @@ tree:
   # (_r30/RECON.md),转正默认 true。
   # 逐文档回退走 override {"tree": {"toc_materialize_special_sites": false}}。
   toc_materialize_special_sites: true
+  # R31-A R26-A 的两处盲区:排序触发只看直接孩子(band49:R30 包裹层与
+  # 4.1.1 p60 同列表且本身不带旗)，排序也只在单列表内起作用(band43:
+  # p56/p57 part 挂 3.2 下,越过宿主层 3.2.1 p55，9 个残余 pdrops 都骑在
+  # children 列表边界上，_r31/recon3)。开后:排序触发扩到子树含物化节点的
+  # 列表;再按题头展平序找首个页序反转(前页>后页)，带 toc_line_split 旗的
+  # 一侧按 (页, 旧展平序) 移入对侧 children 列表;对侧已在 mover 子树内则
+  # 挂起该 mover，4000 步封顶。无旗节点永不移动，gb50150 骑在非物化行间的
+  # 跳页(全局序列排序曾伤 4 matched)天然不碰。8 例 ×{off,c} fresh 进程消融:
+  # 77552 matched 713→720、missing 86→79、pdrops 9→0，其余 7 例与 off 逐项
+  # 一致(_r31/RECON.md)。转正须经 gold 门禁，当前默认 false。
+  toc_materialize_page_lift: false

@@ -33,6 +33,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from get_json_tree import build_tree_from_raw, materialize_toc_lines_in_tree
+from get_json_tree.toc_line_split import _lift_materialized_page_order
 from toc_rules import use_pack
 
 PASS = 0; FAIL = 0
@@ -984,6 +985,75 @@ _run19(_t, [_blk("<fcel>4. 2. 26 \u91d1\u5c5e\u9530<fcel>")], _ON19)
 check("on: markup line hits after tag stripping",
       _t["children"][0]["children"][0]["title"] == "4. 2. 26 \u91d1\u5c5e\u9530",
       _dump(_t["children"][0]["children"][:1]))
+
+# ── 20. R31-A: materialized page-order fix ACROSS children lists ──
+# R26-A's trigger sees only DIRECT materialized children and sorts only
+# within one list; R31-A extends the page sort to every list whose subtree
+# holds materialized nodes (band49: the R30 wrapper rides in the host list
+# above 4.1.1 p60) and lifts the flagged side of the first flatten
+# inversion into the other side's list at its (page, old-flatten-pos)
+# place (band43: p57 parts under 3.2 jump past 3.2.1 p55).  Only flagged
+# nodes move: flagless inversions, in-subtree pairs and inversion-free
+# trees are byte-for-byte untouched.
+
+
+def _n20(title, page, flag=False, children=None):
+    n = node(title=title, page=page, children=children)
+    if flag:
+        n["toc_line_split"] = True
+    return n
+
+
+# band43: the flagged p57 part under host p55 flattens BEFORE host-level
+# 3.2.1 p55; the lift re-places it in the host list at its page slot
+# (rule wiring is the gold matrix's job, as for R26-A)
+_t = tree(_n20("3.2 气缸", 55, children=[_n20("3.2.5 密封", 57, flag=True)]),
+          _n20("3.2.1 总装", 55))
+_lift_materialized_page_order(_t)
+check("on: band43 part lands after host-level 3.2.1 in the flatten",
+      [c["title"] for c in _t["children"]] == ["3.2 气缸", "3.2.1 总装", "3.2.5 密封"],
+      _dump(_t))
+check("on: band43 leaves the host childless",
+      not _t["children"][0].get("children"), _dump(_t["children"][0]))
+
+# band49: the wrapper itself carries no flag, the extended sort orders the
+# host list by page without any lift move
+_t = tree(_n20("4.1 泵壳", 70, children=[_n20("4.1.1 材料", 70, flag=True)]),
+          _n20("4.1.2 装配", 60))
+_lift_materialized_page_order(_t)
+check("on: subtree-triggered sort orders the band49 list",
+      [c["title"] for c in _t["children"]] == ["4.1.2 装配", "4.1 泵壳"],
+      _dump(_t))
+
+# no flag anywhere: the pass never touches a tree
+_t = tree(_n20("A", 70), _n20("B", 60))
+_before20 = _dump(_t)
+_lift_materialized_page_order(_t)
+check("on: flagless inversions are untouched", _dump(_t) == _before20, _dump(_t))
+
+# inversion-free tree: no-op by construction
+_t = tree(_n20("A", 55, children=[_n20("A.1", 57, flag=True)]), _n20("B", 60))
+_before20 = _dump(_t)
+_lift_materialized_page_order(_t)
+check("on: inversion-free tree is a no-op", _dump(_t) == _before20, _dump(_t))
+
+# in-subtree pair: the mover is blocked, the walk terminates, tree intact
+_t = _n20("7 液压", 70, flag=True, children=[_n20("7.1 泵", 60, flag=True)])
+_t = tree(_t)
+_before20 = _dump(_t)
+_lift_materialized_page_order(_t)
+check("on: in-subtree pair blocks the mover, tree byte-for-byte",
+      _dump(_t) == _before20, _dump(_t))
+
+# placement: the mover lands at its (page, old-flatten-pos) slot inside the
+# other side's list, not merely appended
+_t = tree(_n20("X", 55, children=[_n20("X.9", 57, flag=True)]),
+          _n20("", 55, children=[_n20("H.1", 56)]))
+_lift_materialized_page_order(_t)
+check("on: lifted part places by page inside the target list",
+      not _t["children"][0].get("children")
+      and [c["title"] for c in _t["children"][1]["children"]] == ["H.1", "X.9"],
+      _dump(_t))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 
