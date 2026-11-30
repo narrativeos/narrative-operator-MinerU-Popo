@@ -33,7 +33,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from get_json_tree import build_tree_from_raw, materialize_toc_lines_in_tree
-from get_json_tree.toc_line_split import _lift_materialized_page_order
+from get_json_tree.toc_line_split import _lift_materialized_page_order, _lift_materialized_page_tie
 from toc_rules import use_pack
 
 PASS = 0; FAIL = 0
@@ -1053,6 +1053,103 @@ _lift_materialized_page_order(_t)
 check("on: lifted part places by page inside the target list",
       not _t["children"][0].get("children")
       and [c["title"] for c in _t["children"][1]["children"]] == ["H.1", "X.9"],
+      _dump(_t))
+
+# ── 21. R32-B: same-page ties the TOC's own row order contradicts ──
+# e20: the body prints 2.2.2 before its sibling 2.2.1 on the same page and
+# the TOC lists 2.2.1's row first — the flagged side is re-placed in the
+# other side's list at its ekey slot.  Every shape the R32-A forensics
+# proved is NOT gold (ekey vs numbering contradictions, prefix ancestors,
+# headers vs their own sections, bare 小节 items, entry-less nodes) must
+# stay byte-for-byte intact.
+
+
+def _e21(title):
+    return {"title": title}
+
+
+_ENTS21 = [_e21("2. 2. 1 \u94dc\u53ca\u94dc\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5"),
+           _e21("2. 2. 2 \u94dd\u53ca\u94dd\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5")]
+
+
+def _tie21():
+    return tree(_n20("", None, children=[_n20("2. 2. 2 \u94dd\u53ca\u94dd\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30, flag=True)]),
+                _n20("2. 2. 1 \u94dc\u53ca\u94dc\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30))
+
+
+# e20 shape: the flagged 2.2.2 rides before 2.2.1 and the TOC lists
+# 2.2.1's row first: the lift re-homes it after 2.2.1 in the target list
+_t = _tie21()
+_lift_materialized_page_tie(_t, _ENTS21)
+check("on: ekey-agreeing dotted sibling tie lifts the flagged row",
+      [c["title"] for c in _t["children"]] == ["", _ENTS21[0]["title"], _ENTS21[1]["title"]],
+      _dump(_t))
+check("on: tie lift empties the donor list", not _t["children"][0].get("children"),
+      _dump(_t["children"][0]))
+
+# ekey contradicts the numbering (entries swapped): never moves
+_t = _tie21()
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, _ENTS21[::-1])
+check("on: ekey-vs-numbering contradiction is byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# e22 shape: ekey order contradicts the dotted numbering (7.4.4 vs 7.4.5)
+_t = tree(_n20("", None, children=[_n20("7. 4. 4 \u4f18\u8d28\u78b3\u7d20\u7ed3\u6784\u94a2\u51b7\u8f67\u94a2\u677f\u548c\u94a2\u5e26", 214, flag=True)]),
+          _n20("7. 4. 5 \u4f18\u8d28\u78b3\u7d20\u7ed3\u6784\u94a2\u70ed\u8f67\u94a2\u677f\u548c\u94a2\u5e26", 214))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, [_e21("7. 4. 5 \u4f18\u8d28\u78b3\u7d20\u7ed3\u6784\u94a2\u70ed\u8f67\u94a2\u677f\u548c\u94a2\u5e26"),
+                                 _e21("7. 4. 4 \u4f18\u8d28\u78b3\u7d20\u7ed3\u6784\u94a2\u51b7\u8f67\u94a2\u677f\u548c\u94a2\u5e26")])
+check("on: numbering contradicts ekey is byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# prefix shape: 4.1 vs 4.1.5 is ancestor order, never a tie
+_t = tree(_n20("", None, children=[_n20("4. 1. 5 \u7403\u58a8\u94f8\u94c1\u7528\u751f\u94c1", 61, flag=True)]),
+          _n20("4. 1 \u751f\u94c1", 61))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, [_e21("4. 1 \u751f\u94c1"), _e21("4. 1. 5 \u7403\u58a8\u94f8\u94c1\u7528\u751f\u94c1")])
+check("on: prefix shape is byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# header vs its own section: 第N章 has no dotted numbering at all
+_t = tree(_n20("", None, children=[_n20("第 2 章 \u91d1\u5c5e\u6750\u6599\u7684\u724c\u53f7\u548c\u4ee3\u53f7", 21, flag=True)]),
+          _n20("2. 1 \u94a2\u94c1\u6750\u6599\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 21))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, [_e21("2. 1 \u94a2\u94c1\u6750\u6599\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5"),
+                                 _e21("第 2 章 \u91d1\u5c5e\u6750\u6599\u7684\u724c\u53f7\u548c\u4ee3\u53f7")])
+check("on: header-vs-own-section shape is byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# 74324 shape: a bare 小节 item ('1.x', no dotted numbering) never moves
+_t = tree(_n20("", None, children=[_n20("2. 12. 4 \u6db2\u538b\u7f38\u8d1f\u8d1f\u8f7d", 201, flag=True)]),
+          _n20("1.\u6db2\u538b\u8d1f\u8d1f\u8f7d\u4e0b\u5e73\u8861\u9600", 201))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, [_e21("1.\u6db2\u538b\u8d1f\u8d1f\u8f7d\u4e0b\u5e73\u8861\u9600"),
+                                 _e21("2. 12. 4 \u6db2\u538b\u7f38\u8d1f\u8d1f\u8f7d")])
+check("on: bare 小节 item never moves under the tie gate", _dump(_t) == _b21, _dump(_t))
+
+# no TOC entries at all: ekey INF both sides, no-op by construction
+_t = _tie21()
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, [])
+check("on: entry-less pair is a no-op", _dump(_t) == _b21, _dump(_t))
+
+# in-subtree pair: the mover is blocked, tree byte-for-byte
+_t = tree(_n20("2. 2. 2 \u94dd\u53ca\u94dd\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30, flag=True,
+               children=[_n20("2. 2. 1 \u94dc\u53ca\u94dc\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30)]))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, _ENTS21)
+check("on: in-subtree pair blocks the mover, tree byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# flagless pair: the tie never fires without a mover
+_t = tree(_n20("", None, children=[_n20("2. 2. 2 \u94dd\u53ca\u94dd\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30)]),
+          _n20("2. 2. 1 \u94dc\u53ca\u94dc\u5408\u91d1\u724c\u53f7\u7684\u8868\u793a\u65b9\u6cd5", 30))
+_b21 = _dump(_t)
+_lift_materialized_page_tie(_t, _ENTS21)
+check("on: flagless pair is byte-for-byte", _dump(_t) == _b21, _dump(_t))
+
+# e684 shape: cross-section tie (20.12 vs 20.11.3) with ekey agreeing fires
+_t = tree(_n20("", None, children=[_n20("20. 12 \u94e5", 1009, flag=True)]),
+          _n20("20. 11. 3 \u6c1f\u5316\u94d2", 1009))
+_lift_materialized_page_tie(_t, [_e21("20. 11. 3 \u6c1f\u5316\u94d2"), _e21("20. 12 \u94e5")])
+check("on: ekey-agreeing cross-section tie lifts the flagged row",
+      [c["title"] for c in _t["children"]] == ["", "20. 11. 3 \u6c1f\u5316\u94d2", "20. 12 \u94e5"],
       _dump(_t))
 
 print(f"\n{PASS} passed, {FAIL} failed")

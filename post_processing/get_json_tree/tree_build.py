@@ -11,7 +11,12 @@ from extract_ordered_lists import extract_ordered_lists
 from toc_rules import get_list, get_rule
 from .back_matter import _clean_tree_noise, apply_back_matter_toc, rebalance_tree
 from .clause_split import split_clauses_into_nodes
-from .toc_line_split import _lift_materialized_page_order, _wsn, materialize_toc_lines_in_tree
+from .toc_line_split import (
+    _lift_materialized_page_order,
+    _lift_materialized_page_tie,
+    _wsn,
+    materialize_toc_lines_in_tree,
+)
 from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
@@ -723,6 +728,13 @@ def build_tree_from_raw(raw_data):
     # fresh part back across a page boundary.
     if get_rule("tree.toc_materialize_page_lift"):
         _lift_materialized_page_order(text_tree)
+
+    # R32-B: same-page ties the TOC's own row order contradicts
+    # (tree.toc_materialize_page_tie).  Runs right after R31-A: its input
+    # already holds the page order, and the tie landing is page-first so
+    # nothing here can re-create an R31-A page drop.
+    if get_rule("tree.toc_materialize_page_tie"):
+        _lift_materialized_page_tie(text_tree, (toc_data or {}).get("entries") or [])
 
     # Build output: always wrap with tree+toc for consistency
     output = {

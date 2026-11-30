@@ -1038,6 +1038,120 @@ def _sort_materialized_by_page(tree: dict) -> None:
     walk(tree)
 
 
+_DOTTED_NUM_RE = re.compile(r"^(\d+(?:\.\d+)+)(?![A-Za-z\d.])")
+
+
+def _lift_materialized_page_tie(tree: dict, entries: list) -> None:
+    """R32-B: same-page ties the TOC's OWN row order contradicts.
+
+    R32-A's ekey-only tie gate lost 4+4+1 rows in three guard books and
+    cost 77552 22 rows: ekey is TOC-extraction order, and the TOC band
+    prints chapter headers AFTER their sections and backfills dotted rows
+    late as toc_supplement (7.4.5 ek=136 vs 7.4.4 ek=675; 4.2.10 ek=657 vs
+    4.2.11 ek=50), so an ekey inversion alone is not TOC structure
+    (_r32/recon5.py, _r32/diag2.py).  R32-B fires a tie ONLY where the TOC
+    and its numbering agree: both titles carry a full dotted numbering, the
+    two sequences are comparable WITHOUT a prefix relation (kills the
+    4.1-vs-4.1.5 ancestor shape and the 第N章-vs-2.1 header shape), y's
+    numbering sorts BEFORE x's while the body puts x first, and
+    ekey(y) < ekey(x) confirms the TOC lists y's row first (the e22 class,
+    where ekey and numbering contradict, is skipped; the misparsed
+    '1 1.6.4' class is rejected by the ekey lock too).  The flagged side of
+    the first such pair moves into the other side's children list at its
+    (page, ekey, old-flatten-pos) place; the page-first landing keeps the
+    target list page-sorted, so no R31-A page drop is ever re-introduced.
+    Nodes with no TOC entry carry ekey INF: the tie never fires on them,
+    which is how the e562-class body-only rows stay put.  Runs right after
+    R31-A's lift, whose input/output already holds the page order.
+    """
+    INF = float("inf")
+
+    ekeys: dict[str, int] = {}
+    for i, entry in enumerate(entries or []):
+        ekeys.setdefault(_wsn(str(entry.get("title", "") or "")), i)
+
+    def page_of(node: dict):
+        for loc in node.get("location") or []:
+            if loc.get("page") is not None:
+                return loc["page"]
+        return node.get("page")
+
+    def ekey(node: dict) -> float:
+        w = _wsn(str(node.get("title") or ""))
+        return ekeys.get(w, INF) if w else INF
+
+    def dotted(node: dict):
+        t = re.sub(r"\s+", "", str(node.get("title") or ""))
+        m = _DOTTED_NUM_RE.match(t)
+        return tuple(int(x) for x in m.group(1).split(".")) if m else None
+
+    def is_title(node: dict) -> bool:
+        if node.get("type") != "text":
+            return False
+        t = str(node.get("title") or "").strip()
+        return bool(t) and t != "Default Title"
+
+    def flatten(node: dict, out: list) -> list:
+        for c in node.get("children") or []:
+            if is_title(c):
+                out.append((c, node))
+            flatten(c, out)
+        return out
+
+    blocked: set[int] = set()
+    for _step in range(4000):
+        flat: list = flatten(tree, [])
+        moved = False
+        for k in range(len(flat) - 1):
+            x, x_parent = flat[k]
+            y, y_parent = flat[k + 1]
+            p_x, p_y = page_of(x), page_of(y)
+            if p_x is None or p_y is None or p_y != p_x:
+                continue
+            ex, ey = ekey(x), ekey(y)
+            if ex == INF or ey == INF or not ey < ex:
+                continue
+            dx, dy = dotted(x), dotted(y)
+            if dx is None or dy is None:
+                continue
+            n = min(len(dx), len(dy))
+            if dx[:n] == dy[:n] or not dy < dx:
+                continue
+            if x.get("toc_line_split"):
+                mover, src, tgt = x, x_parent, y_parent
+            elif y.get("toc_line_split"):
+                mover, src, tgt = y, y_parent, x_parent
+            else:
+                continue
+            if id(mover) in blocked:
+                continue
+            if any(nd is y for nd, _parent in flatten(x, [])):
+                blocked.add(id(mover))
+                continue
+            old_pos = {id(nd): i for i, (nd, _parent) in enumerate(flat)}
+            key_mover = (page_of(mover), ekey(mover), old_pos[id(mover)])
+            for child in src["children"]:
+                if child is mover:
+                    src["children"].remove(mover)
+                    break
+            idx = 0
+            for i, sibling in enumerate(tgt["children"]):
+                p_sib = page_of(sibling)
+                key_sib = (p_sib if p_sib is not None else -1,
+                           ekey(sibling),
+                           old_pos.get(id(sibling), len(old_pos) + i))
+                if key_sib <= key_mover:
+                    idx = i + 1
+            tgt["children"].insert(idx, mover)
+            if os.environ.get("R32_DEBUG"):
+                print("[R32 tie]", repr(str(mover.get("title"))[:40]),
+                      page_of(mover), ekey(mover), "->", str(tgt.get("title"))[:40])
+            moved = True
+            break
+        if not moved:
+            break
+
+
 def _lift_materialized_page_order(tree: dict) -> None:
     """R31-A: fix page inversions ACROSS children lists (R26-A's two blind spots).
 

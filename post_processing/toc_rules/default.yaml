@@ -346,3 +346,18 @@ tree:
   # 694] 全部出自序类,lost=[684,695] 为 p13 带重排链路径翻转的序类链争
   # (题头仍在序列中,非内容挤出,留序类专项)(_r31/RECON.md),转正默认 true。
   toc_materialize_page_lift: true
+  # R32-B 序类 tie：R31 转正后 77552 残余 79 missing 里约 21 条是题头已在
+  # 序列中的 ORDER 类，R32-A 的纯 ekey tie 门(同页 ekey 倒序即动)伤 3 个守卫例
+  # 共 9 条、77552 自身 9 gained/22 lost(_r32/proto_a.py)。recon5/diag2 取证：
+  # ekey 是 TOC 抽取序——TOC 带把章题头印在节行之后、点分小条目常迟补为
+  # toc_supplement(7.4.4 ek=675 vs 7.4.5 ek=136；4.2.10 ek=657 vs 4.2.11
+  # ek=50)——ekey 倒序≠TOC 结构。定形门：同页 tie 只在 ekey(y)<ekey(x) 且
+  # 两侧题头都带点分节号、节号无 prefix 关系而 dy<dx 时触发(题头-vs-自身小节、
+  # 4.1-vs-4.1.5 祖先形、ekey 与节号矛盾形、裸小节'1.x'形天然不动)；带旗侧按
+  # (页, ekey, 旧展平序) 落入对侧 children 列表，页优先落位不再造出页倒挂；
+  # 无 TOC 条目侧 ekey=INF 永不 tie(e562 类题头尾置机制废除，R32-A 本也没
+  # gain)。8 例 ×{off,b} fresh 进程消融(_r32/run_matrix_b.sh)：7 例 missing
+  # 集与 off 逐项一致;77552 matched 720→727、missing 79→72、la 0.4125→
+  # 0.4168、pdrops 保持 0,gained=[20,53,339,530,559,684,695] 全部出自序类
+  # (含 R31 留给本轮的 e684/e695)，lost 空(_r32/RECON.md)。转正前默认 false。
+  toc_materialize_page_tie: false
