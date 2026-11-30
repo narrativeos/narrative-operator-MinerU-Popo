@@ -359,5 +359,5 @@ tree:
   # gain)。8 例 ×{off,b} fresh 进程消融(_r32/run_matrix_b.sh)：7 例 missing
   # 集与 off 逐项一致;77552 matched 720→727、missing 79→72、la 0.4125→
   # 0.4168、pdrops 保持 0,gained=[20,53,339,530,559,684,695] 全部出自序类
-  # (含 R31 留给本轮的 e684/e695)，lost 空(_r32/RECON.md)。转正前默认 false。
-  toc_materialize_page_tie: false
+  # (含 R31 留给本轮的 e684/e695)，lost 空(_r32/RECON.md),转正默认 true。
+  toc_materialize_page_tie: true
