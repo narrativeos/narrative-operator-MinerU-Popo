@@ -312,3 +312,20 @@ tree:
   # 转正默认 true。
   # 逐文档回退走 override {"tree": {"toc_listing_midline_head": false}}。
   toc_listing_midline_head: true
+
+  # R30-A special-block materialize 站点:R29 转正包(09a0c01b)下 77552
+  # 残余 95 条 missing 里 83 条属"无 node_id"类——题头原文印在表格/图
+  # 块内部，从未进入 R23 站点流。77552 p76 实证:表格在树序里排在
+  # 4.2.27 之后被访问，R23 的树序 last_chain 门使 4.2.26 被拒(a4 纯链
+  # 门消融正是在这里丢 e84)。开后这些块的行在 R23 站点循环之后、
+  # R26-A 排序之前按块文档序再过一遍同款门(listing 页豁免/uniques
+  # 或题头页框/编号续接)，上下文改按位置取(树内题头+已插 part 的
+  # 位置序)，另加序列序 tie 门:与 cand+1 同族且同位置的题头 N 仅当
+  # 按 place_into 落点模拟会排在 part 之前时才拒(p76 形 children
+  # [N(=pos),''(=pos),表(min<pos)]→拒;N 直接孩子 min==pos_b 时 part
+  # 插其前、序列序=题号序→放行,p917/p974,a5 位置盲 tie 门误杀
+  # e531/e597;('x',) 不可解析天然放行,e201)。块文本先剥 markup 再过
+  # inline/站点切分，coverage 重扫含 R23 parts，counts=全书+special
+  # 行。消融裁决:**待消融**(_r30/RECON.md)。
+  # 逐文档回退走 override {"tree": {"toc_materialize_special_sites": false}}。
+  toc_materialize_special_sites: false

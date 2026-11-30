@@ -680,7 +680,19 @@ def build_tree_from_raw(raw_data):
     # recover them right before the materialize pass that anchors them.
     _salvage_glued_toc_listing_entries(elements, toc_data)
 
-    text_tree = materialize_toc_lines_in_tree(text_tree, toc_data)
+    # R30-A: the special-block scan (tree.toc_materialize_special_sites)
+    # wants the build's original in-place block list: the local
+    # ``elements`` was rebound by the type filter and
+    # merge_cross_page_tables above, while the prototype
+    # (_r30/proto_a.py) counted hits on raw blocks after the build's
+    # in-place edits, which is exactly what this list still is here.
+    text_tree = materialize_toc_lines_in_tree(
+        text_tree,
+        toc_data,
+        special_blocks=(raw_data["blocks"]
+                        if isinstance(raw_data, dict) and "blocks" in raw_data
+                        else raw_data),
+    )
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered

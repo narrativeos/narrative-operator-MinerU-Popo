@@ -122,6 +122,9 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     "tree.toc_listing_spaced_head": {"type": "bool"},
     # R29-A 粘连行行内接缝容错:切点扩为链式题头在行内的最早合法起点。
     "tree.toc_listing_midline_head": {"type": "bool"},
+    # R30-A special-block materialize 站点:表格族块内的题头行按块文档序
+    # 重新进站，位置基上下文 + 序列序 tie 门。
+    "tree.toc_materialize_special_sites": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

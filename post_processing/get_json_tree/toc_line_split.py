@@ -574,15 +574,285 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
     return out
 
 
-def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
+# ── R30-A: special-block materialize sites ─────────────────────────────
+#
+# A heading printed verbatim INSIDE a table/chart block never enters the
+# R23 site stream as its own position: in the built tree the line lives
+# in a table-typed node visited in tree order, and R23's stream-context
+# chain gate then reads the last title in TREE order — on 77552 p76 the
+# table is walked after 4.2.27 already printed, so 4.2.26 fails the
+# chain and the 83 none-class entries stay missing (_r30/RECON.md).
+# With tree.toc_materialize_special_sites on, those blocks' lines re-
+# enter the gates in BLOCK document order with position-based context,
+# markup stripped first (so the '<' exclusion and markup boundaries can
+# neither fake nor hide a cut), plus a sequence-order tie gate: a same-
+# family N == cand + 1 title printed AT the hit's own position rejects
+# the hit only when N lands BEFORE the part in the final title sequence
+# (place_into-descent simulation below) — a4's chain-only gate lost e84
+# exactly there, and a5's position-blind tie gate misfired on e531/e597.
+_SPECIAL_TYPES = frozenset({"table", "table_footnote", "chart"})
+_SPECIAL_PAGE_TYPES = frozenset({"toc", "copyright", "cover", "half_title"})
+_SPECIAL_TAIL_PAGE = 10**9
+
+
+def _special_own_pos(node: dict) -> tuple | None:
+    """Smallest (page, y) the node itself carries, ignoring children."""
+    best = None
+    for loc in node.get("location") or []:
+        p, bbox = loc.get("page"), loc.get("bbox")
+        if isinstance(p, int):
+            cand = (p, bbox[1] if bbox else 0)
+            if best is None or cand < best:
+                best = cand
+    return best
+
+
+def _special_subtree_pos(node: dict) -> tuple | None:
+    """Smallest position in the node's whole subtree (place_into's key)."""
+    best = _special_own_pos(node)
+    for c in node.get("children") or []:
+        cp = _special_subtree_pos(c)
+        if cp is not None and (best is None or cp < best):
+            best = cp
+    return best
+
+
+def _special_place(node: dict, pos_b: tuple, part: dict) -> None:
+    """Land the part where place_into would: under the last child below it."""
+    children = node.setdefault("children", [])
+    last = None
+    for c in children:
+        sm = _special_subtree_pos(c)
+        if sm is not None and sm < pos_b:
+            last = c
+    if last is None:
+        children.insert(0, part)
+    else:
+        _special_place(last, pos_b, part)
+
+
+def _successor(cand_chain: tuple, nxt_chain: tuple) -> bool:
+    """True when nxt_chain is cand_chain's exact next number, same family.
+
+    The tie gate's chain half: only the immediate successor title
+    printed at the hit's own position can invert the gold order; an
+    unparsable chain ('x') never fires — e201's p237 tie is exactly
+    that and must pass.
+    """
+    if cand_chain[0] != nxt_chain[0] or cand_chain[0] not in ("i", "c", "d"):
+        return False
+    if cand_chain[0] == "c":
+        return nxt_chain[1] == cand_chain[1] + 1 and nxt_chain[2] == cand_chain[2]
+    if len(cand_chain) != len(nxt_chain):
+        return False
+    return nxt_chain[1:-1] == cand_chain[1:-1] and nxt_chain[-1] == cand_chain[-1] + 1
+
+
+def _tie_before_part(nnode: dict, pos_b: tuple, tree: dict, parent_of: dict) -> bool:
+    """True when the tie title N lands BEFORE the part in the title sequence.
+
+    place_into descends into the last child with subtree minimum strictly
+    below pos_b and inserts at position 0 where none is; walk N's root
+    path with the same descent.  A strictly-later child than N's means
+    the part lands under it and N precedes the part — the p76 shape
+    (parent children [N(==pos), ''(==pos), 表(min<pos)]: LCS then drops
+    one of the pair, e84 lost in a4).  A sibling min EQUAL to pos_b is
+    not strictly below, the part splices in front and sequence order
+    matches numbering order — p917/p974, which a position-blind gate
+    (a5) wrongly rejected (e531/e597).
+    """
+    path: list[tuple[dict, dict]] = []
+    cur = nnode
+    while cur is not tree:
+        par = parent_of.get(id(cur))
+        if par is None:
+            return False
+        path.append((par, cur))
+        cur = par
+    path.reverse()
+    node = tree
+    for _parent, nxt in path:
+        ch = node.get("children") or []
+        n_idx = next((i for i, c in enumerate(ch) if c is nxt), None)
+        if n_idx is None:
+            return False
+        k = None
+        for i, c in enumerate(ch):
+            sm = _special_subtree_pos(c)
+            if sm is not None and sm < pos_b:
+                k = i
+        if k is None or k < n_idx:
+            return False
+        if k > n_idx:
+            return True
+        if nxt is nnode:
+            return True
+        node = nxt
+    return False
+
+
+def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool) -> list[tuple[str, int, int]]:
+    """R30-A hits on one special-block line, markup already stripped.
+
+    Same shape as the R23 site machinery: whole-line exact, line-start
+    inline (``_inline_hit`` with an empty raw_text so a leftover markup
+    character cannot fire its '<' exclusion either), then the R25-A
+    mid-line site cut — stripping first is what makes a table markup
+    boundary a real delimiter and the bare '<' rule moot.
+    """
+    w = _wsn(line)
+    if w in wanted:
+        return [(w, 0, len(line))]
+    if inline:
+        kw = _inline_hit(w, wanted, "")
+        if kw:
+            cut = _cut_after_title(line, w, kw)
+            if cut:
+                return [(kw, 0, cut)]
+    if site:
+        kw, s, k = _site_cut(line, w, wanted)
+        if kw:
+            return [(kw, s, k)]
+    return []
+
+
+def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
+                              inline: bool, site: bool, page_fix: bool) -> None:
+    """R30-A: materialize the entries special blocks print, in document order.
+
+    The build's own in-place block list is scanned: table-family blocks
+    outside TOC/copyright/cover/half-title pages.  Gates mirror the R23
+    site machinery (listing-page exemption, whole-book uniqueness or
+    entry-page frame, numbering continuity) with the last_chain taken
+    by POSITION over in-tree titles plus already-inserted parts, and the
+    sequence-order tie gate on top.  Parts land with the place_into
+    descent; the R26-A page sort at the end of the pass orders them with
+    the rest.
+    """
+    special = [e for e in blocks
+               if e.get("type") in _SPECIAL_TYPES
+               and e.get("page_type") not in _SPECIAL_PAGE_TYPES]
+    if not special:
+        return
+
+    # in-tree coverage over the R23-updated tree (its parts included):
+    # whatever the site pass or an earlier pass already anchored is out.
+    def _cov(nodes: list) -> None:
+        for node in nodes:
+            raw_title = str(node.get("title", "") or "")
+            if raw_title:
+                twsn = _wsn(raw_title)
+                tchain = _chain(re.sub(r"\s+", "", raw_title))
+                for w in list(wanted):
+                    if inline and _title_split_hit(twsn, raw_title, wanted) == w:
+                        continue
+                    if _matches_tree(w, twsn, _chain(wanted[w][0]), tchain):
+                        del wanted[w]
+            _cov(node.get("children", []) or [])
+
+    _cov(tree.get("children", []) or [])
+    if not wanted:
+        return
+
+    counts: dict[str, int] = dict(book_counts)
+    for e in special:
+        for text, _term in _line_tokens(str(e.get("content", "") or "")):
+            for kw, _s, _k in _special_line_hits(_TAG.sub(" ", text), wanted, inline, site):
+                counts[kw] = counts.get(kw, 0) + 1
+
+    titles: list[tuple[tuple, tuple, dict]] = []
+
+    def _collect(node: dict) -> None:
+        own = _special_own_pos(node)
+        raw_title = str(node.get("title", "") or "")
+        if raw_title.strip() and own is not None:
+            titles.append((own, _chain(re.sub(r"\s+", "", raw_title)), node))
+        for c in node.get("children") or []:
+            _collect(c)
+
+    _collect(tree)
+    titles.sort(key=lambda x: x[:2])
+
+    parent_of: dict[int, dict] = {}
+
+    def _pmap(node: dict) -> None:
+        for c in node.get("children") or []:
+            parent_of[id(c)] = node
+            _pmap(c)
+
+    _pmap(tree)
+
+    parts_pos: list[tuple[tuple, tuple]] = []
+    for e in sorted(special, key=lambda x: (x.get("page") or _SPECIAL_TAIL_PAGE,
+                                            (x.get("bbox") or [0, _SPECIAL_TAIL_PAGE])[1])):
+        page = e.get("page")
+        for text, _term in _line_tokens(str(e.get("content", "") or "")):
+            line = _TAG.sub(" ", text)
+            for kw, s, k in _special_line_hits(line, wanted, inline, site):
+                if kw not in wanted:
+                    continue  # covered mid-block by a split or a sibling site
+                probe, level, toc_pages, body_pages = wanted[kw]
+                pages = {page} if isinstance(page, int) else set()
+                if pages and pages & toc_pages and not pages & body_pages:
+                    continue  # the TOC's own listing printed in a table
+                allowed = body_pages if page_fix else (toc_pages | body_pages)
+                if counts.get(kw, 0) != 1 and not (pages & allowed):
+                    continue
+                pos_b = (page if isinstance(page, int) else _SPECIAL_TAIL_PAGE,
+                         (e.get("bbox") or [0, 0, 0, 0])[1])
+                last_chain: tuple | None = None
+                for tp, tc, _nd in titles:
+                    if tp < pos_b:
+                        last_chain = tc
+                    else:
+                        break
+                for pp, pc in parts_pos:
+                    if pp < pos_b:
+                        last_chain = pc
+                    else:
+                        break
+                cand_chain = _chain(probe)
+                if not _continues(cand_chain, last_chain):
+                    continue
+                if any(_successor(cand_chain, tc) and _tie_before_part(nd, pos_b, tree, parent_of)
+                       for tc, nd in ((t[1], t[2]) for t in titles if t[0] == pos_b)):
+                    continue
+                if s == 0 and k == len(line):
+                    title = re.sub(r"\s+", " ", line).strip()
+                else:
+                    title = re.sub(r"\s+", " ", line[s:k]).strip()
+                part = {
+                    "title": title,
+                    "content": "",
+                    "level": level,
+                    "type": "text",
+                    "block_ids": [],
+                    "children": [],
+                    "location": [{"page": page, "bbox": e.get("bbox") or [0, 0, 0, 0]}],
+                    "toc_line_split": True,
+                }
+                _special_place(tree, pos_b, part)
+                parts_pos.append((pos_b, cand_chain))
+                del wanted[kw]
+                if os.environ.get("R23_DEBUG"):
+                    print("[R30 ins]", kw, pos_b, part["level"], repr(title[:40]), "last=", last_chain)
+
+
+def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
+                                  special_blocks: list | None = None) -> dict:
     """Materialize unlinked TOC entries at their verbatim body line.
 
     No-op when the switch is off or no TOC data is present, so the
     call site in ``build_tree_from_raw`` stays unconditional (R21's
     pattern).
     """
-    if not get_rule("tree.toc_line_text_split") and not get_rule("tree.toc_inline_title_split") \
-            and not get_rule("tree.toc_body_page_offset"):
+    r23_on = bool(get_rule("tree.toc_line_text_split") or get_rule("tree.toc_inline_title_split")
+                  or get_rule("tree.toc_body_page_offset"))
+    # R30-A rides the R23 machinery it extends: it never revives the pass
+    # on its own in a pack that turns R23/R24 off.
+    special_on = r23_on and bool(special_blocks) \
+        and bool(get_rule("tree.toc_materialize_special_sites"))
+    if not r23_on:
         return tree
     if not toc_data:
         return tree
@@ -713,6 +983,9 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict) -> dict:
                 replacements.append(part)
         node.setdefault("children", [])
         node["children"][0:0] = replacements
+    if special_on:
+        _materialize_special_sites(tree, wanted, special_blocks, book_counts,
+                                   inline, site, page_fix)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
     return tree

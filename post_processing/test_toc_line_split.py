@@ -25,6 +25,8 @@ overridden off — alone they restore R24-B's / R23's byte-for-byte
 behavior, all three off the pass never runs.
 """
 
+import copy
+import json
 import os
 import sys
 
@@ -858,6 +860,130 @@ with use_pack({"tree": {"toc_listing_spaced_head": True,
         check(f"off: {_k} line byte-for-byte R28",
               _split_glued_toc_line(_v) == _OFF18[_k],
               _split_glued_toc_line(_v))
+
+# ── 19. R30-A: special-block materialize sites (table-family blocks) ──
+# A heading printed verbatim inside a table block never enters the R23
+# site stream; on, its line re-enters the gates in block document order
+# with position-based context and the sequence-order tie gate.  The
+# p76 shape (children [N(==pos), …, host(min<pos)]) keeps rejecting the
+# inverted tie; the p917/p974 shape (N a direct child, min == pos) splices
+# the part in front and rides the sequence; ('x',)-form ties pass.
+
+
+def _bnode(title="", content="", level=-1, page=None, y=None, children=None,
+           type_="text"):
+    """node() with bbox-bearing location: own position is (page, y)."""
+    return {"type": type_, "title": title, "metadata": "", "content": content,
+            "level": level,
+            "location": ([{"page": page, "bbox": [0.1, y, 0.9, y + 0.02]}]
+                         if page is not None else []),
+            "block_index": [], "block_ids": [],
+            "children": list(children or [])}
+
+
+def _dump(t):
+    return json.dumps(t, ensure_ascii=False, sort_keys=True)
+
+
+def _blk(content, page=2, y=0.2, type_="table", page_type=None):
+    b = {"type": type_, "page": page, "bbox": [0.1, y, 0.9, y + 0.4],
+         "content": content}
+    if page_type:
+        b["page_type"] = page_type
+    return b
+
+
+_ON19 = {"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True,
+                  "toc_line_site_expand": True,
+                  "toc_materialize_special_sites": True}}
+_OFF19 = {"tree": {"toc_inline_title_split": True, "toc_body_page_offset": True,
+                   "toc_line_site_expand": True,
+                   "toc_materialize_special_sites": False}}
+_L26 = "4.2.26 \u91d1\u5c5e\u9530"
+_B26 = "4.2.26 \u91d1\u5c5e\u9530\n<fcel>\u6570\u636e<fcel>"
+
+
+def _run19(t, blocks, pack):
+    with use_pack(pack):
+        return materialize_toc_lines_in_tree(t, toc(entry(_L26)), special_blocks=blocks)
+
+
+# off: byte-for-byte the pre-R30 pass, blocks present or not
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_a = _dump(_run19(copy.deepcopy(_t), [_blk(_B26)], _OFF19))
+_b = _dump(_run19(copy.deepcopy(_t), None, _OFF19))
+check("off: special blocks byte-for-byte the pre-R30 pass", _a == _b)
+check("on: no special_blocks is a no-op",
+      _dump(_run19(copy.deepcopy(_t), None, _ON19)) == _dump(_t))
+
+# on: line inside a table host splices into the host's children[0]
+# (host min < pos_b shape; part lands under the host)
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run19(_t, [_blk(_B26)], _ON19)
+_host = _t["children"][0]
+check("on: inline table-block heading lands in the host's children[0]",
+      _host["children"] and _host["children"][0]["title"] == _L26
+      and _host["children"][0]["type"] == "text"
+      and _host["children"][0].get("toc_line_split") is True,
+      _dump(_host["children"][:1]))
+
+# on: p917 shape — tie N is a direct child with min == pos_b, so the
+# part splices in FRONT and sequence order matches numbering order
+_t = tree(_bnode(title="4.2.27 \u7845\u94c1", page=2, y=0.2),)
+_run19(_t, [_blk(_B26)], _ON19)
+check("on: p917 tie child (min == pos_b) passes the tie gate, part first",
+      [c["title"] for c in _t["children"]] == [_L26, "4.2.27 \u7845\u94c1"],
+      [c["title"] for c in _t["children"]])
+
+# on: p76 shape — host with min < pos_b comes AFTER the tie N, so the
+# part would land after N and invert the sequence: rejected, tree intact
+_t = tree(_bnode(title="4.2.27 \u7845\u94c1", page=2, y=0.2),
+          _bnode(page=2, y=0.1, type_="table", children=[_bnode(page=2, y=0.15)]))
+_before = _dump(_t)
+_run19(_t, [_blk(_B26)], _ON19)
+check("on: p76 inverted tie stays rejected, tree byte-for-byte",
+      _dump(_t) == _before, _dump(_t))
+
+# on: a non-successor tie at the same position never fires the gate,
+# even in the p76 landing order
+_t = tree(_bnode(title="4.2.30 \u94bc\u94c1", page=2, y=0.2),
+          _bnode(page=2, y=0.1, type_="table"))
+_run19(_t, [_blk(_B26)], _ON19)
+check("on: non-successor tie passes the gate even in inverted order",
+      any(c["title"] == _L26 for c in _t["children"][1]["children"]), _dump(_t))
+
+# on: chain gate still rules — 4.2.26 under 第9章 context is refused
+_t = tree(_bnode(title="\u7b2c9\u7ae0 \u6db2\u538b", page=2, y=0.1))
+_before = _dump(_t)
+_run19(_t, [_blk(_B26)], _ON19)
+check("on: chain gate rejects 4.2.26 under a 第9章 context", _dump(_t) == _before,
+      _dump(_t))
+
+# on: coverage skip — an entry the tree already titles is never doubled
+_t = tree(_bnode(title=_L26, page=2, y=0.2))
+_before = _dump(_t)
+_run19(_t, [_blk(_B26)], _ON19)
+check("on: in-tree coverage skips an already-titled entry", _dump(_t) == _before,
+      _dump(_t))
+
+# on: scan filter — plain text blocks and toc-page tables never ride
+# the special pass
+_t = tree(_bnode(page=2, y=0.2))
+_before = _dump(_t)
+_run19(_t, [_blk(_B26, type_="text")], _ON19)
+check("on: text-typed blocks are out of the special scan", _dump(_t) == _before,
+      _dump(_t))
+_run19(_t, [_blk(_B26, page_type="toc")], _ON19)
+check("on: toc-page tables are out of the special scan", _dump(_t) == _before,
+      _dump(_t))
+
+# on: markup-stripped line hits after the tag strip ('<' no longer
+# poisons the inline exclusion and the markup boundary is a delimiter)
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run19(_t, [_blk("<fcel>4. 2. 26 \u91d1\u5c5e\u9530<fcel>")], _ON19)
+check("on: markup line hits after tag stripping",
+      _t["children"][0]["children"][0]["title"] == "4. 2. 26 \u91d1\u5c5e\u9530",
+      _dump(_t["children"][0]["children"][:1]))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 
