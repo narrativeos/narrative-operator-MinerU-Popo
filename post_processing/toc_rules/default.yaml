@@ -326,6 +326,10 @@ tree:
   # 插其前、序列序=题号序→放行,p917/p974,a5 位置盲 tie 门误杀
   # e531/e597;('x',) 不可解析天然放行,e201)。块文本先剥 markup 再过
   # inline/站点切分，coverage 重扫含 R23 parts，counts=全书+special
-  # 行。消融裁决:**待消融**(_r30/RECON.md)。
+  # 行。消融裁决(8 例 ×{off,a} fresh 进程):77552 matched 704→713、
+  # missing 95→86,gained 恰为 {e76,e79,e201,e295,e460,e531,e597,e628,
+  # e695}(与原型 a7 逐条一致)、lost 空,la 0.4077→0.4123,pdrops 9→9;
+  # 其余 7 例 missing 集与 off 逐字节一致,off 与 R29 HEAD 逐字节一致
+  # (_r30/RECON.md),转正默认 true。
   # 逐文档回退走 override {"tree": {"toc_materialize_special_sites": false}}。
-  toc_materialize_special_sites: false
+  toc_materialize_special_sites: true
