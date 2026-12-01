@@ -1259,6 +1259,177 @@ def _lift_materialized_page_tie(tree: dict, entries: list) -> None:
             break
 
 
+_TIE_STR_CHAPTER_RE = re.compile(r"^第[\d一二三四五六七八九十百千零两]+[章篇部]")
+_TIE_STR_DOTTED_RE = re.compile(r"^(\d+(?:\.\d+)+)")
+_TIE_STR_SENTINEL = "\uffff"
+
+
+def _lift_materialized_tie_string(tree: dict) -> None:
+    """R35-A: page-equal runs whose string tie order is one backfill away.
+
+    77552's gold fixes tie order by NUMBER: in a maximal page-equal run the
+    misplaced row is the member with the GREATEST tiekey and the run minus it
+    is already sorted, so x slides back into its string slot (9 fired rows;
+    e28/e69/e463/e501/e548/e562/e641/e678, _r35/RECON.md).  tiekey is
+    (rank, string): rank 0 第N章/篇/部 heads, rank 1 dotted numbering with
+    '.' mapped to a sentinel (4.2.10 sorts before 4.2.2) plus the wsn'd
+    remainder, rank 2 the wsn'd raw title.  The guard-book matrix cut two
+    fire classes: R35-B blocks rank-2 x (prose / '二、' / 'b）' rows -- the
+    guard books keep EXTRACTION order at page ties, and the 77552
+    e463/e501/e562 x's pay the price); R35-C requires a 3-deep dotted x
+    (shandong's 2-deep pseudo-numbers '6 . 7 全事故死亡率…' / '96412.66' are
+    stat text, never backfill rows).  A run member sitting INSIDE x's subtree
+    is hoisted out in front of x first or it travels with x and is lost (e66
+    class); a hoist member whose subtree runs past p_x pins x in place (e87
+    shape), and when the landing member's own subtree crosses p_x, x lands at
+    the head of that member's OWN children so it can never follow later-page
+    content (e641 p992 behind p993).  The landing otherwise is the R32-B
+    page-first (page, tiekey, old-flatten-pos) in the landing member's parent
+    list, so no R31-A page drop is re-created.  Runs on the finished tree
+    right after R32-B's tie lift.
+    """
+
+    def tiekey(node: dict):
+        # _wsn strips the dots of a dotted number, so the numbering must be
+        # read off the whitespace-stripped RAW title (R32-B's dotted()
+        # pattern); the wsn'd title is only the rank-2 key / key tail.
+        raw = re.sub(r"\s+", "", str(node.get("title", "") or ""))
+        if _TIE_STR_CHAPTER_RE.match(raw):
+            return (0, _wsn(raw))
+        m = _TIE_STR_DOTTED_RE.match(raw)
+        if m:
+            return (1, m.group(1).replace(".", _TIE_STR_SENTINEL)
+                    + _wsn(raw[m.end(1):]))
+        return (2, _wsn(raw))
+
+    def page_of(node: dict):
+        for loc in node.get("location") or []:
+            if loc.get("page") is not None:
+                return loc["page"]
+        return node.get("page")
+
+    def last_page(node: dict):
+        hi = page_of(node)
+        stack = [node]
+        while stack:
+            nd = stack.pop()
+            p = page_of(nd)
+            if p is not None and (hi is None or p > hi):
+                hi = p
+            stack.extend(nd.get("children") or [])
+        return hi
+
+    def is_title(node: dict) -> bool:
+        if node.get("type") != "text":
+            return False
+        t = str(node.get("title") or "").strip()
+        return bool(t) and t != "Default Title"
+
+    def flatten(node: dict, out: list) -> list:
+        for c in node.get("children") or []:
+            if is_title(c):
+                out.append((c, node))
+            flatten(c, out)
+        return out
+
+    def rest_sorted(keys_: list, ci: int) -> bool:
+        rest = keys_[:ci] + keys_[ci + 1:]
+        return all(rest[t] <= rest[t + 1] for t in range(len(rest) - 1))
+
+    blocked: set[int] = set()
+    for _step in range(4000):
+        flat: list = flatten(tree, [])
+        old_pos = {id(nd): i for i, (nd, _p) in enumerate(flat)}
+        moved = False
+        k = 0
+        while k + 1 < len(flat):
+            p_x = page_of(flat[k][0])
+            hi = k
+            while hi + 1 < len(flat) and page_of(flat[hi + 1][0]) == p_x and p_x is not None:
+                hi += 1
+            if hi == k:
+                k += 1
+                continue
+            run = flat[k:hi + 1]
+            keys = [tiekey(nd) for nd, _p in run]
+            if all(keys[i] <= keys[i + 1] for i in range(len(keys) - 1)):
+                k = hi + 1
+                continue
+            kx = max(keys)
+            if kx[0] > 1:
+                # R35-B gate: rank-2 x is a pure loss in every guard book.
+                k = hi + 1
+                continue
+            if kx[0] == 1 and kx[1].count(_TIE_STR_SENTINEL) < 2:
+                # R35-C gate: 2-deep pseudo-numbers are not section rows.
+                k = hi + 1
+                continue
+            cands = [ci for ci in range(len(run))
+                     if keys[ci] == kx and rest_sorted(keys, ci)]
+            if len(cands) != 1:
+                k = hi + 1
+                continue
+            x, x_parent = run[cands[0]]
+            if id(x) in blocked:
+                k = hi + 1
+                continue
+            lower = [(i, mm) for i, mm in enumerate(run)
+                     if i != cands[0] and keys[i] < kx]
+            if not lower:
+                k = hi + 1
+                continue
+            _i_nd, (nd, p_list) = max(lower, key=lambda im: (keys[im[0]], im[0]))
+            in_sub = [(m, mp) for _i, (m, mp) in enumerate(flatten(x, []))
+                      if m is not x and any(m is w[0] for w in run)]
+            if in_sub:
+                if any(last_page(m) is not None and p_x is not None
+                       and last_page(m) > p_x for m, _mp in in_sub):
+                    blocked.add(id(x))
+                    k = hi + 1
+                    continue
+                for m, mp in in_sub:
+                    mp["children"].remove(m)
+                    x_parent["children"].insert(x_parent["children"].index(x), m)
+                    if os.environ.get("R35_DEBUG"):
+                        print("[R35 hoist]", repr(str(m.get("title"))[:30]),
+                              page_of(m), "out of", repr(str(x.get("title"))[:26]))
+                _i_nd, (nd, p_list) = max(
+                    [(i, mm) for i, mm in enumerate(run)
+                     if i != cands[0] and keys[i] < kx],
+                    key=lambda im: (keys[im[0]], im[0]))
+                if p_list is x:
+                    p_list = x_parent
+            x_parent["children"].remove(x)
+            if last_page(nd) is not None and p_x is not None and last_page(nd) > p_x:
+                # member's subtree runs past p_x: landing after it in the
+                # parent list would put x behind those later-page rows
+                # (pdrop).  x into the member's OWN children at 0 keeps x
+                # directly after the member's row in flatten order.
+                nd.setdefault("children", []).insert(0, x)
+                land_note = "head-of-nd"
+            else:
+                key_x = (p_x, kx, old_pos[id(x)])
+                idx = 0
+                for i, sib in enumerate(p_list["children"]):
+                    p_sib = page_of(sib)
+                    key_sib = (p_sib if p_sib is not None else -1,
+                               tiekey(sib),
+                               old_pos.get(id(sib), len(old_pos) + i))
+                    if key_sib <= key_x:
+                        idx = i + 1
+                p_list["children"].insert(idx, x)
+                land_note = f"idx={idx}"
+            blocked.add(id(x))
+            if os.environ.get("R35_DEBUG"):
+                print("[R35 move]", repr(str(x.get("title"))[:34]), p_x, kx,
+                      "->", land_note, "list", repr(str(p_list.get("title"))[:26]),
+                      "nd", repr(str(nd.get("title"))[:22]), last_page(nd))
+            moved = True
+            break
+        if not moved:
+            break
+
+
 def _lift_materialized_page_order(tree: dict) -> None:
     """R31-A: fix page inversions ACROSS children lists (R26-A's two blind spots).
 

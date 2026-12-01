@@ -33,7 +33,11 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from get_json_tree import build_tree_from_raw, materialize_toc_lines_in_tree
-from get_json_tree.toc_line_split import _lift_materialized_page_order, _lift_materialized_page_tie
+from get_json_tree.toc_line_split import (
+    _lift_materialized_page_order,
+    _lift_materialized_page_tie,
+    _lift_materialized_tie_string,
+)
 from toc_rules import use_pack
 
 PASS = 0; FAIL = 0
@@ -1306,6 +1310,75 @@ _b23 = _dump(_run23(tree(_bnode(title=_P23, page=2, y=0.3), _bnode(title=_C23, p
                     [_blk(_P23 + _C23)], _OFF23))
 _run23(_cov23b, [_blk(_P23 + _C23)], _ON23)
 check("on: fully covered run is byte-for-byte inert", _dump(_cov23b) == _b23, _dump(_cov23b))
+
+# ── §24 R35-A: string-tie backfill in page-equal runs ────────────────
+# (_lift_materialized_tie_string; both gates and both landing shapes in
+# miniature, shapes taken from 77552 e28/e69/e87/e641 and the guard books.)
+
+_t = tree(_bnode("4. 2. 3 \u4e19", page=5, y=0.1),
+          _bnode("4. 2. 1 \u7532", page=5, y=0.3),
+          _bnode("4. 2. 2 \u4e59", page=5, y=0.5))
+_lift_materialized_tie_string(_t)
+check("on: max-tiekey row slides back into its string slot",
+      [c["title"] for c in _t["children"]]
+      == ["4. 2. 1 \u7532", "4. 2. 2 \u4e59", "4. 2. 3 \u4e19"], _dump(_t))
+
+# already string-sorted tie: byte-for-byte inert
+_t = tree(_bnode("4. 2. 1 \u7532", page=5, y=0.1),
+          _bnode("4. 2. 2 \u4e59", page=5, y=0.3),
+          _bnode("4. 2. 3 \u4e19", page=5, y=0.5))
+_b24 = _dump(_t)
+_lift_materialized_tie_string(_t)
+check("on: sorted tie is byte-for-byte inert", _dump(_t) == _b24, _dump(_t))
+
+# R35-B gate: rank-2 x ('3. prose' before a dotted member) never fires —
+# the jixie74324 p90 guard shape; x is the max key so only the gate stops it.
+_t = tree(_bnode("3. \u6db2\u538b\u6cf5\u6392\u91cf\u7684\u5f62\u6210", page=5, y=0.1),
+          _bnode("2. 3. 2 \u6d41\u91cf", page=5, y=0.3))
+_b24 = _dump(_t)
+_lift_materialized_tie_string(_t)
+check("on: rank-2 x never fires (R35-B gate)", _dump(_t) == _b24, _dump(_t))
+
+# R35-C gate: 2-deep pseudo-number x ('6. 7 stat text') never fires —
+# the shandong p108 guard shape.
+_t = tree(_bnode("6. 7 \u5168\u4e8b\u6545\u6b7b\u4ea1\u7387", page=8, y=0.1),
+          _bnode("10. 20. 3 \u8868", page=8, y=0.3))
+_b24 = _dump(_t)
+_lift_materialized_tie_string(_t)
+check("on: 2-deep pseudo-number x never fires (R35-C gate)",
+      _dump(_t) == _b24, _dump(_t))
+
+# e69 shape: a run member INSIDE x is hoisted in front of x before the move,
+# so it cannot travel with x's subtree.
+_m69 = _bnode("4. 2. 5 \u4e59", page=7, y=0.4)
+_x69 = _bnode("4. 2. 9 \u4e19", page=7, y=0.2, children=[_m69])
+_t = tree(_bnode("4. 2. 1 \u7532", page=7, y=0.1), _x69)
+_lift_materialized_tie_string(_t)
+check("on: in-subtree member hoists in front of x (e69 shape)",
+      [c["title"] for c in _t["children"]]
+      == ["4. 2. 1 \u7532", "4. 2. 5 \u4e59", "4. 2. 9 \u4e19"]
+      and not _x69.get("children"), _dump(_t))
+
+# e87 shape: a hoist member whose subtree runs past p_x pins x in place.
+_m87 = _bnode("4. 2. 5 \u4e59", page=8, y=0.4,
+              children=[_bnode("", page=9, y=0.4, content="z")])
+_x87 = _bnode("4. 2. 9 \u4e19", page=8, y=0.2, children=[_m87])
+_t = tree(_bnode("4. 2. 1 \u7532", page=8, y=0.1), _x87)
+_b24 = _dump(_t)
+_lift_materialized_tie_string(_t)
+check("on: pdrop-unsafe hoist pins x byte-for-byte (e87 shape)",
+      _dump(_t) == _b24, _dump(_t))
+
+# e641 shape: the landing member's own subtree crosses p_x, so x lands at
+# the HEAD of that member's children instead of after it in the parent list.
+_nd641 = _bnode("19. 9. 1 \u94d2", page=9, y=0.4,
+                children=[_bnode("", page=10, y=0.4, content="w")])
+_t = tree(_bnode("19. 9. 2 \u9452", page=9, y=0.2), _nd641)
+_lift_materialized_tie_string(_t)
+check("on: cross-page landing member takes x at head-of-nd (e641 shape)",
+      len(_t["children"]) == 1 and _t["children"][0] is _nd641
+      and _nd641["children"][0].get("title") == "19. 9. 2 \u9452",
+      _dump(_t))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 

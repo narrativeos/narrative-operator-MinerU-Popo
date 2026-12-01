@@ -384,3 +384,16 @@ tree:
   # 7 guard missing 集逐字节一致(_r34/run_matrix.sh)；生产通路 off==R33-on
   # 逐字节、on 与 proto a 指标逐项一致。转正默认 true。
   toc_materialize_special_multihit: true
+  # R35-A 页平局 run 串序回补：77552 的 gold 在页平局处按编号序定序，
+  # 而抽取序把串序最大成员 x（回补行）排在 run 尾。同页极大 run 按
+  # tiekey（rank0 第N章/篇/部、rank1 带点号 '.'→哨兵+余文 wsn、rank2
+  # 纯 wsn）乱序且去掉最大键成员后有序 ⇒ x 回补：子树内成员先提升到
+  # x 前（e66 类），提升成员子树跨 p_x 则钉住 x（e87 形状），降落成员
+  # 子树跨 p_x 时 x 落其 children 头部（e641 p992/p993），否则按
+  # (页, tiekey, 旧展平序) 落进降落成员父列表。门：x 限 rank≤1
+  # （rank2 散文行在守卫书全为纯损失，R35-B）且 rank1 时 ≥三节带点
+  # 号（shandong '6 . 7 全事故死亡率…' 伪编号，R35-C）。77552 off/a 消融
+  # gained=[28,69,548,641,678] lost=[]、missing 57→52、pdrops 0，7 guard
+  # lost 全空（/tmp/r35c_proto_77552.log、/tmp/r35c_matrix.log）。默认
+  # false，待生产通路字节校验后转正。
+  toc_materialize_tie_string: false

@@ -14,6 +14,7 @@ from .clause_split import split_clauses_into_nodes
 from .toc_line_split import (
     _lift_materialized_page_order,
     _lift_materialized_page_tie,
+    _lift_materialized_tie_string,
     _wsn,
     materialize_toc_lines_in_tree,
 )
@@ -735,6 +736,14 @@ def build_tree_from_raw(raw_data):
     # nothing here can re-create an R31-A page drop.
     if get_rule("tree.toc_materialize_page_tie"):
         _lift_materialized_page_tie(text_tree, (toc_data or {}).get("entries") or [])
+
+    # R35-A: string-tie backfill in page-equal runs (tree.toc_materialize_
+    # tie_string).  Runs on the finished tree right after R32-B: the tiekey
+    # order it restores is a within-run property, and both landing shapes
+    # (page-first parent-list slot, head-of-member) are page-pinned so no
+    # R31-A page drop is re-created.
+    if get_rule("tree.toc_materialize_tie_string"):
+        _lift_materialized_tie_string(text_tree)
 
     # Build output: always wrap with tree+toc for consistency
     output = {

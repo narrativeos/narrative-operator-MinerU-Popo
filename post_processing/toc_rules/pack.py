@@ -140,6 +140,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # TOC 目录行而设、在正文表格内误伤）；整条 run 逐个过 R23/R30 门，
     # 后续成员落进前一同位兄弟之后。
     "tree.toc_materialize_special_multihit": {"type": "bool"},
+    # R35-A 页平局 run 串序回补：同页极大 run 乱序且去掉最大 tiekey 成员
+    # x 后有序时，把 x 滑回串序槽位；x 限第N章族或 ≥三节带点号（守卫书
+    # 散文/统计行不触发），子树内成员先提升，跨页成员钉住 x。
+    "tree.toc_materialize_tie_string": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None
