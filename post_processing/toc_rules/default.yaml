@@ -398,3 +398,16 @@ tree:
   # off==R34-on 逐字节、on 与 proto a 逐字节一致（_r35/run_prod_matrix.sh）。
   # 转正默认 true。
   toc_materialize_tie_string: true
+  # R36-A special 块整键行中扫描：77552 残余 52 missing 里 14 条是题头只
+  # 印在 special 族（table）块行中部的形（'4. 2. 15硼铁' p72 表头 '牌号
+  # 化学成分…' 之后、'19. 7. 4锗粒' p988 '载流子迁移' 之后）。题头前是
+  # CJK/粘数字边界，R25-A 边界裁按 TOC 列表行防线拒（prose/同一数）；
+  # 但 special 扫描已排 toc/copyright/cover/half_title 页，命中再逐条过
+  # TOCPAGE/counts/frame/CHAIN/tie 门，整键=深层点分编号（≥2 点，R35-C
+  # 可信题头信号）+全题逐字相等，无编造风险；raw 跨度 _wsn(line[s:e])
+  # == kw 扫描把粘连数据数字裁在切点外。77552 proto a gained=[42,72,81,
+  # 85,154,193,256,293,324,330,331,350,629,668] lost=[]、missing 52→38、
+  # pdrops 0，7 guard missing 集逐字节一致（/tmp/r36_proto_a.log、
+  # _r36/run_matrix7.sh）。逐文档回退走 override
+  # {"tree": {"toc_materialize_special_midcell": false}}。
+  toc_materialize_special_midcell: false

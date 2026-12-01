@@ -144,6 +144,11 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # x 后有序时，把 x 滑回串序槽位；x 限第N章族或 ≥三节带点号（守卫书
     # 散文/统计行不触发），子树内成员先提升，跨页成员钉住 x。
     "tree.toc_materialize_tie_string": {"type": "bool"},
+    # R36-A special 块整键行中扫描：正文/前言表头行把题头粘在 prose/
+    # 数据之后（'…载流子迁移率19. 7. 4锗粒…' p988），R25-A 边界裁按设计
+    # 拒；整条完整键（深层点分编号+全题）在 special 行中部即题头逐字印
+    # 出，p==0 仍归 R24/R25，rest 粘连第二键仍拒，后续门与 R30 相同。
+    "tree.toc_materialize_special_midcell": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

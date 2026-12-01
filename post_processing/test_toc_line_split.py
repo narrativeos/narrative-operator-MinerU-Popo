@@ -1252,8 +1252,12 @@ check("on: non-successor N is byte-for-byte the R30 insertion", _dump(_t) == _b2
 
 _P23 = "12.3 \u9541\u5408\u91d1\u7ba1\u6750"
 _C23 = "12.3.1 \u9541\u5408\u91d1\u70ed\u6324\u538b\u7ba1"
-_ON23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=True)}
-_OFF23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=False)}
+# midcell pinned false: R36's promoted default must not start cutting the
+# second member here mid-line and change these runs' shape.
+_ON23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=True,
+                      toc_materialize_special_midcell=False)}
+_OFF23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=False,
+                       toc_materialize_special_midcell=False)}
 
 
 def _run23(t, blocks, pack, entries=()):
@@ -1379,6 +1383,80 @@ check("on: cross-page landing member takes x at head-of-nd (e641 shape)",
       len(_t["children"]) == 1 and _t["children"][0] is _nd641
       and _nd641["children"][0].get("title") == "19. 9. 2 \u9452",
       _dump(_t))
+
+# ── §25 R36-A: full-key mid-line scan in special blocks ──────────────
+# The 77552 p72/p988/p1004 shapes: a deep dotted heading printed MID a
+# table header line behind CJK prose or glued data digits, where the
+# R25-A boundary cut refuses by design.  Trust = the full key (deep
+# dotted numbering + whole title) matches the TOC entry verbatim.
+# Packs spell the rule explicitly both ways: the promoted default must
+# not bleed into either form.
+
+_P25 = "19.7.4 \u9517\u7c92"
+_D25 = "4.2.28 \u9530\u6c2e\u5408\u91d1"
+_S25 = "7.4 \u89c4\u5b9a"
+_ON25 = {"tree": dict(_ON19["tree"], toc_materialize_special_midcell=True)}
+_OFF25 = {"tree": dict(_ON19["tree"], toc_materialize_special_midcell=False)}
+
+
+def _run25(t, blocks, pack, entries):
+    with use_pack(pack):
+        return materialize_toc_lines_in_tree(t, toc(*entries), special_blocks=blocks)
+
+
+# on: the p988 shape — heading mid-line after CJK prose materializes.
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run25(_t, [_blk("\u724c\u53f7 \u8f7d\u6d41\u5b50\u8fc1\u79fb\u738719. 7. 4 \u9517\u7c92 \u7535\u963b\u7387")],
+       _ON25, [entry(_P25)])
+_host25 = _t["children"][0]
+check("on: deep dotted key mid a special line materializes (p988 shape)",
+      _host25["children"] and _host25["children"][0]["title"] == "19. 7. 4 \u9517\u7c92"
+      and _host25["children"][0]["type"] == "text"
+      and _host25["children"][0].get("toc_line_split") is True,
+      _dump(_host25["children"][:1]))
+
+# off: the R25 refusal stands byte-for-byte.
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_b25 = _dump(_t)
+_run25(_t, [_blk("\u724c\u53f7 \u8f7d\u6d41\u5b50\u8fc1\u79fb\u738719. 7. 4 \u9517\u7c92 \u7535\u963b\u7387")],
+       _OFF25, [entry(_P25)])
+check("off: mid-line class is byte-for-byte the R25 refusal", _dump(_t) == _b25, _dump(_t))
+
+# on: the p1004 glued-data shape — the raw-span scan trims the data run
+# outside the cut, the title starts at the heading's own number.
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run25(_t, [_blk("\u6570\u636e 00024. 2. 28 \u9530\u6c2e\u5408\u91d1 \u4e0b\u9650")],
+       _ON25, [entry(_D25)])
+check("on: glued data digits stay out of the cut (p1004 shape)",
+      _t["children"][0]["children"][0]["title"] == "4. 2. 28 \u9530\u6c2e\u5408\u91d1",
+      _dump(_t["children"][0]["children"][:1]))
+
+# on: the 7.4-class shallow 2-segment number is NOT the trusted deep
+# dotted form — the pass stays byte-for-byte the rule-off refusal.
+_line25 = "\u6309\u7167\u8f7d\u6d41\u5b50\u8fc1\u79fb\u73877. 4 \u89c4\u5b9a\u6267\u884c"
+_a25 = _dump(_run25(tree(_bnode(page=2, y=0.05, type_="table")),
+                    [_blk(_line25)], _OFF25, [entry(_S25)]))
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run25(_t, [_blk(_line25)], _ON25, [entry(_S25)])
+check("on: shallow numbered key never fires the mid-cell scan",
+      _dump(_t) == _a25 and not _flat22(_t), _dump(_t))
+
+# on: p == 0 stays R24 territory — a line STARTING with the key but
+# refused by the R24 rest guard (rest opens with a number: listing-line
+# class) is not cut by the mid-cell scan either: the R34 run already
+# owns the pair, and with the run on, R36 stays byte-for-byte inert on
+# it (multihit spelled on in both packs so only R36 itself varies).
+_glue25 = _P25 + " " + _C23
+_MH_ON25 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=True,
+                          toc_materialize_special_midcell=True)}
+_MH_OFF25 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=True,
+                           toc_materialize_special_midcell=False)}
+_a25 = _dump(_run25(tree(_bnode(page=2, y=0.05, type_="table")),
+                    [_blk(_glue25)], _MH_OFF25, [entry(_P25), entry(_C23)]))
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run25(_t, [_blk(_glue25)], _MH_ON25, [entry(_P25), entry(_C23)])
+check("on: run-owned pair stays byte-for-byte R34 (p == 0 skipped)",
+      _dump(_t) == _a25 and len(_flat22(_t)) == 2, _dump(_t))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 

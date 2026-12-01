@@ -596,6 +596,11 @@ def _iter_text_sites(tree: dict, wanted: dict, inline: bool = False,
 _SPECIAL_TYPES = frozenset({"table", "table_footnote", "chart"})
 _SPECIAL_PAGE_TYPES = frozenset({"toc", "copyright", "cover", "half_title"})
 _SPECIAL_TAIL_PAGE = 10**9
+# R36-A: deep dotted numbering (>= 2 dots) on the entry probe — the
+# trusted heading signal for the mid-cell scan — and the raw-span scan
+# window (dotted number plus title never runs longer in raw form).
+_MIDCELL_DEEP = re.compile(r"^[0-9]+(?:\.[0-9]+){2,}")
+_MIDCELL_SPAN_CAP = 160
 
 
 def _special_own_pos(node: dict) -> tuple | None:
@@ -713,8 +718,56 @@ def _tie_before_part(nnode: dict, pos_b: tuple, tree: dict, parent_of: dict) -> 
     return False
 
 
+def _special_midcell_hits(line: str, wanted: dict, hit_keys: set) -> list[tuple[str, int, int]]:
+    """R36-A: one wanted heading printed mid-line in a special-block line.
+
+    The class: table header/cell lines glue the printed heading behind
+    prose or numeric data the R25-A boundary cut refuses by design
+    ('…牌号 (20±0.5)℃ 载流子迁移率19. 7. 4锗粒…' p988,
+    '…00024. 2. 28锰氮合金…').  Refusals stay right for LISTING lines,
+    but the special scan already excludes page_type toc/cover/… blocks
+    and the per-hit TOCPAGE gate drops a TOC's own listing, so a FULL
+    wanted key sitting mid-line here is the build's own missing heading
+    printed verbatim in the body table.  Trust comes from the key: the
+    whole numbering + whole title must match the TOC entry, and the
+    entry's numbering must be deep dotted ('^[0-9]+(\\.[0-9]+){2,}') —
+    the R35-C lesson that deep dotted numbering is the trusted heading
+    signal ('按 7.4.5 的规定' prose references never carry a full
+    title after the number).  p == 0 stays R24/R25 territory; the R24-A
+    rest guard keeps refusing listing lines.  The raw span comes from
+    the _wsn(line[s:e]) == kw scan, which trims glued data digits
+    outside the cut.  Every hit still faces the ordinary gates (TOCPAGE,
+    counts/frame, CHAIN, tie+ekey).
+    """
+    w = _wsn(line)
+    out: list[tuple[str, int, int]] = []
+    for kw in wanted:
+        if kw in hit_keys or len(kw) < 3:
+            continue
+        p = w.find(kw)
+        if p <= 0:
+            continue
+        if not _MIDCELL_DEEP.match(wanted[kw][0]):
+            continue
+        rest = w[p + len(kw):]
+        if any(k2 != kw and len(k2) >= 3 and rest.startswith(k2) for k2 in wanted):
+            continue  # second heading glued on — listing line class
+        for s in range(len(line)):
+            if line[s].isspace():
+                continue
+            for e in range(s + len(kw), min(s + _MIDCELL_SPAN_CAP, len(line)) + 1):
+                if _wsn(line[s:e]) == kw:
+                    out.append((kw, s, e))
+                    break
+            else:
+                continue
+            break
+    out.sort(key=lambda h: h[1])
+    return out
+
+
 def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool,
-                       multihit: bool = False) -> list[tuple[str, int, int]]:
+                       multihit: bool = False, midcell: bool = False) -> list[tuple[str, int, int]]:
     """R30-A hits on one special-block line, markup already stripped.
 
     Same shape as the R23 site machinery: whole-line exact, line-start
@@ -726,23 +779,33 @@ def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool,
     R34-A: with ``multihit`` and no hit, ``_special_multi_hits`` gets one
     look at the fused multi-heading run class the two guards above
     refuse by design.
+
+    R36-A: with ``midcell`` every line — including one another mode
+    already hit for a DIFFERENT key — gets the full-key mid-line scan of
+    ``_special_midcell_hits`` (keys already hit on the line are not
+    rescanned): a table line may print one heading at its start and
+    another deep dotted one behind the cell junk, and per-line early
+    returns would blind that second print to the pass.
     """
+    hits: list[tuple[str, int, int]] = []
     w = _wsn(line)
     if w in wanted:
-        return [(w, 0, len(line))]
-    if inline:
+        hits = [(w, 0, len(line))]
+    elif inline:
         kw = _inline_hit(w, wanted, "")
         if kw:
             cut = _cut_after_title(line, w, kw)
             if cut:
-                return [(kw, 0, cut)]
-    if site:
+                hits = [(kw, 0, cut)]
+    if not hits and site:
         kw, s, k = _site_cut(line, w, wanted)
         if kw:
-            return [(kw, s, k)]
-    if multihit:
-        return _special_multi_hits(line, wanted)
-    return []
+            hits = [(kw, s, k)]
+    if not hits and multihit:
+        hits = _special_multi_hits(line, wanted)
+    if midcell:
+        hits += _special_midcell_hits(line, wanted, {kw for kw, _s, _k in hits})
+    return hits
 
 
 def _special_multi_hits(line: str, wanted: dict) -> list[tuple[str, int, int]]:
@@ -789,7 +852,8 @@ def _special_multi_hits(line: str, wanted: dict) -> list[tuple[str, int, int]]:
 
 def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
                               inline: bool, site: bool, page_fix: bool,
-                              ekeys: dict | None = None, multihit: bool = False) -> None:
+                              ekeys: dict | None = None, multihit: bool = False,
+                              midcell: bool = False) -> None:
     """R30-A: materialize the entries special blocks print, in document order.
 
     The build's own in-place block list is scanned: table-family blocks
@@ -840,7 +904,7 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
     for e in special:
         for text, _term in _line_tokens(str(e.get("content", "") or "")):
             for kw, _s, _k in _special_line_hits(_TAG.sub(" ", text), wanted,
-                                                 inline, site, multihit):
+                                                 inline, site, multihit, midcell):
                 counts[kw] = counts.get(kw, 0) + 1
 
     titles: list[tuple[tuple, tuple, dict]] = []
@@ -872,7 +936,7 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
         for text, _term in _line_tokens(str(e.get("content", "") or "")):
             line = _TAG.sub(" ", text)
             prev_part: dict | None = None
-            for kw, s, k in _special_line_hits(line, wanted, inline, site, multihit):
+            for kw, s, k in _special_line_hits(line, wanted, inline, site, multihit, midcell):
                 if kw not in wanted:
                     continue  # covered mid-block by a split or a sibling site
                 probe, level, toc_pages, body_pages = wanted[kw]
@@ -1090,9 +1154,11 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
         for i, entry in enumerate(entries):
             ekeys.setdefault(_wsn(str(entry.get("title", "") or "")), i)
     multihit = special_on and bool(get_rule("tree.toc_materialize_special_multihit"))
+    # R36-A: full-key mid-line scan inside special blocks (deep dotted keys).
+    midcell = special_on and bool(get_rule("tree.toc_materialize_special_midcell"))
     if special_on:
         _materialize_special_sites(tree, wanted, special_blocks, book_counts,
-                                   inline, site, page_fix, ekeys, multihit)
+                                   inline, site, page_fix, ekeys, multihit, midcell)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
     return tree
