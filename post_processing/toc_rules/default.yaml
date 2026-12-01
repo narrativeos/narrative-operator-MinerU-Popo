@@ -381,5 +381,6 @@ tree:
   # 成员落进前一同位兄弟之后(同位普通降落会排在父题头前被 LCS 丢）。
   # 77552 off/a 消融 gained=[130,131,428,429,431,432,553,554,593,594,
   # 635,636,637,638] lost=[]、matched 728→742、missing 71→57、pdrops 0，
-  # 7 guard missing 集逐字节一致(_r34/run_matrix.sh)。转正默认 true。
-  toc_materialize_special_multihit: false
+  # 7 guard missing 集逐字节一致(_r34/run_matrix.sh)；生产通路 off==R33-on
+  # 逐字节、on 与 proto a 指标逐项一致。转正默认 true。
+  toc_materialize_special_multihit: true
