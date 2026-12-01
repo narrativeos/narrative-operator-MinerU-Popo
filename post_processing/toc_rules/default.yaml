@@ -361,3 +361,12 @@ tree:
   # 0.4168、pdrops 保持 0,gained=[20,53,339,530,559,684,695] 全部出自序类
   # (含 R31 留给本轮的 e684/e695)，lost 空(_r32/RECON.md),转正默认 true。
   toc_materialize_page_tie: true
+  # R33-A special-site tie 门 ekey 解封：R30-A 的序列序 tie 门把同位置
+  # 后继 N 印在题头行自身位置、N 排在题头前的形一律拒插(77552 p76 类
+  # 4.2.26 迟于 4.2.27 落树即被此门拒)。R32-B 树 tie 已在构建尾按
+  # (页, ekey, 旧展平序) 重落这类对，故 tie 拒不再必要：两侧都有 TOC
+  # 条目且 ekey(cand)<ekey(N) 时放行，ekey 证据不足(N 无条目或倒序)保
+  # 持 R30 拒绝。77552 off/a 消融 gained=[83] lost=[]、matched 727→728，
+  # 7 guard missing 集逐字节一致(_r33/run_matrix.sh)；tie 门全扫描
+  # allow=1 reject=0，近乎休眠。待转正默认 true。
+  toc_materialize_special_tie: false

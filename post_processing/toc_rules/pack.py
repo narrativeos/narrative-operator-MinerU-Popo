@@ -131,6 +131,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # R32-B 同页 tie 修正：点分节号与 ekey 双重一致的题头按 (页, ekey,
     # 旧展平序) 移入对侧 children 列表。
     "tree.toc_materialize_page_tie": {"type": "bool"},
+    # R33-A special-site tie 门 ekey 解封：同位置后继 N 仅因序列序 tie
+    # 拒绝插入时，两侧都有 TOC 条目且 ekey(cand)<ekey(N) 则放行，
+    # 序由 R32-B 树 tie 在构建尾重落。
+    "tree.toc_materialize_special_tie": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

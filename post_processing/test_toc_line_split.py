@@ -1152,6 +1152,88 @@ check("on: ekey-agreeing cross-section tie lifts the flagged row",
       [c["title"] for c in _t["children"]] == ["", "20. 11. 3 \u6c1f\u5316\u94d2", "20. 12 \u94e5"],
       _dump(_t))
 
+# ── 22. R33-A: the special-site tie gate reads ekey evidence ──
+# R30 rejected every p76-shape insertion because the printed successor N
+# ties before the part; R32-B's tree tie re-lands exactly that pair at the
+# build tail in ekey order, so on the tie rule the gate allows the
+# insertion when ekey(cand) < ekey(N) with BOTH sides carrying a TOC
+# entry.  ekey-inverted pairs, entry-less N and the rule-off pack stay
+# byte-for-byte the R30 pass.
+
+_N27 = "4. 2. 27 \u7845\u94c1"
+_N30 = "4. 2. 30 \u94bc\u94c1"
+_ON22 = {"tree": dict(_ON19["tree"], toc_materialize_special_tie=True)}
+
+
+def _run22(t, blocks, pack, entries):
+    with use_pack(pack):
+        return materialize_toc_lines_in_tree(t, toc(*entries), special_blocks=blocks)
+
+
+def _p76():
+    # p76 shape: N at the block position, host min strictly below it
+    return tree(_bnode(title=_N27, page=2, y=0.2),
+                _bnode(page=2, y=0.1, type_="table",
+                       children=[_bnode(page=2, y=0.15)]))
+
+
+def _flat22(t):
+    out = []
+
+    def walk(n):
+        for c in n.get("children") or []:
+            if str(c.get("title", "") or "").strip():
+                out.append(c["title"])
+            walk(c)
+    walk(t)
+    return out
+
+
+# e83 shape: ekey(cand) < ekey(N) allows the insertion; the deep landing
+# still flattens N-first, and the build-tail R32-B tie re-homes the pair
+# in ekey order.
+_parts22 = [entry(_L26), entry(_N27)]
+_t = _p76()
+_run22(_t, [_blk(_B26)], _ON22, _parts22)
+check("on: ekey-agreeing tie inserts the part despite the N-first flatten",
+      _L26 in _flat22(_t) and _flat22(_t).index(_L26) > _flat22(_t).index(_N27),
+      _flat22(_t))
+_lift_materialized_page_tie(_t, _parts22)
+check("on: build-tail tie re-lands the pair in ekey order",
+      _flat22(_t)[:2] == [_L26, _N27], _flat22(_t))
+
+# ekey inverted (TOC lists N's row first): the R30 rejection stands,
+# byte-for-byte the rule-off pass.
+_rev22 = [entry(_N27), entry(_L26)]
+_t = _p76()
+_before22 = _dump(_t)
+_run22(_t, [_blk(_B26)], _ON22, _rev22)
+check("on: ekey-inverted tie stays rejected", _dump(_t) == _before22, _dump(_t))
+
+# N without a TOC entry: ekey INF, rejection stands byte-for-byte.
+_t = _p76()
+_before22 = _dump(_t)
+_run22(_t, [_blk(_B26)], _ON22, [entry(_L26)])
+check("on: entry-less N keeps the R30 rejection", _dump(_t) == _before22, _dump(_t))
+
+# rule off: ekeys never built, the R30 gate is byte-for-byte intact even
+# with ekey-agreeing entries present.
+_t = _p76()
+_a22 = _dump(_run22(_p76(), [_blk(_B26)], _ON22, _parts22))
+_b22 = _dump(_run22(_t, [_blk(_B26)], _ON19, _parts22))
+check("off: rule off is byte-for-byte the R30 pass", _a22 != _b22 and _b22 == _dump(_p76()), _dump(_t))
+
+# non-successor N (4.2.30): the tie gate never fires for it, so the
+# ekeys map changes nothing over R30.
+_t = tree(_bnode(title=_N30, page=2, y=0.2),
+          _bnode(page=2, y=0.1, type_="table", children=[_bnode(page=2, y=0.15)]))
+_b22 = _dump(_run22(tree(_bnode(title=_N30, page=2, y=0.2),
+                         _bnode(page=2, y=0.1, type_="table",
+                                children=[_bnode(page=2, y=0.15)])),
+                    [_blk(_B26)], _ON19, [entry(_L26), entry(_N30)]))
+_run22(_t, [_blk(_B26)], _ON22, [entry(_L26), entry(_N30)])
+check("on: non-successor N is byte-for-byte the R30 insertion", _dump(_t) == _b22, _dump(_t))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

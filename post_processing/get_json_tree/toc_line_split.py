@@ -717,7 +717,8 @@ def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool) -> lis
 
 
 def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
-                              inline: bool, site: bool, page_fix: bool) -> None:
+                              inline: bool, site: bool, page_fix: bool,
+                              ekeys: dict | None = None) -> None:
     """R30-A: materialize the entries special blocks print, in document order.
 
     The build's own in-place block list is scanned: table-family blocks
@@ -728,6 +729,16 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
     sequence-order tie gate on top.  Parts land with the place_into
     descent; the R26-A page sort at the end of the pass orders them with
     the rest.
+
+    R33-A: with an ekeys map (TOC extraction order keyed by normalized
+    title) the tie gate is evidence-based instead of positional.  When
+    the successor N printed at the hit's own position would reject the
+    insertion purely because it ties before the part, allow it exactly
+    when ekey(cand) < ekey(N) with BOTH sides carrying a TOC entry: the
+    R32-B tree-tie will then re-land the pair at the build tail in ekey
+    order, so the insertion cannot strand a row out of order (the p76
+    4.2.26-before-4.2.27 shape R30 had to reject).  Without ekeys, or
+    when N has no TOC entry, the R30 rejection stands.
     """
     special = [e for e in blocks
                if e.get("type") in _SPECIAL_TYPES
@@ -814,8 +825,20 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
                 cand_chain = _chain(probe)
                 if not _continues(cand_chain, last_chain):
                     continue
-                if any(_successor(cand_chain, tc) and _tie_before_part(nd, pos_b, tree, parent_of)
-                       for tc, nd in ((t[1], t[2]) for t in titles if t[0] == pos_b)):
+                tie_reject = False
+                for tc, nd in ((t[1], t[2]) for t in titles if t[0] == pos_b):
+                    if not (_successor(cand_chain, tc)
+                            and _tie_before_part(nd, pos_b, tree, parent_of)):
+                        continue
+                    if ekeys is not None:
+                        inf = float("inf")
+                        ek_cand = ekeys.get(kw, inf)
+                        ek_n = ekeys.get(_wsn(str(nd.get("title", "") or "")), inf)
+                        if ek_cand != inf and ek_n != inf and ek_cand < ek_n:
+                            continue  # R33-A: ekey order, tree-tie re-lands at tail
+                    tie_reject = True
+                    break
+                if tie_reject:
                     continue
                 if s == 0 and k == len(line):
                     title = re.sub(r"\s+", " ", line).strip()
@@ -983,9 +1006,14 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
                 replacements.append(part)
         node.setdefault("children", [])
         node["children"][0:0] = replacements
+    ekeys = None
+    if special_on and get_rule("tree.toc_materialize_special_tie"):
+        ekeys = {}
+        for i, entry in enumerate(entries):
+            ekeys.setdefault(_wsn(str(entry.get("title", "") or "")), i)
     if special_on:
         _materialize_special_sites(tree, wanted, special_blocks, book_counts,
-                                   inline, site, page_fix)
+                                   inline, site, page_fix, ekeys)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
     return tree
