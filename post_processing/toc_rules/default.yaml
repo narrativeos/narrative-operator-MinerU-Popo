@@ -408,6 +408,8 @@ tree:
   # == kw 扫描把粘连数据数字裁在切点外。77552 proto a gained=[42,72,81,
   # 85,154,193,256,293,324,330,331,350,629,668] lost=[]、missing 52→38、
   # pdrops 0，7 guard missing 集逐字节一致（/tmp/r36_proto_a.log、
-  # _r36/run_matrix7.sh）。逐文档回退走 override
+  # _r36/run_matrix7.sh）；生产通路 off==R35 转正默认逐字节、on 与
+  # proto a 逐字节一致（_r36/run_prod_matrix.sh）。转正默认 true。
+  # 逐文档回退走 override
   # {"tree": {"toc_materialize_special_midcell": false}}。
-  toc_materialize_special_midcell: false
+  toc_materialize_special_midcell: true
