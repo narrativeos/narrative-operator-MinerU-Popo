@@ -135,6 +135,11 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 拒绝插入时，两侧都有 TOC 条目且 ekey(cand)<ekey(N) 则放行，
     # 序由 R32-B 树 tie 在构建尾重落。
     "tree.toc_materialize_special_tie": {"type": "bool"},
+    # R34-A special-site 多题头粘连 run：R30 行扫描无题头时，允许边界
+    # 处题头的 rest 直接以另一 wanted 题头开头（R24/R25 多题头守卫为
+    # TOC 目录行而设、在正文表格内误伤）；整条 run 逐个过 R23/R30 门，
+    # 后续成员落进前一同位兄弟之后。
+    "tree.toc_materialize_special_multihit": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

@@ -1236,6 +1236,77 @@ _b22 = _dump(_run22(tree(_bnode(title=_N30, page=2, y=0.2),
 _run22(_t, [_blk(_B26)], _ON22, [entry(_L26), entry(_N30)])
 check("on: non-successor N is byte-for-byte the R30 insertion", _dump(_t) == _b22, _dump(_t))
 
+# ── 23. R34-A: fused multi-heading runs in special blocks ──
+# The p126/p992 shape: two wanted headings on one special-block line.
+# R24-A's rest guard and R25-A's "rest starts with another key" break
+# both refuse the pair BY DESIGN; on the multihit rule the run scan
+# emits both members when the second starts directly at the first's
+# end, and the second lands AFTER its sibling (the same-pos descent
+# would otherwise splice it in front and the LCS would drop it).  The
+# packs spell the rule explicitly both ways: the promoted default must
+# not bleed into either form.
+
+_P23 = "12.3 \u9541\u5408\u91d1\u7ba1\u6750"
+_C23 = "12.3.1 \u9541\u5408\u91d1\u70ed\u6324\u538b\u7ba1"
+_ON23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=True)}
+_OFF23 = {"tree": dict(_ON19["tree"], toc_materialize_special_multihit=False)}
+
+
+def _run23(t, blocks, pack, entries=()):
+    with use_pack(pack):
+        return materialize_toc_lines_in_tree(
+            t, toc(*(entries or (entry(_P23), entry(_C23)))), special_blocks=blocks)
+
+
+def _flat23(t):
+    return _flat22(t)
+
+
+# on: the glued pair cuts at the line start and both members materialize,
+# parent first (sibling placement).
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run23(_t, [_blk(_P23 + _C23 + "\u7684\u76d1\u6210\u5206\u89c1\u8868")], _ON23)
+_host23 = _t["children"][0]
+check("on: glued pair materializes both members, parent first",
+      [c["title"] for c in _host23["children"][:2]] == [_P23, _C23]
+      and all(c["type"] == "text" and c.get("toc_line_split")
+              for c in _host23["children"][:2]),
+      _dump(_host23["children"][:2]))
+
+# off: the R24/R25 refusals stand byte-for-byte.
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_b23 = _dump(_t)
+_run23(_t, [_blk(_P23 + _C23 + "\u7684\u76d1\u6210\u5206\u89c1\u8868")], _OFF23)
+check("off: glued pair is byte-for-byte the R25 refusal", _dump(_t) == _b23, _dump(_t))
+
+# on: prose between the two keys is not adjacency — no run fires, the
+# pass stays the R25 site cut of the first member only (rule-off equal).
+_line23 = _P23 + " \u89c1\u8868 " + _C23
+_a23 = _dump(_run23(tree(_bnode(page=2, y=0.05, type_="table")),
+                    [_blk(_line23)], _OFF23))
+_t = tree(_bnode(page=2, y=0.05, type_="table"))
+_run23(_t, [_blk(_line23)], _ON23)
+check("on: prose between the keys keeps the second one out",
+      _flat23(_t) == [_P23] and _dump(_t) == _a23, _flat23(_t))
+
+# on: a run member already covered in-tree leaves no half-run: with one
+# key gone the scan fires nothing, byte-for-byte the rule-off pass.
+_cov23 = tree(_bnode(title=_P23, page=2, y=0.3),
+              _bnode(page=2, y=0.05, type_="table"))
+_b23 = _dump(_run23(tree(_bnode(title=_P23, page=2, y=0.3),
+                         _bnode(page=2, y=0.05, type_="table")),
+                    [_blk(_P23 + _C23)], _OFF23))
+_run23(_cov23, [_blk(_P23 + _C23)], _ON23)
+check("on: a covered member leaves no half-run", _dump(_cov23) == _b23, _dump(_cov23))
+
+# on: both members already covered — the run scan never sees the line as
+# wanted, byte-for-byte the rule-off pass.
+_cov23b = tree(_bnode(title=_P23, page=2, y=0.3), _bnode(title=_C23, page=2, y=0.4))
+_b23 = _dump(_run23(tree(_bnode(title=_P23, page=2, y=0.3), _bnode(title=_C23, page=2, y=0.4)),
+                    [_blk(_P23 + _C23)], _OFF23))
+_run23(_cov23b, [_blk(_P23 + _C23)], _ON23)
+check("on: fully covered run is byte-for-byte inert", _dump(_cov23b) == _b23, _dump(_cov23b))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

@@ -128,6 +128,9 @@ _LINE_END = re.compile(r"\n|<\|txt_split\|>")
 _TAG = re.compile(r"<[^>]*>")
 _SITE_DIGIT = re.compile(r"\d")
 _SITE_DELIMS = set(">。；：:，,、.!?！？（）()【】[]《》「」『』")
+# R34-A: the run scan also treats a dash/tilde as a boundary — data rows
+# print ranges ('0.35～ 7. 4. 17 …') and the heading follows the tilde.
+_RUN_DASHES = set("-–—~～")
 _INLINE_REST_GUARD = re.compile(r"^(?:[0-9]|第|附)")
 _TITLE_SIMILAR = 0.85
 _MIN_TITLE_CHARS = 4
@@ -631,6 +634,25 @@ def _special_place(node: dict, pos_b: tuple, part: dict) -> None:
         _special_place(last, pos_b, part)
 
 
+def _place_run_sibling(tree: dict, prev_part: dict, part: dict) -> bool:
+    """R34-A: land run member j directly AFTER member j-1's node.
+
+    Both members share one pos_b, so the stock descent splices the second
+    in at position 0 — in front of the first — and the LCS drops it.  Gold
+    order is parent first, so splice after the sibling instead.
+    """
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        children = node.get("children") or []
+        if any(c is prev_part for c in children) and any(c is part for c in children):
+            children.remove(part)
+            children.insert(children.index(prev_part) + 1, part)
+            return True
+        stack.extend(children)
+    return False
+
+
 def _successor(cand_chain: tuple, nxt_chain: tuple) -> bool:
     """True when nxt_chain is cand_chain's exact next number, same family.
 
@@ -691,7 +713,8 @@ def _tie_before_part(nnode: dict, pos_b: tuple, tree: dict, parent_of: dict) -> 
     return False
 
 
-def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool) -> list[tuple[str, int, int]]:
+def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool,
+                       multihit: bool = False) -> list[tuple[str, int, int]]:
     """R30-A hits on one special-block line, markup already stripped.
 
     Same shape as the R23 site machinery: whole-line exact, line-start
@@ -699,6 +722,10 @@ def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool) -> lis
     character cannot fire its '<' exclusion either), then the R25-A
     mid-line site cut — stripping first is what makes a table markup
     boundary a real delimiter and the bare '<' rule moot.
+
+    R34-A: with ``multihit`` and no hit, ``_special_multi_hits`` gets one
+    look at the fused multi-heading run class the two guards above
+    refuse by design.
     """
     w = _wsn(line)
     if w in wanted:
@@ -713,12 +740,56 @@ def _special_line_hits(line: str, wanted: dict, inline: bool, site: bool) -> lis
         kw, s, k = _site_cut(line, w, wanted)
         if kw:
             return [(kw, s, k)]
+    if multihit:
+        return _special_multi_hits(line, wanted)
+    return []
+
+
+def _special_multi_hits(line: str, wanted: dict) -> list[tuple[str, int, int]]:
+    """R34-A: two wanted headings fused on one special-block line.
+
+    The class: '…。 6. 12 耐热钢铸件 6. 12. 1 一般用途耐热钢和合金铸件 1. …'
+    (p126), '19.10铟及铟合金19.10.1高纯铟…' (p992) — the R24-A rest guard
+    refuses the line start because the rest begins with a number, and the
+    R25-A site cut explicitly breaks because the rest begins with another
+    wanted key.  Both refusals are right for TOC LISTING lines, but the
+    special scan already excludes page_type toc/cover/… blocks and the
+    per-hit TOCPAGE gate drops a TOC's own listing printed in a table,
+    so inside a body/preface table the run IS the heading pair the build
+    never materialized.  A run is 2+ DISTINCT wanted keys, the first
+    entered at a boundary (line start, delimiter, ended number or the
+    dash family), the rest adjacent in the same wsn space the keys live
+    in; a single key with prose rest stays the untouched R25 territory.
+    Every member then faces the ordinary gates (TOCPAGE, counts/frame,
+    CHAIN, tie+ekey) on its own.
+    """
+    for m in _SITE_DIGIT.finditer(line):
+        i = m.start()
+        if i and line[i - 1].isdigit():
+            continue  # inside a digit run — no boundary
+        j = i - 1
+        while j >= 0 and line[j].isspace():
+            j -= 1
+        if j >= 0 and line[j] not in _SITE_DELIMS and not line[j].isdigit() \
+                and line[j] not in _RUN_DASHES:
+            continue
+        for k in range(i + 4, min(i + 90, len(line)) + 1):
+            kw = _wsn(line[i:k])
+            if len(kw) < 3:
+                continue
+            if kw in wanted:
+                for k2 in range(k + 1, min(k + 90, len(line)) + 1):
+                    kw2 = _wsn(line[k:k2])
+                    if len(kw2) < 3:
+                        continue
+                    if kw2 in wanted and kw2 != kw:
+                        return [(kw, i, k), (kw2, k, k2)]
     return []
 
 
 def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
                               inline: bool, site: bool, page_fix: bool,
-                              ekeys: dict | None = None) -> None:
+                              ekeys: dict | None = None, multihit: bool = False) -> None:
     """R30-A: materialize the entries special blocks print, in document order.
 
     The build's own in-place block list is scanned: table-family blocks
@@ -768,7 +839,8 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
     counts: dict[str, int] = dict(book_counts)
     for e in special:
         for text, _term in _line_tokens(str(e.get("content", "") or "")):
-            for kw, _s, _k in _special_line_hits(_TAG.sub(" ", text), wanted, inline, site):
+            for kw, _s, _k in _special_line_hits(_TAG.sub(" ", text), wanted,
+                                                 inline, site, multihit):
                 counts[kw] = counts.get(kw, 0) + 1
 
     titles: list[tuple[tuple, tuple, dict]] = []
@@ -799,7 +871,8 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
         page = e.get("page")
         for text, _term in _line_tokens(str(e.get("content", "") or "")):
             line = _TAG.sub(" ", text)
-            for kw, s, k in _special_line_hits(line, wanted, inline, site):
+            prev_part: dict | None = None
+            for kw, s, k in _special_line_hits(line, wanted, inline, site, multihit):
                 if kw not in wanted:
                     continue  # covered mid-block by a split or a sibling site
                 probe, level, toc_pages, body_pages = wanted[kw]
@@ -855,6 +928,11 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
                     "toc_line_split": True,
                 }
                 _special_place(tree, pos_b, part)
+                if prev_part is not None:
+                    # R34-A run member after its sibling (same pos_b: the
+                    # plain descent would land it in front of the parent).
+                    _place_run_sibling(tree, prev_part, part)
+                prev_part = part
                 parts_pos.append((pos_b, cand_chain))
                 del wanted[kw]
                 if os.environ.get("R23_DEBUG"):
@@ -1011,9 +1089,10 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
         ekeys = {}
         for i, entry in enumerate(entries):
             ekeys.setdefault(_wsn(str(entry.get("title", "") or "")), i)
+    multihit = special_on and bool(get_rule("tree.toc_materialize_special_multihit"))
     if special_on:
         _materialize_special_sites(tree, wanted, special_blocks, book_counts,
-                                   inline, site, page_fix, ekeys)
+                                   inline, site, page_fix, ekeys, multihit)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
     return tree

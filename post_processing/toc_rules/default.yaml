@@ -370,3 +370,16 @@ tree:
   # 7 guard missing 集逐字节一致(_r33/run_matrix.sh)；tie 门全扫描
   # allow=1 reject=0，近乎休眠。转正默认 true。
   toc_materialize_special_tie: true
+  # R34-A special-site 多题头粘连 run：77552 残余 71 missing 里约 14 条是
+  # 正文/前言表格块同一行粘连两个题头的形('…。 6. 12 耐热钢铸件 6. 12. 1
+  # 一般用途…' p126、'19.10铟及铟合金19.10.1高纯铟…' p992)——R24-A rest
+  # 守卫与 R25-A site cut 都为 TOC 目录行故意拒这类 rest，但 special 扫描
+  # 已排除 toc/cover 页面型且 TOCPAGE 门会掉目录自身列表，正文表格内
+  # 粘连对就是从未物化的题头对。新支只在 R30 扫描无题头时触发：边界
+  # (行首/分隔符/已完结数字/短划族)处题头的 rest 直接以另一 wanted 题头
+  # 开头才成对，两个成员各自过 TOCPAGE/counts/CHAIN/tie+ekey 门，后续
+  # 成员落进前一同位兄弟之后(同位普通降落会排在父题头前被 LCS 丢）。
+  # 77552 off/a 消融 gained=[130,131,428,429,431,432,553,554,593,594,
+  # 635,636,637,638] lost=[]、matched 728→742、missing 71→57、pdrops 0，
+  # 7 guard missing 集逐字节一致(_r34/run_matrix.sh)。转正默认 true。
+  toc_materialize_special_multihit: false
