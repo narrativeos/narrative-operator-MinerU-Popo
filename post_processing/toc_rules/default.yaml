@@ -394,6 +394,7 @@ tree:
   # （rank2 散文行在守卫书全为纯损失，R35-B）且 rank1 时 ≥三节带点
   # 号（shandong '6 . 7 全事故死亡率…' 伪编号，R35-C）。77552 off/a 消融
   # gained=[28,69,548,641,678] lost=[]、missing 57→52、pdrops 0，7 guard
-  # lost 全空（/tmp/r35c_proto_77552.log、/tmp/r35c_matrix.log）。默认
-  # false，待生产通路字节校验后转正。
-  toc_materialize_tie_string: false
+  # lost 全空（/tmp/r35c_proto_77552.log、/tmp/r35c_matrix.log）；生产通路
+  # off==R34-on 逐字节、on 与 proto a 逐字节一致（_r35/run_prod_matrix.sh）。
+  # 转正默认 true。
+  toc_materialize_tie_string: true
