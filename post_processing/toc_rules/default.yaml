@@ -368,5 +368,5 @@ tree:
   # 条目且 ekey(cand)<ekey(N) 时放行，ekey 证据不足(N 无条目或倒序)保
   # 持 R30 拒绝。77552 off/a 消融 gained=[83] lost=[]、matched 727→728，
   # 7 guard missing 集逐字节一致(_r33/run_matrix.sh)；tie 门全扫描
-  # allow=1 reject=0，近乎休眠。待转正默认 true。
-  toc_materialize_special_tie: false
+  # allow=1 reject=0，近乎休眠。转正默认 true。
+  toc_materialize_special_tie: true

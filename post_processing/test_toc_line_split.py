@@ -1163,6 +1163,8 @@ check("on: ekey-agreeing cross-section tie lifts the flagged row",
 _N27 = "4. 2. 27 \u7845\u94c1"
 _N30 = "4. 2. 30 \u94bc\u94c1"
 _ON22 = {"tree": dict(_ON19["tree"], toc_materialize_special_tie=True)}
+# explicit false: the promoted default would else bleed into _ON19 packs
+_OFF22 = {"tree": dict(_ON19["tree"], toc_materialize_special_tie=False)}
 
 
 def _run22(t, blocks, pack, entries):
@@ -1220,7 +1222,7 @@ check("on: entry-less N keeps the R30 rejection", _dump(_t) == _before22, _dump(
 # with ekey-agreeing entries present.
 _t = _p76()
 _a22 = _dump(_run22(_p76(), [_blk(_B26)], _ON22, _parts22))
-_b22 = _dump(_run22(_t, [_blk(_B26)], _ON19, _parts22))
+_b22 = _dump(_run22(_t, [_blk(_B26)], _OFF22, _parts22))
 check("off: rule off is byte-for-byte the R30 pass", _a22 != _b22 and _b22 == _dump(_p76()), _dump(_t))
 
 # non-successor N (4.2.30): the tie gate never fires for it, so the
