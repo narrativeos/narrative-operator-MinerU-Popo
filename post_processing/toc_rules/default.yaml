@@ -455,16 +455,20 @@ tree:
   # 如 '方法…… 21 4. 2. 4 金属锰 …… 51' 在 R29 part-split 已双条目，逐字节
   # R29）。77552 proto a gained=[] lost=[60,64,70]、missing 33→30、lm 438
   # 不变，7 守卫 missing 集逐字节一致（_r40/proto_a.py → _r40/baselines/）。
-  # 惰性默认 false（转正后翻转）。逐文档回退走 override
+  # 生产通路 off==R39 转正默认逐字节、on 与消融逐字节一致
+  # （_r40/one_prod.py → _r40/run_prod_matrix.sh → _r40/baselines/）。
+  # 转正默认 true。逐文档回退走 override
   # {"tree": {"toc_listing_midline_tail_entry": false}}。
-  toc_listing_midline_tail_entry: false
+  toc_listing_midline_tail_entry: true
   # R40-B 覆盖片段严格化：numbered（i/c 链）条目仅经 other-in-wsn 单向包含
   # 被 x 链纯文本树题头判覆盖时，改按 _lcs_ratio ≥ _TITLE_SIMILAR 底线
   # （e392 '11.4.5铝及铝合金连续挤压管' 被 TOC 页 '续' 节点经 '连**续**挤压'
   # 片段包含在进站门之前从 wanted 删掉；wsn-in-other 后缀方向（weihai 第三
   # 章）不经底线不变；未编号条目（x 链）不经底线）。
   # 77552 proto a gained=[] lost=[392]、missing 33→32、lm 438 不变，7 守卫
-  # missing 集逐字节一致（_r40/proto_a.py → _r40/baselines/）。惰性默认
-  # false（转正后翻转）。逐文档回退走 override
+  # missing 集逐字节一致（_r40/proto_a.py → _r40/baselines/）。生产通路
+  # off==R39 转正默认逐字节、on 与消融逐字节一致（_r40/one_prod.py →
+  # _r40/run_prod_matrix.sh → _r40/baselines/）。转正默认 true。逐文档
+  # 回退走 override
   # {"tree": {"toc_materialize_coverage_numbered_strict": false}}。
-  toc_materialize_coverage_numbered_strict: false
+  toc_materialize_coverage_numbered_strict: true

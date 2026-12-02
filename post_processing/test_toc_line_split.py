@@ -811,8 +811,11 @@ with use_pack({"tree": {"toc_listing_spaced_head": True,
                    ("twcol_a", _TWCOL_A), ("twcol_b", _TWCOL_B)):
         _OFF18[_k] = _split_glued_toc_line(_v)
 
+# explicit false: the promoted R40 default would else bleed into the R29
+# on-goldens (e64's swallowed seam now joins head+tail; §29 covers on).
 with use_pack({"tree": {"toc_listing_spaced_head": True,
-                        "toc_listing_midline_head": True}}):
+                        "toc_listing_midline_head": True,
+                        "toc_listing_midline_tail_entry": False}}):
     check("on: page-bounded head cuts at the spaced dotted seam (e61)",
           _split_glued_toc_line(_MID_E61) ==
           ["方法………………………………… 21",
