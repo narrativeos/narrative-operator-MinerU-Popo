@@ -1458,6 +1458,72 @@ _run25(_t, [_blk(_glue25)], _MH_ON25, [entry(_P25), entry(_C23)])
 check("on: run-owned pair stays byte-for-byte R34 (p == 0 skipped)",
       _dump(_t) == _a25 and len(_flat22(_t)) == 2, _dump(_t))
 
+# ── §26 R37-A: un-anchor the mis-anchored entry ──────────────────
+# The 77552 e52/e518/e0/e516 shape: the aligner anchored an original
+# entry on a node whose title never prints the key — the entry rides
+# the anchored skip in _target_entries and can never materialize.
+# Only a mis-link with NO resolved anchor carrying the key wsn at all
+# drops the anchor; the existing gates decide the rest.
+
+_KEY26 = "4. 1. 4 \u94f8\u9020\u7528\u9ad8\u7eaf\u751f\u94c1"
+_DIRTY26 = "4. 1. 3 \u9ad8\u7eaf\u751f\u94c1\u7684\u5316\u5b66\u6210\u5206\u88684-4"
+_ON26 = {"tree": dict(_ON19["tree"], toc_materialize_misanchor_unanchor=True)}
+_OFF26 = {"tree": dict(_ON19["tree"], toc_materialize_misanchor_unanchor=False)}
+
+
+def _mis26(anchor_title=_DIRTY26, anchor_id="N-linked", host_pages=4):
+    anchor = _bnode(anchor_title, page=3, y=0.2)
+    anchor["node_id"] = anchor_id
+    host = _bnode(page=host_pages, y=0.1, content=_KEY26 + "\n\u6210\u5206\u8303\u56f4\u89c1\u88684-4")
+    return tree(anchor, host)
+
+
+# on: the mis-link drops and the entry materializes at its verbatim line.
+_e26 = entry(_KEY26, page=1, content_page=4, linked=True)
+_t = _mis26()
+with use_pack(_ON26):
+    materialize_toc_lines_in_tree(_t, toc(_e26))
+check("on: mis-anchored entry drops the anchor and materializes",
+      _e26["node_ids"] == []
+      and any(x.startswith("4. 1. 4") for x in titles(_t)), _dump(_t))
+
+# off: byte-for-byte the anchored-skip refusal, anchor intact.
+_e26 = entry(_KEY26, page=1, content_page=4, linked=True)
+_t = _mis26()
+_b26 = _dump(_t)
+with use_pack(_OFF26):
+    materialize_toc_lines_in_tree(_t, toc(_e26))
+check("off: mis-anchor class is byte-for-byte the refusal",
+      _dump(_t) == _b26 and _e26["node_ids"] == ["N-linked"], _dump(_t))
+
+# on: an anchor whose title carries the key verbatim is coverage, not a
+# mis-link — the anchor stays and nothing materializes.
+_e26 = entry(_KEY26, page=1, content_page=4, linked=True)
+_t = _mis26(anchor_title=_KEY26 + " \u7684\u5e94\u7528")
+with use_pack(_ON26):
+    materialize_toc_lines_in_tree(_t, toc(_e26))
+check("on: verbatim-carrying anchor is left in place",
+      _e26["node_ids"] == ["N-linked"]
+      and len([x for x in titles(_t) if x.startswith("4. 1. 4")]) == 1, _dump(_t))
+
+# on: unresolvable ids keep the anchor (conservative) — no second landing.
+_e26 = entry(_KEY26, page=1, content_page=4, linked=True)
+_t = _mis26(anchor_id="N-ghost")
+with use_pack(_ON26):
+    materialize_toc_lines_in_tree(_t, toc(_e26))
+check("on: unresolvable anchor ids are not un-anchored",
+      _e26["node_ids"] == ["N-linked"]
+      and not any(x.startswith("4. 1. 4") for x in titles(_t)), _dump(_t))
+
+# on: a non-original entry is out of scope even on a mis-link.
+_e26 = dict(entry(_KEY26, page=1, content_page=4, linked=True), source="derived")
+_t = _mis26()
+with use_pack(_ON26):
+    materialize_toc_lines_in_tree(_t, toc(_e26))
+check("on: non-original entries keep their anchors",
+      _e26["node_ids"] == ["N-linked"]
+      and not any(x.startswith("4. 1. 4") for x in titles(_t)), _dump(_t))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

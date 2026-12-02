@@ -1030,6 +1030,39 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
     # R27-A: scan/split tolerance for 第-form body lines vs 「第」-less keys.
     di_alias = bool(get_rule("tree.toc_materialize_di_alias"))
     entries = toc_data.get("entries") or []
+    if bool(get_rule("tree.toc_materialize_misanchor_unanchor")):
+        # R37-A: an original entry anchored on a node that never prints
+        # its key verbatim is mis-linked, not covered — invisible to
+        # ``_target_entries``, so no materialize path can reach it
+        # (77552 e52/e518 dirty table captions, e0/e516 第-headers parked
+        # on the wrong nodes).  When no RESOLVED anchor node's wsn title
+        # even contains the key wsn, drop the anchor so the entry
+        # re-enters ``wanted`` and rides the existing R23-R36 gates;
+        # unresolvable ids and verbatim-carrying anchors stay untouched.
+        byid: dict[str, dict] = {}
+
+        def _nid_walk(node: dict) -> None:
+            nid = node.get("node_id")
+            if isinstance(nid, str) and nid:
+                byid.setdefault(nid, node)
+            for c in node.get("children") or []:
+                _nid_walk(c)
+
+        _nid_walk(tree)
+        for ent in entries:
+            if ent.get("source", "original") != "original":
+                continue
+            ids = ent.get("node_ids") or []
+            if not ids:
+                continue
+            w = _wsn(str(ent.get("title", "") or ""))
+            if not w:
+                continue
+            anchored = [byid[i] for i in ids if i in byid]
+            if anchored and not any(
+                w in _wsn(str(n.get("title", "") or "")) for n in anchored
+            ):
+                ent["node_ids"] = []
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
         return tree

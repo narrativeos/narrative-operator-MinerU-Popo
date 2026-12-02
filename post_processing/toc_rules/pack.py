@@ -149,6 +149,10 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 拒；整条完整键（深层点分编号+全题）在 special 行中部即题头逐字印
     # 出，p==0 仍归 R24/R25，rest 粘连第二键仍拒，后续门与 R30 相同。
     "tree.toc_materialize_special_midcell": {"type": "bool"},
+    # R37-A 错挂解除：original 条目 node_ids 锚到的节点标题均不含键原文
+    # （错挂非覆盖），清锚回 wanted 走既有 R23-R36 门控；id 解析不到或
+    # 锚题含键原文时不动。
+    "tree.toc_materialize_misanchor_unanchor": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

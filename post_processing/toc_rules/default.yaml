@@ -413,3 +413,12 @@ tree:
   # 逐文档回退走 override
   # {"tree": {"toc_materialize_special_midcell": false}}。
   toc_materialize_special_midcell: true
+  # R37-A 错挂解除：aligner 有时把 original 条目挂到题头根本没印键原文的
+  # 节点（e52/e518 脏表题、e0/e516 第N章 parked 错节点），`_target_entries`
+  # 435 全程挡住，materialize/split 无从介入。可解析锚节点（非空）标题均
+  # 不含键原文即错挂非覆盖，清锚回 wanted 走既有 R23-R36 门控；解析不到
+  # 或锚题含键不动。77552 proto a gained=[0,516,518] lost=[]、missing
+  # 38→35、pdrops 0，7 守卫 missing 集逐字节一致（_r37/proto_a.py →
+  # _r37/baselines/）。默认 false，待生产通路字节校验后转正。逐文档回退
+  # 走 override {"tree": {"toc_materialize_misanchor_unanchor": false}}。
+  toc_materialize_misanchor_unanchor: false
