@@ -432,7 +432,8 @@ tree:
   # 只动带旗成员，in-tree 相对序永不改；旗门同 R35-A（rank≤1 且 rank1
   # ≥三节点分），提升/钉住/降落共用 R35-A 机制。77552 proto a
   # gained=[52] lost=[]、missing 35→34、lm 438 不变，7 守卫 missing 集
-  # 逐字节一致（_r38/proto_a.py → _r38/baselines/）。
-  # 惰性默认 false（转正后翻转）。逐文档回退走 override
+  # 逐字节一致（_r38/proto_a.py → _r38/baselines/）；生产通路 off==R37
+  # 转正默认逐字节、on 与 proto a 逐字节一致（_r38/run_prod_matrix.sh →
+  # _r38/baselines/）。转正默认 true。逐文档回退走 override
   # {"tree": {"toc_materialize_tie_mat_slide": false}}。
-  toc_materialize_tie_mat_slide: false
+  toc_materialize_tie_mat_slide: true
