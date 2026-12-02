@@ -158,6 +158,12 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 旗门与 R35-A 的 x 相同，只动 materialize 节点（in-tree 序不变），
     # ekey 不参与判定（supplement 回补使 ekey 与编号倒挂的 e22 类）。
     "tree.toc_materialize_tie_mat_slide": {"type": "bool"},
+    # R39-A 章尾页行搭页：materialize 行页 p 而后一页 p+1 有 in-tree 第N章
+    # 题头时，该行是压到题头页开章的章尾行，报页改 p+1，由既有 R31-A 页
+    # 提升与 R35-A 串序 tie 落进 p+1 run（e282 p448→449：第9章章尾表行，
+    # 正文帧最大 448，gold 序在第9章后、9.1 前）。只动 toc_line_split 行，
+    # in-tree 节点不碰；题头页集先快照，搭页不成链。
+    "tree.toc_materialize_frame_site_page": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

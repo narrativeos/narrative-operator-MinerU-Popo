@@ -437,3 +437,11 @@ tree:
   # _r38/baselines/）。转正默认 true。逐文档回退走 override
   # {"tree": {"toc_materialize_tie_mat_slide": false}}。
   toc_materialize_tie_mat_slide: true
+  # R39-A 章尾页行搭页：materialize 行页 p 且 p+1 有 in-tree 第N章题头时
+  # 报页改 p+1，由既有 R31-A/R32-B/R35-A 提升落进 p+1 run（e282 p448→449：
+  # 第9章章尾表行，正文帧最大 448，gold 序在第9章后、9.1 前；搭页不成链，
+  # in-tree 节点不碰）。77552 proto a gained=[] lost=[282]、missing 34→33，
+  # 7 守卫 missing 集一致（_r39/proto_a.py → _r39/baselines/）。惰性默认
+  # false（转正后翻转）。逐文档打开走 override
+  # {"tree": {"toc_materialize_frame_site_page": true}}。
+  toc_materialize_frame_site_page: false

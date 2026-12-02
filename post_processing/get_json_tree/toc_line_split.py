@@ -1194,6 +1194,12 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
                                    inline, site, page_fix, ekeys, multihit, midcell)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
+    # R39-A: frame rows printed the page before a chapter head ride that page
+    # (tree.toc_materialize_frame_site_page, gated inside the helper).  Runs
+    # AFTER the R26-A page sort: the ablation (_r39/proto_a.py carry) rode the
+    # fully materialized, sorted tree, and the R31-A/R32-B/R35-A lifts
+    # downstream see the ridden pages.
+    _ride_materialized_onto_chapter_page(tree)
     return tree
 
 
@@ -1674,6 +1680,67 @@ def _carry_part_page(part: dict, body_pages: set[int]) -> None:
         return
     p_new = max(cand)
     part["location"].sort(key=lambda loc: 0 if loc.get("page") == p_new else 1)
+
+
+def _ride_materialized_onto_chapter_page(tree: dict) -> None:
+    """R39-A: a materialized row printed the page before a chapter head rides it.
+
+    77552 e282 '8. 6. 4高速工具钢棒' is the last row of the chapter-8 tables and
+    its block sits on p448, while the in-tree 第9章 head opens p449 and the
+    chapter break leaves nothing of chapter 9 on p448 — the gold tie lists the
+    row AFTER 第9章 and before 9.1 (both p449).  The body frame never carries
+    449 (body_pages=[434,447,448]), so materialize can only ever print the row
+    at 448 and every page/tie lifter keeps it in the p448 run.  When a
+    toc_line_split row's page p has an in-tree 第N章 head at p+1, the row is
+    the chapter tail that spills onto the head's page: report p+1 so the
+    existing R31-A page lift and R35-A tie lift land it inside the p+1 run
+    (77552 rides: e282 p448->449 plus four frame rows onto chapter heads at
+    p105/850/994, gained=[] lost=[282], _r39/proto_a.py).  In-tree nodes are
+    never touched; the head-page set is snapshot before any ride so a ride
+    cannot chain onto the next chapter page.
+    """
+    if not get_rule("tree.toc_materialize_frame_site_page"):
+        return
+    chapter_pages: set[int] = set()
+
+    def _heads(node: dict) -> None:
+        raw_t = re.sub(r"\s+", "", str(node.get("title", "") or ""))
+        if raw_t and _TIE_STR_CHAPTER_RE.match(raw_t):
+            p = None
+            for loc in node.get("location") or []:
+                if loc.get("page") is not None:
+                    p = loc["page"]
+                    break
+            if p is None:
+                p = node.get("page")
+            if isinstance(p, int):
+                chapter_pages.add(p)
+        for c in node.get("children") or []:
+            _heads(c)
+
+    _heads(tree)
+    if not chapter_pages:
+        return
+
+    def _ride(node: dict) -> None:
+        for c in node.get("children") or []:
+            if c.get("toc_line_split") is True:
+                p = None
+                for loc in c.get("location") or []:
+                    if loc.get("page") is not None:
+                        p = loc["page"]
+                        break
+                if p is None:
+                    p = c.get("page")
+                if isinstance(p, int) and p + 1 in chapter_pages:
+                    for loc in c.get("location") or []:
+                        if loc.get("page") == p:
+                            loc["page"] = p + 1
+                    if c.get("page") == p:
+                        c["page"] = p + 1
+            _ride(c)
+
+    _ride(tree)
 
 
 def _split_lines(content: str, wanted: set[str], inline: bool = False,

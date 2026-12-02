@@ -37,6 +37,7 @@ from get_json_tree.toc_line_split import (
     _lift_materialized_page_order,
     _lift_materialized_page_tie,
     _lift_materialized_tie_string,
+    _ride_materialized_onto_chapter_page,
 )
 from toc_rules import use_pack
 
@@ -1581,6 +1582,93 @@ _t = tree(_flag27(_bnode("4. 1. 4铸造用高纯生铁", page=61, y=0.2)),
 _b27 = _dump(_t)
 _run27(_t, _ON27)
 check("on: a two-flagged ambiguous run never fires", _dump(_t) == _b27, _dump(_t))
+
+# ── §28 R39-A: frame rows printed the page before a chapter head ride it ──
+# (77552 e282 shape: the materialized chapter-8 tail row on p448 rides the
+# in-tree 第9章 head at p449 so the existing lifts land it inside the p449
+# run; the in-tree invariance and the no-chaining snapshot.)
+
+_ON28 = {"tree": dict(_ON19["tree"], toc_materialize_frame_site_page=True)}
+_OFF28 = {"tree": dict(_ON19["tree"], toc_materialize_frame_site_page=False)}
+
+
+def _flag28(nd):
+    nd["toc_line_split"] = True
+    return nd
+
+
+def _ride28(t, pack):
+    with use_pack(pack):
+        _ride_materialized_onto_chapter_page(t)
+    return t
+
+
+# e282 shape: the materialized row one page before the chapter head rides it.
+_t = tree(_flag28(_bnode("8. 6. 4高速工具钢棒", page=448, y=0.2)),
+          _bnode("第 9 章 不锈钢和耐热钢", page=449, y=0.1),
+          _bnode("9. 1 不锈钢和耐热钢的牌号和化学成分", page=449, y=0.3))
+_ride28(_t, _ON28)
+check("on: the materialized chapter-tail row rides the chapter head page",
+      _t["children"][0]["location"][0]["page"] == 449, _dump(_t))
+
+# off: byte-for-byte inert.
+_t = tree(_flag28(_bnode("8. 6. 4高速工具钢棒", page=448, y=0.2)),
+          _bnode("第 9 章 不锈钢和耐热钢", page=449, y=0.1))
+_b28 = _dump(_t)
+_ride28(_t, _OFF28)
+check("off: the frame-page ride is byte-for-byte inert", _dump(_t) == _b28, _dump(_t))
+
+# in-tree invariance: an UNflagged row at p never rides — in-tree order is
+# the aligner's business, not this pass's.
+_t = tree(_bnode("8. 6. 4高速工具钢棒", page=448, y=0.2),
+          _bnode("第 9 章 不锈钢和耐热钢", page=449, y=0.1))
+_b28 = _dump(_t)
+_ride28(_t, _ON28)
+check("on: in-tree rows never ride", _dump(_t) == _b28, _dump(_t))
+
+# no chaining: heads at p+1 and p+2 -- the snapshot is taken BEFORE any ride,
+# and each row rides at most once, so p lands on p+1, never p+2.
+_t = tree(_flag28(_bnode("5. 8高硅耐蚀铸铁", page=104, y=0.2)),
+          _bnode("第 6 章 铸铁", page=105, y=0.1),
+          _bnode("第 7 章 铸钢", page=106, y=0.1))
+_ride28(_t, _ON28)
+check("on: a ride never chains onto the next chapter page",
+      _t["children"][0]["location"][0]["page"] == 105, _dump(_t))
+
+# only the riding page's locations move: a row spanning p and an earlier
+# page keeps the earlier loc entries intact.
+_p28 = _flag28(_bnode("13. 11 钦粉", page=849, y=0.2))
+_p28["location"].append({"page": 848, "bbox": [0.1, 0.1, 0.9, 0.12]})
+_t = tree(_p28, _bnode("第 14 章 钦及钦合金", page=850, y=0.1))
+_ride28(_t, _ON28)
+check("on: only locations on the ridden page move",
+      [loc["page"] for loc in _p28["location"]] == [850, 848], _dump(_t))
+
+# the seat: materialize itself rides -- entry printed verbatim on p, in-tree
+# chapter head at p+1; on lands the part at p+1, off leaves it at p byte-exact.
+_KEY28 = "8. 6. 4 高速工具钢棒"
+
+
+def _mat28():
+    host = _bnode(content=_KEY28 + "\n高速工具钢棒的化学成分允许偏差", page=8, y=0.2)
+    return tree(host, _bnode("第 9 章 不锈钢和耐热钢", page=9, y=0.1))
+
+
+_e28 = entry(_KEY28, page=1, content_page=8)
+_t = _mat28()
+with use_pack(_OFF28):
+    materialize_toc_lines_in_tree(_t, toc(_e28))
+_b28 = _dump(_t)
+_e28 = entry(_KEY28, page=1, content_page=8)
+_t = _mat28()
+with use_pack(_ON28):
+    materialize_toc_lines_in_tree(_t, toc(_e28))
+_part28 = split_nodes(_t)[0]
+check("seat: materialize rides the frame row onto the chapter head page",
+      _part28["location"][0]["page"] == 9, _dump(_t))
+_part28["location"][0]["page"] = 8
+check("seat: off is byte-exact, on differs only by the ridden page",
+      _dump(_t) == _b28, _dump(_t))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 
