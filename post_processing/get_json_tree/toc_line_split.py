@@ -256,12 +256,28 @@ def _matches_tree(wsn: str, other: str, wchain: tuple, tchain: tuple) -> bool:
     must agree first: normalization drops dots, so ``9.1 概述`` and
     ``9 概述`` score 0.89 LCS yet are different headings — a chain in
     strict prefix relation is a different node, not coverage.
+
+    R40-B (tree.toc_materialize_coverage_numbered_strict, on only): a
+    numbered entry is no longer covered through the one-way
+    OTHER-in-WSN direction by an unnumbered ('x' chain) tree title that
+    is only a FRAGMENT of it — the TOC-page '续' node ('…连**续**挤压…')
+    covered '11.4.5铝及铝合金连续挤压管' and deleted it from wanted before
+    its p740 site gate.  That direction falls back to the LCS floor; the
+    WSN-in-OTHER direction (weihai 第三章: the node prints the entry with
+    a suffix) never fires the gate and stays byte-for-byte, and an
+    unnumbered entry ('x' wchain) is never gated at all.  Off is
+    byte-for-byte R39.
     """
     if not wsn or not other:
         return False
     if wchain != tchain and wchain[0] != "x" and tchain[0] not in ("x", "a"):
         return False
     if wsn in other or other in wsn:
+        if (get_rule("tree.toc_materialize_coverage_numbered_strict")
+                and other in wsn and wsn not in other
+                and wchain[0] in ("i", "c") and tchain[0] == "x"
+                and _lcs_ratio(wsn, other) < _TITLE_SIMILAR):
+            return False
         return True
     return _lcs_ratio(wsn, other) >= _TITLE_SIMILAR
 

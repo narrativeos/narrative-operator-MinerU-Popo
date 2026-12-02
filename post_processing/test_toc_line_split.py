@@ -1670,6 +1670,105 @@ _part28["location"][0]["page"] = 8
 check("seat: off is byte-exact, on differs only by the ridden page",
       _dump(_t) == _b28, _dump(_t))
 
+# ── 29. R40-A: swallowed-seam glued lines emit merged join + tail ────
+# (77552 p5 e60/e64/e70 shape: the R28 match swallowed the seam entry
+# inside its own title, the parent lost its leaders+page; today pass-2
+# absorb rebuilds the polluted merged entry — the parent's carrier — and
+# the tail entry dies.  The rule emits the same merged line PLUS the tail
+# as its own line.  Head-starting lines only: the e61 shape (head side
+# page-ending) already yields both entries through R29 and must stay
+# byte-for-byte R29; boundary cuts and the 74324 two-column shapes too.)
+
+_MID_E60 = "2. 2. 7 贵金属及其合金牌号的表示 4. 2. 3 高纯金属铬 ………………………… 50"
+_MID_E70 = "2. 4 钢铁及其合金牌号统一数字代号 4. 2. 13 钒铁 ……………………………… 57"
+
+_ON29 = {"tree": {"toc_listing_spaced_head": True,
+                  "toc_listing_midline_head": True,
+                  "toc_listing_midline_tail_entry": True}}
+_OFF29 = {"tree": {"toc_listing_spaced_head": True,
+                   "toc_listing_midline_head": True,
+                   "toc_listing_midline_tail_entry": False}}
+
+_OFFSNAP29 = {}
+with use_pack(_OFF29):
+    for _k, _v in (("e60", _MID_E60), ("e64", _MID_E64), ("e70", _MID_E70),
+                   ("e61", _MID_E61), ("e154", _MID_E154),
+                   ("twcol_a", _TWCOL_A), ("twcol_b", _TWCOL_B)):
+        _OFFSNAP29[_k] = _split_glued_toc_line(_v)
+
+with use_pack(_OFF29):
+    for _k, _v in (("e60", _MID_E60), ("e64", _MID_E64), ("e70", _MID_E70),
+                   ("e61", _MID_E61), ("e154", _MID_E154),
+                   ("twcol_a", _TWCOL_A), ("twcol_b", _TWCOL_B)):
+        check(f"off: {_k} line byte-for-byte R29",
+              _split_glued_toc_line(_v) == _OFFSNAP29[_k], _split_glued_toc_line(_v))
+
+with use_pack(_ON29):
+    check("on: e60 swallowed seam emits merged join + tail entry",
+          _split_glued_toc_line(_MID_E60) ==
+          ["2. 2. 7 贵金属及其合金牌号的表示4. 2. 3 高纯金属铬 ………………………… 50",
+           "4. 2. 3 高纯金属铬 ………………………… 50"],
+          _split_glued_toc_line(_MID_E60))
+    check("on: e64 swallowed seam emits merged join + tail entry",
+          _split_glued_toc_line(_MID_E64) ==
+          ["2. 2. 10 高温合金和金属间化合物高温4. 2. 7 锰铁 ……………………………… 53",
+           "4. 2. 7 锰铁 ……………………………… 53"],
+          _split_glued_toc_line(_MID_E64))
+    check("on: e70 swallowed seam emits merged join + tail entry",
+          _split_glued_toc_line(_MID_E70) ==
+          ["2. 4 钢铁及其合金牌号统一数字代号4. 2. 13 钒铁 ……………………………… 57",
+           "4. 2. 13 钒铁 ……………………………… 57"],
+          _split_glued_toc_line(_MID_E70))
+    check("on: page-ending head side (e61) byte-for-byte R29",
+          _split_glued_toc_line(_MID_E61) == _OFFSNAP29["e61"],
+          _split_glued_toc_line(_MID_E61))
+    check("on: page-bounded line (e154) byte-for-byte R29",
+          _split_glued_toc_line(_MID_E154) == _OFFSNAP29["e154"],
+          _split_glued_toc_line(_MID_E154))
+    check("on: 74324 two-column shapes byte-for-byte R29",
+          _split_glued_toc_line(_TWCOL_A) == _OFFSNAP29["twcol_a"]
+          and _split_glued_toc_line(_TWCOL_B) == _OFFSNAP29["twcol_b"],
+          (_split_glued_toc_line(_TWCOL_A), _split_glued_toc_line(_TWCOL_B)))
+
+# ── 30. R40-B: fragment containment is not coverage ──────────────────
+# (77552 e392: the TOC-page '续' node covers '11.4.5铝及铝合金连续挤压管'
+# through the one-way other-in-wsn direction and deletes it from wanted
+# before the site gate; a numbered entry's coverage by an unnumbered
+# FRAGMENT title falls back to the LCS floor.)
+
+from get_json_tree.toc_line_split import _chain, _matches_tree, _wsn
+
+_W30 = _wsn("11. 4. 5 铝及铝合金连续挤压管")
+_F30 = _wsn("续")
+_FULL30 = _wsn("铝及铝合金连续挤压管")
+_ON30 = {"tree": dict(_ON19["tree"], toc_materialize_coverage_numbered_strict=True)}
+_OFF30 = {"tree": dict(_ON19["tree"], toc_materialize_coverage_numbered_strict=False)}
+
+_DI30 = _wsn("第2章 金属材料的牌号和代号")
+_XFRAG30 = _wsn("金属")
+
+with use_pack(_OFF30):
+    check("off: the fragment node covers the numbered entry (R39 fact)",
+          _matches_tree(_W30, _F30, _chain(_W30), _chain(_F30)) is True)
+    check("off: the 第-form fragment covers too (R39 fact)",
+          _matches_tree(_DI30, _XFRAG30, _chain(_DI30), _chain(_XFRAG30)) is True)
+
+with use_pack(_ON30):
+    check("on: fragment containment no longer covers the numbered entry",
+          _matches_tree(_W30, _F30, _chain(_W30), _chain(_F30)) is False)
+    check("on: x-node title under the LCS floor is no longer silently covered",
+          _matches_tree(_W30, _FULL30, _chain(_W30), _chain(_FULL30)) is False)
+    _w30b, _f30b = _wsn("9 概述类与用途"), _wsn("概述类与用途")
+    check("on: containment above the LCS floor still covers",
+          _matches_tree(_w30b, _f30b, _chain(_w30b), _chain(_f30b)) is True)
+    check("on: the 第-form fragment no longer covers either",
+          _matches_tree(_DI30, _XFRAG30, _chain(_DI30), _chain(_XFRAG30)) is False)
+    _un30 = _wsn("概述"), _wsn("9.1 概述")
+    check("on: the other direction (wsn in other) is byte-for-byte R39",
+          _matches_tree(_un30[0], _un30[1], _chain(_un30[0]), _chain(_un30[1])) is True)
+    check("on: x-chain entry vs fragment is byte-for-byte R39",
+          _matches_tree(_FULL30, _F30, _chain(_FULL30), _chain(_F30)) is True)
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

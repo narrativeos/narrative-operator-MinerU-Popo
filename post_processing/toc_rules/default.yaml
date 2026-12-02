@@ -445,3 +445,26 @@ tree:
   # true。逐文档回退走 override
   # {"tree": {"toc_materialize_frame_site_page": false}}。
   toc_materialize_frame_site_page: true
+  # R40-A 粘连行被吞接缝尾巴放行：R28 单一匹配已把接缝条目吞进自己标题
+  # （'2. 2. 7 贵金属及其合金牌号的表示 4. 2. 3 高纯金属铬 …… 50'——父条目
+  # 丢了 leaders+页码，R28 切点够不着），part-split 靠 pass-2 absorb 重建
+  # 合并行，absorb 又把带页码尾巴粘回无页码头部成一条污染条目（父条目载体）。
+  # 现改输出整行 join（与 absorb 今日结果逐字节一致）+ 尾巴行独立进站，
+  # 尾巴成为 novel-wsn 条目由 R24-A salvage / R36 special-site 落到内容页
+  # （p64/p67/p71）。仅限行首带空格链式题头的被吞形（页码结尾的 head-side
+  # 如 '方法…… 21 4. 2. 4 金属锰 …… 51' 在 R29 part-split 已双条目，逐字节
+  # R29）。77552 proto a gained=[] lost=[60,64,70]、missing 33→30、lm 438
+  # 不变，7 守卫 missing 集逐字节一致（_r40/proto_a.py → _r40/baselines/）。
+  # 惰性默认 false（转正后翻转）。逐文档回退走 override
+  # {"tree": {"toc_listing_midline_tail_entry": false}}。
+  toc_listing_midline_tail_entry: false
+  # R40-B 覆盖片段严格化：numbered（i/c 链）条目仅经 other-in-wsn 单向包含
+  # 被 x 链纯文本树题头判覆盖时，改按 _lcs_ratio ≥ _TITLE_SIMILAR 底线
+  # （e392 '11.4.5铝及铝合金连续挤压管' 被 TOC 页 '续' 节点经 '连**续**挤压'
+  # 片段包含在进站门之前从 wanted 删掉；wsn-in-other 后缀方向（weihai 第三
+  # 章）不经底线不变；未编号条目（x 链）不经底线）。
+  # 77552 proto a gained=[] lost=[392]、missing 33→32、lm 438 不变，7 守卫
+  # missing 集逐字节一致（_r40/proto_a.py → _r40/baselines/）。惰性默认
+  # false（转正后翻转）。逐文档回退走 override
+  # {"tree": {"toc_materialize_coverage_numbered_strict": false}}。
+  toc_materialize_coverage_numbered_strict: false

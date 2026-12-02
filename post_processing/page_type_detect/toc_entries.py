@@ -149,9 +149,28 @@ def _split_glued_toc_line(line: str) -> list[str]:
     match already swallowed the glued tail entry.  The earliest legal
     cut wins; where the seam coincides with or trails the R28 point the
     output is byte-for-byte R28, and off is byte-for-byte R28 as well.
+
+    R40-A (tree.toc_listing_midline_tail_entry, on only): when the R28
+    match swallowed the seam inside its OWN title ('2. 2. 7 贵金属及其
+    合金牌号的表示 4. 2. 3 高纯金属铬 …… 50' — the parent entry lost its
+    leaders+page, so cut stays None), the part-split relied on pass-2
+    continuation absorb to rebuild the merged line, and absorb re-glued
+    the page-carrying tail into the page-less head as ONE polluted entry
+    ('_is_new_toc_line' rejects the spaced dotted head).  There the loop
+    now emits the joined merged line — byte-identical to what absorb
+    produces from the parts today, so the entry that currently carries
+    the PARENT listing entry is untouched — plus the tail part as its own
+    line, and pass 3 gives the tail a novel toc_data entry the R24-A
+    salvage / R36 special-site machinery can materialize.  Only
+    head-starting swallowed lines fire (the seam head side must start
+    with a spaced chain head): a seam accepted on the page-ending head
+    side ('方法…… 21 4. 2. 4 金属锰 …… 51') already extracts both entries
+    through the R29 part-split and stays byte-for-byte R29.  Off is
+    byte-for-byte R29.
     """
     spaced_head = get_rule("tree.toc_listing_spaced_head")
     midline_head = get_rule("tree.toc_listing_midline_head")
+    midline_tail = get_rule("tree.toc_listing_midline_tail_entry")
     parts: list[str] = []
     rest = line
     while True:
@@ -167,6 +186,11 @@ def _split_glued_toc_line(line: str) -> list[str]:
         if midline_head:
             seam = _midline_glued_seam(rest)
             if seam is not None and (cut is None or seam < cut):
+                if cut is None and midline_tail and seam < m.end() \
+                        and _MIDLINE_SPACED_HEAD_START.match(rest):
+                    parts.append(rest[:seam].strip() + rest[seam:].strip())
+                    rest = _normalize_glued_head(rest[seam:].strip()) if spaced_head else rest[seam:].strip()
+                    continue
                 cut = seam
         if cut is None:
             break

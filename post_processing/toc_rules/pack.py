@@ -164,6 +164,15 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 正文帧最大 448，gold 序在第9章后、9.1 前）。只动 toc_line_split 行，
     # in-tree 节点不碰；题头页集先快照，搭页不成链。
     "tree.toc_materialize_frame_site_page": {"type": "bool"},
+    # R40-A 粘连行被吞接缝尾巴放行：R28 单一匹配已把接缝条目吞进自己标题
+    # （父条目丢页码的行首带空格链式题头行）时，输出整行 join（与 pass-2
+    # absorb 今日结果逐字节一致，父条目载体不动）+ 尾巴行独立进站，尾巴
+    # 由既有 R24-A salvage / R36 special-site 机械落到内容页。
+    "tree.toc_listing_midline_tail_entry": {"type": "bool"},
+    # R40-B 覆盖片段严格化：numbered 条目仅经 other-in-wsn 单向包含被 x 链
+    # 纯文本题头判覆盖时改按 LCS 底线（'续' ⊄ '11.4.5铝及铝合金连续挤压管'
+    # 的片段覆盖）；wsn-in-other 方向（weihai 第三章节点后缀）不经底线不变。
+    "tree.toc_materialize_coverage_numbered_strict": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None
