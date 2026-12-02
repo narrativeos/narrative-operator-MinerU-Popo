@@ -1386,6 +1386,17 @@ def _lift_materialized_tie_string(tree: dict) -> None:
     page-first (page, tiekey, old-flatten-pos) in the landing member's parent
     list, so no R31-A page drop is re-created.  Runs on the finished tree
     right after R32-B's tie lift.
+
+    R38-A (tree.toc_materialize_tie_mat_slide) adds the second candidate for
+    runs R35-A's max-member rule cannot resolve: exactly ONE toc_line_split
+    member whose removal leaves the run sorted slides into its tiekey slot
+    (77552 e52 p61: the materialized '4. 1. 4铸造用高纯生铁' sits before the
+    in-tree '4. 1. 3'; ekey is NO signal there — the 4.1.3 TOC row was
+    backfilled into the supplement, ek 678 vs 46, exactly the e22 class
+    R32-B's ekey lock rightly refuses — while the NUMBERING order is right,
+    hence the tiekey).  Only flagged members move, so in-tree-vs-in-tree
+    order is never touched; the mover carries R35-A's own gates and the
+    hoist/pin/landing machinery is shared.
     """
 
     def tiekey(node: dict):
@@ -1466,8 +1477,25 @@ def _lift_materialized_tie_string(tree: dict) -> None:
             cands = [ci for ci in range(len(run))
                      if keys[ci] == kx and rest_sorted(keys, ci)]
             if len(cands) != 1:
-                k = hi + 1
-                continue
+                if not get_rule("tree.toc_materialize_tie_mat_slide"):
+                    k = hi + 1
+                    continue
+                # R38-A: the max member's removal does not sort the run, but
+                # exactly one toc_line_split member's removal does; slide it
+                # into its tiekey slot.  The mover passes the same gates as
+                # R35-A's x (rank<=1, rank-1 needs the 3-deep dotted
+                # signal); ekey plays no role (supplement backfill inverts
+                # it against numbering, the e22 class).
+                cands = [ci for ci in range(len(run))
+                         if run[ci][0].get("toc_line_split") is True
+                         and (keys[ci][0] == 0
+                              or (keys[ci][0] == 1
+                                  and keys[ci][1].count(_TIE_STR_SENTINEL) >= 2))
+                         and rest_sorted(keys, ci)]
+                if len(cands) != 1:
+                    k = hi + 1
+                    continue
+                kx = tiekey(run[cands[0]][0])
             x, x_parent = run[cands[0]]
             if id(x) in blocked:
                 k = hi + 1

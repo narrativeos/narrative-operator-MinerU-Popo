@@ -1524,6 +1524,64 @@ check("on: non-original entries keep their anchors",
       _e26["node_ids"] == ["N-linked"]
       and not any(x.startswith("4. 1. 4") for x in titles(_t)), _dump(_t))
 
+# ── §27 R38-A: flagged-member slide in page-equal string-tie runs ────
+# (_lift_materialized_tie_string's second candidate: the 77552 e52 p61
+# shape, the in-tree invariance, and the ambiguous two-flagged run.)
+
+def _flag27(nd):
+    nd["toc_line_split"] = True
+    return nd
+
+
+def _run27(t, pack):
+    with use_pack(pack):
+        _lift_materialized_tie_string(t)
+    return t
+
+
+_ON27 = {"tree": dict(_ON19["tree"], toc_materialize_tie_mat_slide=True)}
+_OFF27 = {"tree": dict(_ON19["tree"], toc_materialize_tie_mat_slide=False)}
+
+# e52 shape: the materialized 4.1.4 leads, in-tree 4.1.3 second,
+# materialized 4.1.5 last; only the part's removal sorts the run, so it
+# slides between 4.1.3 and 4.1.5 (ekey is NO signal: the 4.1.3 TOC row is
+# supplement-backfilled, ek 678 vs 46 — the e22 class R32-B refuses).
+_t = tree(_flag27(_bnode("4. 1. 4铸造用高纯生铁", page=61, y=0.2)),
+          _bnode("4. 1. 3 铸造用生铁", page=61, y=0.4),
+          _flag27(_bnode("4. 1. 5球墨铸铁用生铁", page=61, y=0.6)))
+_run27(_t, _ON27)
+check("on: the materialized 4.1.4 part slides behind in-tree 4.1.3 (e52)",
+      [c["title"] for c in _t["children"]]
+      == ["4. 1. 3 铸造用生铁", "4. 1. 4铸造用高纯生铁",
+          "4. 1. 5球墨铸铁用生铁"], _dump(_t))
+
+_t = tree(_flag27(_bnode("4. 1. 4铸造用高纯生铁", page=61, y=0.2)),
+          _bnode("4. 1. 3 铸造用生铁", page=61, y=0.4),
+          _flag27(_bnode("4. 1. 5球墨铸铁用生铁", page=61, y=0.6)))
+_b27 = _dump(_t)
+_run27(_t, _OFF27)
+check("off: the e52 tie shape is byte-for-byte inert", _dump(_t) == _b27, _dump(_t))
+
+# in-tree invariance: removing the in-tree 4.1.4 WOULD sort
+# [414, 413, 415part], but R38-A only moves the flagged member — and the
+# flagged 4.1.5's removal does not sort — so the run stays put even on.
+_t = tree(_bnode("4. 1. 4铸造用高纯生铁", page=61, y=0.2),
+          _bnode("4. 1. 3 铸造用生铁", page=61, y=0.4),
+          _flag27(_bnode("4. 1. 5球墨铸铁用生铁", page=61, y=0.6)))
+_b27 = _dump(_t)
+_run27(_t, _ON27)
+check("on: in-tree members never slide (only flagged movers qualify)",
+      _dump(_t) == _b27, _dump(_t))
+
+# ambiguity: two flagged members whose removals each sort the run → no
+# unique mover, the run stays put.
+_t = tree(_flag27(_bnode("4. 1. 4铸造用高纯生铁", page=61, y=0.2)),
+          _flag27(_bnode("4. 1. 3 铸造用生铁", page=61, y=0.4)),
+          _bnode("4. 1. 5球墨铸铁用生铁", page=61, y=0.6))
+_b27 = _dump(_t)
+_run27(_t, _ON27)
+check("on: a two-flagged ambiguous run never fires", _dump(_t) == _b27, _dump(_t))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

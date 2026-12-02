@@ -424,3 +424,15 @@ tree:
   # true。逐文档回退走 override
   # {"tree": {"toc_materialize_misanchor_unanchor": false}}。
   toc_materialize_misanchor_unanchor: true
+  # R38-A 页平局串序带旗成员滑回补：同页极大 run 乱序，最大成员移除后
+  # 不去序（R35-A 不触发），但恰一个 toc_line_split 成员移除后有序时，
+  # 把该成员按 tiekey 滑回槽位（e52 p61：materialize 的 '4.1.4铸造用高纯
+  # 生铁' 在 in-tree '4.1.3' 之前；ekey 在该形倒挂——4.1.3 行 supplement
+  # 回补 ek 678 vs 46，恰是 R32-B ekey 锁拒的 e22 类——编号序才是对的）。
+  # 只动带旗成员，in-tree 相对序永不改；旗门同 R35-A（rank≤1 且 rank1
+  # ≥三节点分），提升/钉住/降落共用 R35-A 机制。77552 proto a
+  # gained=[52] lost=[]、missing 35→34、lm 438 不变，7 守卫 missing 集
+  # 逐字节一致（_r38/proto_a.py → _r38/baselines/）。
+  # 惰性默认 false（转正后翻转）。逐文档回退走 override
+  # {"tree": {"toc_materialize_tie_mat_slide": false}}。
+  toc_materialize_tie_mat_slide: false

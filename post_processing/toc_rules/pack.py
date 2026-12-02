@@ -153,6 +153,11 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # （错挂非覆盖），清锚回 wanted 走既有 R23-R36 门控；id 解析不到或
     # 锚题含键原文时不动。
     "tree.toc_materialize_misanchor_unanchor": {"type": "bool"},
+    # R38-A 页平局串序带旗成员滑回补：run 乱序而最大成员移除不去序、
+    # 恰一个 toc_line_split 成员移除后有序时，把该成员滑回 tiekey 槽位；
+    # 旗门与 R35-A 的 x 相同，只动 materialize 节点（in-tree 序不变），
+    # ekey 不参与判定（supplement 回补使 ekey 与编号倒挂的 e22 类）。
+    "tree.toc_materialize_tie_mat_slide": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None
