@@ -419,6 +419,8 @@ tree:
   # 不含键原文即错挂非覆盖，清锚回 wanted 走既有 R23-R36 门控；解析不到
   # 或锚题含键不动。77552 proto a gained=[0,516,518] lost=[]、missing
   # 38→35、pdrops 0，7 守卫 missing 集逐字节一致（_r37/proto_a.py →
-  # _r37/baselines/）。默认 false，待生产通路字节校验后转正。逐文档回退
-  # 走 override {"tree": {"toc_materialize_misanchor_unanchor": false}}。
-  toc_materialize_misanchor_unanchor: false
+  # _r37/baselines/）；生产通路 off==R36 转正默认逐字节、on 与 proto a
+  # 逐字节一致（_r37/run_prod_matrix.sh → _r37/baselines/）。转正默认
+  # true。逐文档回退走 override
+  # {"tree": {"toc_materialize_misanchor_unanchor": false}}。
+  toc_materialize_misanchor_unanchor: true
