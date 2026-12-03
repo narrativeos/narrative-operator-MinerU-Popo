@@ -173,6 +173,14 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # 纯文本题头判覆盖时改按 LCS 底线（'续' ⊄ '11.4.5铝及铝合金连续挤压管'
     # 的片段覆盖）；wsn-in-other 方向（weihai 第三章节点后缀）不经底线不变。
     "tree.toc_materialize_coverage_numbered_strict": {"type": "bool"},
+    # R41-A 碎块并题：TOC 键的正文行在 raw 块流里碎成同页多条短块（数头
+    # '10.'+'8. 3 …'p603；章门 第/章/裸编号/题头 四块 p526 等）时，按编号值
+    # 序在框架页 raw 非 table 块上找唯一簇并合成站点，走 R30 门族落位。
+    "tree.toc_materialize_fragment_join": {"type": "bool"},
+    # R41-C raw 行回访：框架页 raw 非 table 块行首即完整键但从未进站
+    # （错页块不入树 p77/p1171，或 rest 以脚注号 '1)' 开头被 _inline_hit
+    # 拒收 p1168）时按该行回访建站点；rest 须为空或脚注形且其后非编号。
+    "tree.toc_materialize_rawline_revisit": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

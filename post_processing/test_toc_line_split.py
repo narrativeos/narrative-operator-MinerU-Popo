@@ -1772,6 +1772,123 @@ with use_pack(_ON30):
     check("on: x-chain entry vs fragment is byte-for-byte R39",
           _matches_tree(_FULL30, _F30, _chain(_FULL30), _chain(_F30)) is True)
 
+# ── 31. R41-A: raw fragment clusters join by number value ───────────
+# (77552 p603/p808: the TOC prints '10.8.3 …' but the body page keeps
+# the line in short same-page RAW blocks — the number fragment even
+# follows its title fragment in block order (p603) or inverts it
+# (p808), so the join runs in the chain's NUMBER order; every fragment
+# must print exactly once and the integer fragments keep the raw shape
+# ^\d+\.?$/, so the '1. 0' data fragments never count.)
+
+from get_json_tree.toc_line_split import _frag_chapter_join, _frag_numhead_join
+
+_ON31 = {"tree": dict(_ON19["tree"], toc_materialize_fragment_join=True)}
+_OFF31 = {"tree": dict(_ON19["tree"], toc_materialize_fragment_join=False)}
+
+
+def _l31(y, raw):
+    return (y, raw, _wsn(raw))
+
+
+_K31 = _wsn("10. 8. 3 铜中间合金锭")
+_P31 = "10.8.3 铜中间合金锭"
+
+with use_pack(_OFF31):
+    # Pure-shape checks over the helpers: the flag gates the SEAT (the
+    # byte-for-byte off path is the 8x5 production matrix in _r41), and
+    # the helpers never consult the fragment_join flag themselves.
+    _j = _frag_numhead_join(_P31, _K31,
+                            [_l31(0.5, "8. 3 铜中间合金锭"), _l31(0.3, "10.")])
+    check("number-head cluster joins in NUMBER order despite block order",
+          _j == (0.3, "10. 8. 3 铜中间合金锭"), _j)
+    check("data-shape fragments ('1. 0' class) never join",
+          _frag_numhead_join(_P31, _K31,
+                             [_l31(0.5, "8. 3 铜中间合金锭"),
+                              _l31(0.3, "1. 0")]) is None)
+    check("a doubled number fragment rejects the cluster",
+          _frag_numhead_join(_P31, _K31,
+                             [_l31(0.5, "8. 3 铜中间合金锭"), _l31(0.3, "10."),
+                              _l31(0.7, "10.")]) is None)
+    check("a doubled title fragment rejects the cluster",
+          _frag_numhead_join(_P31, _K31,
+                             [_l31(0.5, "8. 3 铜中间合金锭"),
+                              _l31(0.6, "8.3 铜中间合金锭"), _l31(0.3, "10.")]) is None)
+    check("chapter-form probes are not the number-head class",
+          _frag_numhead_join("第10章 铜及铜合金", _wsn("第10章 铜及铜合金"),
+                             [_l31(0.5, "8. 3 铜中间合金锭"), _l31(0.3, "10.")]) is None)
+
+    _CQ = "第10章 铜及铜合金"
+    _KCQ = _wsn(_CQ)
+    _cl31 = [_l31(0.1, "第"), _l31(0.2, "10"), _l31(0.25, "章"),
+             _l31(0.3, "铜及铜合金")]
+    check("chapter-door cluster joins the four fragments",
+          _frag_chapter_join(_CQ, _KCQ, _cl31)
+          == (0.1, "第10章 铜及铜合金"), _frag_chapter_join(_CQ, _KCQ, _cl31))
+    check("p816 shape: only the dotted '13.' never joins the bare-number slot",
+          _frag_chapter_join("第13章 金属化合物", _wsn("第13章 金属化合物"),
+                             [_l31(0.1, "第"), _l31(0.2, "13."), _l31(0.25, "章"),
+                              _l31(0.3, "金属化合物")]) is None)
+    check("a doubled title fragment rejects the chapter cluster",
+          _frag_chapter_join(_CQ, _KCQ, _cl31 + [_l31(0.4, "铜及铜合金")]) is None)
+
+# ── 32. R41-C: raw-line revisits over the frame pages' RAW blocks ───
+# (77552 p77/p1171: the page keeps the whole heading line in a raw block
+# that never entered the tree, so no site stream ever saw the key; p1168:
+# the line glues the footnote marker '1)' that _inline_hit refuses.  The
+# revisit takes a RAW non-table line that STARTS with the full key and
+# either equals it or glues a marker with a non-number after it; the
+# placed title cuts at the key end.  The 附录-form key stands in for the
+# corpus shapes: the wanted gate only ever holds heading-shaped keys.)
+
+_ON32 = {"tree": dict(_ON19["tree"], toc_materialize_rawline_revisit=True)}
+_OFF32 = {"tree": dict(_ON19["tree"], toc_materialize_rawline_revisit=False)}
+
+_L32 = "附录C 部分题目索引"
+
+
+def _run32(pack, content, type_="text", page=77):
+    t = tree(_bnode(page=2, y=0.05, type_="table"))
+    with use_pack(pack):
+        materialize_toc_lines_in_tree(
+            t, toc(entry(_L32, page=4, content_page=77, level=1)),
+            special_blocks=[_blk(content, page=page, y=0.3, type_=type_)])
+    return t
+
+
+# off: the revisit seat stays inert (flag-gated byte-for-byte)
+_t32 = _run32(_OFF32, _L32)
+check("off: whole-line raw revisit stays inert",
+      not split_nodes(_t32), titles(_t32))
+_t32 = _run32(_OFF32, _L32 + "1)注：示例")
+check("off: footnote-glued raw line stays inert",
+      not split_nodes(_t32), titles(_t32))
+
+# on: the whole-line shape lands at its raw y, title = the key
+_t32 = _run32(_ON32, _L32)
+_hits32 = split_nodes(_t32)
+check("on: whole-line raw revisit materializes at the raw line",
+      len(_hits32) == 1 and _hits32[0]["title"] == _L32
+      and _hits32[0]["location"][0]["page"] == 77, titles(_t32))
+
+# on: the footnote marker shape lands with the title cut at the key end
+_t32 = _run32(_ON32, _L32 + "1)注：示例")
+_hits32 = split_nodes(_t32)
+check("on: footnote-glued line lands with the title cut at the key end",
+      len(_hits32) == 1 and _hits32[0]["title"] == _L32, titles(_t32))
+
+# on: a number after the marker is the page-number class _inline_hit
+# guards (the p785 tie rejection class), not a footnote — no revisit
+_t32 = _run32(_ON32, _L32 + "1)358")
+check("on: numeric rest after the marker is not revisited",
+      not split_nodes(_t32), titles(_t32))
+
+# on: table-family blocks stay with the special pass — with the special
+# pass itself turned off, the revisit never touches a table block
+_t32 = _run32({"tree": dict(_ON32["tree"], toc_materialize_special_sites=False)},
+              _L32, type_="table")
+check("on: table blocks never ride the revisit",
+      not split_nodes(_t32), titles(_t32))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

@@ -866,6 +866,302 @@ def _special_multi_hits(line: str, wanted: dict) -> list[tuple[str, int, int]]:
     return []
 
 
+# ── R41-A/C: raw-block fragment clusters + raw-line revisits ───────────
+#
+# The TOC lists the full key but the body print arrives in the RAW block
+# list as several short same-page blocks: the number-head form ('10.'
+# text + '8. 3 铜中间合金锭' title, p603; '12.'/'7.'/'3 铸造镁合金锭'
+# p808 — the document order is inverted, so the join runs in the
+# chain's NUMBER order, never the block order) and the chapter-door form
+# ('第'/'章'/'10'/'铜及铜合金' on p526 and five more chapter pages; the
+# bare-number fragment takes the raw integer shape only, so p816's
+# '13.' — the 13.1 numbering fragment — is not the 第13章 number).
+# Mislabels also hide body prints: p77 (marked preface) and p1171
+# (marked toc) keep their whole heading line in a raw block that never
+# entered the tree, and p1168's appendix heading glues the footnote
+# marker '1)' that _inline_hit refuses as the listing page-number rest
+# class R24-A designed that guard for.  With
+# tree.toc_materialize_fragment_join / tree.toc_materialize_rawline_
+# revisit the frame pages' RAW non-table blocks are scanned for those
+# shapes and every hit becomes a synthetic site riding the R30 gate
+# family (hard frame-page gate, continuity by POSITION over in-tree
+# titles plus already-placed parts, the ekey tie gate, the place_into
+# descent).  Every cluster fragment must print exactly once on the page
+# and the integer fragments keep the raw shape ^\d+\.?$/, so the
+# '1. 0'/'0. 9' data fragments and the page_number/footer fragments
+# cannot match a numbering fragment; table-family blocks stay with the
+# special pass, so the e421 p785 tie rejection is untouched.
+# Both flags off: byte-for-byte R40.
+
+_FRAG_TYPES = frozenset({"text", "title"})
+_FRAG_INT = re.compile(r"^\d+\.?$")
+_FRAG_BARE = re.compile(r"^\d+$")
+_FRAG_FOOT = re.compile(r"^(?:\d+|[①-⑳])\)")
+_FRAG_CH_HEAD = re.compile(r"^第?([0-9]+)([章回节篇卷部])(.*)$")
+
+
+def _frag_numhead_join(probe: str, kw: str, lines: list) -> tuple | None:
+    """(min y, raw join) for the number-head cluster of dotted key ``kw``.
+
+    The chain's segments split after j head segments; the title fragment
+    is the line whose wsn is the tail digits plus the key title, and
+    each head segment must own exactly one integer fragment ('10.',
+    '9.', bare '12') on the page.  The join runs in segment order — the
+    p778/p808 block order is inverted and the p603 number fragment even
+    follows its title fragment in the block list.
+    """
+    chain = _chain(probe)
+    if chain[0] != "i" or len(chain) < 3:
+        return None
+    segs = [str(x) for x in chain[1:]]
+    digits = "".join(segs)
+    if not kw.startswith(digits):
+        return None
+    tail_w = kw[len(digits):]
+    for j in range(1, len(segs)):
+        hf_w = "".join(segs[j:]) + tail_w
+        hf = [ln for ln in lines if ln[2] == hf_w]
+        if len(hf) != 1:
+            continue
+        frags: list = []
+        for s in segs[:j]:
+            got = [ln for ln in lines
+                   if ln[2] == s and _FRAG_INT.match(re.sub(r"\s+", "", ln[1]))
+                   and ln is not hf[0]]
+            if len(got) != 1:
+                break
+            frags.append(got[0])
+        else:
+            raw_join = "".join(f[1].strip() for f in frags) + " " + hf[0][1].strip()
+            if _wsn(raw_join) == kw:
+                return min([f[0] for f in frags] + [hf[0][0]]), raw_join
+    return None
+
+
+def _frag_chapter_join(probe: str, kw: str, lines: list) -> tuple | None:
+    """(min y, raw join) for the 第/章/number/title chapter-door cluster."""
+    m = _FRAG_CH_HEAD.match(probe)
+    if not m or not m.group(3):
+        return None
+    num, mark, title_p = m.group(1), m.group(2), m.group(3)
+    has_di = probe.startswith("第")
+    di = [ln for ln in lines if ln[2] == "第"]
+    mk = [ln for ln in lines if ln[2] == mark]
+    numl = [ln for ln in lines
+            if ln[2] == num and _FRAG_BARE.match(re.sub(r"\s+", "", ln[1]))]
+    tl = [ln for ln in lines if ln[2] == _wsn(title_p)]
+    if len(mk) != 1 or len(numl) != 1 or len(tl) != 1 or (has_di and len(di) != 1):
+        return None
+    head = di[0][1].strip() if has_di else ""
+    raw_join = head + numl[0][1].strip() + mk[0][1].strip() + " " + tl[0][1].strip()
+    w = _wsn(raw_join)
+    if w != kw and not (get_rule("tree.toc_materialize_di_alias") and _strip_di(w) == kw):
+        return None
+    ys = [ln[0] for ln in ([di[0]] if has_di else []) + numl + mk + tl]
+    return min(ys), raw_join
+
+
+def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
+                                ekeys: dict | None, page_fix: bool,
+                                join_on: bool, revisit_on: bool) -> None:
+    """R41-A/C: materialize what the raw blocks print as fragments or glued lines.
+
+    Keys an in-tree title already covers are skipped first (the special
+    pass's own re-coverage guard, so keys the R23 scan just materialized
+    are never redone).  Then the frame pages' RAW non-table blocks are
+    scanned: the number-head and chapter clusters under ``join_on``, and
+    under ``revisit_on`` any line that STARTS with the full key and
+    either equals it (the mislabeled-page whole-line class) or glues a
+    footnote marker past the key end ('1)' / '①)' + a non-number rest).
+    The marker gates on the RAW tail: _normalize_title drops the ')',
+    so no wsn rest can ever print the marker shape.  Synthetic sites
+    then face the R30 gates in position order.
+    """
+    if not wanted:
+        return
+    inline = bool(get_rule("tree.toc_inline_title_split"))
+
+    def _cov(nodes: list) -> None:
+        for node in nodes:
+            raw_title = str(node.get("title", "") or "")
+            if raw_title:
+                twsn = _wsn(raw_title)
+                tchain = _chain(re.sub(r"\s+", "", raw_title))
+                for w in list(wanted):
+                    if inline and _title_split_hit(twsn, raw_title, wanted) == w:
+                        continue
+                    if _matches_tree(w, twsn, _chain(wanted[w][0]), tchain):
+                        del wanted[w]
+            _cov(node.get("children") or [])
+
+    _cov(tree.get("children") or [])
+    if not wanted:
+        return
+
+    frame: dict[int, list] = {}
+    for kw in wanted:
+        _probe, _lvl, toc_pages, body_pages = wanted[kw]
+        for p in (body_pages if page_fix else (toc_pages | body_pages)):
+            if isinstance(p, int):
+                frame.setdefault(p, [])
+    for e in blocks:
+        p = e.get("page")
+        if not isinstance(p, int) or p not in frame:
+            continue
+        if e.get("type") not in _FRAG_TYPES:
+            continue
+        y = (e.get("bbox") or [0, 0, 0, 0])[1]
+        for text, _t in _line_tokens(str(e.get("content", "") or "")):
+            line = _TAG.sub(" ", text).strip()
+            if line:
+                frame[p].append((y, line, _wsn(line)))
+
+    sites: list[tuple[tuple, int, str, str, int]] = []
+    for kw in list(wanted):
+        probe, level, toc_pages, body_pages = wanted[kw]
+        allowed = {p for p in (body_pages if page_fix else (toc_pages | body_pages))
+                   if isinstance(p, int)}
+        for p in sorted(allowed):
+            lines = frame.get(p) or []
+            if not lines:
+                continue
+            if join_on:
+                for hit in (_frag_numhead_join(probe, kw, lines),
+                            _frag_chapter_join(probe, kw, lines)):
+                    if hit is not None:
+                        sites.append(((p, hit[0]), p, kw, hit[1], level))
+            if revisit_on:
+                for y, line, w in lines:
+                    if not w.startswith(kw) or len(kw) < 3:
+                        continue
+                    cut = _cut_after_title(line, w, kw)
+                    if not cut:
+                        continue
+                    if len(w) > len(kw):
+                        # the marker gates on the RAW tail past the key:
+                        # _normalize_title drops the ')' so no wsn rest
+                        # can ever print the marker shape.
+                        tail = line[cut:].lstrip()
+                        fm = _FRAG_FOOT.match(tail)
+                        if not fm:
+                            continue
+                        after = tail[fm.end():].lstrip()
+                        if after[:1].isdigit() or ("①" <= after[:1] <= "⑳"):
+                            continue
+                    sites.append(((p, y), p, kw, line[:cut].strip(), level))
+
+    if not sites:
+        return
+
+    titles: list[tuple[tuple, tuple, dict]] = []
+
+    def _collect(node: dict) -> None:
+        own = _special_own_pos(node)
+        raw_title = str(node.get("title", "") or "")
+        if raw_title.strip() and own is not None:
+            titles.append((own, _chain(re.sub(r"\s+", "", raw_title)), node))
+        for c in node.get("children") or []:
+            _collect(c)
+
+    _collect(tree)
+    titles.sort(key=lambda x: x[:2])
+    # in-tree landing guard per page: place_into descends by SUBTREE
+    # minima, so the synthetic print must land before the earliest
+    # position inside the subtrees of the page's titled nodes, not mere-
+    # ly before their own sites (an R23 fragmented node's children sit
+    # earlier than the node itself, _r41 probe_fix: own-site clamping
+    # still dived into the fragment).  When some titled node's subtree
+    # reaches an EARLIER page, no position on this page lands before it,
+    # and every site on the page is dropped instead of swapped (e758
+    # class, _r41/DESIGN.md).
+    pmin: dict[int, float] = {}
+    pskip: set[int] = set()
+    for _pos_own, _c, _nd in titles:
+        _pp = _pos_own[0]
+        if _pp in pskip:
+            continue
+        _sm = _special_subtree_pos(_nd)
+        if _sm is None:
+            continue
+        if _sm[0] < _pp:
+            pskip.add(_pp)
+            continue
+        _cur = pmin.get(_pp)
+        if _cur is None or _sm[1] < _cur:
+            pmin[_pp] = _sm[1]
+    parent_of: dict[int, dict] = {}
+
+    def _pmap(node: dict) -> None:
+        for c in node.get("children") or []:
+            parent_of[id(c)] = node
+            _pmap(c)
+
+    _pmap(tree)
+
+    parts_pos: list[tuple[tuple, tuple]] = []
+    for pos_b, p, kw, title, level in sorted(sites, key=lambda s: (s[0], s[2])):
+        if kw not in wanted:
+            continue  # an earlier site already landed this key
+        if p in pskip:
+            # page unclandable: an earlier-page subtree min bars the part
+            # from ever landing before that node (e758 class).
+            if os.environ.get("R41_DEBUG"):
+                print("[R41 skip-]", kw, p, repr(title[:30]))
+            continue
+        lo = pmin.get(p)
+        if lo is not None and pos_b[1] >= lo:
+            pos_b = (p, lo - 1.0)
+        probe = wanted[kw][0]
+        last_chain: tuple | None = None
+        for tp, tc, _nd in titles:
+            if tp < pos_b:
+                last_chain = tc
+            else:
+                break
+        for pp, pc in parts_pos:
+            if pp < pos_b:
+                last_chain = pc
+            else:
+                break
+        cand_chain = _chain(probe)
+        if not _continues(cand_chain, last_chain):
+            if os.environ.get("R41_DEBUG"):
+                print("[R41 cont-]", kw, p, repr(title[:30]), "last=", last_chain)
+            continue
+        tie_reject = False
+        for tc, nd in ((t[1], t[2]) for t in titles if t[0] == pos_b):
+            if not (_successor(cand_chain, tc)
+                    and _tie_before_part(nd, pos_b, tree, parent_of)):
+                continue
+            if ekeys is not None:
+                inf = float("inf")
+                ek_cand = ekeys.get(kw, inf)
+                ek_n = ekeys.get(_wsn(str(nd.get("title", "") or "")), inf)
+                if ek_cand != inf and ek_n != inf and ek_cand < ek_n:
+                    continue  # R33-A ekey release, same rule the special pass uses
+            tie_reject = True
+            break
+        if tie_reject:
+            if os.environ.get("R41_DEBUG"):
+                print("[R41 tie-]", kw, p, repr(title[:30]))
+            continue
+        part = {
+            "title": re.sub(r"\s+", " ", title).strip(),
+            "content": "",
+            "level": level,
+            "type": "text",
+            "block_ids": [],
+            "children": [],
+            "location": [{"page": p, "bbox": [0, pos_b[1], 0, pos_b[1]]}],
+            "toc_line_split": True,
+        }
+        _special_place(tree, pos_b, part)
+        parts_pos.append((pos_b, cand_chain))
+        del wanted[kw]
+        if os.environ.get("R41_DEBUG"):
+            print("[R41 ins]", kw, p, level, repr(title[:40]), "last=", last_chain)
+
+
 def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
                               inline: bool, site: bool, page_fix: bool,
                               ekeys: dict | None = None, multihit: bool = False,
@@ -1033,6 +1329,13 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
     # on its own in a pack that turns R23/R24 off.
     special_on = r23_on and bool(special_blocks) \
         and bool(get_rule("tree.toc_materialize_special_sites"))
+    # R41-A/C ride the R23 machinery too, but scan the RAW blocks
+    # themselves, so they need the block list rather than the
+    # special-sites switch (the list IS the build's in-place blocks).
+    frag_join = r23_on and bool(special_blocks) \
+        and bool(get_rule("tree.toc_materialize_fragment_join"))
+    frag_revisit = r23_on and bool(special_blocks) \
+        and bool(get_rule("tree.toc_materialize_rawline_revisit"))
     if not r23_on:
         return tree
     if not toc_data:
@@ -1198,13 +1501,20 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
         node.setdefault("children", [])
         node["children"][0:0] = replacements
     ekeys = None
-    if special_on and get_rule("tree.toc_materialize_special_tie"):
+    if (special_on or frag_join or frag_revisit) \
+            and get_rule("tree.toc_materialize_special_tie"):
         ekeys = {}
         for i, entry in enumerate(entries):
             ekeys.setdefault(_wsn(str(entry.get("title", "") or "")), i)
     multihit = special_on and bool(get_rule("tree.toc_materialize_special_multihit"))
     # R36-A: full-key mid-line scan inside special blocks (deep dotted keys).
     midcell = special_on and bool(get_rule("tree.toc_materialize_special_midcell"))
+    # R41-A/C: raw-block fragment clusters and raw-line revisits land
+    # here, after the R23 scan's in-place splits and before the special
+    # blocks re-enter the gates (_r41/DESIGN.md).
+    if frag_join or frag_revisit:
+        _materialize_fragment_sites(tree, wanted, special_blocks, ekeys, page_fix,
+                                    frag_join, frag_revisit)
     if special_on:
         _materialize_special_sites(tree, wanted, special_blocks, book_counts,
                                    inline, site, page_fix, ekeys, multihit, midcell)

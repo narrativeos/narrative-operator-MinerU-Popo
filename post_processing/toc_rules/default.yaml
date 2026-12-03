@@ -472,3 +472,24 @@ tree:
   # 回退走 override
   # {"tree": {"toc_materialize_coverage_numbered_strict": false}}。
   toc_materialize_coverage_numbered_strict: true
+  # R41-A 碎块并题（fragment join）：TOC 打印的点分键的正文行在 raw 块流
+  # 里碎成同页多条短块：数头形（'10.' + '8. 3 铜中间合金锭' p603 等，块序
+  # 乱→按编号值序 join；编号碎块 raw 形 ^\d+\.?$ 排除 '1. 0'/'0. 9' 数据
+  # 形；题头块 wsn==尾段+题头且页内唯一）与章门形（第/章/裸编号/题头四
+  # 块，裸编号 raw 形 ^\d+$，p816 '13'/'13.' 只取裸形）。页∈body_pages +
+  # 站点缺位（wanted 成员含 _cov 复覆盖）时合成站点走 R30 门族落位。
+  # 消融收齐：_r41/proto_a.py → _r41/abl_final2.log（77552 gained
+  # [490,759] 属 tie 对调类挂 R42；7 守卫 byte-clean）。默认 false（inert）。
+  # 逐文档启用走 override {"tree": {"toc_materialize_fragment_join": true}}。
+  toc_materialize_fragment_join: false
+  # （R41-B 覆盖片段严格化已裁决移除：77552 消融 B 单独 byte-clean 为平，
+  # ABC 里 B 抵消 A 的恢复（e146/e358），无独立收益。见 _r41/DESIGN.md。）
+  # R41-C raw 行回访（rawline revisit）：框架页 raw 非 table 块行首即完整
+  # 键但从未进 wanted 站点流：错页块不入树（p77 序言 e87、p1171 e797）或
+  # 键尾后的 RAW 行尾以脚注号开头被 _inline_hit 拒收（'1)' p1168 e795）。
+  # 整行=键（wsn rest 空）或 RAW 行尾起首 ^(\d+|[①-⑳])\) 且其后非编号才
+  # 回访（标记须门在 raw 上：wsn 剥 ')'，脚注形在 wsn 里永不可见）；title
+  # 切到键尾；table 块不扫（e421 p785 tie 拒判形不变）。默认 false
+  # （inert）。逐文档启用走 override
+  # {"tree": {"toc_materialize_rawline_revisit": true}}。
+  toc_materialize_rawline_revisit: false
