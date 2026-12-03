@@ -1919,6 +1919,72 @@ check("R42-A: raw and normalized titles live side by side",
 check("R42-A: empty entries yield an empty manifest",
       _bm33([]) == ([], {}))
 
+# ── 34. R42-A stage 2: the materialize families update the manifest ───
+# (the identity bookkeeping lands with the two consumption families:
+# a coverage delete writes covered on its record, a landed part writes
+# materialized with its via and the placed node_ref — the half the R41
+# ekey gate never had.  No behaviour rides on it yet.)
+
+from get_json_tree.toc_line_split import (_materialize_fragment_sites as _frag34,
+                                          _materialize_special_sites as _spec34,
+                                          _target_entries as _tgt34)
+
+_K34 = "7.2.1 熔断器的额定电流"
+_E34 = entry(_K34, page=4, content_page=9, level=3)
+_OWN34 = _wsn(_K34)
+
+# special pass: an in-tree title covering the line writes covered
+_w34 = _tgt34([_E34])
+_m34, _o34 = _bm33([_E34])
+_spec34(tree(node(title=_K34, level=3, page=9)), _w34,
+        [_blk("无关的表格内容", page=9)], {}, False, False, False,
+        manifest=_m34, wowner=_o34)
+check("R42-A: the special coverage delete writes covered on its record",
+      not _w34 and _m34[_o34[_OWN34]]["state"] == "covered"
+      and _m34[_o34[_OWN34]]["node_ref"] is None, _m34[_o34[_OWN34]])
+
+# special pass: a landed part writes materialized, via=special, node_ref
+_w34 = _tgt34([_E34])
+_m34, _o34 = _bm33([_E34])
+_t34 = tree(node(content="引言。", page=9))
+_spec34(_t34, _w34, [_blk(_K34, page=9, y=0.3)], {}, False, False, False,
+        manifest=_m34, wowner=_o34)
+check("R42-A: the special landing writes materialized with node_ref",
+      not _w34 and _m34[_o34[_OWN34]]["state"] == "materialized"
+      and _m34[_o34[_OWN34]]["via"] == "special"
+      and len(split_nodes(_t34)) == 1
+      and _m34[_o34[_OWN34]]["node_ref"] is split_nodes(_t34)[0], _m34[_o34[_OWN34]])
+
+# fragment pass: the re-coverage delete writes covered
+_w34 = _tgt34([_E34])
+_m34, _o34 = _bm33([_E34])
+_frag34(tree(node(title=_K34, level=3, page=9)), _w34, [], None, False,
+        False, True, manifest=_m34, wowner=_o34)
+check("R42-A: the fragment re-coverage delete writes covered",
+      not _w34 and _m34[_o34[_OWN34]]["state"] == "covered", _m34[_o34[_OWN34]])
+
+# fragment pass: a revisited raw line lands with via=frag and node_ref
+_w34 = _tgt34([_E34])
+_m34, _o34 = _bm33([_E34])
+_t34 = tree(node(content="前言。", page=9))
+_frag34(_t34, _w34, [_blk(_K34, page=9, y=0.3, type_="text")], None, False,
+        False, True, manifest=_m34, wowner=_o34)
+check("R42-A: the fragment landing writes materialized with node_ref",
+      not _w34 and _m34[_o34[_OWN34]]["state"] == "materialized"
+      and _m34[_o34[_OWN34]]["via"] == "frag"
+      and len(split_nodes(_t34)) == 1
+      and _m34[_o34[_OWN34]]["node_ref"] is split_nodes(_t34)[0], _m34[_o34[_OWN34]])
+
+# the marking stays inert without the pair: direct callers with no
+# manifest behave byte-for-byte as before
+_w34 = _tgt34([_E34])
+_t34 = tree(node(content="引言。", page=9))
+_b34 = _dump(_t34)
+_spec34(_t34, _w34, [_blk(_K34, page=9, y=0.3)], {}, False, False, False)
+check("R42-A: no manifest argument leaves the pass unchanged",
+      not _w34 and len(split_nodes(_t34)) == 1
+      and _dump(_t34) != _b34, titles(_t34))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

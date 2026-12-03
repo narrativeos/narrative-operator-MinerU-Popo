@@ -1015,7 +1015,9 @@ def _frag_chapter_join(probe: str, kw: str, lines: list) -> tuple | None:
 
 def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
                                 ekeys: dict | None, page_fix: bool,
-                                join_on: bool, revisit_on: bool) -> None:
+                                join_on: bool, revisit_on: bool,
+                                manifest: list | None = None,
+                                wowner: dict | None = None) -> None:
     """R41-A/C: materialize what the raw blocks print as fragments or glued lines.
 
     Keys an in-tree title already covers are skipped first (the special
@@ -1028,6 +1030,11 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
     The marker gates on the RAW tail: _normalize_title drops the ')',
     so no wsn rest can ever print the marker shape.  Synthetic sites
     then face the R30 gates in position order.
+
+    R42-A stage 2: with the manifest/wowner pair the coverage deletes
+    mark their records covered and every landed part marks its record
+    materialized with ``via``/``node_ref`` (which listing line the node
+    came from).  No rule reads the manifest yet; the marking is inert.
     """
     if not wanted:
         return
@@ -1044,6 +1051,10 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
                         continue
                     if _matches_tree(w, twsn, _chain(wanted[w][0]), tchain):
                         del wanted[w]
+                        if manifest is not None:
+                            _oid = wowner.get(w)
+                            if _oid is not None:
+                                manifest[_oid]["state"] = "covered"
             _cov(node.get("children") or [])
 
     _cov(tree.get("children") or [])
@@ -1210,6 +1221,13 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
         _special_place(tree, pos_b, part)
         parts_pos.append((pos_b, cand_chain))
         del wanted[kw]
+        if manifest is not None:
+            _oid = wowner.get(kw)
+            if _oid is not None:
+                _rec = manifest[_oid]
+                _rec["state"] = "materialized"
+                _rec["via"] = "frag"
+                _rec["node_ref"] = part
         if os.environ.get("R41_DEBUG"):
             print("[R41 ins]", kw, p, level, repr(title[:40]), "last=", last_chain)
 
@@ -1217,7 +1235,9 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
 def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_counts: dict,
                               inline: bool, site: bool, page_fix: bool,
                               ekeys: dict | None = None, multihit: bool = False,
-                              midcell: bool = False) -> None:
+                              midcell: bool = False,
+                              manifest: list | None = None,
+                              wowner: dict | None = None) -> None:
     """R30-A: materialize the entries special blocks print, in document order.
 
     The build's own in-place block list is scanned: table-family blocks
@@ -1238,6 +1258,10 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
     order, so the insertion cannot strand a row out of order (the p76
     4.2.26-before-4.2.27 shape R30 had to reject).  Without ekeys, or
     when N has no TOC entry, the R30 rejection stands.
+
+    R42-A stage 2: like the fragment pass, the coverage deletes and the
+    landings mark the manifest records (covered / materialized with
+    ``via='special'`` and the placed ``node_ref``); inert until R42-B.
     """
     special = [e for e in blocks
                if e.get("type") in _SPECIAL_TYPES
@@ -1258,6 +1282,10 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
                         continue
                     if _matches_tree(w, twsn, _chain(wanted[w][0]), tchain):
                         del wanted[w]
+                        if manifest is not None:
+                            _oid = wowner.get(w)
+                            if _oid is not None:
+                                manifest[_oid]["state"] = "covered"
             _cov(node.get("children", []) or [])
 
     _cov(tree.get("children", []) or [])
@@ -1363,6 +1391,13 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
                 prev_part = part
                 parts_pos.append((pos_b, cand_chain))
                 del wanted[kw]
+                if manifest is not None:
+                    _oid = wowner.get(kw)
+                    if _oid is not None:
+                        _rec = manifest[_oid]
+                        _rec["state"] = "materialized"
+                        _rec["via"] = "special"
+                        _rec["node_ref"] = part
                 if os.environ.get("R23_DEBUG"):
                     print("[R30 ins]", kw, pos_b, part["level"], repr(title[:40]), "last=", last_chain)
 
@@ -1437,9 +1472,10 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
         return tree
-    # R42-A: occurrence identity for the printed listing lines.  The
-    # manifest/wowner pair is inert in this phase: nothing consumes it
-    # yet (the R42-B order gate reads owner/node_ref; the dual-track
+    # R42-A: occurrence identity for the printed TOC listing lines.  The
+    # manifest/wowner pair is inert: the frag/special families mark it
+    # (covered/materialized with via/node_ref), nothing consumes it yet
+    # (the R42-B order gate reads owner/node_ref; the dual-track
     # consumers keep the wsn→tuple wanted shape).
     manifest, wowner = _build_manifest(entries)
     if os.environ.get("R42_DEBUG"):
@@ -1578,10 +1614,11 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
     # blocks re-enter the gates (_r41/DESIGN.md).
     if frag_join or frag_revisit:
         _materialize_fragment_sites(tree, wanted, special_blocks, ekeys, page_fix,
-                                    frag_join, frag_revisit)
+                                    frag_join, frag_revisit, manifest, wowner)
     if special_on:
         _materialize_special_sites(tree, wanted, special_blocks, book_counts,
-                                   inline, site, page_fix, ekeys, multihit, midcell)
+                                   inline, site, page_fix, ekeys, multihit, midcell,
+                                   manifest, wowner)
     if get_rule("tree.toc_materialize_page_order"):
         _sort_materialized_by_page(tree)
     # R39-A: frame rows printed the page before a chapter head ride that page
