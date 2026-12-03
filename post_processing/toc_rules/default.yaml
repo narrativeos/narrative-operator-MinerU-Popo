@@ -493,3 +493,16 @@ tree:
   # （inert）。逐文档启用走 override
   # {"tree": {"toc_materialize_rawline_revisit": true}}。
   toc_materialize_rawline_revisit: false
+  # R42-B 物化落位条目身份门（entry identity gate）：tie 释放裁决从
+  # R33-A 的 ekey 文本→首现行反查切换为 occurrence-unique 的 manifest
+  # 条目身份（候选侧 wowner[kw]，in-tree 侧 node_ref/anchored 反查，
+  # 禁文本反查：R41 ekey 轮误拒 e358/e419/e441/e502，_r41/abl_ekey.log）。
+  # 消融中证伪并删除了全局 cand<last 单调序门：清单行号只在单个清单区
+  # 内是文档序代理，77552 manifest 是双区（主清单区 0-643 + 前置一览表/
+  # 回填区 644+，第10章=701 晚于它的 10.4=257），跨区判序必然反转假拒
+  # （iter1-4 取证，_r42/DESIGN.md R42-B 落地记）。tie 对调残余
+  # （e490/e759/e796）需按位置而非行序给 R23 落位补身份，挂账 R42-C。
+  # 默认 false（inert；true 在 8 案例 × 5 模式 missing 集零变化）。
+  # 逐文档启用走 override
+  # {"tree": {"toc_materialize_entry_order_gate": true}}。
+  toc_materialize_entry_order_gate: false

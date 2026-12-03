@@ -181,6 +181,11 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # （错页块不入树 p77/p1171，或 rest 以脚注号 '1)' 开头被 _inline_hit
     # 拒收 p1168）时按该行回访建站点；rest 须为空或脚注形且其后非编号。
     "tree.toc_materialize_rawline_revisit": {"type": "bool"},
+    # R42-B 物化落位条目身份门：tie 释放裁决从 ekey 文本反查切换为
+    # manifest 条目身份（wowner entry_id + node_ref/anchored 反查）；
+    # 无全局 cand<last 序门——清单行号跨清单区不可比（77552 双区取证，
+    # _r42/DESIGN.md），e490/e759/e796 类挂账 R42-C。
+    "tree.toc_materialize_entry_order_gate": {"type": "bool"},
 }
 
 _DEFAULT: dict[str, Any] | None = None

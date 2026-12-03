@@ -1936,12 +1936,13 @@ _OWN34 = _wsn(_K34)
 # special pass: an in-tree title covering the line writes covered
 _w34 = _tgt34([_E34])
 _m34, _o34 = _bm33([_E34])
-_spec34(tree(node(title=_K34, level=3, page=9)), _w34,
+_n34 = node(title=_K34, level=3, page=9)
+_spec34(tree(_n34), _w34,
         [_blk("无关的表格内容", page=9)], {}, False, False, False,
         manifest=_m34, wowner=_o34)
 check("R42-A: the special coverage delete writes covered on its record",
       not _w34 and _m34[_o34[_OWN34]]["state"] == "covered"
-      and _m34[_o34[_OWN34]]["node_ref"] is None, _m34[_o34[_OWN34]])
+      and _m34[_o34[_OWN34]]["node_ref"] is _n34, _m34[_o34[_OWN34]])
 
 # special pass: a landed part writes materialized, via=special, node_ref
 _w34 = _tgt34([_E34])
@@ -1958,10 +1959,12 @@ check("R42-A: the special landing writes materialized with node_ref",
 # fragment pass: the re-coverage delete writes covered
 _w34 = _tgt34([_E34])
 _m34, _o34 = _bm33([_E34])
-_frag34(tree(node(title=_K34, level=3, page=9)), _w34, [], None, False,
+_n34b = node(title=_K34, level=3, page=9)
+_frag34(tree(_n34b), _w34, [], None, False,
         False, True, manifest=_m34, wowner=_o34)
 check("R42-A: the fragment re-coverage delete writes covered",
-      not _w34 and _m34[_o34[_OWN34]]["state"] == "covered", _m34[_o34[_OWN34]])
+      not _w34 and _m34[_o34[_OWN34]]["state"] == "covered"
+      and _m34[_o34[_OWN34]]["node_ref"] is _n34b, _m34[_o34[_OWN34]])
 
 # fragment pass: a revisited raw line lands with via=frag and node_ref
 _w34 = _tgt34([_E34])
@@ -1984,6 +1987,80 @@ _spec34(_t34, _w34, [_blk(_K34, page=9, y=0.3)], {}, False, False, False)
 check("R42-A: no manifest argument leaves the pass unchanged",
       not _w34 and len(split_nodes(_t34)) == 1
       and _dump(_t34) != _b34, titles(_t34))
+
+# ── 35. R42-B: entry identity on the materialize landings ───────────
+# (identity = the listing row (entry_id), never a text lookup; the
+# global cand<last order gate is GONE — the 77552 manifest is two
+# listing zones (main rows 0-643, appended front-table/backfill rows
+# 644+), so listing index is not document order across zones and a
+# cand<last rejection false-fires on true mid-listing rows (iter4
+# forensics, _r42/DESIGN.md).  The e490 cross-zone tie-swap shape is
+# deferred to R42-C's position-aware site-pass identity.)
+
+
+_C15_35 = "第 15 章 铜及铜合金"
+_S144_35 = "14.4.4 变形铜合金"
+# listing order: 第15章 first, 14.4.4 backfilled later (the e490 class)
+_ENTS35 = [entry(_C15_35, page=4, content_page=9, level=1),
+           entry(_S144_35, page=4, content_page=8, level=3)]
+_OWN15_35 = _wsn(_C15_35)
+
+# fragment pass: in-tree 14.4.4 (row 1) stands at p8 before the p9 site
+# of the 第15章 part (row 0): NO order gate fires in either mode — the
+# earlier-row in-tree title is a different position, not a tie, and the
+# row-index comparison across listing zones is unsound (the e490 class
+# is R42-C's, not a gate-off/on difference).
+for _gate35 in (True, False):
+    _w35 = _tgt34(_ENTS35)
+    _m35, _o35 = _bm33(_ENTS35)
+    _t35 = tree(node(title=_S144_35, level=3, page=8))
+    _frag34(_t35, _w35, [_blk(_C15_35, page=9, y=0.3, type_="text")],
+            None, False, False, True, manifest=_m35, wowner=_o35,
+            gate=_gate35)
+    check(f"gate={_gate35}: the in-tree earlier-row site lands "
+          "(no global ord gate)",
+          len(split_nodes(_t35)) == 1
+          and _m35[_o35[_OWN15_35]]["state"] == "materialized",
+          (_m35[_o35[_OWN15_35]], titles(_t35)))
+
+# fragment pass: the special stream's future sites are NOT a last side
+# (77552 forensics: front-table garbage self-validated continuity in the
+# sched stream and false-rejected the true early rows at p156 — the
+# sched side is removed; rows the special pass will print reach the
+# gate only as in-tree identities, R42-C's site-pass instrumentation).
+# The p9 candidate lands in BOTH modes; the p8 special-stream row stays
+# wanted for its own pass.
+for _gate35 in (True, False):
+    _w35 = _tgt34(_ENTS35)
+    _m35, _o35 = _bm33(_ENTS35)
+    _t35 = tree(node(content="前言。", page=9))
+    _blocks35 = [_blk(_C15_35, page=9, y=0.3, type_="text"),
+                 _blk(_S144_35, page=8, y=0.2)]
+    _frag34(_t35, _w35, _blocks35, None, False, False, True,
+            manifest=_m35, wowner=_o35, gate=_gate35)
+    check(f"gate={_gate35}: the special-stream p8 site never bars the "
+          "earlier-row p9 candidate",
+          len(split_nodes(_t35)) == 1
+          and _m35[_o35[_OWN15_35]]["state"] == "materialized"
+          and _m35[1]["state"] == "wanted",
+          (_m35[_o35[_OWN15_35]], _m35[1], titles(_t35)))
+
+# special pass: NO order gate of its own (77552 forensics: the last side
+# would ride the pass's own mis-landed parts and reject the true rows
+# after the mis-landing site — p61 poisoning the p71-1014 region).  The
+# landing against an earlier-row tree title stands in BOTH modes; the
+# gate only switches this pass's tie side to the manifest identity.
+for _gate35, _want35 in ((True, 1), (False, 1)):
+    _w35 = _tgt34(_ENTS35)
+    _m35, _o35 = _bm33(_ENTS35)
+    _t35 = tree(node(title=_S144_35, level=3, page=5))
+    _spec34(_t35, _w35, [_blk(_C15_35, page=9, y=0.2)], {}, False, False,
+            False, None, manifest=_m35, wowner=_o35, gate=_gate35)
+    check(f"gate={_gate35}: the special landing against an earlier-row "
+          + "tree title is never order-rejected",
+          len(split_nodes(_t35)) == _want35
+          and _m35[_o35[_OWN15_35]]["state"] == "materialized",
+          (_m35[_o35[_OWN15_35]], titles(_t35)))
 
 print(f"\n{PASS} passed, {FAIL} failed")
 
