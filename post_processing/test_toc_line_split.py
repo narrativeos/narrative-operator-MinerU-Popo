@@ -1889,6 +1889,36 @@ _t32 = _run32({"tree": dict(_ON32["tree"], toc_materialize_special_sites=False)}
 check("on: table blocks never ride the revisit",
       not split_nodes(_t32), titles(_t32))
 
+# ── 33. R42-A: occurrence-unique manifest identity ───────────────────
+# (identity is the listing LINE, not the normalized text: a reprinted
+# heading must land as wanted_dup with its owner line recorded, raw and
+# normalized titles side by side; anchored/synthesized/skipped_shape
+# follow the exact _target_entries filter order.)
+
+from get_json_tree.toc_line_split import _build_manifest as _bm33
+
+_ENTS33 = [
+    {"title": "第1章 总则"},
+    {"title": "第1章 总则"},
+    {"title": "x"},
+    {"title": "第2章 分则", "node_ids": ["N1"]},
+    {"title": "附录A", "source": "added"},
+]
+_MAN33, _OWN33 = _bm33(_ENTS33)
+check("R42-A: manifest classifies per the _target_entries filter order",
+      [_r["state"] for _r in _MAN33]
+      == ["wanted", "wanted_dup", "skipped_shape", "anchored", "synthesized"],
+      [(_r["entry_id"], _r["state"]) for _r in _MAN33])
+check("R42-A: the lost setdefault race keeps its owner line",
+      _MAN33[1]["state"] == "wanted_dup" and _MAN33[1]["owner"] == 0
+      and _OWN33 == {_wsn("第1章 总则"): 0}, _MAN33[1])
+check("R42-A: raw and normalized titles live side by side",
+      _MAN33[0]["raw_title"] == "第1章 总则"
+      and _MAN33[0]["title_wsn"] == _wsn("第1章 总则")
+      and _MAN33[0]["probe"] == "第1章总则", _MAN33[0])
+check("R42-A: empty entries yield an empty manifest",
+      _bm33([]) == ([], {}))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 

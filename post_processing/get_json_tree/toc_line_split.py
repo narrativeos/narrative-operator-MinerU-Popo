@@ -470,6 +470,58 @@ def _target_entries(entries: list[dict], offset: int | None = None) -> dict[str,
     return wanted
 
 
+def _build_manifest(entries: list[dict]) -> tuple[list[dict], dict[str, int]]:
+    """R42-A: occurrence-unique manifest of the printed TOC listing.
+
+    Identity is the listing line itself (``entry_id`` = position in
+    ``entries``, which is also the gold order); the R41 ekey gate died
+    because the only identity the pipeline threaded was the normalized
+    title text, and a reprinted heading collapses two occurrences into
+    one slot (``_target_entries`` setdefault, ``ekeys`` setdefault).
+    Each record carries the raw and the normalized title side by side;
+    ``state`` mirrors the wanted pipeline (synthesized / anchored /
+    skipped_shape / wanted / wanted_dup; covered lands later), and
+    ``owner`` points at the listing line that backs a wanted slot
+    (``wanted_dup`` = a reprinted line that lost the setdefault race).
+    The wsn→tuple ``wanted`` stays the consumption shape for the
+    not-yet-migrated families (_r42/DESIGN.md dual track); ``wowner``
+    is the slot→entry_id map that carries the identity through every
+    text-keyed lookup.  Pure scan: no behavior, byte-for-byte inert.
+    """
+    manifest: list[dict] = []
+    wowner: dict[str, int] = {}
+    for i, entry in enumerate(entries or []):
+        raw_title = str(entry.get("title", "") or "")
+        probe = re.sub(r"\s+", "", raw_title)
+        wsn = _wsn(raw_title)
+        rec: dict = {
+            "schema": 1,
+            "entry_id": i,
+            "state": "wanted",
+            "raw_title": raw_title,
+            "title_wsn": wsn,
+            "probe": probe,
+            "owner": i,
+            "via": None,
+            "node_ref": None,
+        }
+        if entry.get("source", "original") != "original":
+            rec["state"] = "synthesized"
+        elif entry.get("node_ids"):
+            rec["state"] = "anchored"
+        elif (not wsn or len(probe) < _MIN_TITLE_CHARS
+              or not _HEADING_SHAPE.match(probe)):
+            # the shape filter _target_entries applies to wanted slots
+            rec["state"] = "skipped_shape"
+        elif wsn in wowner:
+            rec["state"] = "wanted_dup"
+            rec["owner"] = wowner[wsn]
+        else:
+            wowner[wsn] = i
+        manifest.append(rec)
+    return manifest, wowner
+
+
 def _site_cut(text: str, w: str, wanted: dict | set) -> tuple[str, int, int]:
     """R25-A: (key, raw start, raw end) for a mid-line / relaxed-guard hit.
 
@@ -1385,6 +1437,15 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
     wanted = _target_entries(entries, _body_page_offset(entries) if page_fix else None)
     if not wanted or not tree:
         return tree
+    # R42-A: occurrence identity for the printed listing lines.  The
+    # manifest/wowner pair is inert in this phase: nothing consumes it
+    # yet (the R42-B order gate reads owner/node_ref; the dual-track
+    # consumers keep the wsn→tuple wanted shape).
+    manifest, wowner = _build_manifest(entries)
+    if os.environ.get("R42_DEBUG"):
+        print("[R42 manifest]", len(manifest),
+              sum(1 for _r in manifest if _r["state"] == "wanted"),
+              sum(1 for _r in manifest if _r["state"] == "wanted_dup"), flush=True)
 
     if page_fix:
         cluster = _cluster_toc_pages(tree, wanted)
@@ -1410,6 +1471,9 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
                 continue
             if _matches_tree(wsn, twsn, _chain(wanted[wsn][0]), tchain):
                 del wanted[wsn]
+                _oid = wowner.get(wsn)
+                if _oid is not None:
+                    manifest[_oid]["state"] = "covered"
     if not wanted:
         return tree
 
