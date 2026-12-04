@@ -977,12 +977,20 @@ check("on: in-tree coverage skips an already-titled entry", _dump(_t) == _before
 
 # on: scan filter — plain text blocks and toc-page tables never ride
 # the special pass
+# (R42-E: the R41-A/C flags now default true; this pair tests ONLY the
+# special-pass scan filter, so pin the R41 seats closed — R41-C's raw
+# revisit legitimately fires on a text-typed frame-page line whose head
+# is the full key, the e797 shape; §31/§32 own that behavior.)
+_ON19_41OFF = {"tree": dict(_ON19["tree"],
+                             toc_materialize_fragment_join=False,
+                             toc_materialize_rawline_revisit=False,
+                             toc_materialize_entry_order_gate=False)}
 _t = tree(_bnode(page=2, y=0.2))
 _before = _dump(_t)
-_run19(_t, [_blk(_B26, type_="text")], _ON19)
+_run19(_t, [_blk(_B26, type_="text")], _ON19_41OFF)
 check("on: text-typed blocks are out of the special scan", _dump(_t) == _before,
       _dump(_t))
-_run19(_t, [_blk(_B26, page_type="toc")], _ON19)
+_run19(_t, [_blk(_B26, page_type="toc")], _ON19_41OFF)
 check("on: toc-page tables are out of the special scan", _dump(_t) == _before,
       _dump(_t))
 

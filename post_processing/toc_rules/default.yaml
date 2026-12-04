@@ -479,9 +479,11 @@ tree:
   # 块，裸编号 raw 形 ^\d+$，p816 '13'/'13.' 只取裸形）。页∈body_pages +
   # 站点缺位（wanted 成员含 _cov 复覆盖）时合成站点走 R30 门族落位。
   # 消融收齐：_r41/proto_a.py → _r41/abl_final2.log（77552 gained
-  # [490,759] 属 tie 对调类挂 R42；7 守卫 byte-clean）。默认 false（inert）。
-  # 逐文档启用走 override {"tree": {"toc_materialize_fragment_join": true}}。
-  toc_materialize_fragment_join: false
+  # [490,759] 属 tie 对调类，R42-D 已按结构性不可恢复关闭；7 守卫 byte-clean）。
+  # R42-E 转正：默认 true（生产矩阵 _r42/prod_matrix.log 32 切面
+  # gained=[] lost=[]，与消融坐席逐切面同分）。
+  # 逐文档关闭走 override {"tree": {"toc_materialize_fragment_join": false}}。
+  toc_materialize_fragment_join: true
   # （R41-B 覆盖片段严格化已裁决移除：77552 消融 B 单独 byte-clean 为平，
   # ABC 里 B 抵消 A 的恢复（e146/e358），无独立收益。见 _r41/DESIGN.md。）
   # R41-C raw 行回访（rawline revisit）：框架页 raw 非 table 块行首即完整
@@ -489,10 +491,11 @@ tree:
   # 键尾后的 RAW 行尾以脚注号开头被 _inline_hit 拒收（'1)' p1168 e795）。
   # 整行=键（wsn rest 空）或 RAW 行尾起首 ^(\d+|[①-⑳])\) 且其后非编号才
   # 回访（标记须门在 raw 上：wsn 剥 ')'，脚注形在 wsn 里永不可见）；title
-  # 切到键尾；table 块不扫（e421 p785 tie 拒判形不变）。默认 false
-  # （inert）。逐文档启用走 override
-  # {"tree": {"toc_materialize_rawline_revisit": true}}。
-  toc_materialize_rawline_revisit: false
+  # 切到键尾；table 块不扫（e421 p785 tie 拒判形不变）。R42-E 转正：
+  # 默认 true（生产矩阵同上）。
+  # 逐文档关闭走 override
+  # {"tree": {"toc_materialize_rawline_revisit": false}}。
+  toc_materialize_rawline_revisit: true
   # R42-B 物化落位条目身份门（entry identity gate）：tie 释放裁决从
   # R33-A 的 ekey 文本→首现行反查切换为 occurrence-unique 的 manifest
   # 条目身份（候选侧 wowner[kw]，in-tree 侧 node_ref/anchored 反查，
@@ -501,8 +504,10 @@ tree:
   # 内是文档序代理，77552 manifest 是双区（主清单区 0-643 + 前置一览表/
   # 回填区 644+，第10章=701 晚于它的 10.4=257），跨区判序必然反转假拒
   # （iter1-4 取证，_r42/DESIGN.md R42-B 落地记）。tie 对调残余
-  # （e490/e759/e796）需按位置而非行序给 R23 落位补身份，挂账 R42-C。
-  # 默认 false（inert；true 在 8 案例 × 5 模式 missing 集零变化）。
-  # 逐文档启用走 override
-  # {"tree": {"toc_materialize_entry_order_gate": true}}。
-  toc_materialize_entry_order_gate: false
+  # （e490/e759/e796）gold 自身相邻序与文档位置序倒置，LCS 二选一
+  # 结构性不可恢复，R42-D 已诚实关闭（_r42/DESIGN.md）。
+  # R42-E 转正：默认 true（8 案例 × 5 模式 missing 集零变化，本门在
+  # 现有语料上为 tie 裁决切换，无额外拦截）。
+  # 逐文档关闭走 override
+  # {"tree": {"toc_materialize_entry_order_gate": false}}。
+  toc_materialize_entry_order_gate: true

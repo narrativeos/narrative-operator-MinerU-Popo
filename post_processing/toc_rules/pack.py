@@ -184,7 +184,8 @@ RULE_SCHEMA: dict[str, dict[str, Any]] = {
     # R42-B 物化落位条目身份门：tie 释放裁决从 ekey 文本反查切换为
     # manifest 条目身份（wowner entry_id + node_ref/anchored 反查）；
     # 无全局 cand<last 序门——清单行号跨清单区不可比（77552 双区取证，
-    # _r42/DESIGN.md），e490/e759/e796 类挂账 R42-C。
+    # _r42/DESIGN.md），e490/e759/e796 类 tie 残余 LCS 结构性不可恢复，
+    # R42-D 已关闭。
     "tree.toc_materialize_entry_order_gate": {"type": "bool"},
 }
 
