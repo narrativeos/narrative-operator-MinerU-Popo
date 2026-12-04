@@ -504,6 +504,10 @@ def _build_manifest(entries: list[dict]) -> tuple[list[dict], dict[str, int]]:
             "owner": i,
             "via": None,
             "node_ref": None,
+            # R42-C: EVERY in-tree carrier this row ever had (in-place
+            # split host, R23 landed parts, frag/special parts); the
+            # tie-side _node_entry_ids maps them all, first wins.
+            "node_refs": [],
             "node_ids": list(entry.get("node_ids") or []),
         }
         if entry.get("source", "original") != "original":
@@ -550,8 +554,13 @@ def _node_entry_ids(tree: dict, manifest: list) -> dict[int, int]:
                 nd = byid.get(nid)
                 if nd is not None:
                     id_of.setdefault(id(nd), rec["entry_id"])
-        elif rec.get("node_ref") is not None:
-            id_of.setdefault(id(rec["node_ref"]), rec["entry_id"])
+        # R42-C: node_refs is the chronological landing list (the R23
+        # site pass appends there; a family that still only sets the
+        # latest node_ref falls back to it), so the earliest carrier
+        # wins the identity — R42-A's first-occurrence rule.
+        for ref in [*(rec.get("node_refs") or ()), rec.get("node_ref")]:
+            if ref is not None:
+                id_of.setdefault(id(ref), rec["entry_id"])
     return id_of
 
 
@@ -1561,9 +1570,10 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
         return tree
     # R42-A: occurrence identity for the printed TOC listing lines.  The
     # manifest/wowner pair is inert: the frag/special families mark it
-    # (covered/materialized with via/node_ref), and the R42-B tie gate
-    # reads owner/node_ref when the gate is on; the dual-track consumers
-    # keep the wsn→tuple wanted shape.
+    # (covered/materialized with via/node_ref), the R23 site pass records
+    # its in-place splits and landed parts in node_refs (R42-C), and the
+    # R42-B tie gate reads owner/node_refs when the gate is on; the
+    # dual-track consumers keep the wsn→tuple wanted shape.
     manifest, wowner = _build_manifest(entries)
     if os.environ.get("R42_DEBUG"):
         print("[R42 manifest]", len(manifest),
@@ -1632,6 +1642,15 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
                 if _split_toc_title_in_place(node, wsn, wanted):
                     split_any = True
                     del keep[wsn]
+                    # R42-C bookkeeping: the cut node IS this row's
+                    # in-tree carrier.  State stays wanted — the in-place
+                    # split never consumes the slot.
+                    _oid = wowner.get(wsn)
+                    if _oid is not None:
+                        _rec = manifest[_oid]
+                        _rec["via"] = "split_inplace"
+                        _rec["node_ref"] = node
+                        _rec["node_refs"].append(node)
             if split_any:
                 last_chain = _chain(re.sub(r"\s+", "", str(node["title"])))
                 content = str(node.get("content", "") or "")
@@ -1672,6 +1691,16 @@ def materialize_toc_lines_in_tree(tree: dict, toc_data: dict,
                 part["level"] = keep[_resolve_key(_wsn(text), keep)][0]
                 part["block_ids"] = []
                 part["toc_line_split"] = True
+                # R42-C bookkeeping: this part IS the printed listing
+                # row (759@p1110 was exactly such an unrecorded R23
+                # landing when the R42-B tie gate stood blind).
+                _oid = wowner.get(_resolve_key(_wsn(text), wanted))
+                if _oid is not None:
+                    _rec = manifest[_oid]
+                    _rec["state"] = "materialized"
+                    _rec["via"] = "split"
+                    _rec["node_ref"] = part
+                    _rec["node_refs"].append(part)
                 if site:
                     # a cut heading is a heading node, not a slice of its
                     # container: table-typed hosts must still ride the

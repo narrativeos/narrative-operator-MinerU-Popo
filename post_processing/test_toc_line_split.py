@@ -2062,6 +2062,86 @@ for _gate35, _want35 in ((True, 1), (False, 1)):
           and _m35[_o35[_OWN15_35]]["state"] == "materialized",
           (_m35[_o35[_OWN15_35]], titles(_t35)))
 
+# ── 36. R42-C: the R23 site pass records identity on its landings ────
+# (759@p1110 was materialized by the R23 pass and stayed invisible to
+# _node_entry_ids, so the R42-B tie gate had no last side at e758's
+# p1114 site (_r42/DESIGN.md R42-B 落地记).  The site pass now records
+# every carrier — in-place split host and landed part — in node_refs
+# with a via tag; node_ref stays the latest landing, _node_entry_ids
+# maps them all with first-occurrence order.  Bookkeeping only: no tree
+# field changes, the tie gate stays default false.)
+
+import get_json_tree.toc_line_split as _tls36
+from get_json_tree.toc_line_split import _node_entry_ids as _nei36
+
+_SEEN36: list = []
+_real_bm36 = _tls36._build_manifest
+
+
+def _hook_bm36(entries):
+    _pair36 = _real_bm36(entries)
+    _SEEN36.append(_pair36)
+    return _pair36
+
+
+_tls36._build_manifest = _hook_bm36
+try:
+    # a line embedded in a paragraph: the landed part is the carrier
+    _e36 = entry("1.2 适用范围", content_page=2)
+    _t36 = tree(node(title="第1章 总则", level=1,
+                     children=[node(content="1.2 适用范围\n其他内容。", page=2)]))
+    _SEEN36.clear()
+    materialize_toc_lines_in_tree(_t36, toc(_e36))
+    _m36, _o36 = _SEEN36[0]
+    _p36 = split_nodes(_t36)[0]
+    _r36 = _m36[_o36[_wsn(_e36["title"])]]
+    check("R42-C: a landed R23 part writes materialized with via=split",
+          _r36["state"] == "materialized" and _r36["via"] == "split"
+          and _r36["node_ref"] is _p36 and _p36 in _r36["node_refs"], _r36)
+
+    # a standalone line converts its host node in place (part is node)
+    _t36 = tree(node(title="第1章 总则", level=1,
+                     children=[node(content="1.2 适用范围", page=2)]))
+    _SEEN36.clear()
+    materialize_toc_lines_in_tree(_t36, toc(_e36))
+    _m36, _o36 = _SEEN36[0]
+    _r36 = _m36[_o36[_wsn(_e36["title"])]]
+    check("R42-C: a host node converted in place records the node itself",
+          _r36["state"] == "materialized" and _r36["via"] == "split"
+          and _r36["node_ref"] is split_nodes(_t36)[0]
+          and split_nodes(_t36)[0]["title"] == "1.2 适用范围", _r36)
+
+    # R24-C: a dirty TITLE cut in place keeps its wanted slot but gains
+    # the carrier record (via=split_inplace)
+    with use_pack({"tree": {"toc_inline_title_split": True}}):
+        _d36 = node(title="1.2 适用范围本标准适用于X。", level=2, page=2)
+        _t36 = tree(_d36)
+        _SEEN36.clear()
+        materialize_toc_lines_in_tree(_t36, toc(_e36))
+        _m36, _o36 = _SEEN36[0]
+        _r36 = _m36[_o36[_wsn(_e36["title"])]]
+        check("R42-C: an in-place cut dirty title records its carrier",
+              _d36["title"] == "1.2 适用范围"
+              and _r36["via"] == "split_inplace"
+              and _r36["node_ref"] is _d36
+              and _r36["state"] == "wanted", _r36)
+
+    # the tie-side reader maps every recorded carrier, first wins; a
+    # body-only titled node stays without identity
+    _m36b, _o36b = _real_bm36([entry("9.1 概述", page=4, content_page=77)])
+    _n_host = node(title="9.1 概述", level=2, page=77)
+    _n_late = node(title="9.1 概述", level=2, page=78)
+    _m36b[0]["node_refs"] = [_n_host, _n_late]
+    _m36b[0]["node_ref"] = _n_late
+    _id36 = _nei36(tree(_n_host, _n_late), _m36b)
+    check("R42-C: _node_entry_ids maps every carrier with first-wins",
+          _id36.get(id(_n_host)) == 0 and _id36.get(id(_n_late)) == 0, _id36)
+    check("R42-C: a body-only titled node holds no identity",
+          _nei36(tree(node(title="1.2 适用范围", level=2, page=2)),
+                 _real_bm36([])[0]) == {})
+finally:
+    _tls36._build_manifest = _real_bm36
+
 print(f"\n{PASS} passed, {FAIL} failed")
 
 
