@@ -93,6 +93,29 @@ def test_align_and_score_metrics():
     assert issues == {"missing", "level_mismatch"}
 
 
+def test_includable_unselected_reports_alignable_not_missing():
+    """R44 design A: two equally optimal alignments exist (e0↔p1 or
+    e1↔p0); the canonical backtrace walks one and skips the other.  The
+    skipped entry is includable — some optimal alignment CAN take it —
+    so it reports as alignable with its produced partner, never missing."""
+    expected = [
+        {"title": "1 A", "level": 1, "page": 3},
+        {"title": "1 B", "level": 1, "page": 4},
+    ]
+    produced = [
+        {"title": "1 B", "level": 1, "page": 4, "node_id": "nB"},
+        {"title": "1 A", "level": 1, "page": 3, "node_id": "nA"},
+    ]
+    m = align_and_score(expected, produced)
+    assert m["coverage"] == 0.5
+    assert len(m["diff"]) == 1
+    row = m["diff"][0]
+    assert row["issue"] == "alignable"
+    assert row["title"] == "1 B"
+    assert row["produced_node_id"] == "nB"
+    assert row["produced_page"] == 4
+
+
 def test_jump_violations_only_count_upward_jumps():
     produced = [
         {"title": "a", "level": 1},

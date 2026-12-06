@@ -987,7 +987,11 @@ def _special_multi_hits(line: str, wanted: dict) -> list[tuple[str, int, int]]:
 # special pass, so the e421 p785 tie rejection is untouched.
 # Both flags off: byte-for-byte R40.
 
-_FRAG_TYPES = frozenset({"text", "title"})
+# R44: header blocks join the frame scan — 77552's 14.3.x headings print
+# as layout-mapped headers (tree_build parks them outside the tree, but
+# the passes get the full raw block table); the site gates below still
+# decide what may land (_r44/DESIGN.md §3.1).
+_FRAG_TYPES = frozenset({"text", "title", "header"})
 _FRAG_INT = re.compile(r"^\d+\.?$")
 _FRAG_BARE = re.compile(r"^\d+$")
 _FRAG_FOOT = re.compile(r"^(?:\d+|[①-⑳])\)")
@@ -1079,13 +1083,20 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
     materialized with ``via``/``node_ref`` (which listing line the node
     came from).  R42-B: with ``gate`` this pass's tie gate switches to the
     manifest identity (wowner entry_ids for the candidate, node_ref /
-    anchored identity for the in-tree tie node, never a text lookup).
+    R42-B: with ``gate`` this pass's tie gate switches to the manifest
+    identity (wowner entry_ids for the candidate, node_ref / anchored
+    identity for the in-tree tie node, never a text lookup).
     It runs NO global order gate: the listing index is only a
     document-order proxy within one listing zone, and the 77552 manifest
     is two zones (main TOC rows 0-643, appended front-table/backfill
     rows 644+, where 第10章=701 sits AFTER its 10.4=257), so any
     cross-zone cand<last rejection false-fires on true mid-listing rows
     (iter4 forensics, _r42/DESIGN.md).
+
+    R44: the frame scan admits header blocks too (77552's 14.3.x
+    headings print as layout-mapped headers), and last_chain merges the
+    title and part sources by POSITION — an older fragment part chain no
+    longer shadows a newer in-tree title chain (_r44/DESIGN.md §3).
     """
     if not wanted:
         return
@@ -1229,17 +1240,20 @@ def _materialize_fragment_sites(tree: dict, wanted: dict, blocks: list,
         if lo is not None and pos_b[1] >= lo:
             pos_b = (p, lo - 1.0)
         probe = wanted[kw][0]
+        # R44: last_chain = the last heading object seen before pos_b, by
+        # POSITION merged over both sources.  The sequential two-stage max
+        # let an older fragment part chain shadow a newer in-tree title
+        # chain (第13章 part @ p816 over 14.3.2 title @ p854) and
+        # _continues then refused 14.3.3 on the stale chapter
+        # (_r44/DESIGN.md §3.1-3.2, recon6).
         last_chain: tuple | None = None
+        last_pos: tuple | None = None
         for tp, tc, _nd in titles:
-            if tp < pos_b:
-                last_chain = tc
-            else:
-                break
+            if tp < pos_b and (last_pos is None or tp > last_pos):
+                last_pos, last_chain = tp, tc
         for pp, pc in parts_pos:
-            if pp < pos_b:
-                last_chain = pc
-            else:
-                break
+            if pp < pos_b and (last_pos is None or pp > last_pos):
+                last_pos, last_chain = pp, pc
         cand_chain = _chain(probe)
         if not _continues(cand_chain, last_chain):
             if os.environ.get("R41_DEBUG"):
@@ -1339,6 +1353,9 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
     cascaded the p988+ landings away).  No pass runs a global order
     gate: a listing index is not document order across the manifest's
     two zones (77552 iter4 forensics, _r42/DESIGN.md).
+
+    R44: last_chain merges the title and part sources by POSITION (same
+    fix as the fragment pass, _r44/DESIGN.md §3.2).
     """
     special = [e for e in blocks
                if e.get("type") in _SPECIAL_TYPES
@@ -1420,17 +1437,16 @@ def _materialize_special_sites(tree: dict, wanted: dict, blocks: list, book_coun
                     continue
                 pos_b = (page if isinstance(page, int) else _SPECIAL_TAIL_PAGE,
                          (e.get("bbox") or [0, 0, 0, 0])[1])
+                # R44: position-merged last_chain, same fix as the
+                # fragment pass (_r44/DESIGN.md §3.2).
                 last_chain: tuple | None = None
+                last_pos: tuple | None = None
                 for tp, tc, _nd in titles:
-                    if tp < pos_b:
-                        last_chain = tc
-                    else:
-                        break
+                    if tp < pos_b and (last_pos is None or tp > last_pos):
+                        last_pos, last_chain = tp, tc
                 for pp, pc in parts_pos:
-                    if pp < pos_b:
-                        last_chain = pc
-                    else:
-                        break
+                    if pp < pos_b and (last_pos is None or pp > last_pos):
+                        last_pos, last_chain = pp, pc
                 cand_chain = _chain(probe)
                 if not _continues(cand_chain, last_chain):
                     continue

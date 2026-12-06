@@ -167,22 +167,44 @@ def align_and_score(
     expected: list[dict[str, Any]],
     produced: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Align sequences and compute the four gold metrics + title diff."""
+    """Align sequences and compute the four gold metrics + title diff.
+
+    R44 design A: ``missing`` is path-invariant — an entry reports as
+    missing only when NO LCS-optimal alignment can take it, and an
+    includable entry the canonical backtrace walked past reports as
+    ``alignable`` with its produced partner.  Coverage / level_accuracy /
+    matched_pairs stay the canonical alignment's: the gate never moves.
+    """
     e_len, p_len = len(expected), len(produced)
 
-    # Order-preserving LCS DP on the match predicate.
+    # Match matrix once: the predicate (node identity or title LCS) is the
+    # expensive half, and the forward DP, the backtrace and the
+    # includability scan below all read the same cells.
+    match = [[_entries_match(e, p) for p in produced] for e in expected]
+
+    # Order-preserving LCS DP on the match predicate (prefix tables).
     dp = [[0] * (p_len + 1) for _ in range(e_len + 1)]
     for i in range(1, e_len + 1):
         for j in range(1, p_len + 1):
-            if _entries_match(expected[i - 1], produced[j - 1]):
+            if match[i - 1][j - 1]:
                 dp[i][j] = dp[i - 1][j - 1] + 1
             else:
                 dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    total = dp[e_len][p_len]
+
+    # Backward LCS on suffixes: dpB[i][j] = LCS(expected[i:], produced[j:]).
+    dpB = [[0] * (p_len + 1) for _ in range(e_len + 1)]
+    for i in range(e_len - 1, -1, -1):
+        for j in range(p_len - 1, -1, -1):
+            if match[i][j]:
+                dpB[i][j] = dpB[i + 1][j + 1] + 1
+            else:
+                dpB[i][j] = max(dpB[i + 1][j], dpB[i][j + 1])
 
     matched_pairs: list[tuple[int, int]] = []
     i, j = e_len, p_len
     while i > 0 and j > 0:
-        if _entries_match(expected[i - 1], produced[j - 1]):
+        if match[i - 1][j - 1]:
             matched_pairs.append((i - 1, j - 1))
             i -= 1
             j -= 1
@@ -219,15 +241,40 @@ def align_and_score(
     matched_e = {ei for ei, _ in matched_pairs}
     for ei, exp in enumerate(expected):
         if ei not in matched_e:
-            diff.append(
-                {
-                    "title": exp.get("title"),
-                    "page": exp.get("page"),
-                    "expected_level": exp.get("level"),
-                    "produced_level": None,
-                    "issue": "missing",
-                }
+            # includable = some LCS-optimal alignment takes this pair:
+            # prefix through it + 1 + suffix after it still sums to the
+            # optimum.  First such partner wins the report (an entry with
+            # several partners is the historical swap class, _r44 §2.2).
+            partner = next(
+                (
+                    pj
+                    for pj in range(p_len)
+                    if match[ei][pj] and dp[ei][pj] + 1 + dpB[ei + 1][pj + 1] == total
+                ),
+                None,
             )
+            if partner is None:
+                diff.append(
+                    {
+                        "title": exp.get("title"),
+                        "page": exp.get("page"),
+                        "expected_level": exp.get("level"),
+                        "produced_level": None,
+                        "issue": "missing",
+                    }
+                )
+            else:
+                diff.append(
+                    {
+                        "title": exp.get("title"),
+                        "page": exp.get("page"),
+                        "expected_level": exp.get("level"),
+                        "produced_level": produced[partner].get("level"),
+                        "produced_page": produced[partner].get("page"),
+                        "produced_node_id": produced[partner].get("node_id"),
+                        "issue": "alignable",
+                    }
+                )
         else:
             pj = next(p for e, p in matched_pairs if e == ei)
             if expected[ei].get("level") != produced[pj].get("level"):
