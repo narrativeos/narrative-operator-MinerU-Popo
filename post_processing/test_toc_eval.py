@@ -430,3 +430,130 @@ def test_sentinel_drift_is_reported_but_never_gates(tmp_path):
     # The drift is visible as a trend: gold 1.0 + sentinel 0.5 over 2 approved.
     assert flipped["aggregate"]["level_accuracy"] == 0.75
     assert flipped["gate"]["passed"], flipped
+
+
+def _write_middle_defects(case_dir, defects, case_id):
+    (case_dir / "middle_defects.json").write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "case_id": case_id,
+                "registered": "2026-12-06",
+                "registered_by": "R44-E",
+                "defects": defects,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_middle_defect_ledger_excludes_source_rows_but_metrics_stay_raw(tmp_path):
+    """R44-E: a diff row registered against a raw-data defect (evidence in
+    gold/<case>/middle_defects.json) leaves the report diff; coverage /
+    level_accuracy keep counting it, so the gate still sees raw truth."""
+    input_path = _write_case_input(tmp_path, "back-matter-precedence")
+    gold = tmp_path / "gold"
+    patched = [
+        {"title": "1 总则", "level": 1, "page": 1},
+        {"title": "条文说明", "level": 2, "page": 2},
+        {"title": "附录Z 根本不存在的章节", "level": 1, "page": 9},
+    ]
+    capture_case(input_path, "ledger-1", gold, expected_entries=patched)
+    approve_case("ledger-1", gold)
+    _write_middle_defects(
+        gold / "ledger-1",
+        [
+            {
+                "id": "r44e-syn-1",
+                "expected_title": "附录Z 根本不存在的章节",
+                "expected_page": 9,
+                "issue": "missing",
+                "defect_type": "document",
+                "disposition": "source_defect",
+                "classification": "final",
+                "produced_node_id": None,
+                "evidence": [
+                    {"source": "block", "index": 0, "page": 9, "text": "附录Z"}
+                ],
+                "note": "合成用例:登记后应从报告 diff 消失,metrics 保持 raw",
+            }
+        ],
+        "ledger-1",
+    )
+    report = evaluate_gold(gold)
+    case = report["cases"][0]
+    cand = case["candidate"]
+    assert cand["source_defects_excluded"] == 1
+    assert "附录Z 根本不存在的章节" not in {d["title"] for d in cand["diff"]}
+    # Metrics stay raw: the missing row still counts against coverage, and
+    # the gate still fails on it (2/3 < 0.95) — the ledger moved no metric.
+    assert cand["coverage"] < 1
+    assert not report["gate"]["passed"]
+    assert any("coverage" in r for r in report["gate"]["reasons"])
+    assert report["aggregate"]["source_defects_excluded"] == 1
+
+
+def test_middle_defect_ledger_rule_rows_stay_and_stale_entries_are_inert(tmp_path):
+    """R44-E: only source_defect dispositions leave the diff; a rule_defect
+    row matching a diff row stays, and a ledger entry with no matching diff
+    row (stale registration) changes nothing."""
+    input_path = _write_case_input(tmp_path, "back-matter-precedence")
+    gold = tmp_path / "gold"
+    patched = [
+        {"title": "1 总则", "level": 1, "page": 1},
+        {"title": "条文说明", "level": 2, "page": 2},
+        {"title": "附录Z 根本不存在的章节", "level": 1, "page": 9},
+    ]
+    capture_case(input_path, "ledger-2", gold, expected_entries=patched)
+    approve_case("ledger-2", gold)
+    _write_middle_defects(
+        gold / "ledger-2",
+        [
+            {
+                "id": "r44e-syn-2",
+                "expected_title": "附录Z 根本不存在的章节",
+                "expected_page": 9,
+                "issue": "missing",
+                "defect_type": "rule",
+                "disposition": "rule_defect",
+                "classification": "final",
+                "produced_node_id": None,
+                "evidence": [],
+                "note": "规则缺陷:即使匹配 diff 行也应留在输出里",
+            },
+            {
+                "id": "r44e-syn-3",
+                "expected_title": "不存在的陈旧条目",
+                "expected_page": 99,
+                "issue": "missing",
+                "defect_type": "ocr",
+                "disposition": "source_defect",
+                "classification": "final",
+                "produced_node_id": None,
+                "evidence": [],
+                "note": "陈旧登记:diff 中无对应行,应 inert",
+            },
+        ],
+        "ledger-2",
+    )
+    report = evaluate_gold(gold)
+    cand = report["cases"][0]["candidate"]
+    assert cand["source_defects_excluded"] == 0
+    assert "附录Z 根本不存在的章节" in {d["title"] for d in cand["diff"]}
+
+
+def test_middle_defect_ledger_rejects_unknown_schema(tmp_path):
+    input_path = _write_case_input(tmp_path, "gb-standard")
+    gold = tmp_path / "gold"
+    capture_case(input_path, "ledger-3", gold)
+    approve_case("ledger-3", gold)
+    (gold / "ledger-3" / "middle_defects.json").write_text(
+        json.dumps({"schema": 2, "defects": []}), encoding="utf-8"
+    )
+    import pytest
+
+    with pytest.raises(ValueError):
+        evaluate_gold(gold)

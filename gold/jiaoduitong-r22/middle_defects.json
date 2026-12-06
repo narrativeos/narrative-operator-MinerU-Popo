@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "case_id": "jiaoduitong-r22",
+  "registered": "2026-12-06",
+  "registered_by": "R44-F",
+  "defects": [
+    {
+      "id": "r44f-jiaoduitong-m1",
+      "expected_title": "4.2.1 安装方法",
+      "expected_page": 8,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 52,
+          "page": 8,
+          "text": "4.2.1 安装方法"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-jiaoduitong-m2",
+      "expected_title": "4.2.2 高级使用",
+      "expected_page": 12,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 76,
+          "page": 12,
+          "text": "4.2.2 高级使用"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-jiaoduitong-m3",
+      "expected_title": "4.2.3 常见问题",
+      "expected_page": 14,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 84,
+          "page": 14,
+          "text": "4.2.3 常见问题"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-jiaoduitong-m4",
+      "expected_title": "5.2.1 文字标点差错校对",
+      "expected_page": 22,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 144,
+          "page": 22,
+          "text": "5.2.1 文字标点差错校对"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-jiaoduitong-m5",
+      "expected_title": "5.2.2 知识性差错校对",
+      "expected_page": 24,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 162,
+          "page": 24,
+          "text": "5.2.2 知识性差错校对"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-jiaoduitong-m6",
+      "expected_title": "5.2.2.1 重要讲话引用",
+      "expected_page": 24,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 13,
+          "page": 3,
+          "text": "重要讲话引用.....................................................................................................................................24姓名和职务信息 ................................................................................................................................24"
+        },
+        {
+          "source": "block",
+          "index": 163,
+          "page": 24,
+          "text": "5.2.2.1 重要讲话引用"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title;另有 header 并块伪影(p3)"
+    },
+    {
+      "id": "r44f-jiaoduitong-m7",
+      "expected_title": "5.2.2.2 姓名和职务信息",
+      "expected_page": 24,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 13,
+          "page": 3,
+          "text": "重要讲话引用.....................................................................................................................................24姓名和职务信息 ................................................................................................................................24"
+        },
+        {
+          "source": "block",
+          "index": 164,
+          "page": 24,
+          "text": "5.2.2.2 姓名和职务信息"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title;另有 header 并块伪影(p3)"
+    },
+    {
+      "id": "r44f-jiaoduitong-m8",
+      "expected_title": "5.2.4 自定义词",
+      "expected_page": 25,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 59,
+          "page": 31,
+          "text": "5.8 自定义词库"
+        },
+        {
+          "source": "block",
+          "index": 17,
+          "page": 3,
+          "text": "5.2.5.1 两会规范用语校对............................................................................................................................25\n5.3 文件校对（文件上传）.............................................................................................................25\n5.4 图片校对.........................................................................................................................................27\n5.5 视频校对...........................................................................…[截断,原文 1144 字符]"
+        },
+        {
+          "source": "block",
+          "index": 66,
+          "page": 11,
+          "text": "已添加的正词可通过“自定义词库”管理，除了正词表，“自定义词库”中还有禁用词表、敏感词表、错词表、重点词表、领导人信息等，详见自定义词库。"
+        },
+        {
+          "source": "block",
+          "index": 142,
+          "page": 21,
+          "text": "用户还可以通过自定义词功能，对各类自定义词进行定义，形成自己的自定义词库，方便长期的利用。"
+        }
+      ],
+      "note": "正文标题干净但块类型 text 非 title(probe2 BLK[180])"
+    }
+  ]
+}

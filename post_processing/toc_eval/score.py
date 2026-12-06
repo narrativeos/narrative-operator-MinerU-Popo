@@ -99,6 +99,32 @@ def load_case_expected(case_dir: Path) -> list[dict[str, Any]]:
     return entries
 
 
+def load_middle_defects(case_dir: Path) -> list[dict[str, Any]]:
+    """R44-E: optional per-case middle-layer defect ledger.
+
+    ``gold/<case>/middle_defects.json`` registers diff rows attributable
+    to raw OCR / document-data defects (evidence lives in the case
+    input), so they stop being carried as rule defects in the final
+    report. Absent file = empty ledger (the common case).
+    """
+    path = case_dir / "middle_defects.json"
+    if not path.exists():
+        return []
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if doc.get("schema") != 1:
+        raise ValueError(f"unsupported middle_defects schema: {doc.get('schema')}")
+    defects = doc.get("defects")
+    if not isinstance(defects, list):
+        raise ValueError("middle_defects 'defects' must be a list")
+    for defect in defects:
+        for field in ("id", "expected_title", "expected_page", "issue", "disposition"):
+            if field not in defect or defect[field] in (None, ""):
+                raise ValueError(
+                    f"middle defect {defect.get('id')!r} missing {field!r}"
+                )
+    return defects
+
+
 # ── Sequence extraction ───────────────────────────────────────────────
 
 
@@ -323,6 +349,43 @@ def replay_case(
     return output
 
 
+def apply_middle_defect_ledger(
+    result: dict[str, Any], defects: list[dict[str, Any]]
+) -> int:
+    """R44-E: move ledger-registered source defects out of the visible diff.
+
+    A diff row matches a ledger entry on ``(str(title), str(page),
+    str(issue))`` — all three fields ride on the row from expected.json,
+    so the key is exact and unique. Rows whose entry disposition is
+    ``source_defect`` leave ``diff``; the ledger file itself stays the
+    explicit list (middle layer), the report keeps only the count.
+    Metrics stay RAW: coverage / level_accuracy keep counting the
+    excluded rows, so the gate never moves because the ledger moved.
+    Entries with no remaining diff row (fixed since registration, or
+    never matching) are inert.
+    """
+    if not defects:
+        return 0
+    keys = {
+        (str(d["expected_title"]), str(d["expected_page"]), str(d["issue"]))
+        for d in defects
+        if d.get("disposition") == "source_defect"
+    }
+    if not keys:
+        return 0
+    diff = result.get("diff") or []
+    kept = [
+        row
+        for row in diff
+        if (str(row.get("title")), str(row.get("page")), str(row.get("issue")))
+        not in keys
+    ]
+    excluded = len(diff) - len(kept)
+    if excluded:
+        result["diff"] = kept
+    return excluded
+
+
 def score_case(
     case_dir: Path, overrides: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -330,6 +393,12 @@ def score_case(
     output = replay_case(case_dir, overrides)
     produced = extract_title_sequence(output["tree"])
     result = align_and_score(expected, produced)
+    # R44-E: source-defect ledger — rows registered against raw OCR /
+    # document-data defects leave the visible diff; metrics stay raw so
+    # the gate never moves because the ledger moved.
+    result["source_defects_excluded"] = apply_middle_defect_ledger(
+        result, load_middle_defects(case_dir)
+    )
     # M4-B: the same comparison in node identity, on the same precondition
     # the scorer's id alignment has (M4-A): both sides carry ids. A patch
     # case whose expected entries predate ids gets None, not a diff that
@@ -368,6 +437,7 @@ def evaluate_gold(
     sentinel_drift: list[str] = []
     coverages: list[float] = []
     accs: list[float] = []
+    excluded_total = 0
 
     for case_meta in manifest.get("cases", []):
         case_id = case_meta.get("case_id")
@@ -385,6 +455,7 @@ def evaluate_gold(
             continue
 
         cand = score_case(case_dir, overrides)
+        excluded_total += int(cand.get("source_defects_excluded") or 0)
         base = (
             score_case(case_dir, baseline)
             if baseline is not None or overrides is not None
@@ -444,6 +515,7 @@ def evaluate_gold(
             "gold_cases": len(coverages),
             "coverage": round(aggregate_coverage, 4),
             "level_accuracy": round(aggregate_accuracy, 4),
+            "source_defects_excluded": excluded_total,
             "regressions": regressions,
             "sentinel_drift": sentinel_drift,
         },

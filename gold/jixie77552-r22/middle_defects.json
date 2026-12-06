@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "case_id": "jixie77552-r22",
+  "registered": "2026-12-06",
+  "registered_by": "R44-E",
+  "defects": [
+    {
+      "id": "r44e-m1",
+      "expected_title": "6. 2 铬锰钨系抗磨铸铁",
+      "expected_page": 107,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 68,
+          "page": 87,
+          "text": "5. 6. 2 铬锰钨系抗磨铸铁"
+        },
+        {
+          "source": "block",
+          "index": 66,
+          "page": 6,
+          "text": "5. 6. 2 铬锰钨系抗磨铸铁………………… 87 5. 6. 3 泵用抗磨蚀白口铸铁件…………… 88 5. 7 耐热铸铁………………………………… 89 5. 8 高硅耐蚀铸铁…………………………… 90第 6 章 铸钢 ………………………………… 91"
+        },
+        {
+          "source": "block",
+          "index": 1215,
+          "page": 101,
+          "text": "<table><tbody><tr><td rowspan=\"2\">牌号</td><td colspan=\"19\">化学成分(质量分数,%)</td></tr><tr><td colspan=\"3\">C</td><td colspan=\"2\">Si</td><td>Mn</td><td colspan=\"2\">Cr</td><td colspan=\"2\">Mo</td><td colspan=\"3\">Ni</td><td colspan=\"2\">Cu</td><td colspan=\"3\">S</td><td>P</td></tr><tr><td>BTMNi4Cr2-DT</td><td colspan=\"3\">2.4～3.0</td><td colspan=\"2\">≤0.8</td><td>≤2.0</td><td colspan=\"2\">1.5～3.0</td><td colspan=\"2\">≤1.0</td><td colspan=\"3\">3.3～5.0</td><td colspan=\"2\">-</td><td colspan=\"3\">≤0.10</td><td>≤0.10</…[截断,原文 6077 字符]"
+        },
+        {
+          "source": "block",
+          "index": 1219,
+          "page": 102,
+          "text": "<table><tr><td colspan=\"2\" rowspan=\"2\">牌号</td><td colspan=\"21\">化学成分(质量分数,%)</td></tr><tr><td colspan=\"3\">C</td><td colspan=\"4\">Si</td><td colspan=\"2\">Cr</td><td colspan=\"3\">Mn</td><td colspan=\"4\">W</td><td colspan=\"3\">P</td><td colspan=\"2\">S</td></tr><tr><td colspan=\"2\">BTMCr12Mn3W2</td><td colspan=\"3\">2.0～2.8</td><td colspan=\"4\">0.3～1.0</td><td colspan=\"2\">10～16</td><td colspan=\"3\">2.5～3.5</td><td colspan=\"4\">1.5～2.5</td><td colspan=\"3\">≤0.08</td><td colspan=\"2\">≤0.06</td></tr><tr><td colspan=\"…[截断,原文 5089 字符]"
+        }
+      ],
+      "note": "TOC 行 OCR 多带章号(5. 6. 2)且与 5.6.3/5.7/5.8/第 6 章 共 6 行并块,leader-dot 与下一章标题融合"
+    },
+    {
+      "id": "r44e-m2",
+      "expected_title": "11. 10 铝中间合金",
+      "expected_page": 785,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 245,
+          "page": 771,
+          "text": "11. 10 铝中间合金"
+        },
+        {
+          "source": "toc_entry",
+          "index": 409,
+          "page": 978,
+          "text": "19. 9. 2 钒铝中间合金"
+        },
+        {
+          "source": "block",
+          "index": 258,
+          "page": 10,
+          "text": "11. 10 铝中间合金 ………………………… 771第 12 章 镁及镁合金……………………… 777 12. 2 镁及镁合金棒材……………………… 783 12. 2. 1 镁及镁合金热挤压棒…………… 783 12. 2. 2 高强度镁合金棒………………… 785"
+        },
+        {
+          "source": "block",
+          "index": 433,
+          "page": 12,
+          "text": "19. 9. 2 钒铝中间合金…………………… 978"
+        },
+        {
+          "source": "block",
+          "index": 7282,
+          "page": 785,
+          "text": "合金系 牌号 代号 合金特点 应用举例 YZAlSi12 YL102 共晶铝硅合金。 具有较好的抗 用于承受低负荷、形状复杂的 Al-Si 系 热裂性能和很好的气密性,以及很 薄壁铸件,如各种仪壳体、汽车机 YZAlSi12Fe YL118 好的流动性,不能热处理强化,抗 匣、牙科设备、活塞等 拉强度低 YZAlSi10Mg YL101 亚共晶铝硅合金。 较好的耐蚀 汽车车轮罩、副车架、车身前/ Al-Si-Mg 系 YZAlSi10 YL104 性,较高的冲击韧性和屈服强度, 后纵梁、减振塔、摩托车曲轴箱、 YZAlSi10MnMg YL119 自行车轮、船外机螺旋桨等 YZAlSi7MnMg YL120 但铸造性能稍差 常用作齿轮箱、空冷气缸头、发 具有好的铸造性能和力学性能, 报机机座、 割草机罩子、 气动制 很好的流动性、气密性和抗热裂 动、汽车发动机零件,摩托车缓冲 YZAlSi9Cu4 YL112 性,较好的力学性能、切削加工性、 器、发动机零件及箱体,农机具用 箱体、缸盖和缸体,3C 产品壳体, Al-Si-Cu 系 抛光性和铸造性能 电动工具、缝纫机零件、渔具、煤 气用…[截断,原文 1220 字符]"
+        }
+      ],
+      "note": "5 行目录并块(…771第 12 章…),标题同时融进 p785 table 块正文"
+    },
+    {
+      "id": "r44e-m3",
+      "expected_title": "13. 3. 3 钛及钛合金焊接管",
+      "expected_page": 829,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 262,
+          "page": 815,
+          "text": "13. 3. 3 钛及钛合金焊接管"
+        },
+        {
+          "source": "block",
+          "index": 275,
+          "page": 10,
+          "text": "13. 3. 3 钛及钛合金焊接管……………… 815 13. 3. 4 换热器及冷凝器用钛及钛合金管…………………………… 816 13. 3. 5 工业流体用钛及钛合金管……… 817 13. 4 钛及钛合金饼和环…………………… 817 13. 5 钛及钛合金板材……………………… 818 13. 5. 1 钛及钛合金板…………………… 818 13. 5. 2 TC4 钛合金厚板 ………………… 822 13. 5. 3 TC4EL1 钛合金板 ……………… 822"
+        }
+      ],
+      "note": "9 行目录并块(13.3.3…13.5.3 一整块)"
+    },
+    {
+      "id": "r44e-m4",
+      "expected_title": "19. 5. 4 钽及钽合金无缝管",
+      "expected_page": 984,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 457,
+          "page": 12,
+          "text": "19. 5. 4 钽及钽合金无缝管……………… 970"
+        },
+        {
+          "source": "block",
+          "index": 9897,
+          "page": 984,
+          "text": "<table><tr><td colspan=\"2\">牌号</td><td colspan=\"4\">状态</td><td colspan=\"5\">厚度/mm</td><td colspan=\"7\">抗拉强度R<sub>m</sub>/MPa</td><td colspan=\"7\">规定塑性延伸强度R<sub>p0.</sub> <sub>2</sub>/MPa</td><td colspan=\"3\">断后伸长率A或A5<sup>①</sup>0mm(%)</td></tr><tr><td colspan=\"2\" rowspan=\"3\">TaNb40</td><td colspan=\"4\" rowspan=\"2\">M</td><td colspan=\"5\">0. 2～1. 5</td><td colspan=\"7\">≥280</td><td colspan=\"7\">≥195</td><td colspan=\"3\">≥25</td></tr><tr><td colspan=\"5\">≥1. 5～6. 0</td><td colspan=\"7\">≥245</td><td colspan=\"7\"…[截断,原文 4939 字符]"
+        }
+      ],
+      "note": "目录行被 OCR 判为 footer 块;正文标题融进 table 块(19.5.4钽及钽合金无缝管1.…)"
+    },
+    {
+      "id": "r44e-m5",
+      "expected_title": "21. 4. 6 定膨胀封接铁镍铬及铁镍合金",
+      "expected_page": 1079,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 10697,
+          "page": 1079,
+          "text": "<table><tr><td colspan=\"22\">21. 4. 6定膨胀封接铁镍铬及铁镍合金1.定膨胀封接铁镍铬及铁镍合金的牌号和交货状态(见表21-132)表21-132定膨胀封接铁镍铬及铁镍合金的牌号和交货状态(YB/T 5235-2005)</td></tr><tr><td colspan=\"5\">牌号</td><td colspan=\"2\">型材</td><td colspan=\"15\">交货状态</td></tr><tr><td colspan=\"5\" rowspan=\"4\">4J6、4J42、4J45、4J47、4J49、4J50</td><td colspan=\"2\">棒材</td><td colspan=\"15\">冷拉、冷拉磨光(WCDG)及热轧(锻)(WH)</td></tr><tr><td colspan=\"2\">扁材</td><td colspan=\"15\">热轧</td></tr><tr><td colspan=\"2\">带材</td><td colspan=\"15\">软态(S)、硬态(H)、深冲态(DQ)</td></tr><tr><td colspan=…[截断,原文 560 字符]"
+        },
+        {
+          "source": "block",
+          "index": 10698,
+          "page": 1079,
+          "text": "<table><tr><td colspan=\"22\">2.定膨胀封接铁镍铬及铁镍合金带材的力学性能(见表21-133)表21-133定膨胀封接铁镍铬及铁镍合金带材的力学性能(YB/T 5235-2005)</td></tr><tr><td colspan=\"7\">交货状态及牌号</td><td colspan=\"5\">抗拉强度R<sub>m</sub>/MPa</td><td colspan=\"10\">硬度HV</td></tr><tr><td colspan=\"7\">软态(S)</td><td colspan=\"5\">&lt;590</td><td colspan=\"10\">-</td></tr><tr><td colspan=\"7\">硬态(H)</td><td colspan=\"5\">&gt;700</td><td colspan=\"10\">-</td></tr><tr><td colspan=\"2\" rowspan=\"4\">深冲态</td><td colspan=\"5\" rowspan=\"2\">4J6、4J47、4J49</td><td colspan=\"5\" rowspan=…[截断,原文 766 字符]"
+        },
+        {
+          "source": "block",
+          "index": 10699,
+          "page": 1079,
+          "text": "<table><tr><td colspan=\"22\">3.定膨胀封接铁镍铬及铁镍合金的热处理工艺和平均线胀系数(见表21-134)表21-134定膨胀封接铁镍铬及铁镍合金的热处理工艺和平均线胀系数(YB/T 5235-2005)</td></tr><tr><td colspan=\"3\" rowspan=\"2\">牌号</td><td colspan=\"8\" rowspan=\"2\">试样热处理工艺</td><td colspan=\"11\">平均线胀系数α/(10<sup>-6</sup>/℃ )</td></tr><tr><td colspan=\"4\">20～300℃</td><td colspan=\"3\">20～400℃</td><td colspan=\"4\">20～450℃</td></tr><tr><td colspan=\"3\">4J6</td><td colspan=\"8\" rowspan=\"3\">在真空或氢气气氛中加热至1100℃ ± 20℃ ,保温15min,以不大于5℃/min的速度冷至200℃以下出炉</td><td colspan=\"4\">7.6～8.3</td><td…[截断,原文 780 字符]"
+        }
+      ],
+      "note": "标题融进 p1079 table 块首行(21.4.6定膨胀…1.定膨胀…),目录行未独立成条"
+    },
+    {
+      "id": "r44e-m6",
+      "expected_title": "5. 8 高硅耐蚀铸铁",
+      "expected_page": 105,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "3fcf5839-5701-5d35-90cf-c8d00ec4acfe",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 66,
+          "page": 6,
+          "text": "5. 6. 2 铬锰钨系抗磨铸铁………………… 87 5. 6. 3 泵用抗磨蚀白口铸铁件…………… 88 5. 7 耐热铸铁………………………………… 89 5. 8 高硅耐蚀铸铁…………………………… 90第 6 章 铸钢 ………………………………… 91"
+        },
+        {
+          "source": "block",
+          "index": 1233,
+          "page": 104,
+          "text": "<table><tr><td colspan=\"19\">5.8高硅耐蚀铸铁1.高硅耐蚀铸铁的表化5-学53成高分硅(耐见蚀表铸铁5-的53化)学成分(GB/T8491-2009)</td></tr><tr><td rowspan=\"2\">牌号</td><td colspan=\"18\">化学成分(质量分数,%)</td></tr><tr><td colspan=\"3\">C</td><td colspan=\"2\">Si</td><td>Mn≤</td><td>P≤</td><td colspan=\"2\">S≤</td><td colspan=\"2\">Cr</td><td colspan=\"3\">Mo</td><td colspan=\"3\">Cu</td><td>RE残≤留量</td></tr><tr><td>HTSSi11Cu2CrR</td><td colspan=\"3\">≤1.20</td><td colspan=\"2\">10.00～12.00</td><td>0.50</td><td>0.10</td><td colspan=\"2\">0.10</td><td colspan=\"2\">…[截断,原文 1302 字符]"
+        },
+        {
+          "source": "block",
+          "index": 1234,
+          "page": 104,
+          "text": "<table><tr><td colspan=\"19\">2.高硅耐蚀铸铁的力学性能(见表5-54)表5-54高硅耐蚀铸铁的力学性能(GB/T8491-2009)</td></tr><tr><td>牌号</td><td colspan=\"4\">最小抗弯强度/MPa</td><td colspan=\"3\">最小挠度/mm</td><td colspan=\"3\">牌号</td><td colspan=\"5\">最小抗弯强度/MPa</td><td colspan=\"3\">最小挠度/mm</td></tr><tr><td>HTSSi11Cu2CrR</td><td colspan=\"4\">190</td><td colspan=\"3\">0.80</td><td colspan=\"3\">HTSSi15Cr4MoR</td><td colspan=\"5\">118</td><td colspan=\"3\">0.66</td></tr><tr><td>HTSSi15R</td><td colspan=\"4\">118</td><td colspan=\"3\">0.66</td><td colspan=\"3\">…[截断,原文 578 字符]"
+        }
+      ],
+      "note": "目录行并块且 leader-dot 与下一章标题融合(…90第 6 章 铸钢);produced 伙伴存在(p105)但排不进"
+    },
+    {
+      "id": "r44e-m7",
+      "expected_title": "7. 7. 5 一般用途制丝用非合金钢盘条 … 364 7",
+      "expected_page": 381,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "183c044a-c591-5ba5-9c69-a80ae35bf5a2",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 155,
+          "page": 8,
+          "text": "7. 7. 4 非调质冷镦钢热轧盘条 ………… 364 7. 7. 5 一般用途制丝用非合金钢盘条 … 364 7. 7. 6 特殊用途制丝用非合金钢盘条 … 366 7. 7. 7 淬火-回火弹簧钢丝用热轧盘条 … 367 7. 7. 8 焊接用钢盘条 …………………… 367"
+        }
+      ],
+      "note": "expected 标题自带 OCR 伪影(… 364 7,页码粘连);目录行并块(7.7.4/7.7.6 同块);produced 伙伴 p378"
+    },
+    {
+      "id": "r44e-m8",
+      "expected_title": "14. 4. 4 锌合金压铸件",
+      "expected_page": 861,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "d343c7b3-cf11-57ba-b0ba-53c6413bb6ae",
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 282,
+          "page": 845,
+          "text": "14. 4. 4 锌合金压铸件"
+        },
+        {
+          "source": "block",
+          "index": 295,
+          "page": 10,
+          "text": "14. 4. 4 锌合金压铸件…………………… 845第 15 章 镍及镍合金……………………… 847成分…………………………………… 847"
+        },
+        {
+          "source": "block",
+          "index": 8031,
+          "page": 859,
+          "text": "<table><tr><td colspan=\"2\" rowspan=\"2\">牌号</td><td colspan=\"2\" rowspan=\"2\">代号</td><td colspan=\"20\">化学成分(质量分数,%)</td></tr><tr><td>Al</td><td colspan=\"3\">Cu</td><td colspan=\"2\">Mg</td><td colspan=\"2\">Zn</td><td colspan=\"2\">Fe</td><td colspan=\"3\">Pb</td><td colspan=\"2\">Sn</td><td colspan=\"2\">Cd</td><td colspan=\"2\">Ni</td><td>Si</td></tr><tr><td colspan=\"2\">YZZnAl4B</td><td colspan=\"2\">YX040B</td><td>3.9～4.3</td><td colspan=\"3\">0.03</td><td colspan=\"2\">0.010～0.020</td><td colspan=\"2\">余量</td><td colsp…[截断,原文 5435 字符]"
+        },
+        {
+          "source": "block",
+          "index": 8032,
+          "page": 859,
+          "text": "<table><tr><td colspan=\"24\">2.锌合金压铸件的力学性能(1)锌合金压铸件的室温力学性能(见表14-21)表14-21锌合金压铸件的室温力学性能(GB/T13821-2023)</td></tr><tr><td colspan=\"3\">牌号</td><td colspan=\"4\">代号</td><td colspan=\"4\">抗拉强MP度aR<sub>m</sub>/</td><td colspan=\"5\">强规度定R塑<sub>p0</sub>性<sub>.2</sub>/延M伸Pa</td><td colspan=\"6\">断后(伸%长)率A</td><td colspan=\"2\">H硬B度W</td></tr><tr><td colspan=\"3\">YZZnAl4A</td><td colspan=\"4\">YX040A</td><td colspan=\"4\">283</td><td colspan=\"5\">221</td><td colspan=\"6\">10</td><td colspan=\"2\">82</td></tr><tr><td colspan=\"…[截断,原文 1611 字符]"
+        }
+      ],
+      "note": "目录行并块(…845第 15 章 镍及镍合金……… 847成分…);produced 伙伴 p859"
+    },
+    {
+      "id": "r44e-m9",
+      "expected_title": "21. 6. 10 发热电阻合金",
+      "expected_page": 1114,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "097cffa3-985d-5ec9-8e36-4589d68fb0fd",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 541,
+          "page": 14,
+          "text": "21. 6. 9 高电阻电热合金 ……………… 1091 21. 6. 10 发热电阻合金………………… 1096第 22 章 高温合金 ……………………… 1100"
+        },
+        {
+          "source": "block",
+          "index": 10880,
+          "page": 1110,
+          "text": "<table><tr><td colspan=\"16\">21.6.10发热电阻合金1.发热电阻合表金21的-1类94别发、热状电态阻及合规金的格类(别见、表状态21及-1规94格) (JB/T6454-2008)</td></tr><tr><td colspan=\"2\">品种类别</td><td colspan=\"4\">状态</td><td colspan=\"5\">直径/mm</td><td colspan=\"2\">厚度/mm</td><td colspan=\"3\">宽度/mm</td></tr><tr><td colspan=\"2\" rowspan=\"3\">铜(镍)锰镍铬铁铁铬铝</td><td colspan=\"4\">圆丝</td><td colspan=\"5\">≥ϕ0.16</td><td colspan=\"2\">-</td><td colspan=\"3\">-</td></tr><tr><td colspan=\"4\">扁丝</td><td colspan=\"5\">-</td><td colspan=\"2\">&gt;0.08</td><td colspan=\"3\">0.20～8.0…[截断,原文 631 字符]"
+        },
+        {
+          "source": "block",
+          "index": 10883,
+          "page": 1111,
+          "text": "2. 发热电阻合金的牌号和化学成分 (见表 21-195)"
+        }
+      ],
+      "note": "目录行并块 + 标题融进 table 块且交错字(发热电阻合表金21的-1类94);produced 伙伴 p1110"
+    },
+    {
+      "id": "r44e-m10",
+      "expected_title": "附录 B 金属材料各种硬度间的换算关系",
+      "expected_page": 1168,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "b675e71a-b681-5b86-8e8b-42a0bfa2a1b2",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 574,
+          "page": 14,
+          "text": "附录…………………………………………… 1153附录 A 金属材料常用力学性能的符号 … 1153附录 B 金属材料各种硬度间的换算关系 ……………………………… 1154"
+        },
+        {
+          "source": "block",
+          "index": 11252,
+          "page": 1168,
+          "text": "附录 B 金属材料各种硬度间的换算关系"
+        }
+      ],
+      "note": "附录目录行并块(附录/附录A/附录B 三行一块,尾粘 1154)"
+    },
+    {
+      "id": "r44e-m11",
+      "expected_title": "7. 7. 2 低碳钢热轧圆盘条",
+      "expected_page": 376,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 147,
+          "page": 362,
+          "text": "7. 7. 2 低碳钢热轧圆盘条"
+        },
+        {
+          "source": "block",
+          "index": 152,
+          "page": 7,
+          "text": "7. 7. 2 低碳钢热轧圆盘条 ……………… 362"
+        },
+        {
+          "source": "block",
+          "index": 3493,
+          "page": 386,
+          "text": "一般用途低碳钢丝选用 GB / T 701 低碳钢热轧圆盘条 (Q195、 Q215、 Q235、 Q275) 或"
+        }
+      ],
+      "note": "目录块文本干净但 type=text 非 title,布局分类缺陷;gb50150 同类先例收 final;produced 零命中确认(非源缺失,是块类型错致规则未取)"
+    },
+    {
+      "id": "r44e-m12",
+      "expected_title": "2. 电真空器件用镍及镍合金棒、 板和带的化学成分",
+      "expected_page": 876,
+      "issue": "alignable",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": "0f347d9e-5ef1-51dd-9c4b-cf165c32d931",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 8766,
+          "page": 876,
+          "text": "2. 电真空器件用镍及镍合金棒、 板和带的化学成分"
+        }
+      ],
+      "note": "expected 与 raw 标题顿号后均多空格(棒、 板和带),为有证据的源 OCR 缺陷;produced 伙伴 p876 同 node_id 同标题;diff 行另含层级差(L2 vs L3,属 R45 规则项)"
+    },
+    {
+      "id": "r44e-m13",
+      "expected_title": "4. 2. 30 稀土硅铁合金",
+      "expected_page": 77,
+      "issue": "missing",
+      "defect_type": "rule",
+      "disposition": "rule_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 56,
+          "page": 63,
+          "text": "4. 2. 30 稀土硅铁合金"
+        },
+        {
+          "source": "block",
+          "index": 54,
+          "page": 6,
+          "text": "4. 2. 30 稀土硅铁合金 …………………… 63"
+        },
+        {
+          "source": "block",
+          "index": 649,
+          "page": 23,
+          "text": "<table><tbody><tr><td>名称</td><td>第一部分</td><td>第二部分</td><td>第三部分</td><td>第四部分</td><td>示例</td></tr><tr><td rowspan=\"2\">硅铁</td><td></td><td>Fe</td><td>Si75</td><td>Al1.5-A</td><td>FeSi75Al1.5-A</td></tr><tr><td>T</td><td>Fe</td><td>Si75</td><td>A</td><td>TFeSi75-A</td></tr><tr><td rowspan=\"2\">金属锰</td><td>J</td><td></td><td>Mn97</td><td>A</td><td>JMn97-A</td></tr><tr><td>JC</td><td></td><td>Mn98</td><td></td><td>JCMn98</td></tr><tr><td>金属铬</td><td>J</td><td></td><td>Cr99</td><td>A</td><td>JCr99-A</t…[截断,原文 2069 字符]"
+        },
+        {
+          "source": "block",
+          "index": 851,
+          "page": 51,
+          "text": "<table><tbody><tr><td>钢铁及合金的类型</td><td>统一数字代号</td><td>钢铁及合金细分类</td></tr><tr><td rowspan=\"5\">电工用钢和纯铁</td><td>E5××××</td><td>冷轧取向硅钢(高磁感、特殊检验条件)</td></tr><tr><td>E6××××</td><td>无磁钢</td></tr><tr><td>E7××××</td><td>(暂空)</td></tr><tr><td>E8××××</td><td>(暂空)</td></tr><tr><td>E9××××</td><td>(暂空)</td></tr><tr><td rowspan=\"10\">铁合金和生铁</td><td>F0××××</td><td>铜生钛铁低(合包金括耐炼磨钢生生铁铁、脱、铸碳造低生磷铁粒、铁含等钒)生铁、球墨铸铁用生铁、铸造用磷</td></tr><tr><td>F1××××</td><td>硅锰合铁金合、铌金锰及铁金合属金锰、(金包属括锰低、电碳解锰金铁属、中锰碳等锰)铁、高碳锰铁、高炉锰铁、锰</td></tr><tr><…[截断,原文 2349 字符]"
+        }
+      ],
+      "note": "toc 行与 title 块均精确干净;produced 零近形(74324 的 7.4.5/7.4.7 为邻近不同章节),确认规则缺陷"
+    },
+    {
+      "id": "r44e-m14",
+      "expected_title": "7. 4. 6 合金结构钢热轧钢板和钢带",
+      "expected_page": 215,
+      "issue": "missing",
+      "defect_type": "rule",
+      "disposition": "rule_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 112,
+          "page": 201,
+          "text": "7. 4. 6 合金结构钢热轧钢板和钢带"
+        },
+        {
+          "source": "block",
+          "index": 115,
+          "page": 7,
+          "text": "7. 4. 6 合金结构钢热轧钢板和钢带 …… 201"
+        },
+        {
+          "source": "block",
+          "index": 2218,
+          "page": 215,
+          "text": "≥325 33325 33335 32370 30410 28450 24490 22530 20570 19600 17625 16645 13675 12正火、 退火或高温回火。 协议, 单张轧制钢板也可以热轧状态交货 结构钢热轧钢板和钢带 钢热轧钢板和钢带退火状态的力 -127 合金结构钢热轧钢板和钢带退 力学性能"
+        },
+        {
+          "source": "block",
+          "index": 2240,
+          "page": 215,
+          "text": "表 7-127 合金结构钢热轧钢板和钢带退火状态的力学性能 (GB/ T 11251—2020)牌号力学性能抗拉强度断后伸长率 A ①(%)牌号力学性能抗拉强度断后伸长率 A ①(%)"
+        }
+      ],
+      "note": "toc 行与 title 块均精确干净;produced 零近形,确认规则缺陷"
+    },
+    {
+      "id": "r44e-m15",
+      "expected_title": "4. TC4EL1 钛合金板的热处理",
+      "expected_page": 837,
+      "issue": "alignable",
+      "defect_type": "rule",
+      "disposition": "rule_defect",
+      "classification": "final",
+      "produced_node_id": "759f7db5-517a-553a-a588-a649f1050af1",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 7858,
+          "page": 837,
+          "text": "4. TC4EL1 钛合金板的热处理"
+        }
+      ],
+      "note": "title 块精确干净;produced 伙伴 p837 同 node_id 同标题;确认规则缺陷(LCS 回溯跳过+层级差)"
+    },
+    {
+      "id": "r44e-m16",
+      "expected_title": "1. 贵金属及其合金异型丝材的横截面形状",
+      "expected_page": 940,
+      "issue": "alignable",
+      "defect_type": "rule",
+      "disposition": "rule_defect",
+      "classification": "final",
+      "produced_node_id": "259fd452-255e-52c3-928d-6564e34e9403",
+      "evidence": [
+        {
+          "source": "block",
+          "index": 9586,
+          "page": 940,
+          "text": "1. 贵金属及其合金异型丝材的横截面形状"
+        },
+        {
+          "source": "block",
+          "index": 9587,
+          "page": 940,
+          "text": "贵金属及其合金异型丝材的横截面形状如图 18-1 所示。"
+        },
+        {
+          "source": "block",
+          "index": 9589,
+          "page": 940,
+          "text": "图 18-1 贵金属及其合金异型丝材的横截面形状a) 01 型 b) 02 型 c) 03 型 d) 04 型 e) 05 型"
+        }
+      ],
+      "note": "title 块精确干净;produced 伙伴 p940 同 node_id 同标题;确认规则缺陷"
+    }
+  ]
+}

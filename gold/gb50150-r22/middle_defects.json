@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "case_id": "gb50150-r22",
+  "registered": "2026-12-06",
+  "registered_by": "R44-F",
+  "defects": [
+    {
+      "id": "r44f-gb50150-m1",
+      "expected_title": "10.0.6 互感器交流耐压试验，应符合下列规定 :",
+      "expected_page": 45,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 618,
+          "page": 45,
+          "text": "10. 0. 6 互感器交流耐压试验，应符合下列规定 :"
+        }
+      ],
+      "note": "raw 文本干净但块类型 table_footnote 非 title,布局分类缺陷"
+    },
+    {
+      "id": "r44f-gb50150-m2",
+      "expected_title": "12.0.15 气体密度继电器、压力表和压力动作阀的检查，应符合下列规定 :",
+      "expected_page": 54,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 744,
+          "page": 54,
+          "text": "12. 0. 15 气体密度继电器、压力表和压力动作阀的检查，应符合下列规定 :"
+        },
+        {
+          "source": "block",
+          "index": 779,
+          "page": 56,
+          "text": "13. 0. 8 气体密度继电器、压力表和压力动作阀的检查，应符合下列规定 :"
+        }
+      ],
+      "note": "raw 文本干净但块类型 text 非 title;另有近重复 13.0.8 p56 同文"
+    },
+    {
+      "id": "r44f-gb50150-m3",
+      "expected_title": "14.0.1 隔离开关、负荷开关及高压熔断器的试验项目，应包括下列内容 :",
+      "expected_page": 57,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 784,
+          "page": 57,
+          "text": "14. 0. 1 隔离开关、负荷开关及高压熔断器的试验项目，应包括下列内容 :"
+        }
+      ],
+      "note": "raw 文本干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-gb50150-m4",
+      "expected_title": "15.0.6 SF_6 套管气体试验可按本标准第10.0.7条中第2款和第10.0.14条中第2款的规定执行",
+      "expected_page": 61,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 846,
+          "page": 61,
+          "text": "1 5. 0. 6 \\mathrm { S F _ { 6 } } 套管气体试验可按本标准第10.0.7条中第2款和第10.0.14条中第2款的规定执行"
+        }
+      ],
+      "note": "OCR LaTeX 伪影 \\mathrm { S F _ { 6 } } 混入标题,块类型 text"
+    },
+    {
+      "id": "r44f-gb50150-m5",
+      "expected_title": "17.0.8 交叉互联系统试验，应符合本标准附录 G 的规定",
+      "expected_page": 66,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 925,
+          "page": 66,
+          "text": "17. 0. 8 交叉互联系统试验，应符合本标准附录 G 的规定"
+        }
+      ],
+      "note": "raw 文本干净但块类型 table_footnote 非 title"
+    },
+    {
+      "id": "r44f-gb50150-m6",
+      "expected_title": "18.0.3 测量耦合电容器、断路器电容器的介质损耗因数（tanδ）及电容值，应符合下列规定 :",
+      "expected_page": 67,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 937,
+          "page": 67,
+          "text": "2 并联电容器应在电极对外壳之间进行， 并应采用1000V兆欧表测量小套管对地绝缘电阻，绝缘电阻均不应低于500MΩ。18. 0. 3 测量耦合电容器、断路器电容器的介质损耗因数（tanδ）及电容值，应符合下列规定 :"
+        }
+      ],
+      "note": "正文与标题并块(1000V兆欧表…500MΩ。18.0.3…同块),OCR 合并缺陷"
+    },
+    {
+      "id": "r44f-gb50150-m7",
+      "expected_title": "19.0.5 SF_6 气体在充入电气设备24h后方可进行试验。",
+      "expected_page": 72,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 972,
+          "page": 72,
+          "text": "1 9. 0. 5 \\mathrm { S F _ { 6 } } 气体在充入电气设备24h后方可进行试验。"
+        }
+      ],
+      "note": "OCR LaTeX 伪影 \\mathrm { S F _ { 6 } } + 块类型 table_footnote"
+    },
+    {
+      "id": "r44f-gb50150-m8",
+      "expected_title": "G.0.1 交叉互联系统对地绝缘的直流耐压试验，应符合下列规定 :",
+      "expected_page": 96,
+      "issue": "missing",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1214,
+          "page": 96,
+          "text": "G. 0. 1 交叉 互 联 系 统 对 地 绝 缘 的 直 流 耐 压 试 验 ， 应 符 合 下 列规 定 :"
+        }
+      ],
+      "note": "逐字空格伪影(交叉 互 联 系 统…)+ 块类型 text"
+    },
+    {
+      "id": "r44f-gb50150-m9",
+      "expected_title": "G.0.3 交叉互联性能检验，应符合下列规定 :",
+      "expected_page": 96,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1221,
+          "page": 96,
+          "text": "G. 0. 3 交叉互联性能检验，应符合下列规定 :"
+        }
+      ],
+      "note": "raw 文本干净但块类型 text 非 title"
+    },
+    {
+      "id": "r44f-gb50150-m10",
+      "expected_title": "G.0.2 非线性电阻型护层过电压保护器试验，应符合下列规定 :",
+      "expected_page": 96,
+      "issue": "missing",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1218,
+          "page": 96,
+          "text": "G. 0. 2 非线性电阻型护层过电压保护器试验，应符合下列规定 :"
+        }
+      ],
+      "note": "raw 文本干净但块类型 text 非 title"
+    }
+  ]
+}
