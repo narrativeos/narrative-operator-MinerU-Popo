@@ -2,19 +2,19 @@
  "entries": [
   {
    "title": "序",
-   "level": 2,
+   "level": 1,
    "page": 6,
    "node_id": "9a818a5d-117a-5b39-9c9d-e5eeebb780b8"
   },
   {
    "title": "数字化手册配套资源说明",
-   "level": 2,
+   "level": 1,
    "page": 10,
    "node_id": "95323ffc-e7b6-5fec-a959-26fe1bab14b4"
   },
   {
    "title": "第1篇 液压技术基础",
-   "level": 2,
+   "level": 1,
    "page": 23
   },
   {
@@ -1009,7 +1009,7 @@
   },
   {
    "title": "第2篇 现代液压系统设计方法与应用",
-   "level": 2,
+   "level": 1,
    "page": 211,
    "node_id": "59c4e873-7367-5f6f-96a1-2e0b50e29b67"
   },
@@ -2161,7 +2161,7 @@
   },
   {
    "title": "第3篇 数字与数智一体化液压控制元件",
-   "level": 2,
+   "level": 1,
    "page": 401,
    "node_id": "c6fceaef-2046-5da7-9bf3-b287a1f5cebe"
   },
@@ -4890,7 +4890,7 @@
   },
   {
    "title": "第4篇 液压建模、仿真与数字孪生",
-   "level": 2,
+   "level": 1,
    "page": 981,
    "node_id": "8ce3a82a-86a6-5d43-9c05-2bab7980d4aa"
   },
