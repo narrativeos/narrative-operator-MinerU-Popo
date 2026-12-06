@@ -42,8 +42,8 @@ def _is_top_level_section(title: str) -> bool:
 
 _GENERIC_NUMBERING_RE = re.compile(
     r"^("
-    r"(?:第[一二三四五六七八九十百千\d]+[篇章节部编卷])|"   # 第1章 / 第一编
-    r"(?:\d+(?:\.\d+)+)|"                               # 1.1.1
+    r"(?:第\s*[一二三四五六七八九十百千\d]+\s*[篇章节部编卷])|"   # 第1章 / 第 1 章 / 第一编
+    r"(?:\d+(?:\.\s*\d+)+)|"                               # 1.1.1 / 1. 1. 1
     r"(?:\d+[\.\)、．](?!\d))|"                          # 1. / 1) / 1、
     r"(?:\d+\s(?!\d))|"                                  # 1 Introduction
     r"(?:[IVXivx]+[\.\)])|"                              # I. / iv)  ← Roman before letter
@@ -144,8 +144,12 @@ def _numbering_family(token: str) -> str:
         'roman'    — "I." / "iv)"
         'letter'   — "A." / "a)"
         'paren'    — "(1)" / "(a)" / "(i)"
+
+    R45 (b): internal whitespace is stripped before classification so OCR
+    spacing variants ("第 1 章", "1. 1. 1") land in the same family as the
+    clean token forms.
     """
-    t = token.strip()
+    t = re.sub(r"\s+", "", token or "")
     if re.match(r"^\d+$", t):
         return "plain"
     if re.match(r"^\d+(?:\.\d+)+$", t):
@@ -196,6 +200,8 @@ def _family_values(family: str, values: list[str]) -> list:
             out.append(tuple(int(p) for p in parts)
                        if all(p.isdigit() for p in parts) else None)
         elif family == "chapter":
+            # R45 (b): OCR spacing variants ("第 1 章") parse like clean tokens.
+            v = re.sub(r"\s+", "", v)
             m = re.match(r"^第([一二三四五六七八九十百千\d]+)[篇章节部编卷]$", v)
             if m:
                 g = m.group(1)
@@ -226,7 +232,8 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
 
     Scores candidate numbering families and returns the winner:
         {'family': 'plain', 'numbers': [1, 2, 3, ...], 'count': 20,
-         'chapter_rank': {...} | None}
+         'chapter_rank': {...} | None,
+         'marker_numbers': {marker: {int, ...}}}
     or None when no family qualifies.
 
     A family qualifies as top-level when it scores >= 4 on:
@@ -300,8 +307,18 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
         # is one of this family's numbers — strong evidence this family is
         # the parent (top) level.
         if fam in ("plain", "numdelim", "chapter"):
-            fam_nums = {v.rstrip(".、)．") for _, v in items
-                        if v.rstrip(".、)．").isdigit()}
+            if fam == "chapter":
+                # R45 (a): 第X篇/第X章 carry 第/篇 prefixes that rstrip cannot
+                # peel — extract the digit run so nesting confirmation fires
+                # (74324: 篇/章 above X.Y, evidenced by chapter markers).
+                fam_nums = set()
+                for _, v in items:
+                    dm = re.search(r"\d+", v)
+                    if dm:
+                        fam_nums.add(dm.group())
+            else:
+                fam_nums = {v.rstrip(".、)．") for _, v in items
+                            if v.rstrip(".、)．").isdigit()}
             if fam_nums and any(
                 _numbering_family(v) == "dotted" and v.split(".")[0] in fam_nums
                 for _, _, v in numbered
@@ -329,6 +346,7 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
     # Chapter sub-hierarchy: ranked by numbering-reset evidence (type and
     # level are decided separately; marker names never assign a level).
     chapter_rank = None
+    marker_numbers: dict[str, set[int]] = {}
     if fam == "chapter":
         seqs: dict[str, list[tuple[int, int | None]]] = {}
         for idx, v in items:
@@ -343,17 +361,26 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
 
         ranked = sorted(seqs, key=lambda c: (_restart_count(seqs[c]), seqs[c][0][0]))
         chapter_rank = {marker: r + 1 for r, marker in enumerate(ranked)}
+        # R45 (c): per-marker number sets — lets dotted anchors pick the
+        # DEEPEST matching marker rank when 篇{1-4} ⊂ 章{1-17} overlap.
+        # (Named mk_nums: the outer `nums` feeds the return dict below.)
+        for marker, seq in seqs.items():
+            mk_nums = {v for _, v in seq if v is not None}
+            if mk_nums:
+                marker_numbers[marker] = mk_nums
 
     return {
         "family": fam,
         "numbers": nums,
         "count": len(items),
         "chapter_rank": chapter_rank,
+        "marker_numbers": marker_numbers,
     }
 
 
 def _discover_numbering_scheme(
     titles: list[str],
+    top: dict | None = None,
 ) -> dict[str, int] | None:
     """Auto-discover numbering hierarchy from a set of TOC titles.
 
@@ -389,11 +416,11 @@ def _discover_numbering_scheme(
     if len(pairs) < 3:
         return None
 
-    top = _discover_top_level_scheme(titles)
+    if top is None:
+        top = _discover_top_level_scheme(titles)
 
     if top is not None:
         top_fam = top["family"]
-        top_nums = set(top["numbers"])
         scheme: dict[str, int] = {}
         if top_fam == "dotted":
             # TOC starts mid-hierarchy (only "1.1", "1.1.1", ... listed):
@@ -417,14 +444,30 @@ def _discover_numbering_scheme(
                 for token, fam, _ in pairs:
                     if fam == top_fam:
                         scheme[token] = 1
-            # Step 2: dotted → depth by component count (parent-confirmed)
+            # Step 2: dotted → depth anchored to the deepest matching marker
+            # rank (R45 (c): 篇{1-4} ⊂ 章{1-17} overlap defeats the
+            # membership gate — a dotted X.Y under both 篇X and 章X must
+            # anchor to the DEEPER marker).  Single-marker chapters keep the
+            # old value: crank={章:1} → anchor=1 → 1 + count(".") unchanged.
+            crank = top.get("chapter_rank") or None
+            mn = top.get("marker_numbers") or {}
+            max_rank = max(crank.values()) if crank else 1
+
+            def _anchor(first_num: int) -> int:
+                if not crank:
+                    return 1
+                hits = [crank[m] for m, nums in mn.items() if first_num in nums]
+                return max(hits) if hits else max_rank
+
             for token, fam, val in pairs:
                 if fam != "dotted":
                     continue
                 first = val.split(".")[0]
                 first_num = int(first) if first.isdigit() else None
-                if first_num in top_nums or not top_nums:
+                if first_num is None:
                     scheme[token] = val.count(".") + 1
+                else:
+                    scheme[token] = _anchor(first_num) + val.count(".")
         # Step 3: remaining families by first appearance → depth 2, 3, ...
         seen: dict[str, int] = {}
         order: list[str] = []
@@ -505,7 +548,8 @@ def build_toc_level_model(titles_or_entries) -> dict:
 
     Accepts a list of titles (str) or a list of entry dicts (with ``title``
     and optional ``page``).  Returns a dict usable by :func:`resolve_toc_level`:
-        {'top_family': str | None, 'top': dict | None, 'scheme': {token: depth}}
+        {'top_family': str | None, 'top': dict | None, 'scheme': {token: depth},
+         'list_levels': {index: depth}}
     """
     titles: list[str] = []
     pages: list[int] = []
@@ -517,12 +561,35 @@ def build_toc_level_model(titles_or_entries) -> dict:
             titles.append(str(item))
             pages.append(0)
     top = _discover_top_level_scheme(titles, pages)
-    scheme = _discover_numbering_scheme(titles)
-    return {
+    # The scheme anchors WITHOUT pages (coverage scoring would otherwise make
+    # anchoring depend on page metadata).  Lift that no-pages discovery here so
+    # its result can be recorded as ``scheme_top`` — R45 (e): consumers need to
+    # tell whether the scheme was anchored by a confirmed 篇/章 sub-hierarchy.
+    scheme_top = _discover_top_level_scheme(titles)
+    scheme = _discover_numbering_scheme(titles, top=scheme_top)
+    model = {
         "top_family": top["family"] if top else None,
         "top": top,
         "scheme": scheme or {},
+        "scheme_top": scheme_top,
     }
+    # (d) R45: numdelim list items resolve to (nearest preceding non-list
+    # entry's level) + 1 in document order.  base_model is copied BEFORE
+    # list_levels is attached, so the resolve calls below never recurse.
+    base_model = dict(model)
+    list_levels: dict[int, int] = {}
+    prev_lv: int | None = None
+    for i, t in enumerate(titles):
+        m = _GENERIC_NUMBERING_RE.match(t)
+        if not m:
+            prev_lv = resolve_toc_level(t, base_model)
+            continue
+        if _numbering_family(m.group()) == "numdelim":
+            list_levels[i] = (prev_lv if prev_lv is not None else 1) + 1
+        else:
+            prev_lv = resolve_toc_level(t, base_model)
+    model["list_levels"] = list_levels
+    return model
 
 
 def _token_matches_top_family(token: str, top_family: str, top: dict | None) -> bool:
@@ -556,8 +623,13 @@ def _toc_level_fallback(title: str) -> int:
     return int(get_rule("levels.fallback_default_level"))
 
 
-def resolve_toc_level(title: str, model: dict | None = None) -> int:
+def resolve_toc_level(title: str, model: dict | None = None,
+                      index: int | None = None) -> int:
     """Resolve a title to a 1-based TOC level using the confirmed model.
+
+    *index* is the title's document-order position; when given and the model
+    carries ``list_levels``, a confirmed list-item depth wins at that
+    position (R45 (d)) — ahead of even the canonical-section check.
 
     Top-down: canonical top-level sections first (typicality), then the
     confirmed numbering scheme, then dotted depth, then a top-family match,
@@ -567,6 +639,12 @@ def resolve_toc_level(title: str, model: dict | None = None) -> int:
     t = (title or "").strip()
     if not t:
         return 1
+    # 0. Confirmed list-item depth by document-order index (R45 (d)); wins
+    # over canonical sections at that position.
+    if index is not None and model:
+        list_levels = model.get("list_levels")
+        if list_levels and index in list_levels:
+            return list_levels[index]
     # 1. Canonical top-level front/back matter → 1 (top by typicality).
     if _is_top_level_section(t):
         return 1

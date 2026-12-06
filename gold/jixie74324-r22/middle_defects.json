@@ -71,6 +71,2062 @@
         }
       ],
       "note": "typed title 在期望页(p403)但多空格(probe2 BLK[5389]);produced 将其与作者名并入 p401 垃圾块,无干净节点"
+    },
+    {
+      "id": "r44f-jixie74324-m3",
+      "expected_title": "局部阻力系数 ξ l/d0",
+      "expected_page": 35,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1087,
+          "page": 34,
+          "text": "局部阻力系数 ξ"
+        },
+        {
+          "source": "block",
+          "index": 1100,
+          "page": 35,
+          "text": "局部阻力系数 ξ"
+        },
+        {
+          "source": "block",
+          "index": 1112,
+          "page": 35,
+          "text": "局部阻力系数 ξ"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m4",
+      "expected_title": "ξ=ξ′（1-A0/A1）",
+      "expected_page": 35,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1117,
+          "page": 35,
+          "text": "ξ=ξ′（1-A0/A1）"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m5",
+      "expected_title": "表 1-17 防火安全措施",
+      "expected_page": 47,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1267,
+          "page": 47,
+          "text": "表 1-17 防火安全措施"
+        },
+        {
+          "source": "block",
+          "index": 1269,
+          "page": 47,
+          "text": "防火安全措施"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m6",
+      "expected_title": "物理化学指标 对金属和密封件的适应性",
+      "expected_page": 54,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1357,
+          "page": 54,
+          "text": "物理化学指标"
+        },
+        {
+          "source": "block",
+          "index": 1358,
+          "page": 54,
+          "text": "对金属和密封件的适应性"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m7",
+      "expected_title": "经济性 价格及使用寿命",
+      "expected_page": 54,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1362,
+          "page": 54,
+          "text": "价格及使用寿命"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m8",
+      "expected_title": "项目 说 明",
+      "expected_page": 57,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m9",
+      "expected_title": "回路图形",
+      "expected_page": 95,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1536,
+          "page": 71,
+          "text": "表 2-4 阀控压力控制回路分类回路图形说明分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1542,
+          "page": 72,
+          "text": "回路图形"
+        },
+        {
+          "source": "block",
+          "index": 1545,
+          "page": 72,
+          "text": "回路图形"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m10",
+      "expected_title": "将节流阀设置在",
+      "expected_page": 95,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1847,
+          "page": 95,
+          "text": "（1）固定节流调速回路 将节流阀设置在执行机构的油路上，调节通流面积从而改变进入执行机构的流"
+        },
+        {
+          "source": "block",
+          "index": 1849,
+          "page": 95,
+          "text": "将节流阀设置在"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m11",
+      "expected_title": "由差压减压阀与",
+      "expected_page": 95,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1854,
+          "page": 95,
+          "text": "由差压减压阀与"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m12",
+      "expected_title": "分类 回路图形",
+      "expected_page": 116,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1536,
+          "page": 71,
+          "text": "表 2-4 阀控压力控制回路分类回路图形说明分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1600,
+          "page": 76,
+          "text": "表 2-5 泵控压力控制回路分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1628,
+          "page": 78,
+          "text": "表 2-6 液压系统负压补油回路分类回路图形说明分类回路图形说明负压补油主要应用在液压执行机构产生负负载时的进口端，典型的应用是在液压马达端与静液压闭式系统中"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m13",
+      "expected_title": "说明",
+      "expected_page": 116,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 151,
+          "page": 334,
+          "text": "5.5 参数调整说明"
+        },
+        {
+          "source": "block",
+          "index": 150,
+          "page": 10,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 170,
+          "page": 12,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 421,
+          "page": 15,
+          "text": "5.5 参数调整说明 …………………… 334"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m14",
+      "expected_title": "分类 回路图形",
+      "expected_page": 121,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1536,
+          "page": 71,
+          "text": "表 2-4 阀控压力控制回路分类回路图形说明分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1600,
+          "page": 76,
+          "text": "表 2-5 泵控压力控制回路分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1628,
+          "page": 78,
+          "text": "表 2-6 液压系统负压补油回路分类回路图形说明分类回路图形说明负压补油主要应用在液压执行机构产生负负载时的进口端，典型的应用是在液压马达端与静液压闭式系统中"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m15",
+      "expected_title": "说明",
+      "expected_page": 121,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 151,
+          "page": 334,
+          "text": "5.5 参数调整说明"
+        },
+        {
+          "source": "block",
+          "index": 150,
+          "page": 10,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 170,
+          "page": 12,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 421,
+          "page": 15,
+          "text": "5.5 参数调整说明 …………………… 334"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m16",
+      "expected_title": "分类 回路图形",
+      "expected_page": 123,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1536,
+          "page": 71,
+          "text": "表 2-4 阀控压力控制回路分类回路图形说明分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1600,
+          "page": 76,
+          "text": "表 2-5 泵控压力控制回路分类回路图形说明"
+        },
+        {
+          "source": "block",
+          "index": 1628,
+          "page": 78,
+          "text": "表 2-6 液压系统负压补油回路分类回路图形说明分类回路图形说明负压补油主要应用在液压执行机构产生负负载时的进口端，典型的应用是在液压马达端与静液压闭式系统中"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m17",
+      "expected_title": "说明",
+      "expected_page": 123,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 151,
+          "page": 334,
+          "text": "5.5 参数调整说明"
+        },
+        {
+          "source": "block",
+          "index": 150,
+          "page": 10,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 170,
+          "page": 12,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "block",
+          "index": 421,
+          "page": 15,
+          "text": "5.5 参数调整说明 …………………… 334"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m18",
+      "expected_title": "量饱和",
+      "expected_page": 143,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 53,
+          "page": 121,
+          "text": "2.6.3 多负载敏感控制中前补偿（LS）、后补偿 （LUDV）回路与抗流量饱和"
+        },
+        {
+          "source": "toc_entry",
+          "index": 228,
+          "page": 613,
+          "text": "11.6.4 以软件定义流量饱和功能的初步智能性液压数智比例多路阀"
+        },
+        {
+          "source": "block",
+          "index": 260,
+          "page": 13,
+          "text": "（LS）、后补偿 （LUDV）回路与抗流量饱和 ……… 121"
+        },
+        {
+          "source": "block",
+          "index": 493,
+          "page": 17,
+          "text": "11.6.4 以软件定义流量饱和功能的"
+        },
+        {
+          "source": "block",
+          "index": 1679,
+          "page": 84,
+          "text": "阀控元件隔离法是采用具有隔离功能的液压控制阀，将多负载系统中每个执行机构的压力与泵源隔离，使得所有负载接受泵源统一的压力，实现压力共享。减压阀具有压力隔离功能，它也可以称为 “阀控液压变压器”，如图 2-7a所示。这种方法简单易行，压力损失大，控制精度不高。在多路阀的 LUDV的负载敏感回路中就是采用这种方法。这种液压负载敏感后补偿系统之所以可以抗流量饱和，就是因为有阀控变压器———减压阀的存在，使一个泵源可以按各个系统的节流比 （解除了负载敏感前补偿的流量恒定束缚）来分配流量。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m19",
+      "expected_title": "定义",
+      "expected_page": 183,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 36,
+          "page": 66,
+          "text": "2.3.1 体积流量的定义与排量的形成"
+        },
+        {
+          "source": "toc_entry",
+          "index": 66,
+          "page": 149,
+          "text": "2.9.1 液压系统的能量损耗途径与效率的定义"
+        },
+        {
+          "source": "toc_entry",
+          "index": 228,
+          "page": 613,
+          "text": "11.6.4 以软件定义流量饱和功能的初步智能性液压数智比例多路阀"
+        },
+        {
+          "source": "block",
+          "index": 137,
+          "page": 8,
+          "text": "八大要点:第一要改变传统纯液压技术思维，建立液气元件的换代新形态是使机电液软“融合”，即机械、电气、芯片、软件融合液压。第二要改变传统液压性能提高仅靠液压硬件的思路，建立发展液压性能要靠软件编程的认识，即通过液压元件软件定义元件功能与性能。第三要改变传统液压系统集中式管路连接形态，建立液压分布式系统总线连接形态，即电静液压作动器（EHA）。第四要改变传统液压故障诊断依靠经验或仪器的观念，建立依靠互联网闭环技术的液压元件健康管理体系，即液压数字孪生工业软件。第五要改变传统液压技术标准仅限于液压元件的做法，建立具有液压生态（芯片 /互联 / 软件）技术在内的标准，即液压具有生态技术的元件标准体系。第六要改变传统液压企业的孤岛生产模式，建立云地合一、产用合一全生命周期管理的互联智能模式，即“云化”下的液压智能制造企业。第七要改变传统液压创业自身循环发展的生态，建立创新企业总部，依靠市场整合框架发展经济，即建立总部企业经济平台模式。"
+        },
+        {
+          "source": "block",
+          "index": 224,
+          "page": 12,
+          "text": "2.3.1 体积流量的定义与排量的"
+        },
+        {
+          "source": "block",
+          "index": 282,
+          "page": 13,
+          "text": "效率的定义 ……………… 149"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m20",
+      "expected_title": "参考 文 献",
+      "expected_page": 208,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 87,
+          "page": 186,
+          "text": "参考文献"
+        },
+        {
+          "source": "toc_entry",
+          "index": 414,
+          "page": 953,
+          "text": "参考文献"
+        },
+        {
+          "source": "block",
+          "index": 314,
+          "page": 14,
+          "text": "参考文献 ……………………………… 186"
+        },
+        {
+          "source": "block",
+          "index": 451,
+          "page": 15,
+          "text": "7.3.3 液压智能性能健康管理 …… 375 7.3.4 智能性能修复 ……………… 375参考文献………………………………… 377"
+        },
+        {
+          "source": "block",
+          "index": 814,
+          "page": 21,
+          "text": "参考文献 ……………………………… 953"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m21",
+      "expected_title": "升系统故障的建模",
+      "expected_page": 219,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 3266,
+          "page": 219,
+          "text": "升系统故障的建模"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m22",
+      "expected_title": "参考 文 献",
+      "expected_page": 399,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 87,
+          "page": 186,
+          "text": "参考文献"
+        },
+        {
+          "source": "toc_entry",
+          "index": 414,
+          "page": 953,
+          "text": "参考文献"
+        },
+        {
+          "source": "block",
+          "index": 314,
+          "page": 14,
+          "text": "参考文献 ……………………………… 186"
+        },
+        {
+          "source": "block",
+          "index": 451,
+          "page": 15,
+          "text": "7.3.3 液压智能性能健康管理 …… 375 7.3.4 智能性能修复 ……………… 375参考文献………………………………… 377"
+        },
+        {
+          "source": "block",
+          "index": 814,
+          "page": 21,
+          "text": "参考文献 ……………………………… 953"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m23",
+      "expected_title": "⑥先导级抖动，不稳定，引起零偏不稳定或增大；⑦电气元 件旋钮调定点变动",
+      "expected_page": 704,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 8407,
+          "page": 704,
+          "text": "件旋钮调定点变动"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m24",
+      "expected_title": "主要技术性能及指标",
+      "expected_page": 705,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 8465,
+          "page": 705,
+          "text": "主要技术性能及指标"
+        },
+        {
+          "source": "block",
+          "index": 8624,
+          "page": 706,
+          "text": "主要技术性能及指标"
+        },
+        {
+          "source": "block",
+          "index": 8715,
+          "page": 707,
+          "text": "主 要 技 术 性 能 及 指 标 零 漂 频 率 响 应 压 力 结 产 工 供 油 额 定 额 定 额 定 线 对 滞 分 重 供 油 压 回 油 压 阀 增 益 内 泄 构 品 作 压 力 供 油 流 量 电 流 性 称 环 辨 叠 零 力 零 漂 力 零 漂 温 度 幅 频 相 频 安 制 pL/ps 漏 量 型 型 介 范 围 压 力 qn In 度 度 率 偏 （80% （0 变 化 宽 宽 装 造 ～ ～ （I/In /（ L = 式 号 质 /（ ps pn L/ （ % ） 110% 20% 每 40℃ （ （ 面 -3dB） -90°） /min） 1% 时） （ ） （ ） （ ） （ ） （ ） /MPa /MPa min） /m A % % % % % p ） p ） （ % ） /Hz /Hz s s （ % ） （ % ） （ % ） ISO 10372 - ＜0. 3 RTJS3132 1 ～ 10 100 100 04 -04 -0 ＞ ＞ - +5%qn 21 ＜ ±7.5 ＜3 ＜ 1 ＜ ±2 ＜ ±2 ＜ ±2 ＜ ±2 92 上 ISO 10…[截断,原文 1320 字符]"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m25",
+      "expected_title": "主要技术性能及指标",
+      "expected_page": 706,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 8465,
+          "page": 705,
+          "text": "主要技术性能及指标"
+        },
+        {
+          "source": "block",
+          "index": 8624,
+          "page": 706,
+          "text": "主要技术性能及指标"
+        },
+        {
+          "source": "block",
+          "index": 8715,
+          "page": 707,
+          "text": "主 要 技 术 性 能 及 指 标 零 漂 频 率 响 应 压 力 结 产 工 供 油 额 定 额 定 额 定 线 对 滞 分 重 供 油 压 回 油 压 阀 增 益 内 泄 构 品 作 压 力 供 油 流 量 电 流 性 称 环 辨 叠 零 力 零 漂 力 零 漂 温 度 幅 频 相 频 安 制 pL/ps 漏 量 型 型 介 范 围 压 力 qn In 度 度 率 偏 （80% （0 变 化 宽 宽 装 造 ～ ～ （I/In /（ L = 式 号 质 /（ ps pn L/ （ % ） 110% 20% 每 40℃ （ （ 面 -3dB） -90°） /min） 1% 时） （ ） （ ） （ ） （ ） （ ） /MPa /MPa min） /m A % % % % % p ） p ） （ % ） /Hz /Hz s s （ % ） （ % ） （ % ） ISO 10372 - ＜0. 3 RTJS3132 1 ～ 10 100 100 04 -04 -0 ＞ ＞ - +5%qn 21 ＜ ±7.5 ＜3 ＜ 1 ＜ ±2 ＜ ±2 ＜ ±2 ＜ ±2 92 上 ISO 10…[截断,原文 1320 字符]"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m26",
+      "expected_title": "动机控制上的应用",
+      "expected_page": 788,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 9483,
+          "page": 788,
+          "text": "动机控制上的应用"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m27",
+      "expected_title": "OSPCXCN 与 OSPCXLS",
+      "expected_page": 909,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 10731,
+          "page": 909,
+          "text": "OSPCXCN 与 OSPCXLS"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m28",
+      "expected_title": "机电作动器 （Electro-Mechanical-Actua-",
+      "expected_page": 944,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11034,
+          "page": 944,
+          "text": "机电作动器 （Electro-Mechanical-Actua-"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m29",
+      "expected_title": "① 降低摩擦功耗的结构设 计。高速高压工况下，由于高速滑",
+      "expected_page": 954,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11148,
+          "page": 954,
+          "text": "计。高速高压工况下，由于高速滑"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m30",
+      "expected_title": "动摩擦带来的功率损失剧增。可采 用斜盘滚动式构形，如图 16-25",
+      "expected_page": 954,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11149,
+          "page": 954,
+          "text": "动摩擦带来的功率损失剧增。可采"
+        },
+        {
+          "source": "block",
+          "index": 11150,
+          "page": 954,
+          "text": "用斜盘滚动式构形，如图 16-25"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m31",
+      "expected_title": "所示。该结构变滑动摩擦为滚动摩擦，相较传统固定式滑靴/斜盘副，能有效降低摩擦功耗，有利于泵压力及转速等级的提高。",
+      "expected_page": 954,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11151,
+          "page": 954,
+          "text": "所示。该结构变滑动摩擦为滚动摩擦，相较传统固定式滑靴/斜盘副，能有效降低摩擦功耗，有利于泵压力及转速等级的提高。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m32",
+      "expected_title": "该结构型式存在斜盘副材料",
+      "expected_page": 954,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11153,
+          "page": 954,
+          "text": "该结构型式存在斜盘副材料"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m33",
+      "expected_title": "a）3kW三余度产品 b）40kW双余度产品",
+      "expected_page": 962,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11243,
+          "page": 962,
+          "text": "a）3kW三余度产品 b）40kW双余度产品"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m34",
+      "expected_title": "参考 文 献",
+      "expected_page": 975,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 87,
+          "page": 186,
+          "text": "参考文献"
+        },
+        {
+          "source": "toc_entry",
+          "index": 414,
+          "page": 953,
+          "text": "参考文献"
+        },
+        {
+          "source": "block",
+          "index": 314,
+          "page": 14,
+          "text": "参考文献 ……………………………… 186"
+        },
+        {
+          "source": "block",
+          "index": 451,
+          "page": 15,
+          "text": "7.3.3 液压智能性能健康管理 …… 375 7.3.4 智能性能修复 ……………… 375参考文献………………………………… 377"
+        },
+        {
+          "source": "block",
+          "index": 814,
+          "page": 21,
+          "text": "参考文献 ……………………………… 953"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m35",
+      "expected_title": "数学模型可分为显式、代数隐式和微分隐式类系统。① 显式系统数学模型为",
+      "expected_page": 1009,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11903,
+          "page": 1009,
+          "text": "数学模型可分为显式、代数隐式和微分隐式类系统。① 显式系统数学模型为"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m36",
+      "expected_title": "② 代数隐式系统数学模型为",
+      "expected_page": 1009,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11905,
+          "page": 1009,
+          "text": "② 代数隐式系统数学模型为"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m37",
+      "expected_title": "③ 微分隐式系统数学模型为",
+      "expected_page": 1009,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11910,
+          "page": 1009,
+          "text": "③ 微分隐式系统数学模型为"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m38",
+      "expected_title": "④ 将贮能元件和阻性元件的输出变量带 入各势方程和流方程中，整理得到系统状态",
+      "expected_page": 1011,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 11937,
+          "page": 1011,
+          "text": "入各势方程和流方程中，整理得到系统状态"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m39",
+      "expected_title": "方程。",
+      "expected_page": 1011,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 1503,
+          "page": 67,
+          "text": "只有在流体流动的情况下，压力与流量才有联系，这就是伯努利方程。"
+        },
+        {
+          "source": "block",
+          "index": 3857,
+          "page": 269,
+          "text": "（1）按负载匹配确定负载特性 （负载力与负载速度之间的关系） 负载特性曲线 （负载轨迹图）是根据负载的情况，以横轴为负载力 （可转化为负载压力）、纵轴为负载速度 （可转化为负载流量）绘出的曲线如图 3-40所示，其方程为负载轨迹方程。负载工作的每一个工况都应在负载特性曲线内。较为简单的运动"
+        },
+        {
+          "source": "block",
+          "index": 3981,
+          "page": 277,
+          "text": "如果采用仿真软件既可以用系统传递函数，也可以采用时域的系统微分方程。建立闭环控制系统的动态数学模型可按照如下步骤进行:1）根据拟定的系统方案和参数估算的结果确定组成系统的各个环节。如信号发生环节、比较环节、反馈环节、执行环节、负载环节、控制放大器环节与比例控"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m40",
+      "expected_title": "equation der（x） =y；",
+      "expected_page": 1019,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12034,
+          "page": 1019,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12035,
+          "page": 1019,
+          "text": "der（x） =y；"
+        },
+        {
+          "source": "block",
+          "index": 12072,
+          "page": 1022,
+          "text": "equation"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m41",
+      "expected_title": "connectorPin“electricconnector” Realv“voltage”；",
+      "expected_page": 1020,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12047,
+          "page": 1020,
+          "text": "connectorPin“electricconnector”"
+        },
+        {
+          "source": "block",
+          "index": 12048,
+          "page": 1020,
+          "text": "Realv“voltage”；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m42",
+      "expected_title": "flowReali“current”； endPin；",
+      "expected_page": 1020,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12049,
+          "page": 1020,
+          "text": "flowReali“current”；"
+        },
+        {
+          "source": "block",
+          "index": 12050,
+          "page": 1020,
+          "text": "endPin；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m43",
+      "expected_title": "modelSpace endSpace；",
+      "expected_page": 1021,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12061,
+          "page": 1021,
+          "text": "modelSpace"
+        },
+        {
+          "source": "block",
+          "index": 12062,
+          "page": 1021,
+          "text": "endSpace；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m44",
+      "expected_title": "partialmodelTwoPin Pinp，n；",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12069,
+          "page": 1022,
+          "text": "partialmodelTwoPin"
+        },
+        {
+          "source": "block",
+          "index": 12070,
+          "page": 1022,
+          "text": "Pinp，n；"
+        },
+        {
+          "source": "block",
+          "index": 12130,
+          "page": 1025,
+          "text": "Pinp，n；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m45",
+      "expected_title": "Voltagev； equation",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12034,
+          "page": 1019,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12071,
+          "page": 1022,
+          "text": "Voltagev；"
+        },
+        {
+          "source": "block",
+          "index": 12072,
+          "page": 1022,
+          "text": "equation"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m46",
+      "expected_title": "endTwoPin；",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12073,
+          "page": 1022,
+          "text": "endTwoPin；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m47",
+      "expected_title": "modelResistor extendsTwoPin；",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12075,
+          "page": 1022,
+          "text": "modelResistor"
+        },
+        {
+          "source": "block",
+          "index": 12076,
+          "page": 1022,
+          "text": "extendsTwoPin；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m48",
+      "expected_title": "parameterResistanceR； equation",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12034,
+          "page": 1019,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12072,
+          "page": 1022,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12077,
+          "page": 1022,
+          "text": "parameterResistanceR；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m49",
+      "expected_title": "R*p.i=v； endResistor；",
+      "expected_page": 1022,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12079,
+          "page": 1022,
+          "text": "R*p.i=v；"
+        },
+        {
+          "source": "block",
+          "index": 12080,
+          "page": 1022,
+          "text": "endResistor；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m50",
+      "expected_title": "modelCircuit",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12088,
+          "page": 1023,
+          "text": "modelCircuit"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m51",
+      "expected_title": "Modelica.Electrical.Analog.Sources.SineVoltageVS（V =220）； Modelica.Electrical.Analog.Basic.ResistorR1（R =10）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12091,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Sources.SineVoltageVS（V =220）；"
+        },
+        {
+          "source": "block",
+          "index": 12092,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Basic.ResistorR1（R =10）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m52",
+      "expected_title": "Modelica.Electrical.Analog.Basic.CapacitorC1（C =0.01）； Modelica.Electrical.Analog.Basic.ResistorR2（R =100）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12093,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Basic.CapacitorC1（C =0.01）；"
+        },
+        {
+          "source": "block",
+          "index": 12094,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Basic.ResistorR2（R =100）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m53",
+      "expected_title": "Modelica.Electrical.Analog.Basic.InductorL1（L =0.1）； Modelica.Electrical.Analog.Basic.GroundG1；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12095,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Basic.InductorL1（L =0.1）；"
+        },
+        {
+          "source": "block",
+          "index": 12096,
+          "page": 1023,
+          "text": "Modelica.Electrical.Analog.Basic.GroundG1；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m54",
+      "expected_title": "equation connect（L1.n，G1.p）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12034,
+          "page": 1019,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12072,
+          "page": 1022,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12078,
+          "page": 1022,
+          "text": "equation"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m55",
+      "expected_title": "connect（C1.n，G1.p）； connect（VS.n，G1.p）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12099,
+          "page": 1023,
+          "text": "connect（C1.n，G1.p）；"
+        },
+        {
+          "source": "block",
+          "index": 12100,
+          "page": 1023,
+          "text": "connect（VS.n，G1.p）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m56",
+      "expected_title": "connect（R2.n，L1.p）； connect（R1.n，C1.p）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12101,
+          "page": 1023,
+          "text": "connect（R2.n，L1.p）；"
+        },
+        {
+          "source": "block",
+          "index": 12102,
+          "page": 1023,
+          "text": "connect（R1.n，C1.p）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m57",
+      "expected_title": "connect（R2.p，R1.p）； connect（VS.p，R1.p）；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12103,
+          "page": 1023,
+          "text": "connect（R2.p，R1.p）；"
+        },
+        {
+          "source": "block",
+          "index": 12104,
+          "page": 1023,
+          "text": "connect（VS.p，R1.p）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m58",
+      "expected_title": "endCircuit；",
+      "expected_page": 1023,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12105,
+          "page": 1023,
+          "text": "endCircuit；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m59",
+      "expected_title": "modelEMF parameterRealk=1；",
+      "expected_page": 1025,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12125,
+          "page": 1025,
+          "text": "modelEMF"
+        },
+        {
+          "source": "block",
+          "index": 12126,
+          "page": 1025,
+          "text": "parameterRealk=1；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m60",
+      "expected_title": "classBouncingBall constantRealg=9.81；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12155,
+          "page": 1027,
+          "text": "classBouncingBall"
+        },
+        {
+          "source": "block",
+          "index": 12156,
+          "page": 1027,
+          "text": "constantRealg=9.81；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m61",
+      "expected_title": "parameterRealc=0.9； parameterRealradius=0.1；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12157,
+          "page": 1027,
+          "text": "parameterRealc=0.9；"
+        },
+        {
+          "source": "block",
+          "index": 12158,
+          "page": 1027,
+          "text": "parameterRealradius=0.1；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m62",
+      "expected_title": "Realheight（start=1.0）； Realvelocity（start=0.0）；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12159,
+          "page": 1027,
+          "text": "Realheight（start=1.0）；"
+        },
+        {
+          "source": "block",
+          "index": 12160,
+          "page": 1027,
+          "text": "Realvelocity（start=0.0）；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m63",
+      "expected_title": "equation der（height） =velocity；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12034,
+          "page": 1019,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12072,
+          "page": 1022,
+          "text": "equation"
+        },
+        {
+          "source": "block",
+          "index": 12078,
+          "page": 1022,
+          "text": "equation"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m64",
+      "expected_title": "der（velocity） = -8.0； whenheight＜=radiusthen",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12163,
+          "page": 1027,
+          "text": "der（velocity） = -8.0；"
+        },
+        {
+          "source": "block",
+          "index": 12164,
+          "page": 1027,
+          "text": "whenheight＜=radiusthen"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m65",
+      "expected_title": "reinit（velocity，（-c）* pre（velocity））； endwhen；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12165,
+          "page": 1027,
+          "text": "reinit（velocity，（-c）* pre（velocity））；"
+        },
+        {
+          "source": "block",
+          "index": 12166,
+          "page": 1027,
+          "text": "endwhen；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m66",
+      "expected_title": "endBouncingBall；",
+      "expected_page": 1027,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12167,
+          "page": 1027,
+          "text": "endBouncingBall；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m67",
+      "expected_title": "//Constants constantRealpi=Modelica.Constants.pi；",
+      "expected_page": 1029,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12194,
+          "page": 1029,
+          "text": "//Constants"
+        },
+        {
+          "source": "block",
+          "index": 12195,
+          "page": 1029,
+          "text": "constantRealpi=Modelica.Constants.pi；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m68",
+      "expected_title": "constantRealg=Modelica.Constants.g_n； //Parameters",
+      "expected_page": 1029,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12196,
+          "page": 1029,
+          "text": "constantRealg=Modelica.Constants.g_n；"
+        },
+        {
+          "source": "block",
+          "index": 12197,
+          "page": 1029,
+          "text": "//Parameters"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m69",
+      "expected_title": "parameterSIunits.LengthL=0.1＂Pipelength＂； parameterSIunits.LengthD=0.2＂Pipediameter＂；",
+      "expected_page": 1029,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12198,
+          "page": 1029,
+          "text": "parameterSIunits.LengthL=0.1＂Pipelength＂；"
+        },
+        {
+          "source": "block",
+          "index": 12199,
+          "page": 1029,
+          "text": "parameterSIunits.LengthD=0.2＂Pipediameter＂；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m70",
+      "expected_title": "parameterSIunits.Densityrho=0.2＂Fluiddensity＂； parameterSIunits.DynamicViscositymu=2e-3；",
+      "expected_page": 1029,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12200,
+          "page": 1029,
+          "text": "parameterSIunits.Densityrho=0.2＂Fluiddensity＂；"
+        },
+        {
+          "source": "block",
+          "index": 12201,
+          "page": 1029,
+          "text": "parameterSIunits.DynamicViscositymu=2e-3；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m71",
+      "expected_title": "parameterSIunits.AreaAl=1.0＂Areaoflefttank＂； parameterSIunits.AreaA2=2.0＂Areaofrighttank＂；",
+      "expected_page": 1029,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12202,
+          "page": 1029,
+          "text": "parameterSIunits.AreaAl=1.0＂Areaoflefttank＂；"
+        },
+        {
+          "source": "block",
+          "index": 12203,
+          "page": 1029,
+          "text": "parameterSIunits.AreaA2=2.0＂Areaofrighttank＂；"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m72",
+      "expected_title": "① 脚本语言:Matlab、Python、MicrosoftVisualBasic、Scilab。 ② 控制:Simulink、SystemBuild。",
+      "expected_page": 1045,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12365,
+          "page": 1045,
+          "text": "② 控制:Simulink、SystemBuild。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m73",
+      "expected_title": "③ 实时目标:dSPACE，xPCTarget，RT-LAB。",
+      "expected_page": 1045,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12366,
+          "page": 1045,
+          "text": "③ 实时目标:dSPACE，xPCTarget，RT-LAB。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m74",
+      "expected_title": "⑧ 过程综合与设计优化:HEEDS、NOESISOptimus、iSIGHT。 ⑨ 通用共仿真接口:Genericco-simulationinterface。",
+      "expected_page": 1045,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12369,
+          "page": 1045,
+          "text": "⑨ 通用共仿真接口:Genericco-simulationinterface。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m75",
+      "expected_title": "⑩ Modelica输入:ModelicaPlatform。",
+      "expected_page": 1045,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 12370,
+          "page": 1045,
+          "text": "⑩ Modelica输入:ModelicaPlatform。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m76",
+      "expected_title": "举例",
+      "expected_page": 1080,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 432,
+          "page": 987,
+          "text": "17.3.7 液压系统功率键合图举例"
+        },
+        {
+          "source": "block",
+          "index": 835,
+          "page": 21,
+          "text": "举例 ……………………… 987"
+        },
+        {
+          "source": "block",
+          "index": 2774,
+          "page": 176,
+          "text": "<table><tbody><tr><td>系统特性</td><td>恒压定量源</td><td>恒压控制变量</td><td>恒压差控制变量</td><td>恒功率控制变量</td></tr><tr><td>功率损耗图</td><td></td><td></td><td></td><td></td></tr><tr><td>效率匹配公式</td><td>η=pLqL/pPqP</td><td>η=pLqL/psqP=qL/qP</td><td>η=pLqL/pPqs=pL/pP</td><td>η=pLqL/psqs≈1</td></tr><tr><td>系统回路举例</td><td>定量泵+溢流阀</td><td>定量泵+pq比例阀</td><td>负载敏感泵系统</td><td>比例泵闭环控制</td></tr><tr><td>特点</td><td>定量泵系统简单，成本低，用于小功率，能耗高</td><td>定量、变量泵均可。具有压力切断功能</td><td>变量泵容积节流调速系统。维护技术要求高。最低稳定流量为0.1～0.3L/min</td><td>功率适应，要求高。成本高，…[截断,原文 552 字符]"
+        },
+        {
+          "source": "block",
+          "index": 4127,
+          "page": 287,
+          "text": "在系统设计过程中，Kp的取值还要经过动态特性 （快速响应性）和静态特性（控制精度）校核的结果来确定。其中，对动态特性校核的结果可能会导致采用校正的方案，从而有可能会影响 Kp的取值。Kpmax的值也可通过仿真计算确定，举例如下。"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m77",
+      "expected_title": "基础",
+      "expected_page": 1101,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 1,
+          "page": 3,
+          "text": "1篇 液压技术基础第 1章 液压理论与工作介质基础"
+        },
+        {
+          "source": "toc_entry",
+          "index": 5,
+          "page": 6,
+          "text": "1.1.3 流体运动学基础"
+        },
+        {
+          "source": "toc_entry",
+          "index": 10,
+          "page": 17,
+          "text": "1.2 液压介质基础与选择"
+        },
+        {
+          "source": "block",
+          "index": 26,
+          "page": 3,
+          "text": "第 1 篇 液压技术基础"
+        },
+        {
+          "source": "block",
+          "index": 27,
+          "page": 3,
+          "text": "第 1 章 液压理论与工作介质基础"
+        },
+        {
+          "source": "block",
+          "index": 43,
+          "page": 3,
+          "text": "第36章 气动技术基础"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m78",
+      "expected_title": "的研发基础",
+      "expected_page": 1106,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 471,
+          "page": 1079,
+          "text": "18.5.1 面向液压系统原理图建模理论可以作为液压智能元件的研发基础"
+        },
+        {
+          "source": "toc_entry",
+          "index": 472,
+          "page": 1084,
+          "text": "18.5.2 面向液压系统原理图建模理论可以作为液压数字孪生工业软件的研发基础"
+        },
+        {
+          "source": "block",
+          "index": 904,
+          "page": 22,
+          "text": "元件的研发基础 ………… 1079"
+        },
+        {
+          "source": "block",
+          "index": 907,
+          "page": 22,
+          "text": "工业软件的研发基础 …… 1084"
+        },
+        {
+          "source": "block",
+          "index": 13015,
+          "page": 1106,
+          "text": "的研发基础"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r44f-jixie74324-m79",
+      "expected_title": "参考 文 献",
+      "expected_page": 1126,
+      "issue": "level_mismatch",
+      "defect_type": "ocr",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "toc_entry",
+          "index": 87,
+          "page": 186,
+          "text": "参考文献"
+        },
+        {
+          "source": "toc_entry",
+          "index": 414,
+          "page": 953,
+          "text": "参考文献"
+        },
+        {
+          "source": "block",
+          "index": 314,
+          "page": 14,
+          "text": "参考文献 ……………………………… 186"
+        },
+        {
+          "source": "block",
+          "index": 451,
+          "page": 15,
+          "text": "7.3.3 液压智能性能健康管理 …… 375 7.3.4 智能性能修复 ……………… 375参考文献………………………………… 377"
+        },
+        {
+          "source": "block",
+          "index": 814,
+          "page": 21,
+          "text": "参考文献 ……………………………… 953"
+        }
+      ],
+      "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
     }
   ]
 }

@@ -850,13 +850,29 @@ def _build_toc_level_map(
     Only entries with linked_score >= threshold are used to avoid
     polluting the level map with uncertain matches.
 
-    The depth is taken directly from the TOC entry's own ``level`` field —
-    the ground-truth hierarchy computed during TOC extraction.  This avoids
-    the per-title numbering fallback in :func:`_toc_numbering_depth`, which
-    (with no level model) mis-anchors flat GB-standard chapters such as
-    "3 基本规定" at depth 2, demoting them one level below their true rank.
-    A model-based fallback is kept only for the rare case where an entry
-    lacks a valid level.
+    Depth priority (R45 (e)):
+
+    1. ``list_levels[idx]`` when the entry is a confirmed numdelim list item
+       and the scheme was anchored by a confirmed discovery — the supplement
+       path guessed level 1 for those, while list_levels carries the
+       document-order corrected depth (preceding non-list entry + 1).  With
+       an unconfirmed scheme (scheme_top=None) the preceding entry's own
+       resolution is fallback-grade and list_levels inherits that error.
+    2. The entry's own ``level`` field — the hierarchy computed during TOC
+       extraction — unless the linked-entry model's numbering scheme was
+       anchored by a confirmed 篇/章 sub-hierarchy and disagrees for a
+       numbered token.  Input-TOC levels are derived from the RAW-TOC
+       scheme, which mis-anchors X.Y/X.Y.Z when the raw TOC lacks 篇/章
+       markers (fused titles); the linked model sees the supplements, finds
+       the hierarchy, and anchors correctly — so its scheme wins when the
+       two disagree.  Documents whose scheme is plain/dotted-anchored (no
+       篇/章 hierarchy) keep the entry levels: there the raw-TOC levels
+       carry document-specific conventions the scheme would override badly
+       (gb50150: chapters/clauses both at 2, scheme plain→1 / X.0.Y→3).
+    3. Model-based fallback (:func:`_toc_numbering_depth`) for entries
+       lacking a valid level — which avoids the no-model per-title fallback
+       mis-anchoring flat GB-standard chapters such as "3 基本规定" at
+       depth 2.
 
     Args:
         linked_toc_entries: TOC entries after link_toc_to_body().
@@ -869,8 +885,15 @@ def _build_toc_level_map(
         threshold = get_rule("alignment.linked_score_min")
     # Fallback model for entries missing a valid level (rare).
     model = build_toc_level_model(linked_toc_entries)
+    # R45 (e) gate: both model-driven branches below only fire when the scheme
+    # was anchored by a confirmed top-level discovery.  With scheme_top=None
+    # the scheme is appearance-order fallback — chubanxue showed its list_levels
+    # then mis-values list items (2→4 against a true 2), so entry levels win.
+    scheme_top = model.get("scheme_top")
     level_map: dict[str, int] = {}
-    for entry in linked_toc_entries:
+    # R45 (d): enumerate in lockstep with the model's document-order index
+    # so a confirmed list-item depth is honoured at the fallback call below.
+    for idx, entry in enumerate(linked_toc_entries):
         is_clause = entry.get("source") == "clause"
         score = entry.get("linked_score")
         # Clause entries (X.0.Y) are merged after assign_nodes_to_entries and
@@ -888,8 +911,25 @@ def _build_toc_level_map(
             continue
         toc_title = entry.get("title", "")
         depth = entry.get("level")
-        if not isinstance(depth, int) or isinstance(depth, bool) or depth < 1:
-            depth = _toc_numbering_depth(toc_title, model)
+        list_levels = model.get("list_levels") or {}
+        scheme = model.get("scheme") or {}
+        m_tok = _GENERIC_NUMBERING_RE.match(toc_title) if toc_title else None
+        token = m_tok.group() if m_tok else None
+        if scheme_top and idx in list_levels:
+            depth = list_levels[idx]
+        elif (
+            scheme_top
+            and scheme_top.get("chapter_rank")
+            and token
+            and token in scheme
+            and isinstance(depth, int)
+            and not isinstance(depth, bool)
+            and depth >= 1
+            and scheme[token] != depth
+        ):
+            depth = scheme[token]
+        elif not isinstance(depth, int) or isinstance(depth, bool) or depth < 1:
+            depth = _toc_numbering_depth(toc_title, model, idx)
         norm_key = _normalize_title(body_title)
         # Numbered chapter titles (e.g. "1 总则", "2 术语") can be as short as
         # 3 normalized chars; allow a 3-char floor for them while keeping the

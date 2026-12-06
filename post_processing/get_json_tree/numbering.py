@@ -43,14 +43,17 @@ def _parse_numbering(title: str) -> tuple[str, int]:
     return (numbering, level)
 
 
-def _toc_numbering_depth(title: str, model: dict | None = None) -> int:
+def _toc_numbering_depth(title: str, model: dict | None = None,
+                         index: int | None = None) -> int:
     """Derive 1-based heading depth for a body title, anchored to the model.
 
     Thin wrapper over page_type_detect.resolve_toc_level() so the
     body-promotion path uses the SAME top-down level model as the
     TOC-extraction path (single source of truth).  *model* is the dict from
     build_toc_level_model(); when None the per-title book-style fallback is
-    used.
+    used.  *index* is the title's document-order position, forwarded to
+    resolve_toc_level so a confirmed list-item depth (R45 (d)) is honoured
+    when the caller walks entries in order.
 
     Canonical front/back matter is always level 1; the confirmed top-level
     numbering family is level 1; dotted "N.N" is level 2, "N.N.N" level 3,
@@ -58,7 +61,7 @@ def _toc_numbering_depth(title: str, model: dict | None = None) -> int:
     and keeps the part/chapter/section hierarchy consistent with the
     TOC-extraction path.
     """
-    return resolve_toc_level(title, model)
+    return resolve_toc_level(title, model, index)
 
 
 def _normalize_numbering(title: str) -> str:
