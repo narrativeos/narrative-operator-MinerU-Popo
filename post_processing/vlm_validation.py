@@ -44,6 +44,7 @@ table_merge) are not covered because rule-based signals are weak for them.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, asdict
 from typing import Optional
 
@@ -54,6 +55,11 @@ from typing import Optional
 from get_json_tree import _normalize_title, _parse_numbering
 from page_type_detect import resolve_toc_level
 from toc_rules import get_regex, get_rule, get_set
+
+# R46 bisect switch: S1-only 第X章/篇 digit parse (the shared
+# _parse_numbering keeps the ② chap-parse switch OFF because its
+# numbering string feeds dot-continuity checks).
+_R46_S1_CHAP_SIGNAL = True
 
 # ── Confidence weights ─────────────────────────────────────────
 # Ordered so the fusion picks the most reliable signal.  TOC is the
@@ -109,7 +115,17 @@ def extract_numbering_signal(title: str, level_model: dict | None) -> Optional[L
     """
     numbering, depth = _parse_numbering(title)
     if not numbering or depth < 1:
-        return None
+        # R46: 第X章/篇 family — _parse_numbering skips 第-prefixed tokens
+        # when the ② chap-parse switch is off (its numbering string feeds
+        # dot-continuity checks elsewhere).  For the S1 signal ALONE we
+        # parse 第X章/篇/卷 locally: without it, 章 9-18 body headings in
+        # 74324 get no numbering signal at all and keep a stuck draft level.
+        chap = (re.match(r"第\s*([一二三四五六七八九十百千\d]+)\s*[篇章节部编卷]", title)
+                if _R46_S1_CHAP_SIGNAL else None)
+        if chap and chap.group(1).isdigit():
+            numbering, depth = chap.group(1), 1
+        else:
+            return None
     level = resolve_toc_level(title, level_model)
     return LevelSignal(
         "numbering", level, get_rule("signals.confidence.numbering"), f"depth={depth}"

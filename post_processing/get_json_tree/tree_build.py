@@ -24,6 +24,12 @@ from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_t
 from .toc_skeleton import materialize_toc_skeleton
 
 
+# R46 bisect switch: augment the TOC level model with tree-only heading
+# entries so chapter-family discovery sees body headings absent from the
+# linked-TOC set (74324 章 1-18 starvation).
+_R46_MODEL_HEADING_AUGMENT = True
+
+
 special_types = ['table_footnote', 'table', 'chart', 'table_caption', 'image_footnote', 'image', 'image_caption', 'seal']
 
 
@@ -620,6 +626,40 @@ def build_tree_from_raw(raw_data):
                     _pt_map[str(_pg)] = _pt
             _ptypes = _pt_map or None
         toc_model = build_toc_level_model(linked_entries, page_types=_ptypes)
+        # R46: augment the level model with tree-only heading entries.
+        # linked_entries covers the linked TOC only; body headings absent
+        # from it (74324: all 18 章 headings — the linked set carries just
+        # 4 polluted 篇 summary listings + 1 fused 章) starve the
+        # chapter-family detection, leaving scheme_top rank {章:1,篇:2}
+        # inverted.  Appending the tree's own headings (normalized-title
+        # dedup against the linked set, document order preserved) gives the
+        # discovery the full evidence set.  Gate: only when the base
+        # detection did NOT already confirm a chapter family top — books
+        # whose 编/章/节 hierarchy is confirmed keep ① behaviour
+        # (weihai: top=chapter already; augmenting its tree headings added
+        # junk scheme tokens and regressed 7 rows).
+        if _R46_MODEL_HEADING_AUGMENT:
+            _base_top_fam = (toc_model.get("top") or {}).get("family")
+            if _base_top_fam != "chapter":
+                _seen_titles = {_normalize_title(e.get("title", ""))
+                                for e in linked_entries if isinstance(e, dict)}
+                _aug: list[dict] = []
+
+                def _walk_heads(_n: dict) -> None:
+                    if _n.get("type") == "text" and _n.get("title"):
+                        _nt = _normalize_title(_n["title"])
+                        if _nt and _nt not in _seen_titles:
+                            _seen_titles.add(_nt)
+                            _loc = _n.get("location") or []
+                            _aug.append({"title": _n["title"],
+                                         "page": (_loc[0].get("page") if _loc else 0) or 0})
+                    for _c in _n.get("children", []):
+                        _walk_heads(_c)
+
+                _walk_heads(text_tree)
+                if _aug:
+                    toc_model = build_toc_level_model(
+                        linked_entries + _aug, page_types=_ptypes)
         # S6 data source: PDF outline persisted by the inference stage into
         # the elements JSON (empty for JSON-source / pre-M2 documents).
         bookmarks = raw_data.get("bookmarks") if isinstance(raw_data, dict) else None
