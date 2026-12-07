@@ -53,7 +53,7 @@ from typing import Optional
 # (inside build_tree_from_raw), so there is no circular import: by the time
 # vlm_validation is imported, get_json_tree is already fully initialised.
 from get_json_tree import _normalize_title, _parse_numbering
-from page_type_detect import resolve_toc_level
+from page_type_detect import resolve_toc_level, _GENERIC_NUMBERING_RE
 from toc_rules import get_regex, get_rule, get_set
 
 # R46 bisect switch: S1-only 第X章/篇 digit parse (the shared
@@ -66,6 +66,33 @@ _R46_S1_CHAP_SIGNAL = True
 # 章 headings wobbles 1/2/4 (第 12章 draft 1 beat S1 2 and dragged the
 # whole 12-18章 subtree one level shallow).
 _R46_CHAP_HEAD_S2_SUPPRESS = True
+
+# R47 bisect switch: code-fragment FLOOR.  Modelica/C code lines
+# ("p=If", "endTwoTanks；") carry no numbering signal and keep a draft
+# level 1; inserted into the rebalance stack between two real headings
+# they swallow every following same-section heading as their child
+# (74324 章 17: 17.3.4-6 under "p=If", 17.3.7-8 under the ③ leader).
+# 74324's gold keeps these fragments as TITLES (level 2/3), so the fix
+# is a floor raise to 2 for draft-1 fragments — NOT demotion (demotion
+# lost 22 expected titles: coverage 0.9979 → 0.974, a regression-channel
+# fail at max_regressions=0).  ①-style enumeration leaders need no fix:
+# once code fragments stop sitting at level 1 they land correctly.
+_R47_CODE_FLOOR = True
+_R47_CODE_FLOOR_LEVEL = 2
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def _is_code_fragment(t: str) -> bool:
+    """A modelica/C/SQL code line mistaken for a heading (no CJK, has an
+    assignment/operator or trailing semicolon, no numbering token)."""
+    if _CJK_RE.search(t) or len(t) > 40:
+        return False
+    if _GENERIC_NUMBERING_RE.match(t):
+        return False
+    return ("=" in t or t.endswith((";", "；"))
+            and re.search(r"[A-Za-z_]", t) is not None)
+
 
 
 def is_chap_family_title(title: str) -> bool:
@@ -409,6 +436,16 @@ def validate_title_levels(
             s = extract_pattern_signal(node["title"])
             if s:
                 signals.append(s)
+            # R47: code-fragment floor — a draft-1 modelica/C code line
+            # gets raised to level 2 so it stops interrupting the rebalance
+            # stack at depth 1 (keeps its title: 74324's gold counts these
+            # fragments as expected titles).
+            if (_R47_CODE_FLOOR and not signals
+                    and 0 < vlm_level < _R47_CODE_FLOOR_LEVEL
+                    and _is_code_fragment(node["title"])):
+                signals.append(LevelSignal(
+                    "pattern", _R47_CODE_FLOOR_LEVEL,
+                    get_rule("signals.confidence.pattern"), "code_floor"))
             # M2 signals — no-ops unless their pack switches are on.
             s = extract_bookmark_signal(node["title"], bookmark_level_map)
             if s:

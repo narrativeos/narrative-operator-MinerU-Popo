@@ -52,6 +52,9 @@ from vlm_validation import (
     fuse_signals,
     is_chap_family_title,
     validate_title_levels,
+    _R47_CODE_FLOOR,
+    _R47_CODE_FLOOR_LEVEL,
+    _is_code_fragment,
 )
 
 
@@ -145,6 +148,15 @@ def infer_levels_viterbi(
                         and is_chap_family_title(node["title"])):
                     s2 = None
                 s3 = extract_pattern_signal(node["title"])
+                # R47: code-fragment floor (see vlm_validation for the
+                # rationale) — raised only when no deterministic signal
+                # exists and the draft sits above the floor.
+                if (_R47_CODE_FLOOR and s3 is None
+                        and 0 < vlm_level < _R47_CODE_FLOOR_LEVEL
+                        and _is_code_fragment(node["title"])):
+                    s3 = LevelSignal(
+                        "pattern", _R47_CODE_FLOOR_LEVEL,
+                        get_rule("signals.confidence.pattern"), "code_floor")
                 s6 = extract_bookmark_signal(node["title"], bookmark_level_map)
                 signals = [s for s in (s1, s2, s3, s6) if s is not None]
             # Track the nearest preceding non-list heading level: only
