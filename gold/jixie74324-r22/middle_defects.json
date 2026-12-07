@@ -2224,6 +2224,54 @@
         }
       ],
       "note": "R45-D: 74324 摘要页 p3 的 11 行 篇 名录 + 3 个 卷 块被 MinerU 标为 title（source_label=paragraph_title, title_level=2）。这些名录行进入 ① 的 篇 序列扫描后与正文真实 篇 条目 1-4 重复，篇 restart 1 > 章 restart 0，导致 ① 层级倒置 章 1 篇 2 —— 全部 X.Y/X.Y.Z/列表行偏浅 一级（239 行 dotted/list 残余的根因）。树构建还把相邻 卷+篇 标题块融合成 '第 1 卷 第 1 篇 …' 单标题（fix 2 共现投票的证据来源）。R45 ② 的 74324 目标（篇 rank 修复 → 239 行）待 ③ 落实。"
+    },
+    {
+      "id": "r48-jixie74324-m1",
+      "expected_title": "序",
+      "expected_page": 6,
+      "issue": "table-header fragments typed as titles + cross-line title splits",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "expected",
+          "page": 6,
+          "text": "序"
+        },
+        {
+          "source": "expected",
+          "page": 10,
+          "text": "数字化手册配套资源说明"
+        },
+        {
+          "source": "expected",
+          "page": 35,
+          "text": "局部阻力系数 ξ l/d0"
+        },
+        {
+          "source": "expected",
+          "page": 35,
+          "text": "ξ=ξ′（1-A0/A1）"
+        },
+        {
+          "source": "expected",
+          "page": 47,
+          "text": "表 1-17 防火安全措施"
+        },
+        {
+          "source": "expected",
+          "page": 54,
+          "text": "物理化学指标 对金属和密封件的适应性"
+        },
+        {
+          "source": "expected",
+          "page": 439,
+          "text": "b） 耐高压双向极化式比例电磁铁的位移 -力特性"
+        }
+      ],
+      "note": "R48 后剩余 109 行的主体：表格头碎片（'分类 回路图形'/'说明'/'项目 说 明'，MinerU 把表格单元格键当 title）与跨行标题截断（'———'与换行 split 把 '2.12.2 管道或软管爆裂———避免水锤效应'截成两段）。层级规则已无从下手，属 OCR/版面源缺陷。"
     }
   ]
 }
