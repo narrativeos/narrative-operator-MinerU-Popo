@@ -2127,6 +2127,103 @@
         }
       ],
       "note": "OCR/并块碎片标题(无编号 token,逐字空格或表格单元格混入),resolve 落兜底 1;期望层级来自版式推定"
+    },
+    {
+      "id": "r45d-jixie74324-m1",
+      "expected_title": "第 1 篇 液压技术基础",
+      "expected_page": 3,
+      "issue": "seq pollution -> rank inversion",
+      "defect_type": "layout",
+      "disposition": "source_defect",
+      "classification": "final",
+      "produced_node_id": null,
+      "evidence": [
+        {
+          "source": "block",
+          "index": 25,
+          "page": 3,
+          "text": "第 1 卷"
+        },
+        {
+          "source": "block",
+          "index": 26,
+          "page": 3,
+          "text": "第 1 篇 液压技术基础"
+        },
+        {
+          "source": "block",
+          "index": 28,
+          "page": 3,
+          "text": "第 7 篇 水液压传动与控制"
+        },
+        {
+          "source": "block",
+          "index": 31,
+          "page": 3,
+          "text": "第 2 篇 现代液压系统设计方法与应用"
+        },
+        {
+          "source": "block",
+          "index": 41,
+          "page": 3,
+          "text": "第 3 卷"
+        },
+        {
+          "source": "block",
+          "index": 42,
+          "page": 3,
+          "text": "第 8 篇 现代气动技术"
+        },
+        {
+          "source": "block",
+          "index": 45,
+          "page": 3,
+          "text": "第 3 篇 数字与数智一体化液压控制元件"
+        },
+        {
+          "source": "block",
+          "index": 55,
+          "page": 3,
+          "text": "第 4 篇 液压建模、仿真与数字孪生"
+        },
+        {
+          "source": "block",
+          "index": 59,
+          "page": 3,
+          "text": "第 9 篇 现代气动元件"
+        },
+        {
+          "source": "block",
+          "index": 66,
+          "page": 3,
+          "text": "第 10 篇 液压气动技术标准"
+        },
+        {
+          "source": "block",
+          "index": 69,
+          "page": 3,
+          "text": "第 2 卷"
+        },
+        {
+          "source": "block",
+          "index": 70,
+          "page": 3,
+          "text": "第 5 篇 液压4.0生态技术与产品"
+        },
+        {
+          "source": "block",
+          "index": 73,
+          "page": 3,
+          "text": "第11篇 液压工业4.0发展与展望"
+        },
+        {
+          "source": "block",
+          "index": 90,
+          "page": 3,
+          "text": "第12篇 液压工业智能制造"
+        }
+      ],
+      "note": "R45-D: 74324 摘要页 p3 的 11 行 篇 名录 + 3 个 卷 块被 MinerU 标为 title（source_label=paragraph_title, title_level=2）。这些名录行进入 ① 的 篇 序列扫描后与正文真实 篇 条目 1-4 重复，篇 restart 1 > 章 restart 0，导致 ① 层级倒置 章 1 篇 2 —— 全部 X.Y/X.Y.Z/列表行偏浅 一级（239 行 dotted/list 残余的根因）。树构建还把相邻 卷+篇 标题块融合成 '第 1 卷 第 1 篇 …' 单标题（fix 2 共现投票的证据来源）。R45 ② 的 74324 目标（篇 rank 修复 → 239 行）待 ③ 落实。"
     }
   ]
 }

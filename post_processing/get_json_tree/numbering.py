@@ -11,6 +11,8 @@ from page_type_detect import detect_layout_orientation, _extract_clause_number, 
 _CALENDAR_TAIL_RE = re.compile(r'\s*(?:日|月|年)(?![\u4e00-\u9fff])')
 # Spaced digit runs ("2 0 1 8") are OCR year markers, not numbering.
 _SPACED_DIGITS_RE = re.compile(r'\s*\d(?:\s+\d)+\s*$')
+# R45 ② bisect switch: 第X章/篇 digit parse on/off.
+_R45D_CHAP_PARSE = False
 
 
 def _parse_numbering(title: str) -> tuple[str, int]:
@@ -25,6 +27,16 @@ def _parse_numbering(title: str) -> tuple[str, int]:
         "X"         → ("",      0)
     """
     normalized = _normalize_numbering(title)
+    # R45 ②: 第-prefixed chapter family (第X章/第X篇/…) — the digit run after
+    # 第 IS the chapter number (docstring contract above), but the bare-digit
+    # regex below never sees it because 第 anchors position 0.  Without this,
+    # 章 9-17-style body headings get no numbering signal at all (s1 None)
+    # and supplement matching treats them as unnumbered.  Chinese numerals
+    # stay unparsed: the numbering string feeds dot-split continuity checks
+    # that expect digits, and a 一/十 form would corrupt them.
+    chap = re.match(r"第\s*([一二三四五六七八九十百千\d]+)\s*[篇章节部编卷]", normalized)
+    if chap and chap.group(1).isdigit() and _R45D_CHAP_PARSE:
+        return (chap.group(1), 1)
     match = re.match(r'(\d+(?:\.\d+)*)', normalized)
     if not match:
         return ('', 0)

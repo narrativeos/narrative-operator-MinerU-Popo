@@ -43,11 +43,21 @@ def _is_vertical_block(bbox: list) -> bool:
     return h > w
 
 
-def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 'horizontal') -> bool:
+# R45 ② fix 3: preface-typed page types eligible for front-matter
+# promotion (book-convention sections above 篇/章).
+_FRONT_MATTER_PAGE_TYPES = {"preface"}
+# R45 ② bisect switch: front-matter promotion (fix 3).  False = ON.
+_R45D_FRONT_MATTER = True
+
+
+def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 'horizontal', bypass_short: bool = False) -> bool:
     """Check if a title should be excluded from TOC promotion using pure rules.
     
     Returns True if the title should NOT be promoted.
     All rules are content-agnostic (no specific keywords).
+    bypass_short=True skips Rule 3 (too-short) only — fix 3's front-matter
+    branch uses it so a 1-char book-convention title like 序 stays
+    promotable on a preface page.
     """
     stripped = title.strip()
     
@@ -63,7 +73,7 @@ def _is_excluded_title(title: str, bbox: list = None, layout_orientation: str = 
     # Rule 3: Too short - count meaningful characters
     # Chinese chars, letters, digits are meaningful; punctuation/spaces are not
     meaningful_chars = len([c for c in stripped if c.isalnum() or '\u4e00' <= c <= '\u9fff'])
-    if meaningful_chars < 4:
+    if not bypass_short and meaningful_chars < 4:
         return True
     
     # Rule 4: Title is mostly punctuation/symbols (< 50% meaningful)
@@ -945,6 +955,28 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
     if not body_nodes:
         return toc_entries
 
+    # R45 ② fix 3 safety data: per-page heading counts, unnumbered
+    # draft-level classes and title multiplicities.  A front-matter heading
+    # is promoted to level 1 only when it is the SOLE heading on its page,
+    # the sole unnumbered member of its draft-level class on preface pages,
+    # and a non-duplicated title.  Everything else falls through to the
+    # normal path below — numbered list items on preface pages keep their
+    # list/supplement handling, deep front-matter drafts keep ①'s rebalance
+    # pivot, and repeated headings (weihai 编纂委员会 ×6) keep ①'s
+    # supplement depth.
+    fm_page_counts: dict[str, int] = {}
+    fm_draft_classes: dict[int, int] = {}
+    fm_title_counts: dict[str, int] = {}
+    for _bn in body_nodes:
+        _tn = _normalize_title(_bn["title"])
+        fm_title_counts[_tn] = fm_title_counts.get(_tn, 0) + 1
+        _pg = str(_bn["page"])
+        if _pg in page_types and page_types[_pg] in _FRONT_MATTER_PAGE_TYPES:
+            fm_page_counts[_pg] = fm_page_counts.get(_pg, 0) + 1
+            if not _parse_numbering(_bn["title"])[0]:
+                _lv = _bn.get("level", -1)
+                fm_draft_classes[_lv] = fm_draft_classes.get(_lv, 0) + 1
+
     # Build a set of normalized titles already reliably covered by TOC
     covered_norms: set[str] = set()
     for entry in toc_entries:
@@ -1016,6 +1048,47 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         # with contiguous siblings ("3.2" between "3.1" and "3.3") are real
         # headings whose term name was lost in extraction — exempt them.
         bare_numbered = _is_bare_numbered_heading(bn, toc_entries, promoted)
+        # R45 ② fix 3: front-matter promotion WITH fall-through.  Promote a
+        # front-matter heading to level 1 only when it is unambiguously a
+        # top-level book-convention title (gates above); anything else
+        # falls through to the ① normal path below rather than being
+        # skipped — chubanxue's numbered list items on preface pages and
+        # weihai's 编纂委员会-style front matter must keep their list,
+        # supplement and pivot handling.
+        if (str(bn["page"]) in page_types
+                and page_types[str(bn["page"])] in _FRONT_MATTER_PAGE_TYPES
+                and not _R45D_FRONT_MATTER):  # bisect switch
+            _promote = not (bare_numbered or _parse_numbering(bn["title"])[0])
+            if _promote and _is_excluded_title(
+                    bn["title"], bbox=bn.get("bbox"),
+                    layout_orientation=layout_orientation, bypass_short=True):
+                _promote = False
+            if _promote and (
+                    fm_page_counts.get(str(bn["page"]), 0) != 1
+                    or fm_draft_classes.get(bn.get("level", -1), 0) != 1
+                    or fm_title_counts.get(norm, 0) != 1):
+                _promote = False
+            if _promote:
+                promoted.append({
+                    "title": bn["title"],
+                    "origin": bn["title"],  # raw body heading text
+                    "level": 1,
+                    "page": bn["page"],
+                    "content_page": bn["page"],  # PDF 页码（提升条目无印刷页码）
+                    "block_index": bn["block_index"][0] if bn["block_index"] else 0,
+                    "numbering": None,
+                    "numbering_type": None,
+                    "page_reliable": True,
+                    "level_source": "body_promoted",
+                    "confidence": 0.9,
+                    "reliable": True,
+                    "source": "body_promoted",
+                    "linked_body_title": bn["title"],
+                    "linked_body_page": bn["page"],
+                    "linked_score": 1.0,
+                })
+                continue
+            # else: fall through to the ① normal promotion path
         if not bare_numbered and _is_excluded_title(bn["title"], bbox=bn.get("bbox"), layout_orientation=layout_orientation):
             continue
         # Page density limit: skip if too many entries already on this page.

@@ -6,6 +6,11 @@ import re
 from toc_rules import get_flags, get_list, get_regex, get_rule
 from .toc_lines import _is_toc_title_line, _roman_to_int
 
+# R45 ② bisect switches: co-occurrence rank (fix 2) and the double-channel
+# whitespace retry (fix 1).  Both True = final R45 ② behaviour.
+_R45D_CO_OCCUR = False
+_R45D_DUAL_CHANNEL = False
+
 
 # ── Canonical TOP-LEVEL (level 1) unnumbered sections ─────────────
 # Front/back matter that is top-level by TYPICALITY regardless of the
@@ -359,7 +364,51 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
             vals = [x for _, x in seq if x is not None]
             return sum(1 for a, b in zip(vals, vals[1:]) if b < a)
 
-        ranked = sorted(seqs, key=lambda c: (_restart_count(seqs[c]), seqs[c][0][0]))
+        # R45 ②: co-occurrence evidence — a title listing marker A before
+        # marker B ("1篇 液压技术基础第 1章 …" fused headings) is structural
+        # proof A is the shallower class.  The 第-prefixed seq scan above
+        # misses exactly these fused titles (their leading marker has no 第,
+        # so _GENERIC_NUMBERING_RE.match never fires), which is why 74324's
+        # only clean 章 entry ([338]) won the restart heuristic against 4 篇
+        # entries polluted by summary pages.  A finditer with an OPTIONAL 第
+        # prefix recovers the markers; the vote set is decisive only when it
+        # is consistent (no opposing pair) and covers every sequence-bearing
+        # marker — otherwise the restart heuristic stands untouched.
+        co_re = re.compile(r"(?:第\s*)?[一二三四五六七八九十百千\d]+\s*[篇章节部编卷]")
+        co_votes: dict[tuple[str, str], int] = {}
+        for title in titles:
+            marks = [(mm.start(), mm.group().strip()[-1])
+                     for mm in co_re.finditer(title)]
+            if len({mk for _, mk in marks}) < 2:
+                continue
+            ordered = sorted(marks)
+            for (_, a), (_, b) in zip(ordered, ordered[1:]):
+                if a != b:
+                    co_votes[(a, b)] = co_votes.get((a, b), 0) + 1
+
+        seq_markers = set(seqs)
+        voted_markers = {m for pair in co_votes for m in pair}
+        co_decisive = (
+            _R45D_CO_OCCUR
+            and co_votes
+            and seq_markers <= voted_markers
+            and all((b, a) not in co_votes for (a, b) in co_votes)
+        )
+        net_votes: dict[str, int] = {}
+        if co_decisive:
+            for (a, b), n in co_votes.items():
+                if a in seq_markers and b in seq_markers:
+                    net_votes[a] = net_votes.get(a, 0) + n
+                    net_votes[b] = net_votes.get(b, 0) - n
+
+        if co_decisive:
+            ranked = sorted(
+                seqs,
+                key=lambda c: (-net_votes.get(c, 0),
+                               _restart_count(seqs[c]), seqs[c][0][0]),
+            )
+        else:
+            ranked = sorted(seqs, key=lambda c: (_restart_count(seqs[c]), seqs[c][0][0]))
         chapter_rank = {marker: r + 1 for r, marker in enumerate(ranked)}
         # R45 (c): per-marker number sets — lets dotted anchors pick the
         # DEEPEST matching marker rank when 篇{1-4} ⊂ 章{1-17} overlap.
@@ -456,8 +505,13 @@ def _discover_numbering_scheme(
             def _anchor(first_num: int) -> int:
                 if not crank:
                     return 1
+                # R45 ② bisect: membership gate restored (① behaviour).
                 hits = [crank[m] for m, nums in mn.items() if first_num in nums]
                 return max(hits) if hits else max_rank
+                # if len(crank) >= 2:
+                #     return max_rank
+                # hits = [crank[m] for m, nums in mn.items() if first_num in nums]
+                # return max(hits) if hits else max_rank
 
             for token, fam, val in pairs:
                 if fam != "dotted":
@@ -614,12 +668,23 @@ def _toc_level_fallback(title: str) -> int:
     is reached, so it is intentionally NOT listed here.  The depth table comes
     from ``levels.fallback_depth_table`` in the TOC rule pack; entries are
     tried in order (mode ``search`` = re.search, ``match`` = re.match).
+
+    R45 ②: when the original title hits NO table row, retry with internal
+    whitespace stripped — OCR spacing variants ("第 9章") used to fall
+    through to the default level.  The retry only fires on would-be-defaults,
+    so titles the table already answers keep their old level: shandong's
+    spaced numeric fragments ('1 0 . 4' → 2 via the bare-``\\d+`` row) must
+    NOT become dotted '10.4' → 3.
     """
-    for rule in get_list("levels.fallback_depth_table"):
-        pattern = re.compile(rule["pattern"])
-        hit = re.search(pattern, title) if rule["mode"] == "search" else re.match(pattern, title)
-        if hit:
-            return int(rule["level"])
+    raw = title or ""
+    stripped = re.sub(r"\s+", "", raw)
+    candidates = [raw] if (stripped == raw or not _R45D_DUAL_CHANNEL) else [raw, stripped]
+    for t in candidates:
+        for rule in get_list("levels.fallback_depth_table"):
+            pattern = re.compile(rule["pattern"])
+            hit = re.search(pattern, t) if rule["mode"] == "search" else re.match(pattern, t)
+            if hit:
+                return int(rule["level"])
     return int(get_rule("levels.fallback_default_level"))
 
 
