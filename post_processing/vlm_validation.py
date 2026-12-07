@@ -61,6 +61,18 @@ from toc_rules import get_regex, get_rule, get_set
 # numbering string feeds dot-continuity checks).
 _R46_S1_CHAP_SIGNAL = True
 
+# R46 bisect switch: when S1 confirms a 第X章/篇 heading depth from the
+# rank model, suppress the S2 draft-depth signal — 74324's VLM draft for
+# 章 headings wobbles 1/2/4 (第 12章 draft 1 beat S1 2 and dragged the
+# whole 12-18章 subtree one level shallow).
+_R46_CHAP_HEAD_S2_SUPPRESS = True
+
+
+def is_chap_family_title(title: str) -> bool:
+    """True when *title* opens with a 第X章/篇/卷 family token."""
+    return bool(re.match(
+        r"第\s*[一二三四五六七八九十百千\d]+\s*[篇章节部编卷]", (title or "").strip()))
+
 # ── Confidence weights ─────────────────────────────────────────
 # Ordered so the fusion picks the most reliable signal.  TOC is the
 # document's own description of its structure (ground truth), so it outranks
@@ -387,6 +399,11 @@ def validate_title_levels(
             if s:
                 signals.append(s)
             s = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
+            # R46: S2 draft depth loses to a model-confirmed 第X章/篇 S1.
+            if (s and _R46_CHAP_HEAD_S2_SUPPRESS
+                    and signals and signals[-1].source == "numbering"
+                    and is_chap_family_title(node["title"])):
+                s = None
             if s:
                 signals.append(s)
             s = extract_pattern_signal(node["title"])

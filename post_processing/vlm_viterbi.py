@@ -37,6 +37,7 @@ import os
 from typing import Any
 
 from toc_rules import get_rule
+from page_type_detect import _GENERIC_NUMBERING_RE, _numbering_family
 from vlm_validation import (
     LevelDecision,
     LevelSignal,
@@ -49,8 +50,22 @@ from vlm_validation import (
     extract_pattern_signal,
     extract_toc_signal,
     fuse_signals,
+    is_chap_family_title,
     validate_title_levels,
 )
+
+
+# R46 bisect switch: list-context level — a numdelim list item ("1.X")
+# nests one level below the nearest preceding non-list heading signal,
+# instead of the first-appearance scheme depth that puts every "1." item
+# at level 2 and lets list junk swallow following 9.x section headings
+# (74324 章 9: 108 list rows + 89 dotted rows regressed).
+_R46_LIST_CONTEXT_SIGNAL = True
+
+
+def _is_numdelim_title(title: str) -> bool:
+    m = _GENERIC_NUMBERING_RE.match((title or "").strip())
+    return bool(m) and _numbering_family(m.group()) == "numdelim"
 
 
 def _emission(signals: list[LevelSignal], level: int, disagree: float) -> float:
@@ -100,18 +115,46 @@ def infer_levels_viterbi(
 
     # ── Pass 1: collect titles in document order ────────────────────
     entries: list[dict[str, Any]] = []
+    prev_heading_level: int | None = None  # R46 list-context chain
 
     def walk(node: dict) -> None:
+        nonlocal prev_heading_level
         if node.get("type") == "text" and node.get("title"):
             vlm_level = node.get("level", -1)
             loc = node.get("location") or []
             node_page = loc[0].get("page") if loc else None
 
-            s1 = extract_numbering_signal(node["title"], level_model)
-            s2 = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
-            s3 = extract_pattern_signal(node["title"])
-            s6 = extract_bookmark_signal(node["title"], bookmark_level_map)
-            signals = [s for s in (s1, s2, s3, s6) if s is not None]
+            # R46: list-context signal for numdelim items when a preceding
+            # non-list heading level is known (document order).  The list
+            # signal REPLACES s1/s2/s3/s6 — a draft TOC depth for a "1.X"
+            # list item is not a hierarchy signal (74324 章 9: the 0.95 S2
+            # draft depth kept list junk one level shallower than its real
+            # body position).
+            is_list_item = (_R46_LIST_CONTEXT_SIGNAL
+                            and _is_numdelim_title(node["title"]))
+            if is_list_item and prev_heading_level is not None:
+                signals = [LevelSignal(
+                    "numbering", prev_heading_level + 1,
+                    get_rule("signals.confidence.numbering"), "list-context")]
+                s1 = None
+            else:
+                s1 = extract_numbering_signal(node["title"], level_model)
+                s2 = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
+                # R46: S2 draft depth loses to a model-confirmed 第X章/篇 S1.
+                if (s2 is not None and s1 is not None
+                        and is_chap_family_title(node["title"])):
+                    s2 = None
+                s3 = extract_pattern_signal(node["title"])
+                s6 = extract_bookmark_signal(node["title"], bookmark_level_map)
+                signals = [s for s in (s1, s2, s3, s6) if s is not None]
+            # Track the nearest preceding non-list heading level: only
+            # signal-bearing, non-list entries with a REAL generic-numbering
+            # token update it — caption fragments like "1—阀座 2—锥阀芯"
+            # parse a bare '1' via _parse_numbering (S1 fallback 2) but are
+            # not headings and must not reset the chain (74324 章 9).
+            if (not is_list_item and s1 is not None and s1.level > 0
+                    and _GENERIC_NUMBERING_RE.match((node["title"] or "").strip())):
+                prev_heading_level = s1.level
             if vlm_level > 0:
                 signals.append(LevelSignal("vlm", vlm_level, conf_vlm, "draft"))
             entries.append({
