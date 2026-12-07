@@ -1008,7 +1008,10 @@ def promote_body_to_toc(tree: dict, toc_entries: list[dict], toc_metadata: dict 
         if not is_promoted_source(e.get("source", ""))
     ]
     if len(original_entries) >= 3:
-        model = build_toc_level_model(original_entries)
+        model = build_toc_level_model(
+            original_entries,
+            page_types=(toc_metadata or {}).get("page_types"),
+        )
 
     # When no original TOC, use evidence-based scoring to build TOC from body
     # When has original TOC, only promote truly unmatched body nodes

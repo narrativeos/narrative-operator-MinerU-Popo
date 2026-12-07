@@ -10,6 +10,14 @@ from .toc_lines import _is_toc_title_line, _roman_to_int
 # whitespace retry (fix 1).  Both True = final R45 ② behaviour.
 _R45D_CO_OCCUR = False
 _R45D_DUAL_CHANNEL = False
+# R45 ③: chapter-rank sequence scan excludes front-matter-page titles.
+# 74324's 篇 rank inversion came from summary-page 篇 listings + 卷 blocks
+# (MinerU typed them paragraph_title on preface pages) duplicating the real
+# 篇 1-4 entries in the sequence scan → 篇 restart 2 > 章 restart 0.
+# Preface pages carry volume furniture, not chapter starts.
+_R45E_RANK_PREFACE_EXCLUDE = False
+_R45E_PREFACE_MARKERS = {"preface"}
+_R45E_SUBSET_RANK_OVERRIDE = True
 
 
 # ── Canonical TOP-LEVEL (level 1) unnumbered sections ─────────────
@@ -232,7 +240,11 @@ def _family_values(family: str, values: list[str]) -> list:
     return out
 
 
-def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> dict | None:
+def _discover_top_level_scheme(
+    titles: list[str],
+    pages: list | None = None,
+    page_types: list | None = None,
+) -> dict | None:
     """Identify the TOP-LEVEL numbering scheme of a TOC (top-down, step 1).
 
     Scores candidate numbering families and returns the winner:
@@ -355,6 +367,12 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
     if fam == "chapter":
         seqs: dict[str, list[tuple[int, int | None]]] = {}
         for idx, v in items:
+            # R45 ③: skip front-matter-page items — summary listings and
+            # volume furniture must not enter rank restart counts.
+            if (_R45E_RANK_PREFACE_EXCLUDE and page_types is not None
+                    and idx < len(page_types)
+                    and page_types[idx] in _R45E_PREFACE_MARKERS):
+                continue
             marker = v.strip()[-1]
             seqs.setdefault(marker, []).append(
                 (idx, _family_values("chapter", [v])[0])
@@ -417,6 +435,39 @@ def _discover_top_level_scheme(titles: list[str], pages: list | None = None) -> 
             mk_nums = {v for _, v in seq if v is not None}
             if mk_nums:
                 marker_numbers[marker] = mk_nums
+        # R45 ③: number-set containment override — when marker A's numbers
+        # are a proper subset of marker B's, A is the shallower class
+        # (篇{1-4} ⊂ 章{1-17} → 篇 above 章).  Fires when containment is
+        # unambiguous: every subset marker promotes, every superset marker
+        # demotes, and no marker both promotes and demotes.
+        if _R45E_SUBSET_RANK_OVERRIDE and len(seqs) >= 2:
+            _subset_promotes: dict[str, bool] = {}  # marker → is_subset_of_other
+            for ma in seqs:
+                na = marker_numbers.get(ma, set())
+                for mb in seqs:
+                    if ma == mb:
+                        continue
+                    nb = marker_numbers.get(mb, set())
+                    if na and nb and na < nb:  # proper subset
+                        _subset_promotes[ma] = True
+                    elif na and nb and nb < na:
+                        _subset_promotes[ma] = False
+            # Only override when consistent (no marker both promotes and demotes)
+            _promotes = {m for m, p in _subset_promotes.items() if p}
+            _demotes = {m for m, p in _subset_promotes.items() if not p}
+            if _promotes and not (_promotes & _demotes):
+                # Promoted markers all get rank 1 (same level — 卷 and 篇
+                # are co-equal grouping labels above 章), demoted after.
+                _demotes_set = {m for m, p in _subset_promotes.items() if not p}
+                _max_promote_rank = 1
+                for m in seqs:
+                    if m in _promotes:
+                        chapter_rank[m] = _max_promote_rank
+                    elif m in _demotes_set:
+                        chapter_rank[m] = _max_promote_rank + 1
+                    else:
+                        # Unrelated marker — keep its old rank
+                        chapter_rank[m] = chapter_rank.get(m, _max_promote_rank + 1)
 
     return {
         "family": fam,
@@ -597,7 +648,7 @@ def _discover_numbering_scheme(
 # TOC-extraction path and the body-promotion path (get_json_tree), so the two
 # can no longer disagree on the level of the same title.
 
-def build_toc_level_model(titles_or_entries) -> dict:
+def build_toc_level_model(titles_or_entries, page_types: dict | None = None) -> dict:
     """Build a top-down TOC level model.
 
     Accepts a list of titles (str) or a list of entry dicts (with ``title``
@@ -607,18 +658,26 @@ def build_toc_level_model(titles_or_entries) -> dict:
     """
     titles: list[str] = []
     pages: list[int] = []
+    pt_flags: list | None = [] if page_types else None
     for item in titles_or_entries:
         if isinstance(item, dict):
             titles.append(str(item.get("title", "")))
             pages.append(item.get("page", 0) or 0)
+            if pt_flags is not None:
+                pt_flags.append(page_types.get(str(item.get("page", 0) or 0)))
         else:
             titles.append(str(item))
             pages.append(0)
-    top = _discover_top_level_scheme(titles, pages)
+            if pt_flags is not None:
+                pt_flags.append(None)
+    top = _discover_top_level_scheme(titles, pages, pt_flags)
     # The scheme anchors WITHOUT pages (coverage scoring would otherwise make
     # anchoring depend on page metadata).  Lift that no-pages discovery here so
     # its result can be recorded as ``scheme_top`` — R45 (e): consumers need to
     # tell whether the scheme was anchored by a confirmed 篇/章 sub-hierarchy.
+    # R45 ③: scheme_top anchors WITHOUT page_types — the 篇 entries on
+    # preface pages must still participate in scheme detection so they get
+    # a proper rank.  Only the rank seqs (restart counts) exclude preface.
     scheme_top = _discover_top_level_scheme(titles)
     scheme = _discover_numbering_scheme(titles, top=scheme_top)
     model = {

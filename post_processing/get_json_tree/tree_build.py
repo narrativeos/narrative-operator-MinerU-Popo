@@ -608,7 +608,18 @@ def build_tree_from_raw(raw_data):
         from vlm_validation import validate_title_levels
         toc_level_map = _build_toc_level_map(linked_entries)
         toc_canonical_pages = _build_toc_canonical_pages(linked_entries)
-        toc_model = build_toc_level_model(linked_entries)
+        # R45 ③: JSON-source cases (74324) carry no toc metadata page_types;
+        # derive a page→mineru_page_type map from raw blocks instead so the
+        # chapter-rank preface exclusion can fire.
+        _ptypes = (toc_metadata or {}).get("page_types")
+        if not _ptypes and isinstance(raw_data, dict):
+            _pt_map: dict[str, str] = {}
+            for _b in (raw_data.get("blocks") or []):
+                _pg, _pt = _b.get("page"), _b.get("mineru_page_type")
+                if _pg and _pt and str(_pg) not in _pt_map:
+                    _pt_map[str(_pg)] = _pt
+            _ptypes = _pt_map or None
+        toc_model = build_toc_level_model(linked_entries, page_types=_ptypes)
         # S6 data source: PDF outline persisted by the inference stage into
         # the elements JSON (empty for JSON-source / pre-M2 documents).
         bookmarks = raw_data.get("bookmarks") if isinstance(raw_data, dict) else None
