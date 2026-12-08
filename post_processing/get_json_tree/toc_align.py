@@ -675,6 +675,36 @@ def _reapply_numbering_scheme(entries: list[dict]) -> int:
     return fixed
 
 
+# R50 ② bisect switch: lettered 附录 back-matter top-level repair.
+# 77552's frozen capture stored "附录 C/D" as L4/'spatial' (deep indent
+# on the printed back-matter pages), and the context inference that
+# would place 附录 at L1 skips entries whose level_source is already
+# "spatial" ("Already confident").  The scheme pass cannot help — 附录
+# letters carry no dotted numbering token.  Narrowed to lettered 附录
+# (附录 3-style numbered appendix sections keep their resolved level),
+# and 参考文献 is deliberately NOT included: 77552's gold keeps it below
+# L1 (exp 2) while other corpora expect L1.
+_R50_APPENDIX_TOP_LEVEL = True
+_APPENDIX_LETTER_RE = re.compile(r"^附录\s*[A-Za-z]")
+
+
+def _repair_appendix_levels(entries: list[dict]) -> int:
+    """Pull lettered 附录 entries to top level.  Returns repair count."""
+    fixed = 0
+    for e in entries:
+        title = str(e.get("title", "")).strip()
+        if not _APPENDIX_LETTER_RE.match(title):
+            continue
+        if _GENERIC_NUMBERING_RE.match(title):
+            continue
+        if e.get("level") == 1:
+            continue
+        e["level"] = 1
+        e["level_source"] = "context"
+        fixed += 1
+    return fixed
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -727,6 +757,12 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # "N.N.N" entries; a no-op for entries the scheme already resolved).
     if _R50_SCHEME_REAPPLY:
         _reapply_numbering_scheme(toc_entries)
+
+    # R50 ②: lettered 附录 back-matter sections to top level
+    # (repairs frozen captures whose spatial inference deep-indented
+    # 附录 C/D on printed back-matter pages).
+    if _R50_APPENDIX_TOP_LEVEL:
+        _repair_appendix_levels(toc_entries)
 
     # Run full alignment pipeline (primary language only)
     linked_entries = link_toc_to_body(tree, toc_entries)
