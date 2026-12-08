@@ -2002,6 +2002,24 @@ def _lift_materialized_tie_string(tree: dict) -> None:
         t = str(node.get("title") or "").strip()
         return bool(t) and t != "Default Title"
 
+    def _contains(root_node: dict, target: dict) -> bool:
+        """True when *target* sits anywhere inside *root_node*'s subtree.
+
+        R50 ②c: landing-safety oracle for x's own-subtree cycles. 77552's
+        4.2.30 稀土硅铁合金 was x; the run member 4.2.29 钒氮合金 was hoisted
+        out of x's subtree, but the landing's recorded parent list
+        (表 4-43's table node) still sat UNDER x — x_parent.remove(x) then
+        inserted x into its own subtree and the node left the tree entirely
+        (the existing ``p_list is x`` guard missed the descendant case).
+        """
+        stack = [root_node]
+        while stack:
+            nd = stack.pop()
+            if nd is target:
+                return True
+            stack.extend(nd.get("children") or [])
+        return False
+
     def flatten(node: dict, out: list) -> list:
         for c in node.get("children") or []:
             if is_title(c):
@@ -2067,6 +2085,7 @@ def _lift_materialized_tie_string(tree: dict) -> None:
             if id(x) in blocked:
                 k = hi + 1
                 continue
+
             lower = [(i, mm) for i, mm in enumerate(run)
                      if i != cands[0] and keys[i] < kx]
             if not lower:
@@ -2094,7 +2113,13 @@ def _lift_materialized_tie_string(tree: dict) -> None:
                 if p_list is x:
                     p_list = x_parent
             x_parent["children"].remove(x)
-            if last_page(nd) is not None and p_x is not None and last_page(nd) > p_x:
+            if _contains(x, nd):
+                # R50 ②c: the landing member sits inside x's own subtree
+                # (its subtree can stay after the hoist); x would land in
+                # itself — fall back to the pre-move parent list instead.
+                p_list = x_parent
+            if (last_page(nd) is not None and p_x is not None
+                    and last_page(nd) > p_x and not _contains(x, nd)):
                 # member's subtree runs past p_x: landing after it in the
                 # parent list would put x behind those later-page rows
                 # (pdrop).  x into the member's OWN children at 0 keeps x
@@ -2102,6 +2127,10 @@ def _lift_materialized_tie_string(tree: dict) -> None:
                 nd.setdefault("children", []).insert(0, x)
                 land_note = "head-of-nd"
             else:
+                if p_list is x or _contains(x, p_list):
+                    # R50 ②c: stale parent list under x's own subtree
+                    # (77552 4.2.30 class) — land in the pre-move list.
+                    p_list = x_parent
                 key_x = (p_x, kx, old_pos[id(x)])
                 idx = 0
                 for i, sib in enumerate(p_list["children"]):
