@@ -51,9 +51,12 @@ from vlm_validation import (
     extract_toc_signal,
     fuse_signals,
     is_chap_family_title,
+    is_dotted_numbering,
     validate_title_levels,
+    _R46_CHAP_HEAD_S2_SUPPRESS,
     _R47_CODE_FLOOR,
     _R47_CODE_FLOOR_LEVEL,
+    _R49_DOTTED_S1_WINS,
     _is_code_fragment,
 )
 
@@ -143,9 +146,14 @@ def infer_levels_viterbi(
             else:
                 s1 = extract_numbering_signal(node["title"], level_model)
                 s2 = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
-                # R46: S2 draft depth loses to a model-confirmed 第X章/篇 S1.
+                # R46: S2 draft depth loses to a model-confirmed 第X章/篇 S1;
+                # R49: same when S1/S2 disagree on dotted "N.N" tokens.
                 if (s2 is not None and s1 is not None
-                        and is_chap_family_title(node["title"])):
+                        and s2.level != s1.level
+                        and ((_R46_CHAP_HEAD_S2_SUPPRESS and
+                              is_chap_family_title(node["title"]))
+                             or (_R49_DOTTED_S1_WINS and
+                                 is_dotted_numbering(node["title"])))):
                     s2 = None
                 s3 = extract_pattern_signal(node["title"])
                 # R47: code-fragment floor (see vlm_validation for the

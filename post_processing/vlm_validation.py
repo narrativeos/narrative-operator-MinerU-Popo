@@ -53,7 +53,8 @@ from typing import Optional
 # (inside build_tree_from_raw), so there is no circular import: by the time
 # vlm_validation is imported, get_json_tree is already fully initialised.
 from get_json_tree import _normalize_title, _parse_numbering
-from page_type_detect import resolve_toc_level, _GENERIC_NUMBERING_RE
+from page_type_detect import (resolve_toc_level, _GENERIC_NUMBERING_RE,
+                               _numbering_family)
 from toc_rules import get_regex, get_rule, get_set
 
 # R46 bisect switch: S1-only 第X章/篇 digit parse (the shared
@@ -79,6 +80,20 @@ _R46_CHAP_HEAD_S2_SUPPRESS = True
 # once code fragments stop sitting at level 1 they land correctly.
 _R47_CODE_FLOOR = True
 _R47_CODE_FLOOR_LEVEL = 2
+
+# R49 bisect switch: dotted-token conflict resolution — when S1
+# (scheme-anchored) and S2 (draft TOC depth) disagree on a dotted
+# "N.N"/"N.N.N" title, S1 wins.  77552's VLM draft wobbles 节 between
+# 1 and 4 (draft 1 for "1. 1", draft 4 for "5. 3"/"6. 4") while the
+# rank-confirmed scheme says 2 — 200 of 77552's 222 residual rows are
+# this conflict.
+_R49_DOTTED_S1_WINS = True
+
+
+def is_dotted_numbering(title: str) -> bool:
+    """True when *title* opens with a dotted "N.N"/"N.N.N" token."""
+    m = _GENERIC_NUMBERING_RE.match((title or "").strip())
+    return bool(m) and _numbering_family(m.group()) == "dotted"
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
@@ -427,9 +442,14 @@ def validate_title_levels(
                 signals.append(s)
             s = extract_toc_signal(node["title"], toc_level_map, node_page, canonical_pages)
             # R46: S2 draft depth loses to a model-confirmed 第X章/篇 S1.
-            if (s and _R46_CHAP_HEAD_S2_SUPPRESS
-                    and signals and signals[-1].source == "numbering"
-                    and is_chap_family_title(node["title"])):
+            # R49: same for dotted "N.N" tokens when S1/S2 disagree.
+            _s1 = signals[-1] if signals else None
+            if (s and _s1 is not None and _s1.source == "numbering"
+                    and s.level != _s1.level
+                    and ((_R46_CHAP_HEAD_S2_SUPPRESS and
+                          is_chap_family_title(node["title"]))
+                         or (_R49_DOTTED_S1_WINS and
+                             is_dotted_numbering(node["title"])))):
                 s = None
             if s:
                 signals.append(s)
