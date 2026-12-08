@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family
+from page_type_detect import detect_layout_orientation, _extract_clause_number, _make_clause_title, build_toc_level_model, resolve_toc_level, _is_top_level_section, _GENERIC_NUMBERING_RE, _token_matches_top_family, _discover_numbering_scheme, _numbering_family
 from toc_rules import get_rule
 from .node_ids import _normalize_title
 from .numbering import _extract_numbering, _parse_numbering, _toc_numbering_depth
@@ -637,6 +637,44 @@ def _filter_out_of_slice_entries(tree: dict, entries: list[dict]) -> tuple[list[
     return kept, len(removed), rng, removed
 
 
+# R50 ① bisect switch: numbering-scheme re-apply over alignment entries.
+# 77552's printed TOC was captured in the R22 era, when spatial-indent
+# inference overwrote dotted "N.N"/"N.N.N" entries one level deep
+# ("18. 3. 2 铂及铂合金板和带" stored as L4/'spatial', "18. 5 钯及钯合金"
+# as L3).  The current scheme discovery derives the right depths from the
+# same titles offline (18. 3. 2 → 3, 18. 5 → 2), so re-deriving it here
+# repairs frozen captures without touching live parses — scheme-applied
+# entries simply agree with themselves and stay untouched.  Dotted family
+# only: chapter tokens in 77552 were swallowed by merged TOC lines (R50 ②)
+# and 74324's 篇/章 ranks stay as the live path resolved them.
+_R50_SCHEME_REAPPLY = True
+
+
+def _reapply_numbering_scheme(entries: list[dict]) -> int:
+    """Correct dotted-token entry levels against a freshly derived scheme.
+
+    Returns the number of repaired entries.  An entry is repaired only
+    when its title opens with a dotted "N.N"/"N.N.N" token whose scheme
+    depth exists and disagrees with the stored level; ``level_source``
+    moves to "numbering" so downstream fusions treat it as confirmed.
+    """
+    scheme = _discover_numbering_scheme([str(e.get("title", "")) for e in entries])
+    if not scheme:
+        return 0
+    fixed = 0
+    for e in entries:
+        m = _GENERIC_NUMBERING_RE.match(str(e.get("title", "")))
+        if not m or _numbering_family(m.group()) != "dotted":
+            continue
+        lvl = scheme.get(m.group())
+        if lvl is None or lvl == e.get("level"):
+            continue
+        e["level"] = lvl
+        e["level_source"] = "numbering"
+        fixed += 1
+    return fixed
+
+
 def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) -> dict:
     """Three-stage TOC-body alignment: link -> promote -> assign.
 
@@ -683,6 +721,12 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     for entry in toc_entries:
         if not entry.get("source"):
             entry["source"] = "original"
+
+    # R50 ①: dotted levels against a freshly derived numbering scheme
+    # (repairs R22-era frozen captures whose spatial inference over-deepened
+    # "N.N.N" entries; a no-op for entries the scheme already resolved).
+    if _R50_SCHEME_REAPPLY:
+        _reapply_numbering_scheme(toc_entries)
 
     # Run full alignment pipeline (primary language only)
     linked_entries = link_toc_to_body(tree, toc_entries)
