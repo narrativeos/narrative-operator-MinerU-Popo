@@ -614,6 +614,123 @@ def _backfill_body_heading_numbers(tree: dict, toc_entries: list[dict]) -> int:
     return repaired
 
 
+# R50 ③ bisect switch: partial-numbering body heading repair.
+# 77552: MinerU dropped the chapter number from 7 body headings but
+# kept the section number — "10. 1 加工铜及铜合金的牌号和化学成
+# 分" printed as "1 加工铜…", "15. 10 镍及镍合金焊丝" as "10 镍及…
+# 焊丝".  _backfill_body_heading_numbers only repairs headings whose
+# body title carries NO numbering; these carry a fragment and were
+# skipped.  When a TOC entry's numbering ends with the body node's
+# numbering and the remainders are compatible (equal, or the entry's
+# remainder is a truncated prefix ≥6 chars — 77552's printed row
+# "11. 1 变形铝及铝合金的牌号和化学" lost "成分" to a wrapped
+# line), rewrite the node to "<entry numbering> <body remainder>"
+# at the entry level.  A same-titled node at that level may exist as
+# a stranded leaf (R35 tie-string hoist pushed 15.10/16.4/17.7/10.4
+# leaves into unrelated deep subtrees) while the corrupt node is a
+# content container: when the corrupt node has children, rewrite IT
+# in place and drop the leaf twin instead of the container; when it
+# has none, drop the corrupt node as before.
+_R50_PARTIAL_NUMBER_REPAIR = True
+_BARE_HEAD_RE = re.compile(r"^(\d+)\s+(\S.*)$")
+_R50_REMAINDER_MIN_CHARS = 6
+
+
+def _repair_partial_number_headings(tree: dict, toc_entries: list[dict]) -> int:
+    """Repair body headings whose leading number lost its chapter part.
+
+    Returns the number of repaired/dropped nodes.
+    """
+    if not _R50_PARTIAL_NUMBER_REPAIR:
+        return 0
+    entries_info: list[tuple[tuple, str, str, dict]] = []
+    for e in toc_entries:
+        if not isinstance(e, dict):
+            continue
+        t = str(e.get("title", ""))
+        m = re.match(r"\s*(\d+(?:\s*\.\s*\d+)*\s*\.?)\s*(\S.*)$", t)
+        if not m:
+            continue
+        parts = tuple(int(p) for p in re.findall(r"\d+", m.group(1)))
+        rest = _normalize_title(m.group(2))
+        if len(rest) < _R50_REMAINDER_MIN_CHARS:
+            continue
+        entries_info.append((parts, m.group(1).strip(), str(m.group(2)).strip(), e))
+    # collect heading nodes with a bare single-number lead
+    targets: list[tuple[list, dict, dict]] = []  # (parents, node, info)
+
+    def walk(node, parent):
+        if node.get("type") == "text" and node.get("title"):
+            t = str(node["title"])
+            hm = _BARE_HEAD_RE.match(t.strip())
+            if hm and len(t.strip()) > 6:
+                targets.append(([parent] if parent else [], node, hm))
+        for c in node.get("children") or []:
+            walk(c, node)
+
+    walk(tree, None)
+    repaired = 0
+    for parents, node, hm in targets:
+        body_num = int(hm.group(1))
+        body_rest = hm.group(2).strip()
+        body_rest_norm = _normalize_title(body_rest)
+        if len(body_rest_norm) < _R50_REMAINDER_MIN_CHARS:
+            continue
+        cands = []
+        for parts, num_raw, rest_raw, e in entries_info:
+            if parts[-1:] != (body_num,):
+                continue
+            rn = _normalize_title(rest_raw)
+            if rn == body_rest_norm or (
+                    body_rest_norm.startswith(rn) and len(rn) >= _R50_REMAINDER_MIN_CHARS):
+                cands.append((parts, num_raw, e))
+        if len(cands) != 1:
+            continue
+        _parts, num_raw, e = cands[0]
+        level = e.get("level")
+        if not isinstance(level, int) or not 1 <= level <= 12:
+            continue
+        new_title = re.sub(r"\s+", " ", num_raw) + " " + body_rest
+        target_norm = _normalize_title(new_title)
+        # duplicate twin already present at the entry level → drop the
+        # corrupt node instead of rewriting (77552 15.10/16.4/17.7)
+        twin = [None]
+        twin_pl: list[list] = [[]]
+
+        def find_twin(n, pl):
+            if twin[0] is not None:
+                return
+            if (n is not node and n.get("type") == "text"
+                    and _normalize_title(n.get("title", "")) == target_norm
+                    and n.get("level") == level):
+                twin[0] = n
+                twin_pl[0] = pl
+                return
+            for c in n.get("children") or []:
+                find_twin(c, n.get("children") or [])
+
+        find_twin(tree, tree.get("children") or [])
+        node_has_kids = bool(node.get("children"))
+        parent_list = parents[0].get("children") if parents and parents[0] else None
+        if twin[0] is not None and not node_has_kids and parent_list is not None:
+            try:
+                parent_list.remove(node)
+                repaired += 1
+                continue
+            except ValueError:
+                pass
+        node["title"] = new_title
+        node["level"] = level
+        if twin[0] is not None and not twin[0].get("children"):
+            # container rewritten in place — drop the stranded leaf twin
+            try:
+                twin_pl[0].remove(twin[0])
+            except ValueError:
+                pass
+        repaired += 1
+    return repaired
+
+
 def _check_numbering_conflict(bn: dict, toc_entries: list, target_level: int) -> bool:
     """Check if a body node's numbering conflicts with existing TOC entries at the same level.
     

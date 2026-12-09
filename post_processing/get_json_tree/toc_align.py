@@ -7,7 +7,7 @@ from toc_rules import get_rule
 from .node_ids import _normalize_title
 from .numbering import _extract_numbering, _parse_numbering, _toc_numbering_depth
 from .sibling_align import _class_signature, _sequence_value
-from .toc_linking import _backfill_body_heading_numbers, _clean_garbage_toc_entries, _collect_body_titles, _compute_page_ranges, _max_body_page, _toc_sort_key, assign_nodes_to_entries, is_promoted_source, link_toc_to_body, promote_body_to_toc
+from .toc_linking import _backfill_body_heading_numbers, _repair_partial_number_headings, _clean_garbage_toc_entries, _collect_body_titles, _compute_page_ranges, _max_body_page, _toc_sort_key, assign_nodes_to_entries, is_promoted_source, link_toc_to_body, promote_body_to_toc
 
 
 def _normalize_toc_pages(entries: list[dict]) -> tuple[int, bool]:
@@ -773,6 +773,11 @@ def align_toc_and_body(tree: dict, toc_data: dict, toc_metadata: dict = None) ->
     # only has "绝缘管型母线".  Writing the number back keeps tree-rendered
     # outlines consistent with the TOC.
     _backfill_body_heading_numbers(tree, linked_entries)
+
+    # R50 ③: body headings whose leading number lost its chapter part
+    # ("10. 1 加工铜…" printed as "1 加工铜…") — backfill above only
+    # covers unnumbered body titles; this covers the fragment case.
+    _repair_partial_number_headings(tree, linked_entries)
 
     # Clean garbage entries (header/footer/metadata incorrectly extracted)
     linked_entries = _clean_garbage_toc_entries(linked_entries)
