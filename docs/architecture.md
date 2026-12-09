@@ -155,3 +155,4 @@ flowchart TD
 | `build_tree_from_raw` 阶段顺序 | 第 4 节列表（守卫校验相对顺序与集合） |
 | 模块拆分/移动 | 第 1、2 节图与路径引用（守卫校验路径存在） |
 | 输出 JSON 语义 | `OUTPUT_CHANGELOG.md`（既有约定）+ 如涉及结构层再补本文 |
+| 交接物 `middle_json.json` 的字段契约 | `docs/mineru-boundary.md`（正本：MinerU 仓 ADR-0046，两仓同轮提交） |
