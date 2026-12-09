@@ -16,6 +16,18 @@ class ProcessRequest(BaseModel):
     output_epub: bool = Field(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off")
 
 
+class FolderTaskRequest(BaseModel):
+    """JSON body for POST /tasks/folder/json — same fields as the multipart
+    form of POST /tasks/folder. Exists so JSON-only callers (e.g. the
+    stackctl gateway's HTTP dispatch) can submit folder tasks."""
+    folder: str = Field(..., description="Absolute path to a folder containing MinerU output")
+    model: str = Field(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr")
+    doc_id: Optional[str] = Field(None, description="Optional document ID")
+    output_format: str = Field("json", description="Output format: json, markdown, both, epub")
+    embed_images: bool = Field(False, description="Archive referenced images into the result artifact")
+    output_epub: bool = Field(False, description="Also render {doc_id}.epub into the result artifact")
+
+
 # --- Response Models ---
 
 class Location(BaseModel):

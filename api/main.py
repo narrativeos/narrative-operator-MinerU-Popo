@@ -44,6 +44,7 @@ from api.config import (
     SYNC_WAIT_TIMEOUT,
 )
 from api.models import (
+    FolderTaskRequest,
     HealthResponse,
     ProcessRequest,
     ProcessResponse,
@@ -816,30 +817,15 @@ async def submit_parse_task(
     return response
 
 
-@app.post("/tasks/folder", status_code=202)
-async def submit_folder_task(
-    folder: str = Form(..., description="Absolute path to a folder containing MinerU output (middle_json.json)"),
-    model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
-    doc_id: str = Form(None, description="Optional document ID, inferred from the folder layout if not provided"),
-    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)"),
-    embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
-    output_epub: bool = Form(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off"),
-):
-    """
-    Submit an asynchronous parse task from a local MinerU output folder.
-
-    Instead of uploading a ZIP, point the service at a directory that
-    already contains MinerU output (e.g. a MinerU 4.0 self-contained folder
-    with ``middle_json.json`` at the top level, or a legacy 3.x folder with a
-    single ``<doc_id>/`` subdirectory). The pipeline reads that folder
-    directly — no copying or extraction is performed.
-
-    The folder must be accessible to the API server process (e.g. a local
-    path when the desktop app manages the service, or a shared mount when
-    the service runs elsewhere).
-
-    ``output_format`` is fixed at submission time, exactly like ``POST /tasks``.
-    """
+def _submit_folder_task(
+    folder: str,
+    model: str,
+    doc_id: Optional[str],
+    output_format: str,
+    embed_images: bool,
+    output_epub: bool,
+) -> TaskCreateResponse:
+    """Shared submission path behind both folder endpoints (multipart and JSON)."""
     if model not in SUPPORTED_MODELS:
         raise HTTPException(
             status_code=400,
@@ -885,6 +871,48 @@ async def submit_folder_task(
     )
     monitor.capture("response", response)
     return response
+
+
+@app.post("/tasks/folder", status_code=202)
+async def submit_folder_task(
+    folder: str = Form(..., description="Absolute path to a folder containing MinerU output (middle_json.json)"),
+    model: str = Form(..., description="OCR model name: mineru, monkeyocr, PaddleOCR-VL-1.5, dolphin, glm-ocr"),
+    doc_id: str = Form(None, description="Optional document ID, inferred from the folder layout if not provided"),
+    output_format: str = Form("json", description="Output format: json (default), markdown, both (zip of json + markdown), epub (EPUB archive)"),
+    embed_images: bool = Form(False, description="Archive referenced images into the result artifact (self-contained output); default off keeps referencing the MinerU folder"),
+    output_epub: bool = Form(False, description="Also render {doc_id}.epub into the result artifact (included in the both ZIP); default off"),
+):
+    """
+    Submit an asynchronous parse task from a local MinerU output folder.
+
+    Instead of uploading a ZIP, point the service at a directory that
+    already contains MinerU output (e.g. a MinerU 4.0 self-contained folder
+    with ``middle_json.json`` at the top level, or a legacy 3.x folder with a
+    single ``<doc_id>/`` subdirectory). The pipeline reads that folder
+    directly — no copying or extraction is performed.
+
+    The folder must be accessible to the API server process (e.g. a local
+    path when the desktop app manages the service, or a shared mount when
+    the service runs elsewhere).
+
+    ``output_format`` is fixed at submission time, exactly like ``POST /tasks``.
+    """
+    return _submit_folder_task(folder, model, doc_id, output_format, embed_images, output_epub)
+
+
+@app.post("/tasks/folder/json", status_code=202)
+async def submit_folder_task_json(request: FolderTaskRequest):
+    """JSON-body variant of ``POST /tasks/folder``.
+
+    Same fields, same behaviour — only the wire format differs (a JSON
+    request body instead of a multipart form). Exists for callers that post
+    JSON and cannot build multipart uploads: the stackctl gateway's HTTP
+    dispatch (``/v1/jobs`` → ``POST /tasks/folder/json``) among them.
+    """
+    return _submit_folder_task(
+        request.folder, request.model, request.doc_id,
+        request.output_format, request.embed_images, request.output_epub,
+    )
 
 
 @app.get("/tasks/{task_id}")
