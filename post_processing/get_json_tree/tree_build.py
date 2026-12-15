@@ -22,6 +22,7 @@ from .node_ids import _lcs_ratio, _normalize_title, cp_init, finalize_node_ids
 from .sibling_align import run_class_level_pipeline
 from .toc_align import _build_toc_canonical_pages, _build_toc_level_map, align_toc_and_body
 from .toc_skeleton import materialize_toc_skeleton
+from .toc_linking import _repair_stranded_leaf_headings
 
 
 # R46 bisect switch: augment the TOC level model with tree-only heading
@@ -750,6 +751,17 @@ def build_tree_from_raw(raw_data):
                         if isinstance(raw_data, dict) and "blocks" in raw_data
                         else raw_data),
     )
+
+    # ── R51 ④ stranded-leaf heading repair ─────────────────────────
+    # Fully-titled leaf headings stranded in wrong subtrees with wrong
+    # levels (77552 第 3/11/15/19 章 rows, 4.1.2) — re-home them.  Runs
+    # AFTER every materialize pass: 77552's stranded leaves only enter
+    # the tree via materialize_toc_lines_in_tree, so an in-align call
+    # never sees them (bisect probe _r51/probe77552_pipeline.log).
+    # Guards: clean short 第 N 章 rows, numbered leaves with a text tail
+    # and heading-like (≤40 char) content — keeps 74324's author-tail
+    # junk chapter rows and shandong's numeric paragraph fragments out.
+    _repair_stranded_leaf_headings(text_tree)
 
     # ── Split clause-level text (X.0.Y) into child nodes ─────────
     # Uses the TOC clause entries (linked via node_ids) to carve numbered

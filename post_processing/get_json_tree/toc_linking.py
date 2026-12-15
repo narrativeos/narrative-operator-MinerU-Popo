@@ -731,6 +731,241 @@ def _repair_partial_number_headings(tree: dict, toc_entries: list[dict]) -> int:
     return repaired
 
 
+# R51 ④ bisect switch: stranded-leaf heading hoist + level repair.
+# 77552: 5 leaf headings survive with a fully correct title but a
+# stranded position and a wrong level — "第 3 章 纯铁和铁粉" L2 stuck
+# at the end of 2.4's children, "4. 1. 2炼钢用直接还原铁" L4 buried
+# inside 4.1.1's table subtree, "第 19 章" L3 stuck under 18.8, etc.
+# Repair: chapter rows (第 N 章) → level 1, inserted before the first
+# heading whose leading number is N; fully numbered leaves with ≥2
+# number tokens → level = token depth, inserted as a child of the node
+# bearing the (k-1)-token prefix, before the first child with a greater
+# number tuple.  Single-token table sub-leads ("2. 铁钴合金的磁性能")
+# are never touched.
+_R50_STRANDED_LEAF_REPAIR = True
+_CHAPTER_ROW_RE = re.compile(r"^\s*第\s*(\d+)\s*章")
+_FULL_NUM_HEAD_RE = re.compile(r"^\s*(\d+(?:\s*\.\s*\d+)*\s*\.?)\s*")
+
+
+def _lead_number_tuple(title: str) -> tuple | None:
+    m = _FULL_NUM_HEAD_RE.match(str(title))
+    if not m:
+        return None
+    toks = tuple(int(x) for x in re.findall(r"\d+", m.group(1)))
+    return toks or None
+
+
+def _has_text_tail(title: str) -> bool:
+    """True when a fully-numbered title carries a real text tail.
+
+    Guard against numeric table fragments (shandong "1.0.0", "3 . 0"):
+    a repairable heading has a non-numeric remainder after its leading
+    number block, e.g. "4. 1. 2炼钢用直接还原铁" → 炼钢用直接还原铁.
+    """
+    m = _FULL_NUM_HEAD_RE.match(str(title))
+    if not m:
+        return False
+    return bool(re.sub(r"[\d\s.·•—–\-–]", "", str(title)[m.end():]))
+
+
+def _has_heading_like_content(n: dict, max_len: int = 40) -> bool:
+    """True when a numbered leaf looks like a heading rather than a body row.
+
+    Heading nodes carry no body ``content`` (77552's stranded leaves are
+    all 0 chars).  A numbered "leaf" whose content is a 40+ char paragraph
+    fragment is a truncated table/body row, not a heading — shandong's
+    "9.6 亿元专项资金用于农村改厕工" (1007 chars, content starts mid-
+    sentence) and "52.4 万元新建博爱家园 1 个和博爱家" (2429 chars) are
+    that false-positive class.
+    """
+    content = str(n.get("content") or "").strip()
+    return len(content) <= max_len
+
+
+def _looks_like_chapter_row(t: str) -> bool:
+    """True for a clean 第 N 章 heading row (77552's stranded chapters).
+
+    74324 counter-example: multi-line junk rows like
+    "第14章 二维（2D）液压气动数字元件作者 阮 健 李 胜" carry the
+    chapter number but are a title+author concatenation — hoisting those
+    scrambles document order downstream.  Clean chapter titles run ≤ 8
+    chars in 77552 / ≤ 11 in 74324; the junk rows run 19-40 and say
+    作者/主审.
+    """
+    m = _CHAPTER_ROW_RE.match(t)
+    if not m:
+        return False
+    tail = re.sub(r"\s+", "", t[m.end():])
+    return len(tail) <= 12 and "作者" not in t and "主审" not in t
+
+
+def _repair_stranded_leaf_headings(tree: dict) -> int:
+    """Hoist fully-titled leaf headings to their numbering position.
+
+    Returns the number of nodes moved/leveled.
+    """
+    if not _R50_STRANDED_LEAF_REPAIR:
+        return 0
+
+    def is_heading(n: dict) -> bool:
+        return n.get("type") == "text" and n.get("title") and 1 <= int(n.get("level") or 0) <= 12
+
+    # document-order pre-order index: leading-number tuple -> anchor node,
+    # first token -> anchor node, node id -> its parent's children list.
+    # An anchor is a node whose parent list holds the MOST same-first-token
+    # numbered siblings (ties: earliest in document order).  Stray copies of
+    # the same title in sparse lists lose to the canonical container, so
+    # leaves get re-homed next to their real siblings instead of into a
+    # random deep orphan list.
+    best_by_lead: dict[tuple, tuple] = {}  # key -> (same, order_idx, node)
+    best_by_token: dict[int, tuple] = {}
+    first_by_token: dict[int, tuple] = {}  # token -> (lead, order_idx, node)
+    fb_by_lead: dict[tuple, dict] = {}
+    fb_by_token: dict[int, dict] = {}
+    parents_of: dict[int, list] = {}
+    order: list[dict] = []
+    stack: list[dict] = [tree]
+    while stack:
+        x = stack.pop()
+        order.append(x)
+        stack.extend(reversed(x.get("children") or []))
+    for x in order:
+        for c in x.get("children") or []:
+            parents_of[id(c)] = x.get("children")
+    for oi, x in enumerate(order):
+        if not is_heading(x):
+            continue
+        title = str(x.get("title"))
+        t = _lead_number_tuple(title)
+        if not t:
+            # a clean 第 N 章 row is the anchor for its chapter's 2-token
+            # leaves (77552 12.3 镁合金管材 → 第12章 镁及镁合金's children)
+            cm = _CHAPTER_ROW_RE.match(title)
+            if cm and _looks_like_chapter_row(title):
+                t = (int(cm.group(1)),)
+        if not t:
+            continue
+        if t not in fb_by_lead:
+            fb_by_lead[t] = x
+        if t[0] not in fb_by_token:
+            fb_by_token[t[0]] = x
+        pl = parents_of.get(id(x))
+        same = 0
+        if pl:
+            for sib in pl:
+                if is_heading(sib):
+                    st = _lead_number_tuple(sib.get("title"))
+                    if st and st[0] == t[0]:
+                        same += 1
+        if same >= 2:
+            cand = (-same, oi)
+            cur = best_by_lead.get(t)
+            if cur is None or cand < (-cur[0], cur[1]):
+                best_by_lead[t] = (same, oi, x)
+            cur = best_by_token.get(t[0])
+            if cur is None or cand < (-cur[0], cur[1]):
+                best_by_token[t[0]] = (same, oi, x)
+        # 第 N 章 row / a.b leaf anchor: the LEAST-leading 2+ token node of
+        # the chapter.  "most same-token siblings" (the rule above) picks
+        # deep children lists instead — 77552 第 2 章 would land inside
+        # 2.2's 10-child list rather than before 2.1 in Default Title's.
+        if len(t) >= 2:
+            cur = first_by_token.get(t[0])
+            if cur is None or (t, oi) < (cur[0], cur[1]):
+                first_by_token[t[0]] = (t, oi, x)
+
+    def anchor_lead(key: tuple) -> dict | None:
+        hit = best_by_lead.get(key)
+        return hit[2] if hit else fb_by_lead.get(key)
+
+    def anchor_token(key: int) -> dict | None:
+        hit = best_by_token.get(key)
+        return hit[2] if hit else fb_by_token.get(key)
+
+    def anchor_first(token: int) -> dict | None:
+        hit = first_by_token.get(token)
+        return hit[2] if hit else None
+
+    targets: list[tuple[list, dict, tuple, int]] = []  # (plist, node, lead, level)
+
+    def walk(n, pl):
+        if is_heading(n) and not n.get("children"):
+            t = str(n.get("title"))
+            if _looks_like_chapter_row(t):
+                lead = (int(_CHAPTER_ROW_RE.match(t).group(1)),)
+                # anchor = least-leading a.x section of chapter N; a chapter
+                # row sits one level above its own sections (77552 第 3 章
+                # L1 above 3.1 纯铁 L2; 篇/卷 books keep 第 N 章 at L2).
+                entry = anchor_first(lead[0])
+                if entry is not None:
+                    tpl = parents_of.get(id(entry))
+                    if tpl is not None:
+                        level = max(1, int(entry.get("level") or 1) - 1)
+                        targets.append((pl, tpl, n, lead, level))
+            else:
+                toks = _lead_number_tuple(t)
+                if toks and len(toks) >= 2 and _has_text_tail(t) and _has_heading_like_content(n):
+                    if len(toks) == 2:
+                        # a.b leaf → sibling of the least-leading a.x section,
+                        # same level as it (77552 12.3 镁合金管材 beside
+                        # 12.1 in 第12章 镁及镁合金's list; 74324 篇/卷 books
+                        # put 16.2 锡锭 at 16.1's L3).
+                        entry = anchor_first(toks[0])
+                        if entry is not None:
+                            tpl = parents_of.get(id(entry))
+                            if tpl is not None:
+                                targets.append((pl, tpl, n, toks,
+                                                int(entry.get("level") or 1)))
+                    else:
+                        # a.b.c leaf → child of the a.b heading node, level
+                        # = parent level + 1 (NOT token depth: 74324 is a
+                        # 篇/卷-structured book where 13.6 is L3, so 13.6.3
+                        # is gold-L4; 77552 4.1 is L2, so 4.1.2 is gold-L3)
+                        entry = anchor_lead(toks[:-1])
+                        if entry is not None:
+                            targets.append((pl, entry.setdefault("children", []), n, toks,
+                                            int(entry.get("level") or 0) + 1))
+        for c in n.get("children") or []:
+            walk(c, n.get("children") or [])
+
+    walk(tree, tree.get("children") or [])
+
+    repaired = 0
+    for pl, plist, node, lead, level in targets:
+        try:
+            pl.remove(node)
+        except ValueError:
+            continue
+        # duplicate leaf already at the target list → drop the copy
+        dup = False
+        for sib in plist:
+            if is_heading(sib) and sib is not node and _normalize_title(sib.get("title")) == _normalize_title(node.get("title")):
+                dup = True
+                break
+        if dup:
+            repaired += 1
+            continue
+        idx = len(plist)
+        for i, sib in enumerate(plist):
+            if is_heading(sib):
+                st = _lead_number_tuple(sib.get("title"))
+                if st and st > lead:
+                    idx = i
+                    break
+        node["level"] = level
+        plist.insert(idx, node)
+        repaired += 1
+    return repaired
+
+
+def _iter_tree_nodes(root: dict):
+    stack = [root]
+    while stack:
+        n = stack.pop()
+        yield n
+        stack.extend(n.get("children") or [])
+
+
 def _check_numbering_conflict(bn: dict, toc_entries: list, target_level: int) -> bool:
     """Check if a body node's numbering conflicts with existing TOC entries at the same level.
     

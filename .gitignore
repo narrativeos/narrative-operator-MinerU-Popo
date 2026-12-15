@@ -13,3 +13,5 @@ node_modules/
 .paperclip/
 .DS_Store
 logs/
+/_r*/
+/_r*
