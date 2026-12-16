@@ -13,7 +13,7 @@ from table_utils import detect_table_headers, get_visual_last_row_cells_content_
 from post_processing.page_type_detect import annotate_blocks_with_page_type, cross_validate_toc_pages, extract_toc_entries_from_blocks, extract_clause_entries_from_blocks, extract_reference_entries_from_blocks, PAGE_TYPE_TOC, PAGE_TYPE_BODY, PAGE_TYPE_COPYRIGHT, PAGE_TYPE_COVER, PAGE_TYPE_REFERENCE, PAGE_TYPE_ANNOUNCEMENT
 from post_processing.metadata_extract import extract_copyright_metadata, extract_cover_title, extract_toc_header_title, resolve_document_title
 from .chunking import BLOCK_CONTENT_CAP, PEAK_CHARS_PER_TOKEN, PEAK_CLASSES, PEAK_OUTPUT, PEAK_TEMPLATE, _MemoryBudget, _get_default_chunk_size, _mps_efficient_ratio, adaptive_chunk, budgeted_content_cap, cap_block_content, class_prompt_budget, peak_image_target, peak_image_tokens, stack_natural_size
-from .filters import _c1a_fallback_for_pair, add_contd, add_image, add_table_merge, add_title, extract_label1, extract_label2, filter_contd, filter_image, filter_table_merge, filter_title
+from .filters import _c1a_fallback_for_pair, add_contd, add_image, add_table_merge, add_title, collect_title_pairs, extract_label1, extract_label2, extract_label2_all, filter_contd, filter_image, filter_table_merge, filter_title
 from .mineru_types import _build_toc_ranges_from_page_types, _is_page_type, _resolve_page_type
 from .parsing import parse_string_notype, parse_string_type
 from .records import _try_load_chunk_record, safe_doc_stem, write_raw_record, write_raw_summary
@@ -528,8 +528,13 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
     order_res = {}
     results = []
 
-    def _process_chunk_title(chunk_index, rng, chunk, input_label, order_res):
-        """Process a single chunk sequentially to avoid OOM from concurrent GPU inference."""
+    def _run_title_slice(chunk_index, chunk, input_label):
+        """One title VLM call for a block slice (upstream issue #5 split into
+        its own unit so the truncation retry can call it on halves).
+
+        Returns ``(id_pairs, returned_ids)``: extract_label2's pairs plus
+        extract_label2_all's id set for the completeness check.
+        """
         pages = list(set([block['page'] for block in chunk]))
         pages = sorted([page for page in pages if rng[0] <= page <= rng[1]])
         target_size, img_tokens = _peak_class(len(pages), pages[0])
@@ -557,7 +562,7 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
 
         cap, over = budgeted_content_cap(chunk,
                                          budget=class_prompt_budget(img_tokens, "title"))
-        title_over[0] = over
+        title_over[0] = title_over[0] or over
         texts = []
         for block in chunk:
             texts.append(f"<|id|>{block['id']}<|page|>{block['page']}<|box|>{block['box']}<|content|>{cap_block_content(block['content'], cap)}")
@@ -570,8 +575,11 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         cached = _try_load_chunk_record(raw_doc_dir, "title", chunk_index, text, chash)
         if cached is not None:
             print(f"  [title] Reusing cached chunk {chunk_index+1}/{governor.total} (pages {rng[0]}-{rng[1]})")
-            order_res[rng[0]+rng[1]] = cached.get("parsed") or []
-            return
+            cached_pairs = cached.get("parsed") or []
+            cached_ids = {p["id"] for p in extract_label2_all(cached.get("raw_response") or "")}
+            if not cached_ids:
+                cached_ids = {p["id"] for p in cached_pairs}
+            return cached_pairs, cached_ids
 
         base64_image = _chunk_image(pages, target_size=target_size)
 
@@ -588,13 +596,33 @@ def main(input_label, ocr_res, output_dir, raw_output_dir=None, progress_callbac
         raw_response = popo_generate(text, base64_image, token_progress_callback=_token_cb,
                                      max_new_tokens=PEAK_OUTPUT["title"])
         id_pairs = extract_label2(raw_response)
-        write_raw_record(raw_doc_dir, "title", chunk_index, rng, pages, text, raw_response, id_pairs)
-        order_res[rng[0]+rng[1]] = id_pairs
-        
+        all_parsed = extract_label2_all(raw_response)
+        # Issue #5 metadata: make an incomplete response identifiable on disk.
+        _expected_ids = {block["id"] for block in chunk}
+        _missing_ids = sorted(_expected_ids - {p["id"] for p in all_parsed})
+        write_raw_record(raw_doc_dir, "title", chunk_index, rng, pages, text, raw_response, id_pairs,
+                         extra={"complete": not _missing_ids,
+                                "expected_count": len(_expected_ids),
+                                "returned_count": len(all_parsed),
+                                "missing_ids": _missing_ids})
+
         # Clean up memory after each chunk to prevent OOM
         del base64_image, text, raw_response
         clean_memory()
         gc.collect()
+        return id_pairs, {p["id"] for p in all_parsed}
+
+    def _process_chunk_title(chunk_index, rng, chunk, input_label, order_res):
+        """Process a single chunk sequentially to avoid OOM from concurrent GPU inference.
+
+        A truncated title response (issue #5: raw output ends mid-label,
+        e.g. '<|id|>821<|level|>') used to be accepted silently and the
+        missing titles were absorbed into the previous section by
+        build_tree. collect_title_pairs now detects the incompleteness
+        against the chunk's expected ids and halves+retries the slice.
+        """
+        order_res[rng[0]+rng[1]] = collect_title_pairs(
+            lambda sub: _run_title_slice(chunk_index, sub, input_label), chunk)
 
     # Process chunks sequentially (not concurrently) to prevent GPU memory exhaustion
     for idx, (rng, chunk) in enumerate(chunk_iter):

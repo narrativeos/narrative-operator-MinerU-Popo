@@ -1,5 +1,6 @@
 """filters — split from get_json_tree.py (docs/refactor_giant_files.md)."""
 
+import os
 import re
 from bs4 import BeautifulSoup
 from model_utils import *
@@ -392,3 +393,74 @@ def extract_label2(s):
     if not result and s.strip():
         print(f"[warn] extract_label2: failed to parse model output ({len(s)} chars): {s[:200]!r}")
     return result
+
+
+def extract_label2_all(s):
+    """Like extract_label2 but keeps explicit level=-1 labels too.
+
+    Upstream issue opendatalab/MinerU-Popo#5: a truncated title-hierarchy
+    response ends mid-label (e.g. '<|id|>821<|level|>') and the trailing
+    title ids never get a level, so build_tree silently absorbed later
+    sections into the previous one. The completeness check must count every
+    id the response DID assign a level to - including level=-1 - or a
+    response that answered 'no level' for an id would look truncated.
+    A half-written final line still fails int() and is not counted.
+    """
+    result = []
+    for line in s.strip().split('\n'):
+        try:
+            if not line:
+                continue
+            id_part, level_part = line.split("<|level|>")
+            idx = id_part.split("<|id|>")[1]
+            level = level_part
+            result.append({"id": int(idx), "level": int(level)})
+        except Exception:
+            pass
+    return result
+
+
+TITLE_TRUNCATION_MAX_RETRIES = int(
+    os.environ.get("POPO_TITLE_TRUNCATION_RETRIES", "2"))
+
+
+def collect_title_pairs(infer, chunk, max_retries=None, warn=print):
+    """Truncation split-retry for the title-hierarchy phase (#5).
+
+    ``infer(chunk)`` runs one VLM call for a slice and returns
+    ``(pairs, returned_ids)`` where ``pairs`` is extract_label2's output
+    and ``returned_ids`` is extract_label2_all's id set. A truncated
+    response is detected by comparing against the slice's expected ids;
+    when ids are missing and the slice holds more than one block, the
+    slice is halved and each half retried (recursion depth bounded by
+    ``max_retries``). A single-block slice that still misses its id keeps
+    the warning loud instead of failing the run: level stays unset for
+    that one title, as before the fix. Merged pairs keep first-seen level
+    per id. Pure function - testable without a model.
+    """
+    if max_retries is None:
+        max_retries = TITLE_TRUNCATION_MAX_RETRIES
+    pairs, returned_ids = infer(chunk)
+    expected_ids = {block["id"] for block in chunk}
+    missing_ids = sorted(expected_ids - set(returned_ids))
+    if not missing_ids:
+        return pairs
+    if len(chunk) <= 1 or max_retries <= 0:
+        warn(f"  [title] WARNING incomplete response, no retry left: "
+             f"expected {len(expected_ids)}, returned {len(returned_ids)}, "
+             f"missing {missing_ids[:8]}{'...' if len(missing_ids) > 8 else ''}")
+        return pairs
+    warn(f"  [title] incomplete response: {len(missing_ids)}/"
+         f"{len(expected_ids)} ids missing ({missing_ids[:8]}"
+         f"{'...' if len(missing_ids) > 8 else ''}); "
+         f"halving and retrying (retries left: {max_retries})")
+    mid = len(chunk) // 2
+    merged = list(pairs)
+    seen = {p["id"] for p in merged}
+    for sub in (chunk[:mid], chunk[mid:]):
+        for p in collect_title_pairs(infer, sub,
+                                     max_retries=max_retries - 1, warn=warn):
+            if p["id"] not in seen:
+                seen.add(p["id"])
+                merged.append(p)
+    return merged
