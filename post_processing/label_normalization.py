@@ -83,8 +83,12 @@ class NormalizedBlock:
             block["block_id"] = self.block_id
         if self.block_ids:
             block["block_ids"] = self.block_ids
-        # Preserve image path when available (from MinerU content_list)
-        img_path = self.meta.get("img_path")
+        # Preserve image path when available (from MinerU content_list).
+        # Fallback to the dataclass field: set_visual_metadata/enrich_visual_
+        # blocks populate it on the legacy _read_middle and enrichment paths,
+        # where meta stays empty — issue opendatalab/MinerU-Popo#11 required
+        # img_path to survive ALL reader routes, not just the v2 middle one.
+        img_path = self.meta.get("img_path") or self.img_path
         if img_path:
             block["img_path"] = img_path
         # Preserve the deterministic parent link for captions/footnotes that
