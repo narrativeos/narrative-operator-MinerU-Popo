@@ -140,6 +140,41 @@ def main():
           _old_algorithm_stalls(dense_first, 4),
           "pre-fix algorithm unexpectedly terminated")
 
+    # 9. Upstream issue opendatalab/MinerU-Popo#17: "Title hierarchy inference
+    #    is silently skipped when all title candidates are on the same page."
+    #    Pre-fix (97d5601) adaptive_chunk([{page:1},{page:1},{page:1}]) yielded
+    #    ZERO chunks, so the title phase never ran and the titles kept
+    #    level=-1. Fixed upstream by 6fd49e48 (single-page documents emit one
+    #    chunk); these cases pin the issue's exact reproductions plus the
+    #    multi-page variant (title phase items all on one page of a longer
+    #    document) and a trailing-sliver variant (extra pages exist but the
+    #    page difference stays <= 2). Regression set: test_adaptive_chunk_regression
+    #    (constructed fixtures, 12 samples, sourced from issue #17 + local build).
+    same_page = _items_for([(1, 1), (1, 1), (1, 1)])
+    _pairs17 = list(adaptive_chunk(same_page, chunk_size=4, overlap=1))
+    check("issue#17: candidates [1,1,1] -> one chunk (was zero, levels lost)",
+          len(_pairs17) == 1 and len(_pairs17[0][1]) == 3,
+          f"pairs={_pairs17}")
+
+    multi_page_one_titles = _items_for([(5, 3)])
+    _pairs17b = list(adaptive_chunk(multi_page_one_titles, chunk_size=4, overlap=1))
+    check("issue#17: multi-page doc, all candidates on page 5 -> one chunk",
+          len(_pairs17b) == 1 and list(_pairs17b[0][0]) == [5, 5]
+          and len(_pairs17b[0][1]) == 3,
+          f"pairs={_pairs17b}")
+
+    # Trailing sliver: 2-page document, candidates mostly on page 1. The
+    # final `unique_pages[-1] - start > 2` guard must not drop page-1 items.
+    sliver = _items_for([(1, 3), (2, 1)])
+    _ranges17, _chunks17 = _assert_chunking("issue#17: two-page sliver coverage", sliver, 4)
+    _seen_ids = set()
+    for _c in _chunks17:
+        for _it in _c:
+            _seen_ids.add(_it["id"])
+    check("issue#17: two-page sliver: every candidate emitted at least once",
+          _seen_ids == {it["id"] for it in sliver},
+          f"missing={sorted({it['id'] for it in sliver} - _seen_ids)}")
+
     print(f"\n{PASS} passed, {FAIL} failed")
     return 1 if FAIL else 0
 
